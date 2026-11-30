@@ -77,7 +77,7 @@ The Cloud is a relay, not a general MQTT broker. It authenticates the WebSocket 
 | Commands | Whatever the Printer accepts | Catalogue, role and field checks ([Publishing commands](#publishing-commands)); anything else dropped |
 | `sequence_id` | Any length ([`sequence_id`](03-message-envelope.md#sequence_id)) | String of 1–16 digits |
 | Command answers | To every subscriber ([Multiple clients](02-lan-connection.md#multiple-clients-and-flow-control)) | Only to the publishing session |
-| Telemetry | Always flows ([Handshake](02-lan-connection.md#handshake)) | Flows only while watched; the Cloud alone sends `pushing.hibernate` / `pushing.awake` ([Status flow](#status-flow)) |
+| Telemetry | Always flows ([Handshake](02-lan-connection.md#handshake)) | With `hibernate`, flows from the start of each session, then only while watched; the Cloud alone sends `pushing.hibernate` / `pushing.awake`. Without it, always flows ([Status flow](#status-flow)) |
 | Packet limit | 16 MiB in the Slicer ([Multiple clients](02-lan-connection.md#multiple-clients-and-flow-control)) | 64 KiB; command payloads 32 KiB |
 | Offline Printer | No connection | Commands dropped silently; REST answers `409 CONNECTOR_OFFLINE` |
 | File list, metadata, delete | `files.*` over MQTT | `files.*` over the relay (gcodes and timelapse roots only) |

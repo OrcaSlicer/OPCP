@@ -13,7 +13,7 @@ The Cloud lets a Slicer reach a Printer that is not on its LAN. The Printer acce
 5. MUST execute every command, except one a deadline-capable Printer receives after its `deadline_ms`, which it refuses with errno `-19` ([Command deadline](10-cloud-client.md#command-deadline)), and echo it with its namespace and `sequence_id` unchanged, with no duplicate suppression, and keep `result` and Cloud-minted `sequence_id`s out of `push_status` reports ([Commands the Printer receives](#commands-the-printer-receives)).
 6. MUST, when it sets `hibernate` in its capability map, start every session awake, honour every `pushing.hibernate` and `pushing.awake` that arrives on a session, whatever band its `sequence_id` is in, publish no snapshot of its own on `pushing.awake`, and answer every `pushing.pushall`, awake or hibernating ([Hibernation](#hibernation)).
 7. SHOULD, while awake, publish on the report topic at least every 10 s, an empty diff with no `sequence_id` when nothing else went out, and SHOULD publish no other `push_status` reports while hibernating ([Hibernation](#hibernation)).
-8. MAY stream its firmware console as `event.console.output`; one that advertises `console_stream` MUST stream only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, MUST start with a backlog, and MUST keep to the batch and rate limits ([Console stream](#console-stream)).
+8. MAY stream its firmware console as `event.console.output`; one that advertises `console_stream` MUST also set `hibernate`, MUST stream only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, MUST start with a backlog, and MUST keep to the batch and rate limits ([Console stream](#console-stream)).
 9. MUST keep every MQTT packet's remaining length under 64 KiB ([Report size](#report-size)).
 10. MUST send something at least every 420 s, and SHOULD send `{"type":"ping"}` every 120 s ([Keepalive and liveness](#keepalive-and-liveness)).
 11. SHOULD reconnect after any close with jittered exponential backoff, and MUST NOT redial before a `Retry-After` ([Reconnection](#reconnection)).
@@ -441,7 +441,7 @@ The two commands are the Cloud's. A client MUST NOT send `pushing.hibernate` or 
 
 ### Console stream
 
-A `print.gcode_line` reply carries only the console lines of its own script, and only within the reply time ([`print.gcode_line`](05-commands.md#printgcode_line)). The optional console stream sends the Printer's whole firmware console to the Cloud while someone watches, as [`event.console.output`](05-commands.md#eventconsoleoutput) messages on the report topic. That section defines the message, its line objects and which lines it carries. A Printer that streams sets `console_stream` in its capability map ([Capabilities](#capabilities)) and in its manifest's `supported_features` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)).
+A `print.gcode_line` reply carries only the console lines of its own script, and only within the reply time ([`print.gcode_line`](05-commands.md#printgcode_line)). The optional console stream sends the Printer's whole firmware console to the Cloud while someone watches, as [`event.console.output`](05-commands.md#eventconsoleoutput) messages on the report topic. That section defines the message, its line objects and which lines it carries. A Printer that streams sets `console_stream` in its capability map ([Capabilities](#capabilities)) and in its manifest's `supported_features` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). It also sets `hibernate`, without which the Cloud never sends the `pushing.awake` that starts the stream.
 
 The stream follows [hibernation](#hibernation), but starts only on an explicit command: it starts with the Cloud's `pushing.awake` and stops with its `pushing.hibernate`, and the awake state a session starts in does not start it. A Printer that advertises `console_stream`:
 
@@ -539,7 +539,7 @@ A Printer whose only egress is an HTTP proxy SHOULD route both its HTTPS calls a
 
 ## Status checkpoints
 
-The command session carries live status only while someone watches. The Cloud's durable view of the printer (printer list, event timeline, print history, notifications) comes from status checkpoints the Printer posts over HTTP.
+For a Printer that sets `hibernate`, the command session carries live status from the start of each session and then only while someone watches ([Hibernation](#hibernation)); for one that does not, whenever the session is up. The Cloud's durable view of the printer (printer list, event timeline, print history, notifications) comes from status checkpoints the Printer posts over HTTP.
 
 ```http
 POST /api/v1/printer-connectors/22222222-2222-4222-8222-222222222222/status HTTP/1.1
@@ -676,7 +676,7 @@ Content-Type: application/json
 | `capabilities.file_thumbnails` | boolean | no | The Cloud requests thumbnails (`files.thumbnails`). |
 | `capabilities.timelapse` | boolean | no | The Cloud offers the timelapse tab. |
 | `capabilities.camera` | boolean | no | With `camera` or `timelapse` true, the Cloud hands camera viewers TURN relay credentials for the WebRTC path. |
-| `capabilities.console_stream` | boolean | no | The Printer streams its console as [Console stream](#console-stream) defines; the Cloud offers the console view and adds `console` to the status call ([Console stream](10-cloud-client.md#console-stream)). |
+| `capabilities.console_stream` | boolean | no | The Printer streams its console as [Console stream](#console-stream) defines, and sets `hibernate` too; the Cloud offers the console view and adds `console` to the status call ([Console stream](10-cloud-client.md#console-stream)). |
 | `capabilities.macros` | boolean | no | The Printer answers [`info.get_macros`](05-commands.md#infoget_macros); the Cloud offers the macro list of the printer's controls. |
 | `capabilities.hibernate` | boolean | no | The Printer implements [Hibernation](#hibernation). The Cloud sends `pushing.hibernate` and `pushing.awake` only to a Printer that sets it, and applies a map posted during a session to that session. |
 | other keys | any | no | Stored as sent and not read. `status`, `commands`, `status_snapshot`, `normalized_state_schema` and `camera_signaling_versions` in the examples are such keys. |
@@ -816,7 +816,7 @@ A REST client sending a command while no session has completed CONNECT gets `409
 - [ ] Keep `result` out of `push_status` reports and never stamp them with a Cloud-minted `sequence_id`.
 - [ ] To be hibernated, set `hibernate` in the capability map, start every session awake, and honour every `pushing.hibernate` / `pushing.awake` on the Cloud session, whatever band its `sequence_id` is in, in arrival order; send no snapshot on `awake`. Always publish echoes, and answer every `pushing.pushall` with a full report, awake or hibernating.
 - [ ] While awake, publish on the report topic at least every 10 s, an empty diff when nothing else went out; while hibernating, publish no status reports.
-- [ ] Optionally stream the console as `event.console.output` and advertise `console_stream`: only from a Cloud `pushing.awake` that starts it until the next `pushing.hibernate`, a backlog of up to 100 lines first, batches of at most 50 lines and 8 KiB, at most 10 messages in any 10 s, dropping the oldest unsent lines when over.
+- [ ] Optionally stream the console as `event.console.output` and advertise `console_stream`, with `hibernate`: only from a Cloud `pushing.awake` that starts it until the next `pushing.hibernate`, a backlog of up to 100 lines first, batches of at most 50 lines and 8 KiB, at most 10 messages in any 10 s, dropping the oldest unsent lines when over.
 - [ ] Keep every MQTT packet's remaining length under 64 KiB.
 - [ ] Send `{"type":"ping"}` every 120 s (never silent for 420 s); reconnect when nothing, a pong included, has arrived for 360 s.
 - [ ] Reconnect after any close with jittered exponential backoff (1 s to 32 s), a spread first retry after a healthy session, `Retry-After` as a floor, and a uniform [150 s, 300 s) wait after a credential failure.
