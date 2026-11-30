@@ -157,7 +157,7 @@ This supplements [Value conventions](03-message-envelope.md#value-conventions). 
 
 This supplements [Cadence and liveness](04-status-reporting.md#cadence-and-liveness). OrcaSonar emits a report when its canonical snapshot changes; such reports go out at QoS 1 ([QoS 1 delivery and the in-flight store](#qos-1-delivery-and-the-in-flight-store)).
 
-Each report topic also has an idle timer. Whenever nothing has gone out on the topic for 2 s, OrcaSonar publishes an empty diff at QoS 0, `{"print":{"command":"push_status","msg":1,"t_utc":1764316800000}}`, so a quiet topic carries one every 2 s and a busy one none. On the LAN any status report, command reply or event resets the timer, except a `files.*` reply, which the Slicer does not count as a sign of life ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)). On the Cloud session only status reports and events reset it, the messages the Cloud passes to every watcher; a command echo or a `print.project_file` progress frame reaches only its sender or the Cloud ([Status mirror](09-cloud-printer.md#status-mirror)). The 2 s stay well under the protocol's 10 s. An empty diff goes out only while OrcaSonar's Klipper connection is up: without it the status a client holds stops being current, and the Slicer then shows the printer as disconnected after 30 s rather than showing a stale status as live ([L-SONAR-30](appendix-c-known-limitations.md#l-sonar-30)). No empty diff follows `client.disconnected` at shutdown. On the Cloud session it goes out only while the session is up and the [status mirror](09-cloud-printer.md#status-mirror) is on, and the LAN and Cloud timers run apart, since the two legs carry different replies.
+Each report topic also has an idle timer. Whenever nothing has gone out on the topic for 2 s, OrcaSonar publishes an empty diff at QoS 0, `{"print":{"command":"push_status","msg":1,"t_utc":1764316800000}}`, so a quiet topic carries one every 2 s and a busy one none. On the LAN any status report, command reply or event resets the timer, except a `files.*` reply, which the Slicer does not count as a sign of life ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)). On the Cloud session only status reports and events reset it, the messages the Cloud passes to every watcher; a command echo or a `print.project_file` progress frame reaches only its sender or the Cloud ([Hibernation](09-cloud-printer.md#hibernation)). The 2 s stay well under the protocol's 10 s. An empty diff goes out only while OrcaSonar's Klipper connection is up: without it the status a client holds stops being current, and the Slicer then shows the printer as disconnected after 30 s rather than showing a stale status as live ([L-SONAR-30](appendix-c-known-limitations.md#l-sonar-30)). No empty diff follows `client.disconnected` at shutdown. On the Cloud session it goes out only while the session is up and OrcaSonar is awake ([Hibernation](09-cloud-printer.md#hibernation)), and the LAN and Cloud timers run apart, since the two legs carry different replies.
 
 Steady-state diffs are paced to at least 2 s apart. `gcode_state` and `print_error` changes, forced full snapshots and filament edits bypass the pacing. A held change goes out once the 2 s have passed, even when the firmware sends nothing more. Temperatures are rounded to 0.1 °C before comparison. Diffs carry each changed top-level key whole, for example the complete `topology_state` when one temperature changes.
 
@@ -288,7 +288,7 @@ This supplements [Health and self-diagnosis](04-status-reporting.md#health-and-s
 
 ### `pushing.hibernate` and `pushing.awake`
 
-[`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake). On the Cloud channel OrcaSonar publishes a success reply to a `hibernate` or `awake` with the Cloud's own `sequence_id` (`90000`–`99999`) and switches its status reports, with no snapshot of its own ([Applying status-mirror toggles](#applying-status-mirror-toggles)). With any other `sequence_id`, and on the LAN, it answers both with `-19` `"unsupported command"`, whether or not Klipper is connected: no macro runs, and the report stream stays as it was.
+[`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake). On the Cloud channel OrcaSonar publishes a success reply to a `hibernate` or `awake` with the Cloud's own `sequence_id` (`90000`–`99999`) and switches its status reports, with no snapshot of its own ([Applying hibernation](#applying-hibernation)). With any other `sequence_id`, and on the LAN, it answers both with `-19` `"unsupported command"`, whether or not Klipper is connected: no macro runs, and the report stream stays as it was.
 
 ### Print control and the error dialog
 
@@ -448,9 +448,9 @@ This supplements [Timelapse](07-files-and-print-jobs.md#timelapse). OrcaSonar pa
 
 [Re-pairing an already paired Printer](09-cloud-printer.md#re-pairing-an-already-paired-printer). OrcaSonar refuses a re-pair without `--force-repair` unless `verify` proves the old pairing gone. A forced re-pair sends the previous credentials.
 
-### Applying status-mirror toggles
+### Applying hibernation
 
-[Status mirror](09-cloud-printer.md#status-mirror). OrcaSonar applies the Cloud's own `pushing.start` and `pushing.stop` synchronously, in arrival order. It tells them from any other toggle by the `sequence_id` band alone, and acks one from outside the band without changing the mirror.
+[Hibernation](09-cloud-printer.md#hibernation). OrcaSonar applies the Cloud's own `pushing.hibernate` and `pushing.awake` synchronously, in arrival order, and sets every new Cloud session awake before it subscribes to the request topic, so the Cloud's first command after the SUBACK is never undone. It tells the Cloud's commands from any other by the `sequence_id` band alone, and answers one from outside the band `-19` without changing its state.
 
 ### Reply size caps
 

@@ -33,7 +33,7 @@ On the LAN every subscribed client receives every report and reply, including ot
 |---|---|---|
 | `print.push_status` | Printer → Slicer, unsolicited | Full snapshot (`msg: 0`) or diff (`msg: 1`) of printer state |
 | `pushing.pushall` | Slicer → Printer | Asks for a full snapshot. The answer is a `push_status` with `msg: 0`, not an ack |
-| `pushing.start`, `pushing.stop` | Slicer or Cloud → Printer | Not part of the connect or disconnect sequence. On the LAN the Slicer sends `start` only as its silence probe and never sends `stop`; a Printer acks either and keeps streaming. On the Cloud leg both are reserved for the Cloud, whose own toggles turn the status mirror on and off ([Status mirror](09-cloud-printer.md#status-mirror)) |
+| `pushing.hibernate`, `pushing.awake` | Cloud → Printer | Cloud only: they stop and resume a Printer's status reports on the Cloud leg, and `awake` brings no snapshot ([Hibernation](09-cloud-printer.md#hibernation)) |
 | `info.get_version` | Slicer → Printer, reply | Firmware module list |
 | `info.get_capabilities` | Slicer → Printer, reply | Capability manifest |
 | `event` (`client.connected`, `client.disconnected`, `console.output`) | Printer → Slicer | `client.disconnected` marks the device offline. Any other message marks it online. The Slicer reads nothing else from an event, so it ignores [`console.output`](05-commands.md#eventconsoleoutput) |
@@ -93,7 +93,6 @@ A Printer MUST send a full snapshot:
 | As its first report after it starts | No receiver has a base for its diffs |
 | As its first report after its own state source was reset (for example, a firmware reconnect) | The previous base is invalid |
 | After it failed to deliver a diff it produced, for example one dropped from an internal queue (a QoS 0 delivery the Printer cannot observe does not count) | Receivers missed a change and cannot detect it |
-| On the Cloud's `pushing.start` | [Status mirror](09-cloud-printer.md#status-mirror) |
 
 A Printer SHOULD also send a full snapshot after any change that removes a field: the snapshot clears the fields marked "Reset when absent" in the field registry. Every other field keeps its last parsed value in the Slicer, so to clear it the Printer sends an explicit empty value as well.
 
@@ -196,7 +195,7 @@ A light switched off. The array is sent complete:
 
 The Printer pushes on change; the Slicer asks for no report rate. A Printer SHOULD report a `gcode_state` change immediately and other changes within a few seconds. Progress, layer and temperature updates every 1–2 s while printing are enough. Temperature jitter below 0.1 °C SHOULD NOT trigger reports.
 
-The liveness rule and the Slicer's timers are stated once, in [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness): a Printer SHOULD publish on the report topic at least every 10 s whether or not anything changed, on the LAN always and on the Cloud leg while the [status mirror](09-cloud-printer.md#status-mirror) is on, and a Printer that is silent for 30 s is shown as disconnected until its next message. When nothing changed, a diff carrying only `command` and `msg` (and optionally `t_utc`) is a valid keep-alive. It carries no `sequence_id` and takes no value from the Printer's counter.
+The liveness rule and the Slicer's timers are stated once, in [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness): a Printer SHOULD publish on the report topic at least every 10 s whether or not anything changed, on the LAN always and on the Cloud leg while the Printer is awake ([Hibernation](09-cloud-printer.md#hibernation)), and a Printer that is silent for 30 s is shown as disconnected until its next message. When nothing changed, a diff carrying only `command` and `msg` (and optionally `t_utc`) is a valid keep-alive. It carries no `sequence_id` and takes no value from the Printer's counter.
 
 > **Reference implementation.** OrcaSonar publishes reports and replies at QoS 1 ([L-SONAR-06](appendix-c-known-limitations.md#l-sonar-06)) when its snapshot changes, and, while its Klipper connection is up ([L-SONAR-30](appendix-c-known-limitations.md#l-sonar-30)), an empty diff at QoS 0 whenever nothing has gone out on a report topic for 2 s ([Report pacing and `sequence_id` counters](appendix-d-reference-implementation.md#report-pacing-and-sequence_id-counters)). Its first streamed report after start is a diff rather than a full snapshot ([L-SONAR-11](appendix-c-known-limitations.md#l-sonar-11)). One counter numbers every report of state: the first value is `30001`, and each streamed report and `pushall` answer on either leg takes the next one. Every empty diff carries no id and takes none, so a gap says nothing about a lost report ([Report pacing and `sequence_id` counters](appendix-d-reference-implementation.md#report-pacing-and-sequence_id-counters)).
 

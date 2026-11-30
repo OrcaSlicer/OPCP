@@ -503,9 +503,9 @@ The Printer only dials out at this level.
 | `101` on `/mqtt` | `CONNECT` (MQTT 3.1.1, clean session) within 30 s; `SUBSCRIBE device/{printer_id}/request` right after `CONNACK`; publishing only to `device/{printer_id}/report` | MUST | [MQTT session rules](09-cloud-printer.md#mqtt-session-rules), [Connecting](09-cloud-printer.md#connecting) |
 | A close, or a failed dial | A redial with jittered exponential backoff (SHOULD), never before a `Retry-After` (MUST NOT) | MUST add jitter | [Reconnection](09-cloud-printer.md#reconnection) |
 | No frame, a pong included, for 360 s | The link treated as dead and redialed | SHOULD | [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness) |
-| `pushing.start` or `pushing.stop` from the Cloud, `sequence_id` `90000`–`99999` | Ack; the status mirror switched; on `start` one full snapshot at once | MUST | [Status mirror](09-cloud-printer.md#status-mirror) |
-| `pushing.start` or `pushing.stop` with any other `sequence_id` | Ack; the mirror left as it is | MUST | [Status mirror](09-cloud-printer.md#status-mirror) |
-| `pushing.pushall` | A full `print.push_status`, mirror on or off | MUST | [Status mirror](09-cloud-printer.md#status-mirror) |
+| `pushing.hibernate` or `pushing.awake` from the Cloud, `sequence_id` `90000`–`99999`, with `hibernate` set in the capability map | Ack; status reports stopped or resumed; no snapshot on `awake` | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
+| `pushing.hibernate` or `pushing.awake` with any other `sequence_id` | `errno -19` `"unsupported command"`; the state left as it is | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
+| `pushing.pushall` | A full `print.push_status`, awake or hibernating | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | Every other relayed command | Executed and echoed with its namespace and `sequence_id` unchanged, never suppressed as a duplicate; a frame without `sequence_id` dropped | MUST | [Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives) |
 | `print.project_file` `{url, param, subtask_name, size, expires_at, start, filament_mapping}` | Download with the token as a bearer header, store atomically, start unless `start` is `false` with any mapping applied, reply once with `filename` and `size` | MUST, to print through the Cloud | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
 | `system.get_access_code` | `access_code` | MAY; SHOULD with `vendor_backend` at `Core` | [`system.get_access_code`](05-commands.md#systemget_access_code) |
@@ -522,9 +522,9 @@ The Printer only dials out at this level.
 
 | Field or message | Type | Keyword | Specified in |
 |---|---|---|---|
-| Command echoes, mirror on or off | report | MUST | [Status mirror](09-cloud-printer.md#status-mirror) |
-| A message on the report topic at least every 10 s while the mirror is on; a diff with only `command` and `msg` (and optionally `t_utc`), with no `sequence_id`, will do | — | SHOULD | [Status mirror](09-cloud-printer.md#status-mirror) |
-| `print.push_status` after the Cloud's `pushing.stop` | — | SHOULD NOT, until the Cloud's next `pushing.start` | [Status mirror](09-cloud-printer.md#status-mirror) |
+| Command echoes, awake or hibernating | report | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
+| A message on the report topic at least every 10 s while awake; a diff with only `command` and `msg` (and optionally `t_utc`), with no `sequence_id`, will do | — | SHOULD | [Hibernation](09-cloud-printer.md#hibernation) |
+| `print.push_status` after the Cloud's `pushing.hibernate` | — | SHOULD NOT, until the Cloud's next `pushing.awake` | [Hibernation](09-cloud-printer.md#hibernation) |
 | `result`, or a `sequence_id` in `2000000000`–`2899999999`, in a `push_status` | — | MUST NOT | [Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives) |
 | Every MQTT packet, replies and reports alike, at most 64 KiB of remaining length | — | MUST | [Report size](09-cloud-printer.md#report-size) |
 | `{"type":"ping"}` text frame on `/mqtt` every 120 s (SHOULD); something at least every 420 s | text frame | MUST | [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness) |
@@ -556,7 +556,7 @@ The controls of this level are those of the Cloud's web dashboard.
 | File thumbnails | `file_thumbnails` `true` (connector capability map) | `files.thumbnails` | — (reply data) |
 | Download a printer file | `file_download` `true` (connector capability map) | `files.upload`, `files.upload_cancel` | — (transfer status on the `status_url`) |
 | Timelapse tab | `timelapse` `true` (connector capability map) | `files.list` with `root` `"timelapse"`; `timelapse.wake`, then offers on `/timelapse` | — |
-| Console view | `console_stream` `true` (connector capability map) | — (the stream follows the Cloud's own `pushing.start` and `pushing.stop`) | — (`event.console.output` lines, and `console` in the status call) |
+| Console view | `console_stream` `true` (connector capability map) | — (the stream starts with the Cloud's `pushing.awake` and stops with its `pushing.hibernate`) | — (`event.console.output` lines, and `console` in the status call) |
 | TURN relay credentials for camera viewers | `camera` or `timelapse` `true` (connector capability map); viewing itself needs no flag | `camera.start`, then `webrtc.offer` on the signaling transport | — |
 | Printer information, for an owner or operator | — | `system.get_access_code` | — (reply data) |
 | Update channel | — (sent after every request-topic `SUBSCRIBE`) | `system.set_update_policy` `{enabled: false, channel}` | — |
