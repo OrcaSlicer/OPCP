@@ -407,7 +407,7 @@ A Printer SHOULD number its own reports of state in the Printer band `30000`–`
 
 ### Hibernation
 
-`push_status` reports on the Cloud leg are demand-gated (Orca extension): the Cloud tells a Printer whose capability map sets `hibernate` ([Capabilities](#capabilities)) when nobody watches it and when someone does again. A Printer:
+`push_status` reports on the Cloud leg are demand-gated: the Cloud tells a Printer whose capability map sets `hibernate` ([Capabilities](#capabilities)) when nobody watches it and when someone does again. A Printer:
 
 - MUST start every session awake;
 - MUST honour `pushing.hibernate` and `pushing.awake` only when their `sequence_id` is five digits in `90000`–`99999`, answering each with a success echo, and MUST answer one with any other `sequence_id` with `errno -19` `"unsupported command"` and leave its state as it is;

@@ -123,7 +123,7 @@ The device page connects with the access code, shows live state, temperatures an
 | `protocol_version`, `schema_version` | `"1.1.0"` | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `profile` | `vendor_backend` or `bridge_adapter`, by how the Printer is built | MUST | [The manifest's `profile` and `conformance_level`](13-conformance.md#the-manifests-profile-and-conformance_level) |
 | `conformance_level` | `Core` once the manifest meets its profile's Core minimum, otherwise `Extended` or `Optional` | MUST | [The manifest's `profile` and `conformance_level`](13-conformance.md#the-manifests-profile-and-conformance_level) |
-| `supported_commands` | Only commands the Printer accepts; every one of them (SHOULD) | MUST | [`info.get_capabilities`](05-commands.md#infoget_capabilities) |
+| `supported_commands` | Only commands the Printer accepts; every one of them (SHOULD), apart from the Cloud-gated ones [chapter 5](05-commands.md#what-a-printer-must-do) names | MUST | [`info.get_capabilities`](05-commands.md#infoget_capabilities) |
 | `required_status_fields` | Array of field names | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `supported_features.lan`, `.cloud`, `.diff_updates` | booleans; `diff_updates` `true` | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `bridge_requirements` | Six booleans, all `true` | MUST, for `bridge_adapter` at `Core` | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
@@ -524,7 +524,8 @@ The Printer only dials out at this level.
 |---|---|---|---|
 | Command echoes, awake or hibernating | report | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | A message on the report topic at least every 10 s while awake; a diff with only `command` and `msg` (and optionally `t_utc`), with no `sequence_id`, will do | — | SHOULD | [Hibernation](09-cloud-printer.md#hibernation) |
-| `print.push_status` after the Cloud's `pushing.hibernate` | — | SHOULD NOT, until the Cloud's next `pushing.awake` | [Hibernation](09-cloud-printer.md#hibernation) |
+| Status reports from the start of every session, until the Cloud's `pushing.hibernate` | report | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
+| `print.push_status` after the Cloud's `pushing.hibernate`, other than the answer to a `pushing.pushall` and a report already being published when it arrived | — | SHOULD NOT, until the Cloud's next `pushing.awake` | [Hibernation](09-cloud-printer.md#hibernation) |
 | `result`, or a `sequence_id` in `2000000000`–`2899999999`, in a `push_status` | — | MUST NOT | [Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives) |
 | Every MQTT packet, replies and reports alike, at most 64 KiB of remaining length | — | MUST | [Report size](09-cloud-printer.md#report-size) |
 | `{"type":"ping"}` text frame on `/mqtt` every 120 s (SHOULD); something at least every 420 s | text frame | MUST | [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness) |
