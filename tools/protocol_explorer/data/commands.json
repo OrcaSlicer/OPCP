@@ -243,7 +243,7 @@
    "level": "2",
    "levelName": "2 · Connected (optional)",
    "sends": "no",
-   "gate": "Cloud: connector capability <code>console_stream</code>, sent only from a Cloud <code>pushing.awake</code> that starts the stream until the next <code>pushing.hibernate</code> (Console stream); LAN: —",
+   "gate": "Cloud: connector capabilities <code>console_stream</code> and <code>hibernate</code>, sent only from a Cloud <code>pushing.awake</code> that starts the stream until the next <code>pushing.hibernate</code> (Console stream); LAN: —",
    "anchor": "05-commands.md#eventconsoleoutput",
    "gateNote": ""
   },

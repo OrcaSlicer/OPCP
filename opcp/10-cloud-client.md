@@ -352,7 +352,7 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
 
 ### Console stream
 
-A Printer whose capability map sets `console_stream` (`connectors[].capabilities`) sends its firmware console lines to the Cloud while its status is watched ([Console stream](09-cloud-printer.md#console-stream)). A relay session subscribed to the report topic receives each [`event.console.output`](05-commands.md#eventconsoleoutput) message as telemetry ([Receiving reports](#receiving-reports)). Each backlog resends lines the session may already have; a client drops a line whose `run` and `n` it already holds, and starts afresh when `run` changes. A REST client adds `console=1` to the `?watch=1` status call of [One printer](#one-printer); `console=1` without `watch=1` is ignored.
+A Printer whose capability map sets `console_stream`, and with it `hibernate` (`connectors[].capabilities`), sends its firmware console lines to the Cloud while its status is watched ([Console stream](09-cloud-printer.md#console-stream)). A relay session subscribed to the report topic receives each [`event.console.output`](05-commands.md#eventconsoleoutput) message as telemetry ([Receiving reports](#receiving-reports)). Each backlog resends lines the session may already have; a client drops a line whose `run` and `n` it already holds, and starts afresh when `run` changes. A REST client adds `console=1` to the `?watch=1` status call of [One printer](#one-printer); `console=1` without `watch=1` is ignored.
 
 ```http
 GET /api/v1/printers/11111111-1111-4111-8111-111111111111/status?watch=1&console=1&console_after=<cursor> HTTP/1.1

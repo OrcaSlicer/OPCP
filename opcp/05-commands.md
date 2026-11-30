@@ -37,7 +37,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.push_status`](#printpush_status) | 2 | P→S | consumes | Yes | — |
 | [`event.client.connected`](#eventclientconnected--eventclientdisconnected) | 2 (optional) | P→S | consumes | Yes | — |
 | [`event.client.disconnected`](#eventclientconnected--eventclientdisconnected) | 2 (optional) | P→S | consumes | Yes | — |
-| [`event.console.output`](#eventconsoleoutput) | 2 (optional) | P→S/C | No | Yes | Cloud: connector capability `console_stream`, sent only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate` ([Console stream](09-cloud-printer.md#console-stream)); LAN: — |
+| [`event.console.output`](#eventconsoleoutput) | 2 (optional) | P→S/C | No | Yes | Cloud: connector capabilities `console_stream` and `hibernate`, sent only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate` ([Console stream](09-cloud-printer.md#console-stream)); LAN: — |
 | [`print.pause`](#printpause--printresume--printstop) | 3 | S→P | Yes | Yes | — |
 | [`print.resume`](#printpause--printresume--printstop) | 3 | S→P | Yes | Yes | — |
 | [`print.stop`](#printpause--printresume--printstop) | 3 | S→P | Yes | Yes | — |
@@ -267,7 +267,7 @@ No `command`, no `sequence_id`. The Slicer marks the printer offline on `client.
 The firmware's console lines, streamed while someone watches.\
 Printer → Cloud or Slicer · Level 2, optional; on the Cloud leg level 7
 
-No `command`, no `sequence_id`, no `result`: the Cloud relays it to every watching client like any other event ([Topics](09-cloud-printer.md#topics)). A Printer advertises it with the manifest's `supported_features.console_stream` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)) and, to the Cloud, with `console_stream` in its capability map ([Capabilities](09-cloud-printer.md#capabilities)).
+No `command`, no `sequence_id`, no `result`: the Cloud relays it to every watching client like any other event ([Topics](09-cloud-printer.md#topics)). A Printer advertises it with the manifest's `supported_features.console_stream` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)) and, to the Cloud, with `console_stream` in its capability map, beside `hibernate`, without which the Cloud never sends the `pushing.awake` that starts the stream ([Capabilities](09-cloud-printer.md#capabilities)).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -537,7 +537,7 @@ A script that contains an `M112` line (optionally `N`-numbered, `;` comments str
 {"print":{"command":"gcode_line","sequence_id":"20014","result":"success","errno":0,"output":["T:25.0 /0.0 B:25.1 /0.0"]}}
 ```
 
-The Slicer does not read `output`; the Cloud's web console shows it. A Printer that advertises `console_stream` also sends these lines in [`event.console.output`](#eventconsoleoutput); the reply and its `output` stay as they are.
+The Slicer does not read `output`; the Cloud's web console shows it. A Printer that advertises `console_stream`, and with it `hibernate`, also sends these lines in [`event.console.output`](#eventconsoleoutput); the reply and its `output` stay as they are.
 
 ```mermaid
 sequenceDiagram

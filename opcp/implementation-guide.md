@@ -533,7 +533,7 @@ The Printer only dials out at this level.
 | The checkpoint's `camera` `{flip_horizontal, flip_vertical, rotation}` with the camera enabled, posted at once when it changes | object | SHOULD | [Status checkpoints](09-cloud-printer.md#status-checkpoints), [Camera orientation](08-camera.md#camera-orientation) |
 | `{"type":"ping"}` on `/camera` at least every 30 s, and nothing there but `webrtc.*`, `camera.started`, `camera.error` and the ping | text frame | MUST | [Dedicated `/camera` socket](08-camera.md#dedicated-camera-socket-fallback) |
 | `{"type":"camera.hello","versions":[1]}` once per MQTT session after the `SUBACK` | text frame | MAY | [In-band on the MQTT socket](08-camera.md#in-band-on-the-mqtt-socket-preferred) |
-| `event.console.output` only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`: a backlog of up to 100 recent lines first, then new lines; 1 to 50 lines and at most 8 KiB per message; old unsent lines dropped over the rate limit | event | MAY; MUST keep these rules when `console_stream` is advertised | [Console stream](09-cloud-printer.md#console-stream), [`event.console.output`](05-commands.md#eventconsoleoutput) |
+| `event.console.output` only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`: a backlog of up to 100 recent lines first, then new lines; 1 to 50 lines and at most 8 KiB per message; old unsent lines dropped over the rate limit | event | MAY; MUST keep these rules, and set `hibernate`, when `console_stream` is advertised | [Console stream](09-cloud-printer.md#console-stream), [`event.console.output`](05-commands.md#eventconsoleoutput) |
 
 **Declare**
 
@@ -542,9 +542,9 @@ The Printer only dials out at this level.
 | Register `device_name` | The model name the Printer shows its owner | SHOULD | [Register request](09-cloud-printer.md#register-request) |
 | Register `model_id` | The `model_id` the Printer reports in discovery | SHOULD | [Register request](09-cloud-printer.md#register-request) |
 | Register `connector_name` | The name of the Printer's own firmware or connector, for a Printer that is not OrcaSonar | SHOULD | [Register request](09-cloud-printer.md#register-request) |
-| Connector capability map, in `register` and `POST /capabilities`, posted only when it changed (SHOULD) | booleans `files`, `file_download`, `file_thumbnails`, `timelapse`, `camera`, `console_stream` | MAY | [Capabilities](09-cloud-printer.md#capabilities) |
+| Connector capability map, in `register` and `POST /capabilities`, posted only when it changed (SHOULD) | booleans `files`, `file_download`, `file_thumbnails`, `timelapse`, `camera`, `macros`, `hibernate`, and `console_stream`, which needs `hibernate` | MAY | [Capabilities](09-cloud-printer.md#capabilities) |
 | Manifest `supported_features.cloud` | `true` while the Cloud leg is enabled | MUST (required key) | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| Manifest `supported_features.console_stream` | `true` when the Printer streams its console on the Cloud leg | MAY | [Console stream](09-cloud-printer.md#console-stream) |
+| Manifest `supported_features.console_stream` | `true` when the Printer streams its console on the Cloud leg, which needs `hibernate` in the connector capability map | MAY | [Console stream](09-cloud-printer.md#console-stream) |
 
 **Optional at this level**
 
