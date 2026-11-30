@@ -20,7 +20,7 @@ This chapter is the catalogue of commands: every command the protocol defines, e
 12. SHOULD treat a `print.gcode_line` script that contains `M112` as an emergency stop that bypasses queued work ([`print.gcode_line`](#printgcode_line)).
 13. SHOULD interpret fan changes sent as `M106 P<1|2|3>` lines in `print.gcode_line`, unless your status frames use the bit-field status form ([`print.gcode_line`](#printgcode_line)).
 14. SHOULD use `errno -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
-15. MUST, when you set `hibernate` in the connector capability map, honour `pushing.hibernate` and `pushing.awake` on the Cloud channel only with the Cloud's own `sequence_id`s, `90000`–`99999`, and answer them `-19` with any other `sequence_id` and on the LAN ([`pushing.hibernate` / `pushing.awake`](#pushinghibernate--pushingawake)).
+15. MUST, when you set `hibernate` in the connector capability map, honour `pushing.hibernate` and `pushing.awake` on the Cloud channel, whatever their `sequence_id`, and answer them `-19` on the LAN ([`pushing.hibernate` / `pushing.awake`](#pushinghibernate--pushingawake)).
 16. MUST, when you advertise `console_stream`, send console lines on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, and keep to the size and rate limits of [`event.console.output`](#eventconsoleoutput).
 17. MUST, when you implement `print.select_extruder`, refuse it while a job is printing or paused and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
 18. MUST, when you advertise the connector capability `macros`, answer `info.get_macros` within its count and length limits and 48 KiB, and set `truncated` when you cut anything ([`info.get_macros`](#infoget_macros)).
@@ -150,7 +150,7 @@ Cloud → Printer · Level 7 · sent by the Cloud only, to a Printer whose conne
 
 No request fields. **Reply:** plain ack. The commands switch the Printer's status reports on the Cloud leg and nothing else; a Printer answers them without involving the firmware. `awake` triggers no snapshot: whoever needs a full frame, the Cloud included, sends [`pushing.pushall`](#pushingpushall). An `awake` that starts the optional console stream is followed by the stream's backlog, and a repeated `awake` gets its reply without one ([Console stream](09-cloud-printer.md#console-stream)).
 
-A Printer honours them only on the Cloud channel and only with the Cloud's own `sequence_id`s (`90000`–`99999`). With any other `sequence_id`, and on the LAN, it answers `errno -19` `"unsupported command"`, as for a command it does not implement. A client MUST NOT send either of them; the Cloud refuses them from clients ([Status flow](10-cloud-client.md#status-flow)). Neither is listed in `supported_commands`: the connector capability `hibernate` tells the Cloud, their only sender, that it may send them. [Hibernation](09-cloud-printer.md#hibernation) gives the Printer's rules.
+A Printer honours them on the Cloud channel, whatever their `sequence_id`, and on the LAN answers `errno -19` `"unsupported command"`, as for a command it does not implement. A client MUST NOT send either of them; the Cloud refuses them from clients ([Status flow](10-cloud-client.md#status-flow)), and that refusal is what keeps a client from silencing the Printer for the other watchers. The Cloud numbers its own in `90000`–`99999`, but the number does not tell the Printer who sent a command, so the Printer does not check it. Neither is listed in `supported_commands`: the connector capability `hibernate` tells the Cloud, their only sender, that it may send them. [Hibernation](09-cloud-printer.md#hibernation) gives the Printer's rules.
 
 ```json
 {"pushing":{"command":"hibernate","sequence_id":"90003"}}
@@ -182,7 +182,7 @@ sequenceDiagram
     Printer-->>Cloud: pushing.hibernate ack
 ```
 
-> **Reference implementation.** On the Cloud channel OrcaSonar switches its status reports on `hibernate` and `awake` with the Cloud's own `sequence_id`s and answers every other one, and both on the LAN, with `-19` `"unsupported command"`, without involving the firmware. Each Cloud session starts awake. It advertises `hibernate: true` in its connector capability map.
+> **Reference implementation.** On the Cloud channel OrcaSonar switches its status reports on every `hibernate` and `awake`, and on the LAN it answers both `-19` `"unsupported command"`, without involving the firmware. Each Cloud session starts awake. It advertises `hibernate: true` in its connector capability map.
 
 ### `info.get_version`
 
@@ -1484,4 +1484,4 @@ The Slicer can emit these commands when a printer reports the capability or stat
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is printing or paused and for a tool you cannot switch to.
 - [ ] If you advertise the connector capability `macros`: answer `info.get_macros` with the macros a person can run, sorted by name, at most 200, with names, descriptions, parameters and defaults within their limits, the whole reply within 48 KiB, and `truncated` when anything was cut.
 - [ ] If the Printer uses the Cloud: implement `timelapse.wake`, `system.set_update_policy`, `system.set_settings`, `system.get_settings` or answer them `-19` `"unsupported command"`.
-- [ ] If the Cloud is to stop your status reports while nobody watches: advertise `hibernate` in the connector capability map, start every Cloud session awake, honour `pushing.hibernate` / `pushing.awake` only on the Cloud channel with the Cloud's own `sequence_id`s (`90000`–`99999`) and answer every other one `-19`, and keep replies and `pushing.pushall` answers flowing while hibernating. Without `hibernate`, answer both `-19`, as any command you do not implement.
+- [ ] If the Cloud is to stop your status reports while nobody watches: advertise `hibernate` in the connector capability map, start every Cloud session awake, honour `pushing.hibernate` / `pushing.awake` on the Cloud channel whatever their `sequence_id` and answer them `-19` on the LAN, and keep replies and `pushing.pushall` answers flowing while hibernating. Without `hibernate`, answer both `-19`, as any command you do not implement.

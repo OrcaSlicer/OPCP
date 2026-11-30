@@ -503,8 +503,7 @@ The Printer only dials out at this level.
 | `101` on `/mqtt` | `CONNECT` (MQTT 3.1.1, clean session) within 30 s; `SUBSCRIBE device/{printer_id}/request` right after `CONNACK`; publishing only to `device/{printer_id}/report` | MUST | [MQTT session rules](09-cloud-printer.md#mqtt-session-rules), [Connecting](09-cloud-printer.md#connecting) |
 | A close, or a failed dial | A redial with jittered exponential backoff (SHOULD), never before a `Retry-After` (MUST NOT) | MUST add jitter | [Reconnection](09-cloud-printer.md#reconnection) |
 | No frame, a pong included, for 360 s | The link treated as dead and redialed | SHOULD | [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness) |
-| `pushing.hibernate` or `pushing.awake` from the Cloud, `sequence_id` `90000`–`99999`, with `hibernate` set in the capability map | Ack; status reports stopped or resumed; no snapshot on `awake` | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
-| `pushing.hibernate` or `pushing.awake` with any other `sequence_id` | `errno -19` `"unsupported command"`; the state left as it is | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
+| `pushing.hibernate` or `pushing.awake`, whatever its `sequence_id`, with `hibernate` set in the capability map | Ack; status reports stopped or resumed; no snapshot on `awake` | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | `pushing.pushall` | A full `print.push_status`, awake or hibernating | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | Every other relayed command | Executed and echoed with its namespace and `sequence_id` unchanged, never suppressed as a duplicate; a frame without `sequence_id` dropped | MUST | [Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives) |
 | `print.project_file` `{url, param, subtask_name, size, expires_at, start, filament_mapping}` | Download with the token as a bearer header, store atomically, start unless `start` is `false` with any mapping applied, reply once with `filename` and `size` | MUST, to print through the Cloud | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
@@ -568,7 +567,7 @@ The controls of this level are those of the Cloud's web dashboard.
 **Check it**
 
 1. Pair with a code from your own production account (*Add Printer*): `register` answers `201`, and the printer is listed under its `connector_name` ([step 6](13-conformance.md#step-6-test-the-cloud-leg)).
-2. Open the printer in the dashboard: the Cloud's `pushing.awake` (`90000`–`99999`) is acked and brings no snapshot, the Cloud's `pushing.pushall` brings a full one, and on leaving, its `pushing.hibernate` stops the reports while echoes still flow.
+2. Open the printer in the dashboard: the Cloud's `pushing.awake` is acked and brings no snapshot, the Cloud's `pushing.pushall` brings a full one, and on leaving, its `pushing.hibernate` stops the reports while echoes still flow.
 3. Pause and resume from the dashboard, or with `POST /api/v1/printers/{printer_id}/commands` ([Commands over REST](10-cloud-client.md#commands-over-rest)): the answer is `200` with the echo.
 4. Print from the dashboard: `print.project_file` arrives, the download succeeds with the bearer token, one reply follows, status reaches `RUNNING`, and the printer's events show `job.started`.
 5. Against the fake gateway, inject `503` with `Retry-After` and dropped connections: redials are jittered and never earlier than `Retry-After` ([step 6](13-conformance.md#step-6-test-the-cloud-leg)).

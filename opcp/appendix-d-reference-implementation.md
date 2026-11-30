@@ -288,7 +288,7 @@ This supplements [Health and self-diagnosis](04-status-reporting.md#health-and-s
 
 ### `pushing.hibernate` and `pushing.awake`
 
-[`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake). On the Cloud channel OrcaSonar publishes a success reply to a `hibernate` or `awake` with the Cloud's own `sequence_id` (`90000`–`99999`) and switches its status reports, with no snapshot of its own ([Applying hibernation](#applying-hibernation)). With any other `sequence_id`, and on the LAN, it answers both with `-19` `"unsupported command"`, whether or not Klipper is connected: no macro runs, and the report stream stays as it was.
+[`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake). On the Cloud channel OrcaSonar publishes a success reply to every `hibernate` or `awake`, whatever its `sequence_id`, and switches its status reports, with no snapshot of its own ([Applying hibernation](#applying-hibernation)). On the LAN it answers both with `-19` `"unsupported command"`, whether or not Klipper is connected: no macro runs, and the report stream stays as it was.
 
 ### Print control and the error dialog
 
@@ -450,7 +450,7 @@ This supplements [Timelapse](07-files-and-print-jobs.md#timelapse). OrcaSonar pa
 
 ### Applying hibernation
 
-[Hibernation](09-cloud-printer.md#hibernation). OrcaSonar applies the Cloud's own `pushing.hibernate` and `pushing.awake` synchronously, in arrival order, and sets every new Cloud session awake before it subscribes to the request topic, so the Cloud's first command after the SUBACK is never undone. It tells the Cloud's commands from any other by the `sequence_id` band alone, and answers one from outside the band `-19` without changing its state.
+[Hibernation](09-cloud-printer.md#hibernation). OrcaSonar applies every `pushing.hibernate` and `pushing.awake` on its Cloud session synchronously, in arrival order, and sets every new Cloud session awake before it subscribes to the request topic, so the Cloud's first command after the SUBACK is never undone. It does not look at their `sequence_id`.
 
 ### Reply size caps
 
