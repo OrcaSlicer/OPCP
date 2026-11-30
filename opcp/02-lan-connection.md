@@ -207,7 +207,7 @@ A signed-in Slicer may send `pushing.start`, a Bambu command that this protocol 
 ```
 
 ```json
-{"pushing":{"command":"start","errno":0,"result":"success","sequence_id":"20031"}}
+{"pushing":{"command":"start","sequence_id":"20031","result":"fail","errno":-19,"reason":"unsupported command"}}
 ```
 
 ```mermaid
