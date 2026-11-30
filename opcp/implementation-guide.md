@@ -84,7 +84,7 @@ The device page connects with the access code, shows live state, temperatures an
 | `SUBSCRIBE device/{device_id}/report` | `SUBACK` `0x00` or `0x01` | MUST | [Topics and QoS](02-lan-connection.md#topics-and-qos) |
 | QoS 0 `PUBLISH` on `device/{device_id}/request`, five of them right after the `SUBACK` | Each request answered on its own merits | MUST | [Handshake](02-lan-connection.md#handshake) |
 | `PINGREQ` | `PINGRESP`; a session that sends nothing for 90 s is closed (SHOULD) | MUST | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
-| `pushing.start`, `pushing.stop` | Plain ack, without involving the firmware; the stream keeps flowing | MUST | [`pushing.start` / `pushing.stop`](05-commands.md#pushingstart--pushingstop) |
+| `pushing.hibernate`, `pushing.awake` | `errno -19` `"unsupported command"`, without involving the firmware; the stream keeps flowing | MUST | [`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake) |
 | `pushing.pushall` | A full `print.push_status` (`msg` `0`) with the Printer's own `sequence_id`, never from a cache, within a few seconds (SHOULD) | MUST | [`pushing.pushall`](04-status-reporting.md#pushingpushall) |
 | `info.get_version` | `module[]` with at least one entry, the main firmware as `ota`, a non-empty `sw_ver` on every entry | MUST | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | The same | An `sn` on every module other than `ota` and `xm` | SHOULD | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |

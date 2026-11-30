@@ -62,7 +62,7 @@
         "diff_updates": { "type": "boolean" },
         "binding": { "type": "boolean" },
         "console_stream": {
-          "description": "Optional (additive, v1.1.x). true when the Printer sends event.console.output on the Cloud leg while the status mirror is on (OPCP, Cloud relay: printer side, Console stream).",
+          "description": "Optional (additive, v1.1.x). true when the Printer sends event.console.output on the Cloud leg from a Cloud pushing.awake until the next pushing.hibernate (OPCP, Cloud relay: printer side, Console stream).",
           "type": "boolean"
         }
       },
