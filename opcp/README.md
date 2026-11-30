@@ -115,7 +115,7 @@ The protocol is layered. Each level builds on the ones above it and unlocks more
 | Level | A Printer implements | What then works in OrcaSlicer | Chapters |
 |---|---|---|---|
 | 1. Visible | SSDP search response, device description, identity page | The printer appears in the device list and can be added by address | [1](01-discovery.md) |
-| 2. Connected | The `/mqtt` WebSocket endpoint, MQTT 3.1.1 session, access-code check, `pushing.pushall`, `pushing.start`, `pushing.stop`, `info.get_version`, `info.get_capabilities`, `print.push_status` | The device page shows live state, temperatures and progress | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
+| 2. Connected | The `/mqtt` WebSocket endpoint, MQTT 3.1.1 session, access-code check, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `print.push_status` | The device page shows live state, temperatures and progress | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
 | 3. Controllable | Print control, temperature, motion, speed, light and error-dialog commands, G-code passthrough, and the optional controls that the Printer's flags and status enable | Pause, resume, stop, and the manual controls of the device page | [5](05-commands.md) |
 | 4. Printable | HTTP upload, `print.gcode_file`, `files.list`, `files.metadata`, `files.delete` | Print and Send from the Slicer, and the printer file browser | [7](07-files-and-print-jobs.md) |
 | 5. Multi-material | Filament slots in status, slot editing, per-print filament mapping | Filament sync and slot mapping in the print dialog | [6](06-filament.md) |

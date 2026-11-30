@@ -128,7 +128,7 @@ The device page connects with the access code, shows live state, temperatures an
 | `supported_features.lan`, `.cloud`, `.diff_updates` | booleans; `diff_updates` `true` | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `bridge_requirements` | Six booleans, all `true` | MUST, for `bridge_adapter` at `Core` | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `capabilities.flags` | `null` or no key for an unknown flag, never `false` (MUST NOT); the same values as in `push_status` | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| `capabilities.flags.support_mqtt_alive` | `true` when the Printer publishes at least every 10 s, on the LAN and on the Cloud leg while the mirror is on | optional | [Capability flags the Slicer reads](04-status-reporting.md#capability-flags-the-slicer-reads) |
+| `capabilities.flags.support_mqtt_alive` | `true` when the Printer publishes at least every 10 s, on the LAN and on the Cloud leg while awake | optional | [Capability flags the Slicer reads](04-status-reporting.md#capability-flags-the-slicer-reads) |
 | `capabilities.topology` with `tools[].nozzle.diameter_mm` and `structure_hash` | object | optional | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | The whole manifest validates against the manifest schema | — | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 
@@ -533,7 +533,7 @@ The Printer only dials out at this level.
 | The checkpoint's `camera` `{flip_horizontal, flip_vertical, rotation}` with the camera enabled, posted at once when it changes | object | SHOULD | [Status checkpoints](09-cloud-printer.md#status-checkpoints), [Camera orientation](08-camera.md#camera-orientation) |
 | `{"type":"ping"}` on `/camera` at least every 30 s, and nothing there but `webrtc.*`, `camera.started`, `camera.error` and the ping | text frame | MUST | [Dedicated `/camera` socket](08-camera.md#dedicated-camera-socket-fallback) |
 | `{"type":"camera.hello","versions":[1]}` once per MQTT session after the `SUBACK` | text frame | MAY | [In-band on the MQTT socket](08-camera.md#in-band-on-the-mqtt-socket-preferred) |
-| `event.console.output` only between the Cloud's own `pushing.start` and `pushing.stop`: a backlog of up to 100 recent lines first, then new lines; 1 to 50 lines and at most 8 KiB per message; old unsent lines dropped over the rate limit | event | MAY; MUST keep these rules when `console_stream` is advertised | [Console stream](09-cloud-printer.md#console-stream), [`event.console.output`](05-commands.md#eventconsoleoutput) |
+| `event.console.output` only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`: a backlog of up to 100 recent lines first, then new lines; 1 to 50 lines and at most 8 KiB per message; old unsent lines dropped over the rate limit | event | MAY; MUST keep these rules when `console_stream` is advertised | [Console stream](09-cloud-printer.md#console-stream), [`event.console.output`](05-commands.md#eventconsoleoutput) |
 
 **Declare**
 
@@ -567,7 +567,7 @@ The controls of this level are those of the Cloud's web dashboard.
 **Check it**
 
 1. Pair with a code from your own production account (*Add Printer*): `register` answers `201`, and the printer is listed under its `connector_name` ([step 6](13-conformance.md#step-6-test-the-cloud-leg)).
-2. Open the printer in the dashboard: the Cloud's `pushing.start` (`90000`–`99999`) is acked and followed by a full snapshot; on leaving, its `pushing.stop` stops the reports while echoes still flow.
+2. Open the printer in the dashboard: the Cloud's `pushing.awake` (`90000`–`99999`) is acked and brings no snapshot, the Cloud's `pushing.pushall` brings a full one, and on leaving, its `pushing.hibernate` stops the reports while echoes still flow.
 3. Pause and resume from the dashboard, or with `POST /api/v1/printers/{printer_id}/commands` ([Commands over REST](10-cloud-client.md#commands-over-rest)): the answer is `200` with the echo.
 4. Print from the dashboard: `print.project_file` arrives, the download succeeds with the bearer token, one reply follows, status reaches `RUNNING`, and the printer's events show `job.started`.
 5. Against the fake gateway, inject `503` with `Retry-After` and dropped connections: redials are jittered and never earlier than `Retry-After` ([step 6](13-conformance.md#step-6-test-the-cloud-leg)).
