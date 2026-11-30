@@ -373,7 +373,7 @@ S->C  SUBACK    packet id 1, [0x00]
 S->C  PUBLISH   QoS 0 "device/11111111-1111-4111-8111-111111111111/request"
                 {"system":{"command":"set_update_policy","sequence_id":"2000000417","enabled":false,"channel":"stable"}}
 S->C  PUBLISH   QoS 0 "device/11111111-1111-4111-8111-111111111111/request"
-                {"pushing":{"command":"stop","sequence_id":"90001"}}
+                {"pushing":{"command":"hibernate","sequence_id":"90001"}}
 C->S  PUBLISH   QoS 1 packet id 2 "device/11111111-1111-4111-8111-111111111111/report"
                 {"system":{"command":"set_update_policy","sequence_id":"2000000417","result":"success","errno":0}}
 S->C  PUBACK    packet id 2
