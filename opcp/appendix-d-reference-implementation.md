@@ -92,7 +92,7 @@ It logs a warning when a listener is bound to loopback but still advertised. SSD
 
 [Transport stack](02-lan-connection.md#transport-stack), [WebSocket upgrade](02-lan-connection.md#websocket-upgrade). OrcaSonar embeds an MQTT broker with a plain TCP listener (default port 2026, all interfaces) and serves `/mqtt` on its HTTP port (default 8280) as a WebSocket-to-TCP proxy onto that broker. Both entry points use the same credentials and topic ACL. Tooling and generic MQTT clients use the TCP listener; the Slicer never does. OrcaSonar implements no TLS on any LAN listener.
 
-The proxy accepts the subprotocols `mqtt`, `mqttv3.1`, `mqttv3.1.1`, `MQTT4` and `MQTT5`, and upgrades without a `Sec-WebSocket-Protocol` header when the client offers none of them. It answers `403` when an `Origin` header is present and is neither same-origin with an allowed `Host` nor listed in the `cors_domains` configuration. It dials the local broker with a 5 s timeout; on failure it closes the WebSocket with close code `1013` ("mqtt unavailable"). Each read of up to 8 KiB from the broker becomes one binary message, so one message can carry several packets (the `pushing.start` reply and the full `push_status` arrive together) and replies over 8 KiB span several messages. The broker writes the CONNACK on its own, so it arrives as a 4-byte message. Text messages from clients are forwarded as raw bytes, like binary ones. When the broker closes the connection, the proxy sends a WebSocket close frame with code `1000`.
+The proxy accepts the subprotocols `mqtt`, `mqttv3.1`, `mqttv3.1.1`, `MQTT4` and `MQTT5`, and upgrades without a `Sec-WebSocket-Protocol` header when the client offers none of them. It answers `403` when an `Origin` header is present and is neither same-origin with an allowed `Host` nor listed in the `cors_domains` configuration. It dials the local broker with a 5 s timeout; on failure it closes the WebSocket with close code `1013` ("mqtt unavailable"). Each read of up to 8 KiB from the broker becomes one binary message, so one message can carry several packets (a reply and the status report published right after it arrive together) and replies over 8 KiB span several messages. The broker writes the CONNACK on its own, so it arrives as a 4-byte message. Text messages from clients are forwarded as raw bytes, like binary ones. When the broker closes the connection, the proxy sends a WebSocket close frame with code `1000`.
 
 ### QoS 1 delivery and the in-flight store
 
@@ -207,8 +207,6 @@ This supplements [Health and self-diagnosis](04-status-reporting.md#health-and-s
 | Command | OrcaSonar |
 |---|---|
 | `pushing.pushall` | Yes |
-| `pushing.start` | Yes |
-| `pushing.stop` | Yes |
 | `info.get_version` | Yes |
 | `info.get_capabilities` | Yes |
 | `info.get_macros` | Yes |
@@ -269,6 +267,8 @@ This supplements [Health and self-diagnosis](04-status-reporting.md#health-and-s
 | `print.flowrate_cali` | Macro |
 | `print.flowrate_get_result` | Macro |
 | `print.refresh_nozzle` | Macro |
+| `pushing.hibernate` | Cloud |
+| `pushing.awake` | Cloud |
 | `upgrade.start` | Yes for `module: "orcasonar"`; other modules: No |
 | `upgrade.upgrade_confirm` | Macro |
 | `upgrade.consistency_confirm` | Macro |
