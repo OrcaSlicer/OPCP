@@ -243,7 +243,7 @@
    "level": "2",
    "levelName": "2 · Connected (optional)",
    "sends": "no",
-   "gate": "Cloud: connector capability <code>console_stream</code>, sent only from a Cloud <code>pushing.awake</code> that starts the stream until the next <code>pushing.hibernate</code> (Console stream); LAN: —",
+   "gate": "Cloud: connector capabilities <code>console_stream</code> and <code>hibernate</code>, sent only from a Cloud <code>pushing.awake</code> that starts the stream until the next <code>pushing.hibernate</code> (Console stream); LAN: —",
    "anchor": "05-commands.md#eventconsoleoutput",
    "gateNote": ""
   },
@@ -1470,7 +1470,7 @@
      "errno": 0
     }
    },
-   "notes": "The Cloud's own: honour it only on the Cloud channel with a <code>sequence_id</code> in <code>90000</code>–<code>99999</code>, and answer any other <code>-19</code>. Stop status reports and idle reports on the Cloud leg; keep replies and <code>pushing.pushall</code> answers flowing.",
+   "notes": "The Cloud's own: honour it on the Cloud channel, whatever band its <code>sequence_id</code> is in, and answer it <code>-19</code> on the LAN. Stop status reports and idle reports on the Cloud leg; keep replies and <code>pushing.pushall</code> answers flowing.",
    "level": "7",
    "levelName": "7 · Cloud",
    "sends": "no",
@@ -1498,7 +1498,7 @@
      "errno": 0
     }
    },
-   "notes": "The Cloud's own: honour it only on the Cloud channel with a <code>sequence_id</code> in <code>90000</code>–<code>99999</code>, and answer any other <code>-19</code>. Resume status reports; send no snapshot, since whoever needs a full frame sends <code>pushing.pushall</code>. Every Cloud session starts awake.",
+   "notes": "The Cloud's own: honour it on the Cloud channel, whatever band its <code>sequence_id</code> is in, and answer it <code>-19</code> on the LAN. Resume status reports; send no snapshot, since whoever needs a full frame sends <code>pushing.pushall</code>. Every Cloud session starts awake.",
    "level": "7",
    "levelName": "7 · Cloud",
    "sends": "no",

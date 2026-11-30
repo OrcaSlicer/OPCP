@@ -107,7 +107,7 @@ The schemas, traces and checklist are published in this specification's reposito
 | `golden/05_upgrade_flow` | An offered firmware update, `upgrade.upgrade_confirm` | `upgrade_state` from the offer through `DOWNLOADING` and `FLASHING` to `UPGRADE_SUCCESS`, then the new `sw_ver` in `info.get_version` |
 | `golden/06_filament_slots` | `ams_filament_setting` | One virtual tray per tool; box trays; `filament_state` |
 | `golden/07_filament_mapping` | Mapped and unmapped `gcode_file` | Mapping committed before start; never echoed in status |
-| `golden/08_console_stream` | [Console stream](09-cloud-printer.md#console-stream) from the Cloud's `pushing.awake` to its `pushing.hibernate` | The backlog right after the `awake` echo, then new lines with consecutive `n`; the Cloud's `pushing.pushall` answered with a full report; a `hibernate` with a `sequence_id` outside `90000`–`99999` answered `-19`, and the stream goes on; nothing after the Cloud's `hibernate` |
+| `golden/08_console_stream` | [Console stream](09-cloud-printer.md#console-stream) from the Cloud's `pushing.awake` to its `pushing.hibernate` | The backlog right after the `awake` echo, then new lines with consecutive `n`; the Cloud's `pushing.pushall` answered with a full report; nothing after the Cloud's `hibernate` |
 | `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `errno` `-19` |
 | `negative/02_unsupported_command` | Unknown command | Reply `errno` `-19`, `"unsupported command"`, not retried |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |

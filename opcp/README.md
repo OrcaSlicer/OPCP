@@ -120,7 +120,7 @@ The protocol is layered. Each level builds on the ones above it and unlocks more
 | 4. Printable | HTTP upload, `print.gcode_file`, `files.list`, `files.metadata`, `files.delete` | Print and Send from the Slicer, and the printer file browser | [7](07-files-and-print-jobs.md) |
 | 5. Multi-material | Filament slots in status, slot editing, per-print filament mapping | Filament sync and slot mapping in the print dialog | [6](06-filament.md) |
 | 6. Camera | Stream URLs in status, the `camera` and `xcam` commands | Live view on the LAN, camera and AI-detection settings | [8](08-camera.md) |
-| 7. Cloud | Pairing, the connector session, status checkpoints, `print.project_file`, the optional Cloud commands (`files.thumbnails`, `timelapse.wake`, settings, updates) and the optional WebRTC camera | Remote access through OrcaCloud ([which Cloud flows today's OrcaSlicer performs](10-cloud-client.md#cloud-flows-and-orcaslicer)) | [9](09-cloud-printer.md), [10](10-cloud-client.md), [8](08-camera.md) |
+| 7. Cloud | Pairing, the connector session, status checkpoints, `print.project_file`, the optional Cloud commands (`pushing.hibernate` and `pushing.awake`, `files.thumbnails`, `timelapse.wake`, settings, updates) and the optional WebRTC camera | Remote access through OrcaCloud ([which Cloud flows today's OrcaSlicer performs](10-cloud-client.md#cloud-flows-and-orcaslicer)) | [9](09-cloud-printer.md), [10](10-cloud-client.md), [8](08-camera.md) |
 
 Levels 1 and 2 together are the smallest useful implementation. Levels 1 to 4 make a complete single-tool printer, whose connect-time answers the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives in full.
 

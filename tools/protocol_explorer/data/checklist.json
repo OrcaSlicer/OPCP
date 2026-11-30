@@ -260,7 +260,7 @@
    },
    {
     "id": "cloud-4",
-    "text": "With the <code>hibernate</code> capability, honour <code>pushing.hibernate</code> and <code>pushing.awake</code> only with the Cloud's ids <code>90000</code>–<code>99999</code> and answer every other one <code>-19</code>; start each session awake, send no snapshot on <code>awake</code>, and while awake publish at least every 10 s."
+    "text": "With the <code>hibernate</code> capability, honour every <code>pushing.hibernate</code> and <code>pushing.awake</code> on the Cloud session, whatever band its <code>sequence_id</code> is in; start each session awake, send no snapshot on <code>awake</code>, and while awake publish at least every 10 s."
    },
    {
     "id": "cloud-5",

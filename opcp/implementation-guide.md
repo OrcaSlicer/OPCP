@@ -123,7 +123,7 @@ The device page connects with the access code, shows live state, temperatures an
 | `protocol_version`, `schema_version` | `"1.1.0"` | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `profile` | `vendor_backend` or `bridge_adapter`, by how the Printer is built | MUST | [The manifest's `profile` and `conformance_level`](13-conformance.md#the-manifests-profile-and-conformance_level) |
 | `conformance_level` | `Core` once the manifest meets its profile's Core minimum, otherwise `Extended` or `Optional` | MUST | [The manifest's `profile` and `conformance_level`](13-conformance.md#the-manifests-profile-and-conformance_level) |
-| `supported_commands` | Only commands the Printer accepts; every one of them (SHOULD) | MUST | [`info.get_capabilities`](05-commands.md#infoget_capabilities) |
+| `supported_commands` | Only commands the Printer accepts; every one of them (SHOULD), apart from the Cloud-gated ones [chapter 5](05-commands.md#what-a-printer-must-do) names | MUST | [`info.get_capabilities`](05-commands.md#infoget_capabilities) |
 | `required_status_fields` | Array of field names | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `supported_features.lan`, `.cloud`, `.diff_updates` | booleans; `diff_updates` `true` | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `bridge_requirements` | Six booleans, all `true` | MUST, for `bridge_adapter` at `Core` | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
@@ -503,8 +503,7 @@ The Printer only dials out at this level.
 | `101` on `/mqtt` | `CONNECT` (MQTT 3.1.1, clean session) within 30 s; `SUBSCRIBE device/{printer_id}/request` right after `CONNACK`; publishing only to `device/{printer_id}/report` | MUST | [MQTT session rules](09-cloud-printer.md#mqtt-session-rules), [Connecting](09-cloud-printer.md#connecting) |
 | A close, or a failed dial | A redial with jittered exponential backoff (SHOULD), never before a `Retry-After` (MUST NOT) | MUST add jitter | [Reconnection](09-cloud-printer.md#reconnection) |
 | No frame, a pong included, for 360 s | The link treated as dead and redialed | SHOULD | [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness) |
-| `pushing.hibernate` or `pushing.awake` from the Cloud, `sequence_id` `90000`–`99999`, with `hibernate` set in the capability map | Ack; status reports stopped or resumed; no snapshot on `awake` | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
-| `pushing.hibernate` or `pushing.awake` with any other `sequence_id` | `errno -19` `"unsupported command"`; the state left as it is | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
+| `pushing.hibernate` or `pushing.awake`, whatever band its `sequence_id` is in, with `hibernate` set in the capability map | Ack; status reports stopped or resumed; no snapshot on `awake` | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | `pushing.pushall` | A full `print.push_status`, awake or hibernating | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | Every other relayed command | Executed and echoed with its namespace and `sequence_id` unchanged, never suppressed as a duplicate; a frame without `sequence_id` dropped | MUST | [Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives) |
 | `print.project_file` `{url, param, subtask_name, size, expires_at, start, filament_mapping}` | Download with the token as a bearer header, store atomically, start unless `start` is `false` with any mapping applied, reply once with `filename` and `size` | MUST, to print through the Cloud | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
@@ -524,7 +523,8 @@ The Printer only dials out at this level.
 |---|---|---|---|
 | Command echoes, awake or hibernating | report | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | A message on the report topic at least every 10 s while awake; a diff with only `command` and `msg` (and optionally `t_utc`), with no `sequence_id`, will do | — | SHOULD | [Hibernation](09-cloud-printer.md#hibernation) |
-| `print.push_status` after the Cloud's `pushing.hibernate` | — | SHOULD NOT, until the Cloud's next `pushing.awake` | [Hibernation](09-cloud-printer.md#hibernation) |
+| Every session starts awake: no status report is held back to wait for a `pushing.awake` | — | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
+| `print.push_status` after the Cloud's `pushing.hibernate`, other than the answer to a `pushing.pushall` and a report already being published when it arrived | — | SHOULD NOT, until the Cloud's next `pushing.awake` | [Hibernation](09-cloud-printer.md#hibernation) |
 | `result`, or a `sequence_id` in `2000000000`–`2899999999`, in a `push_status` | — | MUST NOT | [Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives) |
 | Every MQTT packet, replies and reports alike, at most 64 KiB of remaining length | — | MUST | [Report size](09-cloud-printer.md#report-size) |
 | `{"type":"ping"}` text frame on `/mqtt` every 120 s (SHOULD); something at least every 420 s | text frame | MUST | [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness) |
@@ -533,7 +533,7 @@ The Printer only dials out at this level.
 | The checkpoint's `camera` `{flip_horizontal, flip_vertical, rotation}` with the camera enabled, posted at once when it changes | object | SHOULD | [Status checkpoints](09-cloud-printer.md#status-checkpoints), [Camera orientation](08-camera.md#camera-orientation) |
 | `{"type":"ping"}` on `/camera` at least every 30 s, and nothing there but `webrtc.*`, `camera.started`, `camera.error` and the ping | text frame | MUST | [Dedicated `/camera` socket](08-camera.md#dedicated-camera-socket-fallback) |
 | `{"type":"camera.hello","versions":[1]}` once per MQTT session after the `SUBACK` | text frame | MAY | [In-band on the MQTT socket](08-camera.md#in-band-on-the-mqtt-socket-preferred) |
-| `event.console.output` only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`: a backlog of up to 100 recent lines first, then new lines; 1 to 50 lines and at most 8 KiB per message; old unsent lines dropped over the rate limit | event | MAY; MUST keep these rules when `console_stream` is advertised | [Console stream](09-cloud-printer.md#console-stream), [`event.console.output`](05-commands.md#eventconsoleoutput) |
+| `event.console.output` only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`: a backlog of up to 100 recent lines first, then new lines; 1 to 50 lines and at most 8 KiB per message; old unsent lines dropped over the rate limit | event | MAY; MUST keep these rules, and set `hibernate`, when `console_stream` is advertised | [Console stream](09-cloud-printer.md#console-stream), [`event.console.output`](05-commands.md#eventconsoleoutput) |
 
 **Declare**
 
@@ -542,9 +542,9 @@ The Printer only dials out at this level.
 | Register `device_name` | The model name the Printer shows its owner | SHOULD | [Register request](09-cloud-printer.md#register-request) |
 | Register `model_id` | The `model_id` the Printer reports in discovery | SHOULD | [Register request](09-cloud-printer.md#register-request) |
 | Register `connector_name` | The name of the Printer's own firmware or connector, for a Printer that is not OrcaSonar | SHOULD | [Register request](09-cloud-printer.md#register-request) |
-| Connector capability map, in `register` and `POST /capabilities`, posted only when it changed (SHOULD) | booleans `files`, `file_download`, `file_thumbnails`, `timelapse`, `camera`, `console_stream` | MAY | [Capabilities](09-cloud-printer.md#capabilities) |
+| Connector capability map, in `register` and `POST /capabilities`, posted only when it changed (SHOULD) | booleans `files`, `file_download`, `file_thumbnails`, `timelapse`, `camera`, `macros`, `hibernate`, and `console_stream`, which needs `hibernate` | MAY | [Capabilities](09-cloud-printer.md#capabilities) |
 | Manifest `supported_features.cloud` | `true` while the Cloud leg is enabled | MUST (required key) | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| Manifest `supported_features.console_stream` | `true` when the Printer streams its console on the Cloud leg | MAY | [Console stream](09-cloud-printer.md#console-stream) |
+| Manifest `supported_features.console_stream` | `true` when the Printer streams its console on the Cloud leg, which needs `hibernate` in the connector capability map | MAY | [Console stream](09-cloud-printer.md#console-stream) |
 
 **Optional at this level**
 
@@ -556,7 +556,7 @@ The controls of this level are those of the Cloud's web dashboard.
 | File thumbnails | `file_thumbnails` `true` (connector capability map) | `files.thumbnails` | — (reply data) |
 | Download a printer file | `file_download` `true` (connector capability map) | `files.upload`, `files.upload_cancel` | — (transfer status on the `status_url`) |
 | Timelapse tab | `timelapse` `true` (connector capability map) | `files.list` with `root` `"timelapse"`; `timelapse.wake`, then offers on `/timelapse` | — |
-| Console view | `console_stream` `true` (connector capability map) | — (the stream starts with the Cloud's `pushing.awake` and stops with its `pushing.hibernate`) | — (`event.console.output` lines, and `console` in the status call) |
+| Console view | `console_stream` `true`, with `hibernate` `true` (connector capability map) | — (the stream starts with the Cloud's `pushing.awake` and stops with its `pushing.hibernate`) | — (`event.console.output` lines, and `console` in the status call) |
 | TURN relay credentials for camera viewers | `camera` or `timelapse` `true` (connector capability map); viewing itself needs no flag | `camera.start`, then `webrtc.offer` on the signaling transport | — |
 | Printer information, for an owner or operator | — | `system.get_access_code` | — (reply data) |
 | Update channel | — (sent after every request-topic `SUBSCRIBE`) | `system.set_update_policy` `{enabled: false, channel}` | — |
@@ -567,7 +567,7 @@ The controls of this level are those of the Cloud's web dashboard.
 **Check it**
 
 1. Pair with a code from your own production account (*Add Printer*): `register` answers `201`, and the printer is listed under its `connector_name` ([step 6](13-conformance.md#step-6-test-the-cloud-leg)).
-2. Open the printer in the dashboard: the Cloud's `pushing.awake` (`90000`–`99999`) is acked and brings no snapshot, the Cloud's `pushing.pushall` brings a full one, and on leaving, its `pushing.hibernate` stops the reports while echoes still flow.
+2. Open the printer in the dashboard: the Cloud's `pushing.awake` is acked and brings no snapshot, the Cloud's `pushing.pushall` brings a full one, and on leaving, its `pushing.hibernate` stops the reports while echoes still flow.
 3. Pause and resume from the dashboard, or with `POST /api/v1/printers/{printer_id}/commands` ([Commands over REST](10-cloud-client.md#commands-over-rest)): the answer is `200` with the echo.
 4. Print from the dashboard: `print.project_file` arrives, the download succeeds with the bearer token, one reply follows, status reaches `RUNNING`, and the printer's events show `job.started`.
 5. Against the fake gateway, inject `503` with `Retry-After` and dropped connections: redials are jittered and never earlier than `Retry-After` ([step 6](13-conformance.md#step-6-test-the-cloud-leg)).

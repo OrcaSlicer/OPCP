@@ -13,15 +13,15 @@ This chapter is the catalogue of commands: every command the protocol defines, e
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
 6. MUST, to print through the Cloud, implement [`print.project_file`](#printproject_file).
 7. MAY implement the other level-7 commands ([Summary](#summary)).
-8. MUST list in `supported_commands` only commands you accept, and SHOULD list every one of them; `files.upload` and `files.upload_cancel` need not be listed, because the Cloud gates them on the connector capability `file_download` ([`info.get_capabilities`](#infoget_capabilities), [Capabilities](09-cloud-printer.md#capabilities)).
+8. MUST list in `supported_commands` only commands you accept, and SHOULD list every one of them; `files.upload` and `files.upload_cancel` need not be listed, because the Cloud gates them on the connector capability `file_download`, and `pushing.hibernate` and `pushing.awake` are not listed, because only the Cloud sends them and it gates them on the connector capability `hibernate` ([`info.get_capabilities`](#infoget_capabilities), [Capabilities](09-cloud-printer.md#capabilities)).
 9. SHOULD, with a `vendor_backend` manifest at `Core`, implement and list `system.get_access_code`, which that Core minimum requires ([`system.get_access_code`](#systemget_access_code)).
 10. MUST answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` and `system.get_settings` from current state, never from a duplicate cache ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 11. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the device-layer commands outside the protocol, with `errno -19`, and leave it out of `supported_commands` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Device-layer commands outside the protocol](#device-layer-commands-outside-the-protocol)).
 12. SHOULD treat a `print.gcode_line` script that contains `M112` as an emergency stop that bypasses queued work ([`print.gcode_line`](#printgcode_line)).
 13. SHOULD interpret fan changes sent as `M106 P<1|2|3>` lines in `print.gcode_line`, unless your status frames use the bit-field status form ([`print.gcode_line`](#printgcode_line)).
 14. SHOULD use `errno -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
-15. MUST, when you set `hibernate` in the connector capability map, honour `pushing.hibernate` and `pushing.awake` on the Cloud channel only with the Cloud's own `sequence_id`s, `90000`–`99999`, and answer them `-19` with any other `sequence_id` and on the LAN ([`pushing.hibernate` / `pushing.awake`](#pushinghibernate--pushingawake)).
-16. MUST, when you advertise `console_stream`, send console lines on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, and keep to the size and rate limits of [`event.console.output`](#eventconsoleoutput).
+15. MUST, when you set `hibernate` in the connector capability map, honour `pushing.hibernate` and `pushing.awake` on the Cloud channel, whatever band their `sequence_id` is in, and answer them `-19` on the LAN ([`pushing.hibernate` / `pushing.awake`](#pushinghibernate--pushingawake)).
+16. MUST, when you advertise `console_stream`, also set `hibernate`, send console lines on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, and keep to the size and rate limits of [`event.console.output`](#eventconsoleoutput).
 17. MUST, when you implement `print.select_extruder`, refuse it while a job is printing or paused and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
 18. MUST, when you advertise the connector capability `macros`, answer `info.get_macros` within its count and length limits and 48 KiB, and set `truncated` when you cut anything ([`info.get_macros`](#infoget_macros)).
 
@@ -37,7 +37,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.push_status`](#printpush_status) | 2 | P→S | consumes | Yes | — |
 | [`event.client.connected`](#eventclientconnected--eventclientdisconnected) | 2 (optional) | P→S | consumes | Yes | — |
 | [`event.client.disconnected`](#eventclientconnected--eventclientdisconnected) | 2 (optional) | P→S | consumes | Yes | — |
-| [`event.console.output`](#eventconsoleoutput) | 2 (optional) | P→S/C | No | Yes | Cloud: connector capability `console_stream`, sent only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate` ([Console stream](09-cloud-printer.md#console-stream)); LAN: — |
+| [`event.console.output`](#eventconsoleoutput) | 2 (optional) | P→S/C | No | Yes | Cloud: connector capabilities `console_stream` and `hibernate`, sent only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate` ([Console stream](09-cloud-printer.md#console-stream)); LAN: — |
 | [`print.pause`](#printpause--printresume--printstop) | 3 | S→P | Yes | Yes | — |
 | [`print.resume`](#printpause--printresume--printstop) | 3 | S→P | Yes | Yes | — |
 | [`print.stop`](#printpause--printresume--printstop) | 3 | S→P | Yes | Yes | — |
@@ -150,7 +150,7 @@ Cloud → Printer · Level 7 · sent by the Cloud only, to a Printer whose conne
 
 No request fields. **Reply:** plain ack. The commands switch the Printer's status reports on the Cloud leg and nothing else; a Printer answers them without involving the firmware. `awake` triggers no snapshot: whoever needs a full frame, the Cloud included, sends [`pushing.pushall`](#pushingpushall). An `awake` that starts the optional console stream is followed by the stream's backlog, and a repeated `awake` gets its reply without one ([Console stream](09-cloud-printer.md#console-stream)).
 
-A Printer honours them only on the Cloud channel and only with the Cloud's own `sequence_id`s (`90000`–`99999`). With any other `sequence_id`, and on the LAN, it answers `errno -19` `"unsupported command"`, as for a command it does not implement. A client MUST NOT send either of them; the Cloud refuses them from clients ([Status flow](10-cloud-client.md#status-flow)). [Hibernation](09-cloud-printer.md#hibernation) gives the Printer's rules.
+A Printer that sets `hibernate` honours them on the Cloud channel, whatever band their `sequence_id` is in. On the LAN, and on a Printer without `hibernate`, they are answered `errno -19` `"unsupported command"`, as for a command it does not implement. A client MUST NOT send either of them; the Cloud refuses them from clients ([Status flow](10-cloud-client.md#status-flow)), and that refusal is what keeps a client from silencing the Printer for the other watchers. The Cloud numbers its own in `90000`–`99999`, but the band does not tell the Printer who sent a command, so the Printer checks only that the `sequence_id` is well formed, as for every command. Neither is listed in `supported_commands`: the connector capability `hibernate` tells the Cloud, their only sender, that it may send them. [Hibernation](09-cloud-printer.md#hibernation) gives the Printer's rules.
 
 ```json
 {"pushing":{"command":"hibernate","sequence_id":"90003"}}
@@ -182,7 +182,7 @@ sequenceDiagram
     Printer-->>Cloud: pushing.hibernate ack
 ```
 
-> **Reference implementation.** On the Cloud channel OrcaSonar switches its status reports on `hibernate` and `awake` with the Cloud's own `sequence_id`s and answers every other one, and both on the LAN, with `-19` `"unsupported command"`, without involving the firmware. Each Cloud session starts awake. It advertises `hibernate: true` in its connector capability map.
+> **Reference implementation.** On the Cloud channel OrcaSonar switches its status reports on every `hibernate` and `awake`, and on the LAN it answers both `-19` `"unsupported command"`, without involving the firmware. Each Cloud session starts awake. It advertises `hibernate: true` in its connector capability map.
 
 ### `info.get_version`
 
@@ -267,7 +267,7 @@ No `command`, no `sequence_id`. The Slicer marks the printer offline on `client.
 The firmware's console lines, streamed while someone watches.\
 Printer → Cloud or Slicer · Level 2, optional; on the Cloud leg level 7
 
-No `command`, no `sequence_id`, no `result`: the Cloud relays it to every watching client like any other event ([Topics](09-cloud-printer.md#topics)). A Printer advertises it with the manifest's `supported_features.console_stream` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)) and, to the Cloud, with `console_stream` in its capability map ([Capabilities](09-cloud-printer.md#capabilities)).
+No `command`, no `sequence_id`, no `result`: the Cloud relays it to every watching client like any other event ([Topics](09-cloud-printer.md#topics)). A Printer advertises it with the manifest's `supported_features.console_stream` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)) and, to the Cloud, with `console_stream` in its capability map, beside `hibernate`, without which the Cloud never sends the `pushing.awake` that starts the stream ([Capabilities](09-cloud-printer.md#capabilities)).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -537,7 +537,7 @@ A script that contains an `M112` line (optionally `N`-numbered, `;` comments str
 {"print":{"command":"gcode_line","sequence_id":"20014","result":"success","errno":0,"output":["T:25.0 /0.0 B:25.1 /0.0"]}}
 ```
 
-The Slicer does not read `output`; the Cloud's web console shows it. A Printer that advertises `console_stream` also sends these lines in [`event.console.output`](#eventconsoleoutput); the reply and its `output` stay as they are.
+The Slicer does not read `output`; the Cloud's web console shows it. A Printer that advertises `console_stream`, and with it `hibernate`, also sends these lines in [`event.console.output`](#eventconsoleoutput); the reply and its `output` stay as they are.
 
 ```mermaid
 sequenceDiagram
@@ -1471,7 +1471,7 @@ The Slicer can emit these commands when a printer reports the capability or stat
 - [ ] Implement the commands of every level you claim, from the Level column of the [summary](#summary): at least level 2 (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, the outbound `print.push_status`) and, for a usable printer, level 3 (`print.pause`, `print.resume`, `print.stop`, `print.set_bed_temp`, `print.set_nozzle_temp`, `print.xyz_ctrl`, `print.gcode_line`, …) and level 4 (`print.gcode_file`, `files.list`, `files.metadata`, `files.delete`).
 - [ ] Answer `pushing.pushall` with a `msg: 0` status frame carrying your own `sequence_id`.
 - [ ] Return `module[]` from `info.get_version` with `name` and `sw_ver` on every entry and `sn` on every entry other than `ota` and `xm`.
-- [ ] Return the capability manifest from `info.get_capabilities`, listing exactly the commands you accept in `supported_commands` and the `fms` / `filament_slots` / `filament_mapping` features.
+- [ ] Return the capability manifest from `info.get_capabilities`, listing in `supported_commands` only commands you accept, and every one of them apart from the Cloud-gated ones [rule 8](#what-a-printer-must-do) names, and the `fms` / `filament_slots` / `filament_mapping` features.
 - [ ] With a `vendor_backend` manifest at `Core`, implement and list `system.get_access_code`.
 - [ ] Answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` and `system.get_settings` from current state, never from a duplicate cache.
 - [ ] Treat `xyz_ctrl` `distance` as millimetres and `dir` as already corrected for machine kinematics.
@@ -1480,7 +1480,8 @@ The Slicer can emit these commands when a printer reports the capability or stat
 - [ ] Expect fan changes as `gcode_line` `M106 P<1|2|3> S<0-255>`, and interpret `P` yourself (`P2` auxiliary, `P3` chamber), unless your status frames use the bit-field status form.
 - [ ] Use `set_ctt` / `ams_change_filament` `errno -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 - [ ] Answer every command you do not implement, including the [device-layer commands outside the protocol](#device-layer-commands-outside-the-protocol), with `errno -19`.
-- [ ] If you advertise `console_stream`: send `event.console.output` on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, with every line the firmware prints and none of the commands, at most 50 lines and 8 KiB per message and 10 messages in any 10 s, dropping the oldest unsent lines over that.
+- [ ] If you advertise `console_stream`: set `hibernate` too, send `event.console.output` on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, with every line the firmware prints and none of the commands, at most 50 lines and 8 KiB per message and 10 messages in any 10 s, dropping the oldest unsent lines over that.
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is printing or paused and for a tool you cannot switch to.
 - [ ] If you advertise the connector capability `macros`: answer `info.get_macros` with the macros a person can run, sorted by name, at most 200, with names, descriptions, parameters and defaults within their limits, the whole reply within 48 KiB, and `truncated` when anything was cut.
-- [ ] If the Printer uses the Cloud: honour `pushing.hibernate` / `pushing.awake` only with the Cloud's own `sequence_id`s (`90000`–`99999`) and answer every other one `-19`, keep replies and `pushing.pushall` answers flowing while hibernating, advertise `hibernate` in the connector capability map, and implement `timelapse.wake`, `system.set_update_policy`, `system.set_settings`, `system.get_settings` or answer them `-19` `"unsupported command"`.
+- [ ] If the Printer uses the Cloud: implement `timelapse.wake`, `system.set_update_policy`, `system.set_settings`, `system.get_settings` or answer them `-19` `"unsupported command"`.
+- [ ] If the Cloud is to stop your status reports while nobody watches: advertise `hibernate` in the connector capability map, start every Cloud session awake, honour `pushing.hibernate` / `pushing.awake` on the Cloud channel whatever band their `sequence_id` is in and answer them `-19` on the LAN, and keep replies and `pushing.pushall` answers flowing while hibernating. Without `hibernate`, answer both `-19`, as any command you do not implement.
