@@ -42,7 +42,7 @@ Rules:
 
 - The object MUST contain exactly one key from the namespace table below. A Printer ignores any other top-level key, so on the LAN optional metadata (`protocol_version`, `schema_version`, `sent_at_utc_ms`, `source`) MAY ride alongside the namespace. The Cloud drops a request whose body has any top-level key besides the namespace, so a client MUST NOT add metadata to requests it sends through the Cloud. Neither the Slicer nor the reference Printer sends metadata.
 - The namespace value MUST be an object with a non-empty string `command`. The `event` namespace is the exception: it carries `event` (the event name) instead of `command` and has no `sequence_id`.
-- The fully qualified command name is `<namespace>.<command>`, for example `print.pause`. The same command name in two namespaces is two different commands (`pushing.start` and `upgrade.start`).
+- The fully qualified command name is `<namespace>.<command>`, for example `print.pause`. The same command name in two namespaces is two different commands.
 - Namespace and command names are case-sensitive: `PRINT` is not a namespace, and `SET_BED_TEMP` is an unknown command.
 
 | Namespace | Direction | Carries |
@@ -81,7 +81,7 @@ Each producer uses its own band:
 | Slicer | `20000`–`29999`, the desktop band (exceptions in the next table) |
 | Printer status reports of state | `30000`–`999999999`, one counter, normally one value per report on either leg (the reference starts it at `30000`, so its first value is `30001`) |
 | Printer idle keep-alive | no `sequence_id` |
-| Cloud status-mirror control (`pushing.start` / `pushing.stop`) | `90000`–`99999` |
+| Cloud's own commands (`pushing.hibernate`, `pushing.awake`, `pushing.pushall`) | `90000`–`99999` |
 | Cloud `timelapse.wake` | fixed `90000` |
 | Cloud web dashboard | `1000000000`–`1899999999` |
 | Cloud-minted commands (print jobs, files, settings, update policy, info, and REST commands sent without a `sequence_id`) | `2000000000`–`2899999999`; the Cloud does not relay replies in this band to Slicers |
@@ -253,7 +253,6 @@ The Slicer is fire-and-forget: it publishes a command and updates its UI from th
 | `info.get_version` re-request | while a reply's modules are incomplete, at most 11 times ([Version reporting](04-status-reporting.md#version-reporting-infoget_version)) |
 | `pushing.pushall` | at connect; after more than five diffs it could not apply ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)); and as the signed-in keep-alive |
 | `pushing.start` | only as the signed-in silence probe, never at connect |
-| `pushing.stop` | never |
 | Online state | any inbound message marks the printer online; `event.client.disconnected` marks it offline |
 
 [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) states these timers in full.

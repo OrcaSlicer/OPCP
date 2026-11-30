@@ -126,7 +126,7 @@ These entries describe OrcaSlicer's built-in Orca printer agent.
 
 | Behaviour | Effect | What a Printer should do |
 |---|---|---|
-| The Slicer's silence probe runs for a printer selected through the Cloud too: while the user is signed in and the Printer has not reported `support_mqtt_alive: true`, it publishes `pushing.start` on its Cloud session after 20 s without a message, at most once per 15 s. | The Cloud drops each such publish and counts it as a strike ([Status flow](10-cloud-client.md#status-flow)), which brings the session closer to the eight strikes in 60 s that close it. | Publish at least every 10 s on the Cloud leg while the mirror is on, and report `support_mqtt_alive: true`, so that the probe never runs ([Capability flags the Slicer reads](04-status-reporting.md#capability-flags-the-slicer-reads)). |
+| The Slicer's silence probe runs for a printer selected through the Cloud too: while the user is signed in and the Printer has not reported `support_mqtt_alive: true`, it publishes `pushing.start` on its Cloud session after 20 s without a message, at most once per 15 s. | The Cloud drops each such publish and counts it as a strike ([Status flow](10-cloud-client.md#status-flow)), which brings the session closer to the eight strikes in 60 s that close it. | Publish at least every 10 s on the Cloud leg while awake, and report `support_mqtt_alive: true`, so that the probe never runs ([Capability flags the Slicer reads](04-status-reporting.md#capability-flags-the-slicer-reads)). |
 
 ## OrcaSonar
 

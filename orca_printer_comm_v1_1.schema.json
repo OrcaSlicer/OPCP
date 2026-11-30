@@ -5,7 +5,7 @@
   "type": "object",
   "oneOf": [
     { "$ref": "#/$defs/PushingPushall" },
-    { "$ref": "#/$defs/PushingStartStop" },
+    { "$ref": "#/$defs/PushingHibernateAwake" },
     { "$ref": "#/$defs/InfoGetVersion" },
     { "$ref": "#/$defs/PrintPushStatus" },
     { "$ref": "#/$defs/PrintPauseResumeStop" },
@@ -149,7 +149,7 @@
       },
       "additionalProperties": true
     },
-    "PushingStartStop": {
+    "PushingHibernateAwake": {
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["pushing"],
@@ -158,7 +158,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
-            "command": { "enum": ["start", "stop"] },
+            "command": { "enum": ["hibernate", "awake"] },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
           "additionalProperties": true

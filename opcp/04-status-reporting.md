@@ -9,7 +9,7 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 1. MUST publish status as `print.push_status` on the report topic, with `msg` the integer `0` (full snapshot) or `1` (diff) and no `result` field ([`print.push_status`](#printpush_status)).
 2. SHOULD give every report of state a numeric-string `sequence_id` from one counter of your own, normally its next value, leave it off the idle keep-alive, and SHOULD deliver reports to the Slicer at QoS 0 ([`print.push_status`](#printpush_status), [`sequence_id`](03-message-envelope.md#sequence_id), [Topics and QoS](02-lan-connection.md#topics-and-qos)).
 3. MUST answer every `pushing.pushall` with a full snapshot of the current state, never from a duplicate-request cache ([`pushing.pushall`](#pushingpushall)).
-4. MUST send a full snapshot as your first report after startup, after a reset of your state source, after losing a diff and on the Cloud's `pushing.start` ([Full snapshots and diffs](#full-snapshots-and-diffs)).
+4. MUST send a full snapshot as your first report after startup, after a reset of your state source, and after losing a diff ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 5. MUST, between full snapshots, send diffs that carry each changed field with its absolute value and every array complete, and clear a value by sending it empty, never by omitting it ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 6. SHOULD report a `gcode_state` change at once and other changes within a few seconds, and SHOULD publish on the LAN report topic at least every 10 s ([Cadence and liveness](#cadence-and-liveness)).
 7. MUST use only the seven `gcode_state` values, and report a cancel as `FAILED` with `print_error: 0` and a fault as `FAILED` with a non-zero `print_error` ([Print state machine](#print-state-machine)).
@@ -33,7 +33,7 @@ On the LAN every subscribed client receives every report and reply, including ot
 |---|---|---|
 | `print.push_status` | Printer → Slicer, unsolicited | Full snapshot (`msg: 0`) or diff (`msg: 1`) of printer state |
 | `pushing.pushall` | Slicer → Printer | Asks for a full snapshot. The answer is a `push_status` with `msg: 0`, not an ack |
-| `pushing.start`, `pushing.stop` | Slicer or Cloud → Printer | Not part of the connect or disconnect sequence. On the LAN the Slicer sends `start` only as its silence probe and never sends `stop`; a Printer acks either and keeps streaming. On the Cloud leg both are reserved for the Cloud, whose own toggles turn the status mirror on and off ([Status mirror](09-cloud-printer.md#status-mirror)) |
+| `pushing.hibernate`, `pushing.awake` | Cloud → Printer | Cloud only: they stop and resume a Printer's status reports on the Cloud leg, and `awake` brings no snapshot ([Hibernation](09-cloud-printer.md#hibernation)) |
 | `info.get_version` | Slicer → Printer, reply | Firmware module list |
 | `info.get_capabilities` | Slicer → Printer, reply | Capability manifest |
 | `event` (`client.connected`, `client.disconnected`, `console.output`) | Printer → Slicer | `client.disconnected` marks the device offline. Any other message marks it online. The Slicer reads nothing else from an event, so it ignores [`console.output`](05-commands.md#eventconsoleoutput) |
@@ -93,7 +93,6 @@ A Printer MUST send a full snapshot:
 | As its first report after it starts | No receiver has a base for its diffs |
 | As its first report after its own state source was reset (for example, a firmware reconnect) | The previous base is invalid |
 | After it failed to deliver a diff it produced, for example one dropped from an internal queue (a QoS 0 delivery the Printer cannot observe does not count) | Receivers missed a change and cannot detect it |
-| On the Cloud's `pushing.start` | [Status mirror](09-cloud-printer.md#status-mirror) |
 
 A Printer SHOULD also send a full snapshot after any change that removes a field: the snapshot clears the fields marked "Reset when absent" in the field registry. Every other field keeps its last parsed value in the Slicer, so to clear it the Printer sends an explicit empty value as well.
 
@@ -196,7 +195,7 @@ A light switched off. The array is sent complete:
 
 The Printer pushes on change; the Slicer asks for no report rate. A Printer SHOULD report a `gcode_state` change immediately and other changes within a few seconds. Progress, layer and temperature updates every 1–2 s while printing are enough. Temperature jitter below 0.1 °C SHOULD NOT trigger reports.
 
-The liveness rule and the Slicer's timers are stated once, in [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness): a Printer SHOULD publish on the report topic at least every 10 s whether or not anything changed, on the LAN always and on the Cloud leg while the [status mirror](09-cloud-printer.md#status-mirror) is on, and a Printer that is silent for 30 s is shown as disconnected until its next message. When nothing changed, a diff carrying only `command` and `msg` (and optionally `t_utc`) is a valid keep-alive. It carries no `sequence_id` and takes no value from the Printer's counter.
+The liveness rule and the Slicer's timers are stated once, in [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness): a Printer SHOULD publish on the report topic at least every 10 s whether or not anything changed, on the LAN always and on the Cloud leg while the Printer is awake ([Hibernation](09-cloud-printer.md#hibernation)), and a Printer that is silent for 30 s is shown as disconnected until its next message. When nothing changed, a diff carrying only `command` and `msg` (and optionally `t_utc`) is a valid keep-alive. It carries no `sequence_id` and takes no value from the Printer's counter.
 
 > **Reference implementation.** OrcaSonar publishes reports and replies at QoS 1 ([L-SONAR-06](appendix-c-known-limitations.md#l-sonar-06)) when its snapshot changes, and, while its Klipper connection is up ([L-SONAR-30](appendix-c-known-limitations.md#l-sonar-30)), an empty diff at QoS 0 whenever nothing has gone out on a report topic for 2 s ([Report pacing and `sequence_id` counters](appendix-d-reference-implementation.md#report-pacing-and-sequence_id-counters)). Its first streamed report after start is a diff rather than a full snapshot ([L-SONAR-11](appendix-c-known-limitations.md#l-sonar-11)). One counter numbers every report of state: the first value is `30001`, and each streamed report and `pushall` answer on either leg takes the next one. Every empty diff carries no id and takes none, so a gap says nothing about a lost report ([Report pacing and `sequence_id` counters](appendix-d-reference-implementation.md#report-pacing-and-sequence_id-counters)).
 
@@ -328,7 +327,7 @@ The `info.get_capabilities` reply:
       "print.clean_print_error", "print.gcode_file", "print.gcode_line", "print.idle_ignore", "print.ignore",
       "print.pause", "print.print_speed", "print.push_status", "print.resume", "print.set_bed_temp",
       "print.set_nozzle_temp", "print.stop", "print.xyz_ctrl",
-      "pushing.pushall", "pushing.start", "pushing.stop", "system.get_access_code", "system.uiop"
+      "pushing.pushall", "system.get_access_code", "system.uiop"
     ],
     "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
     "supported_features": {
@@ -647,7 +646,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
       "info.get_capabilities", "info.get_version", "print.ams_filament_setting",
       "print.gcode_file", "print.gcode_line", "print.pause", "print.push_status",
       "print.resume", "print.set_bed_temp", "print.set_nozzle_temp", "print.stop",
-      "pushing.pushall", "pushing.start", "pushing.stop", "system.get_access_code"
+      "pushing.pushall", "system.get_access_code"
     ],
     "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
     "supported_features": {
@@ -663,7 +662,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
           "info.get_capabilities", "info.get_version", "print.ams_filament_setting",
           "print.gcode_file", "print.gcode_line", "print.pause", "print.push_status",
           "print.resume", "print.set_bed_temp", "print.set_nozzle_temp", "print.stop",
-          "pushing.pushall", "pushing.start", "pushing.stop", "system.get_access_code"
+          "pushing.pushall", "system.get_access_code"
         ],
         "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
         "features": { "lan": true, "cloud": false, "diff_updates": true, "fms": false, "filament_slots": true, "filament_mapping": false, "camera": true }
@@ -704,7 +703,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
 | `supported_features.diff_updates` | boolean | yes | The Printer sends `msg: 1` diffs. `true` for every Printer that follows this chapter |
 | `supported_features.fms`, `.filament_slots`, `.filament_mapping` | boolean | no | Filament gates read by the Slicer ([Capability advertisement](06-filament.md#capability-advertisement)) |
 | `supported_features.project_file_mapping` | boolean | no | `true` when the Printer honours `filament_mapping` on `print.project_file` ([Capability advertisement](06-filament.md#capability-advertisement)). Read by whoever starts a Cloud print job; the Slicer does not read it |
-| `supported_features.console_stream` | boolean | no | `true` when the Printer sends [`event.console.output`](05-commands.md#eventconsoleoutput) on the Cloud leg between the Cloud's own `pushing.start` and `pushing.stop` ([Console stream](09-cloud-printer.md#console-stream)). The Slicer does not read it |
+| `supported_features.console_stream` | boolean | no | `true` when the Printer sends [`event.console.output`](05-commands.md#eventconsoleoutput) on the Cloud leg from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate` ([Console stream](09-cloud-printer.md#console-stream)). The Slicer does not read it |
 | `supported_features.camera`, `.ai_detection`, `.upgrade`, `.binding` | boolean | no | Informational; no client gates on them. `binding` means the Printer is paired with a Cloud account |
 | `bridge_requirements` | object of boolean | for `bridge_adapter` at `Core` | Self-declaration that the translator meets the bridge pipeline. At `Core` the schema requires all six keys and requires each to be `true`: `native_transport_ingest` (it reads the firmware's own interface), `normalization` (it converts native types, enums and nulls to the canonical ones), `capability_mapping` (it maps the firmware's features onto the manifest's features and flags), `canonical_emit` (it emits canonical replies, status and events), `status_cache` (it keeps a status cache from which it builds full snapshots when the firmware delivers only changes) and `thread_safe_callbacks` (it delivers firmware callbacks without races). No client reads them |
 | `capabilities.flags_schema` | string | no | `"orca.capabilities.v1"` |
@@ -770,7 +769,7 @@ Each flag below sets one device flag in the Slicer. "Manifest, status" means the
 | `support_chamber` | boolean | manifest, status | Marks an enclosure: the print dialog's notice for high-temperature filament then also asks the user to close the door | `false` | `true` for an enclosed printer |
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest | manifest, status (in `push_status` with `support_chamber_temp_edit_range` `[min, max]`) | Makes the chamber target editable on the device page within the range, which sends `print.set_ctt` | `false` | `false`, or the range of a heated chamber |
 | `support_aux_fan`, `support_chamber_fan` | boolean | manifest, status | Show the auxiliary and the chamber fan control (`print.gcode_line` `M106 P2`, `M106 P3`) | `false` | `true` for each fan fitted |
-| `support_mqtt_alive` | boolean | manifest, status | `true` stops the signed-in Slicer's `pushing.start` probe ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) | `false` | `true` when the Printer publishes at least every 10 s, on the LAN and on the Cloud leg while the mirror is on |
+| `support_mqtt_alive` | boolean | manifest, status | `true` stops the signed-in Slicer's `pushing.start` probe ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) | `false` | `true` when the Printer publishes at least every 10 s, on the LAN and on the Cloud leg while awake |
 | `support_timelapse` | boolean | manifest, status | Shows the timelapse indicator beside the camera view, on or off from `ipcam.timelapse` | `false` | `true` if the Printer records timelapses |
 | `support_flow_calibration` | boolean | manifest; status, with another meaning | From the manifest: offers automatic flow-ratio calibration in the calibration wizard (`print.flowrate_cali`). From `push_status`: offers automatic pressure-advance calibration in the wizard (`print.extrusion_cali`) and the print dialog's flow-dynamics option, which the Orca agent does not transmit | `false` | `false` unless the Printer implements the [calibration](05-commands.md#calibration) commands |
 | `support_first_layer_inspect` | boolean | manifest, status | Shows the first-layer inspection switch of the *Print Options* dialog (`xcam.xcam_control_set` `first_layer_inspector`) and the button that opens the dialog | `false` | `false` |
@@ -821,9 +820,9 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 
 - [ ] Publish `{"print":{"command":"push_status",...}}` on `device/{device_id}/report`, with `msg` as the integer `0` or `1` and `sequence_id` as a numeric string from one counter of your own, `30000`–`999999999`, left off the idle keep-alive. Never put a `result` field in it. Publish reports and replies preferably at QoS 0, since the Slicer never acknowledges QoS 1.
 - [ ] Answer every `pushing.pushall` with a full snapshot (`msg: 0`), and compute later diffs against that snapshot. Never answer `pushall`, `info.get_version` or `info.get_capabilities` from a duplicate-request cache.
-- [ ] Send a full snapshot first after startup, after any reset of your state source, after losing a diff, and on the Cloud's `pushing.start`.
+- [ ] Send a full snapshot first after startup, after any reset of your state source and after losing a diff.
 - [ ] Send each changed field with its absolute value. Send arrays complete. Clear a value by sending an empty value, never by omitting the field.
-- [ ] Send at least one report every 10 s, whether or not anything changed: on the LAN always, through the Cloud while the mirror is on. After 30 s of silence the Slicer shows the printer as disconnected. A minimal diff works as a keep-alive.
+- [ ] Send at least one report every 10 s, whether or not anything changed: on the LAN always, through the Cloud while awake. After 30 s of silence the Slicer shows the printer as disconnected. A minimal diff works as a keep-alive.
 - [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Report a cancel as `FAILED` with `print_error: 0`.
 - [ ] Always include `gcode_state`, `mc_percent`, `mc_remaining_time` (minutes), `print_error`, `subtask_name` while a job is loaded, the bed temperatures and the nozzle temperatures (a multi-tool Printer reports tool 0 there), and `sdcard: true` if the Printer accepts prints. Compare your answers with the [minimal conforming Printer](#minimal-conforming-printer).
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.

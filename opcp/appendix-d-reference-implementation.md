@@ -92,7 +92,7 @@ It logs a warning when a listener is bound to loopback but still advertised. SSD
 
 [Transport stack](02-lan-connection.md#transport-stack), [WebSocket upgrade](02-lan-connection.md#websocket-upgrade). OrcaSonar embeds an MQTT broker with a plain TCP listener (default port 2026, all interfaces) and serves `/mqtt` on its HTTP port (default 8280) as a WebSocket-to-TCP proxy onto that broker. Both entry points use the same credentials and topic ACL. Tooling and generic MQTT clients use the TCP listener; the Slicer never does. OrcaSonar implements no TLS on any LAN listener.
 
-The proxy accepts the subprotocols `mqtt`, `mqttv3.1`, `mqttv3.1.1`, `MQTT4` and `MQTT5`, and upgrades without a `Sec-WebSocket-Protocol` header when the client offers none of them. It answers `403` when an `Origin` header is present and is neither same-origin with an allowed `Host` nor listed in the `cors_domains` configuration. It dials the local broker with a 5 s timeout; on failure it closes the WebSocket with close code `1013` ("mqtt unavailable"). Each read of up to 8 KiB from the broker becomes one binary message, so one message can carry several packets (the `pushing.start` reply and the full `push_status` arrive together) and replies over 8 KiB span several messages. The broker writes the CONNACK on its own, so it arrives as a 4-byte message. Text messages from clients are forwarded as raw bytes, like binary ones. When the broker closes the connection, the proxy sends a WebSocket close frame with code `1000`.
+The proxy accepts the subprotocols `mqtt`, `mqttv3.1`, `mqttv3.1.1`, `MQTT4` and `MQTT5`, and upgrades without a `Sec-WebSocket-Protocol` header when the client offers none of them. It answers `403` when an `Origin` header is present and is neither same-origin with an allowed `Host` nor listed in the `cors_domains` configuration. It dials the local broker with a 5 s timeout; on failure it closes the WebSocket with close code `1013` ("mqtt unavailable"). Each read of up to 8 KiB from the broker becomes one binary message, so one message can carry several packets (a reply and the status report published right after it arrive together) and replies over 8 KiB span several messages. The broker writes the CONNACK on its own, so it arrives as a 4-byte message. Text messages from clients are forwarded as raw bytes, like binary ones. When the broker closes the connection, the proxy sends a WebSocket close frame with code `1000`.
 
 ### QoS 1 delivery and the in-flight store
 
@@ -157,7 +157,7 @@ This supplements [Value conventions](03-message-envelope.md#value-conventions). 
 
 This supplements [Cadence and liveness](04-status-reporting.md#cadence-and-liveness). OrcaSonar emits a report when its canonical snapshot changes; such reports go out at QoS 1 ([QoS 1 delivery and the in-flight store](#qos-1-delivery-and-the-in-flight-store)).
 
-Each report topic also has an idle timer. Whenever nothing has gone out on the topic for 2 s, OrcaSonar publishes an empty diff at QoS 0, `{"print":{"command":"push_status","msg":1,"t_utc":1764316800000}}`, so a quiet topic carries one every 2 s and a busy one none. On the LAN any status report, command reply or event resets the timer, except a `files.*` reply, which the Slicer does not count as a sign of life ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)). On the Cloud session only status reports and events reset it, the messages the Cloud passes to every watcher; a command echo or a `print.project_file` progress frame reaches only its sender or the Cloud ([Status mirror](09-cloud-printer.md#status-mirror)). The 2 s stay well under the protocol's 10 s. An empty diff goes out only while OrcaSonar's Klipper connection is up: without it the status a client holds stops being current, and the Slicer then shows the printer as disconnected after 30 s rather than showing a stale status as live ([L-SONAR-30](appendix-c-known-limitations.md#l-sonar-30)). No empty diff follows `client.disconnected` at shutdown. On the Cloud session it goes out only while the session is up and the [status mirror](09-cloud-printer.md#status-mirror) is on, and the LAN and Cloud timers run apart, since the two legs carry different replies.
+Each report topic also has an idle timer. Whenever nothing has gone out on the topic for 2 s, OrcaSonar publishes an empty diff at QoS 0, `{"print":{"command":"push_status","msg":1,"t_utc":1764316800000}}`, so a quiet topic carries one every 2 s and a busy one none. On the LAN any status report, command reply or event resets the timer, except a `files.*` reply, which the Slicer does not count as a sign of life ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)). On the Cloud session only status reports and events reset it, the messages the Cloud passes to every watcher; a command echo or a `print.project_file` progress frame reaches only its sender or the Cloud ([Hibernation](09-cloud-printer.md#hibernation)). The 2 s stay well under the protocol's 10 s. An empty diff goes out only while OrcaSonar's Klipper connection is up: without it the status a client holds stops being current, and the Slicer then shows the printer as disconnected after 30 s rather than showing a stale status as live ([L-SONAR-30](appendix-c-known-limitations.md#l-sonar-30)). No empty diff follows `client.disconnected` at shutdown. On the Cloud session it goes out only while the session is up and OrcaSonar is awake ([Hibernation](09-cloud-printer.md#hibernation)), and the LAN and Cloud timers run apart, since the two legs carry different replies.
 
 Steady-state diffs are paced to at least 2 s apart. `gcode_state` and `print_error` changes, forced full snapshots and filament edits bypass the pacing. A held change goes out once the 2 s have passed, even when the firmware sends nothing more. Temperatures are rounded to 0.1 °C before comparison. Diffs carry each changed top-level key whole, for example the complete `topology_state` when one temperature changes.
 
@@ -207,8 +207,6 @@ This supplements [Health and self-diagnosis](04-status-reporting.md#health-and-s
 | Command | OrcaSonar |
 |---|---|
 | `pushing.pushall` | Yes |
-| `pushing.start` | Yes |
-| `pushing.stop` | Yes |
 | `info.get_version` | Yes |
 | `info.get_capabilities` | Yes |
 | `info.get_macros` | Yes |
@@ -269,6 +267,8 @@ This supplements [Health and self-diagnosis](04-status-reporting.md#health-and-s
 | `print.flowrate_cali` | Macro |
 | `print.flowrate_get_result` | Macro |
 | `print.refresh_nozzle` | Macro |
+| `pushing.hibernate` | Cloud |
+| `pushing.awake` | Cloud |
 | `upgrade.start` | Yes for `module: "orcasonar"`; other modules: No |
 | `upgrade.upgrade_confirm` | Macro |
 | `upgrade.consistency_confirm` | Macro |
@@ -284,11 +284,11 @@ This supplements [Health and self-diagnosis](04-status-reporting.md#health-and-s
 
 ### Which commands OrcaSonar advertises
 
-[Summary](05-commands.md#summary). OrcaSonar advertises in `supported_commands` a subset of its accept set: `files.*` only with a file store, `print.ams_filament_setting` only with `filament_slots`, the other feeder commands only with `fms` and their macro, `camera.*` only with the `camera` feature, `xcam.*` only with `ai_detection`, and the two upgrade confirm commands only with `upgrade`. `upgrade.start` is always listed, `timelapse.wake` and `files.upload*` never. A simulated reference printer without a box lists 55 commands: every command the table above marks `Yes` or `Macro` except the five macro-backed feeder commands, the `camera.*` and `xcam.*` commands and the two confirm commands, plus `print.set_fan`, which the protocol does not define, and `print.push_status`. One with a box also lists `print.ams_change_filament`, whose macro its configuration carries, with `fms` turned on in its OrcaSonar configuration. The dispatcher still executes the unlisted `camera.*`, `xcam.*` and confirm commands ([L-SONAR-14](appendix-c-known-limitations.md#l-sonar-14)).
+[Summary](05-commands.md#summary). OrcaSonar advertises in `supported_commands` a subset of its accept set: `files.*` only with a file store, `print.ams_filament_setting` only with `filament_slots`, the other feeder commands only with `fms` and their macro, `camera.*` only with the `camera` feature, `xcam.*` only with `ai_detection`, and the two upgrade confirm commands only with `upgrade`. `upgrade.start` is always listed, `timelapse.wake` and `files.upload*` never. A simulated reference printer without a box lists 53 commands: every command the table above marks `Yes` or `Macro` except the five macro-backed feeder commands, the `camera.*` and `xcam.*` commands and the two confirm commands, plus `print.set_fan`, which the protocol does not define, and `print.push_status`. One with a box also lists `print.ams_change_filament`, whose macro its configuration carries, with `fms` turned on in its OrcaSonar configuration. The dispatcher still executes the unlisted `camera.*`, `xcam.*` and confirm commands ([L-SONAR-14](appendix-c-known-limitations.md#l-sonar-14)).
 
-### `pushing.start` and `pushing.stop`
+### `pushing.hibernate` and `pushing.awake`
 
-[`pushing.start` / `pushing.stop`](05-commands.md#pushingstart--pushingstop). On the Cloud channel OrcaSonar publishes a success reply to every `start` and `stop`. Only the Cloud's own toggles (`90000`–`99999`) switch its status mirror, and the Cloud's `start` is followed by a full frame ([Applying status-mirror toggles](#applying-status-mirror-toggles)). On the LAN it answers each `start` and `stop` with a success reply and nothing else, whether or not Klipper is connected: no macro runs, and the report stream stays as it was.
+[`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake). On the Cloud channel OrcaSonar publishes a success reply to a `hibernate` or `awake` with the Cloud's own `sequence_id` (`90000`–`99999`) and switches its status reports, with no snapshot of its own ([Applying hibernation](#applying-hibernation)). With any other `sequence_id`, and on the LAN, it answers both with `-19` `"unsupported command"`, whether or not Klipper is connected: no macro runs, and the report stream stays as it was.
 
 ### Print control and the error dialog
 
@@ -448,9 +448,9 @@ This supplements [Timelapse](07-files-and-print-jobs.md#timelapse). OrcaSonar pa
 
 [Re-pairing an already paired Printer](09-cloud-printer.md#re-pairing-an-already-paired-printer). OrcaSonar refuses a re-pair without `--force-repair` unless `verify` proves the old pairing gone. A forced re-pair sends the previous credentials.
 
-### Applying status-mirror toggles
+### Applying hibernation
 
-[Status mirror](09-cloud-printer.md#status-mirror). OrcaSonar applies the Cloud's own `pushing.start` and `pushing.stop` synchronously, in arrival order. It tells them from any other toggle by the `sequence_id` band alone, and acks one from outside the band without changing the mirror.
+[Hibernation](09-cloud-printer.md#hibernation). OrcaSonar applies the Cloud's own `pushing.hibernate` and `pushing.awake` synchronously, in arrival order, and sets every new Cloud session awake before it subscribes to the request topic, so the Cloud's first command after the SUBACK is never undone. It tells the Cloud's commands from any other by the `sequence_id` band alone, and answers one from outside the band `-19` without changing its state.
 
 ### Reply size caps
 

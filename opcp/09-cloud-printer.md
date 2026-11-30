@@ -11,9 +11,9 @@ The Cloud lets a Slicer reach a Printer that is not on its LAN. The Printer acce
 3. MUST send the connector token as a Bearer credential on every connector route except `register`, and MUST treat only `401 CONNECTOR_UNKNOWN` and `403 CONNECTOR_REVOKED` as evidence that the pairing is gone ([Connector authentication](#connector-authentication)).
 4. MUST hold one MQTT 3.1.1 session over the `/mqtt` WebSocket: CONNECT with clean session within 30 s, subscribe to `device/{printer_id}/request` right after CONNACK, and publish only to `device/{printer_id}/report` ([The command session](#the-command-session)).
 5. MUST execute every command, except one a deadline-capable Printer receives after its `deadline_ms`, which it refuses with errno `-19` ([Command deadline](10-cloud-client.md#command-deadline)), and echo it with its namespace and `sequence_id` unchanged, with no duplicate suppression, and keep `result` and Cloud-minted `sequence_id`s out of `push_status` reports ([Commands the Printer receives](#commands-the-printer-receives)).
-6. MUST acknowledge every `pushing.start` and `pushing.stop`, switch the status mirror only for the Cloud's own toggles (`90000`–`99999`), publish a full snapshot on the Cloud's `pushing.start`, and answer every `pushing.pushall`, mirror on or off ([Status mirror](#status-mirror)).
-7. SHOULD, while the Cloud's mirror is on, publish on the report topic at least every 10 s, an empty diff with no `sequence_id` when nothing else went out, and SHOULD publish no other `push_status` reports while it is off ([Status mirror](#status-mirror)).
-8. MAY stream its firmware console as `event.console.output`; one that advertises `console_stream` MUST stream only between the Cloud's own `pushing.start` and `pushing.stop`, MUST start with a backlog, and MUST keep to the batch and rate limits ([Console stream](#console-stream)).
+6. MUST, when it sets `hibernate` in its capability map, start every session awake, honour `pushing.hibernate` and `pushing.awake` only with the Cloud's own `sequence_id`s (`90000`–`99999`) and answer every other one `-19`, publish no snapshot of its own on `pushing.awake`, and answer every `pushing.pushall`, awake or hibernating ([Hibernation](#hibernation)).
+7. SHOULD, while awake, publish on the report topic at least every 10 s, an empty diff with no `sequence_id` when nothing else went out, and SHOULD publish no other `push_status` reports while hibernating ([Hibernation](#hibernation)).
+8. MAY stream its firmware console as `event.console.output`; one that advertises `console_stream` MUST stream only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, MUST start with a backlog, and MUST keep to the batch and rate limits ([Console stream](#console-stream)).
 9. MUST keep every MQTT packet's remaining length under 64 KiB ([Report size](#report-size)).
 10. MUST send something at least every 420 s, and SHOULD send `{"type":"ping"}` every 120 s ([Keepalive and liveness](#keepalive-and-liveness)).
 11. SHOULD reconnect after any close with jittered exponential backoff, and MUST NOT redial before a `Retry-After` ([Reconnection](#reconnection)).
@@ -79,11 +79,11 @@ The contract in this chapter is enough for any Printer to pair with and use the 
 
 - **Code entry.** The Cloud's *Add Printer* dialog shows the code together with an OrcaSonar install command ([L-CLOUD-07](appendix-c-known-limitations.md#l-cloud-07)). A Printer that does not run OrcaSonar needs its own way to accept the code (a touchscreen field, a local web page) and calls `register` itself ([Pairing](#pairing)).
 - **Naming.** The Cloud names the connector "OrcaSonar" unless `register` carries `connector_name`; there is no other field for vendor, firmware or connector type. Send `connector_name` ([Register request](#register-request)).
-- **Minimum to be usable from a Slicer:** `register`, the `/mqtt` session (subscribe, echo every command, ping, backoff, credential classification), `pushing.start`/`pushing.stop` handling and the command catalogue of the other chapters.
+- **Minimum to be usable from a Slicer:** `register`, the `/mqtt` session (subscribe, echo every command, ping, backoff, credential classification) and the command catalogue of the other chapters.
 - **Minimum for the Cloud dashboard:** status checkpoints in `orca.printer_state.v1` with at least `job.state` ([Status checkpoints](#status-checkpoints)).
 - **Commands shaped after OrcaSonar** (`system.set_update_policy`, `system.get_settings`, `system.set_settings`, `upgrade.start` with `module: "orcasonar"`, `timelapse.wake`): answer them with the unsupported-command fail echo unless implemented. `set_update_policy` arrives on every connect. The `files.*` commands are protocol commands, not OrcaSonar-specific: a level 4 Printer implements `files.list`, `files.metadata` and `files.delete` ([File browser](07-files-and-print-jobs.md#file-browser-the-files-namespace)), and the Cloud offers its file browser only when the capability map says `files: true`.
-- **Mirror toggles with another id.** The Cloud passes on no client's `pushing.start` or `pushing.stop`. Ack one that arrives with a `sequence_id` outside `90000`–`99999` all the same, and leave the mirror alone ([Status mirror](#status-mirror)).
-- **Optional features** (camera, timelapse, file browser and downloads, cloud printing, console stream) depend on the capability map and on [Camera](08-camera.md) and [Files and print jobs](07-files-and-print-jobs.md).
+- **Hibernation commands with another id.** The Cloud passes on no client's `pushing.hibernate` or `pushing.awake`. Answer one that arrives with a `sequence_id` outside `90000`–`99999` with `-19`, and leave the state as it is ([Hibernation](#hibernation)).
+- **Optional features** (camera, timelapse, file browser and downloads, cloud printing, console stream, hibernation) depend on the capability map and on [Camera](08-camera.md) and [Files and print jobs](07-files-and-print-jobs.md).
 - **Stability.** The Cloud is a hosted service; its limits (rate budgets, deadlines, `Retry-After` ranges) are operational values that can change. A Printer SHOULD follow `Retry-After` and the close codes it receives rather than hard-code them, and keep its own cadences (ping, redial) well inside the documented deadlines.
 
 ## Identities and credentials
@@ -328,7 +328,7 @@ The Cloud terminates the MQTT session itself; it is a minimal broker for exactly
 
 ### Connecting
 
-A Printer MUST subscribe to its request topic immediately after CONNACK. The Cloud counts a Printer as online from CONNACK, but cannot deliver to it until the subscription exists: client commands sent in between are lost (a Cloud round trip fails at once with `504 CONNECTOR_TIMEOUT`). Right after the SUBACK of the first SUBSCRIBE that covers the request topic, the Cloud publishes, in this order, the owner's update policy (`system.set_update_policy`, plus any settings change left undelivered by a session that dropped moments earlier) and the status-mirror state (`pushing.start` or `pushing.stop`). A later SUBSCRIBE in the same session triggers neither again. A Printer that does not implement `set_update_policy` answers it with the standard unsupported-command fail echo, as every command it does not implement ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)).
+A Printer MUST subscribe to its request topic immediately after CONNACK. The Cloud counts a Printer as online from CONNACK, but cannot deliver to it until the subscription exists: client commands sent in between are lost (a Cloud round trip fails at once with `504 CONNECTOR_TIMEOUT`). Right after the SUBACK of the first SUBSCRIBE that covers the request topic, the Cloud publishes, in this order, the owner's update policy (`system.set_update_policy`, plus any settings change left undelivered by a session that dropped moments earlier) and, to a Printer whose capability map sets `hibernate`, the hibernation state (`pushing.hibernate` or `pushing.awake`, [Hibernation](#hibernation)). A later SUBSCRIBE in the same session triggers neither again. A Printer that does not implement `set_update_policy` answers it with the standard unsupported-command fail echo, as every command it does not implement ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)).
 
 ```mermaid
 sequenceDiagram
@@ -342,8 +342,12 @@ sequenceDiagram
     Printer->>Cloud: SUBSCRIBE device/{printer_id}/request
     Cloud-->>Printer: SUBACK 0x00
     Cloud->>Printer: PUBLISH request: system.set_update_policy
-    Cloud->>Printer: PUBLISH request: pushing.start or pushing.stop
-    Printer->>Cloud: PUBLISH report: echoes (and a full push_status after pushing.start)
+    Cloud->>Printer: PUBLISH request: pushing.hibernate or pushing.awake
+    Printer->>Cloud: PUBLISH report: echoes
+    opt someone watches
+        Cloud->>Printer: PUBLISH request: pushing.pushall
+        Printer->>Cloud: PUBLISH report: full push_status (msg 0)
+    end
     opt camera enabled
         Printer->>Cloud: text {"type":"camera.hello","versions":[1]}
         Cloud-->>Printer: text {"type":"camera.hello_ack","version":1} (only where in-band signaling is offered)
@@ -384,7 +388,7 @@ The request topic carries the same command frames as the LAN, relayed verbatim f
 | Command | Origin | Printer obligation |
 |---|---|---|
 | Any catalogue command (`print.pause`, `print.gcode_line`, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `system.get_access_code`, ...) | Slicers and Cloud clients, relayed verbatim | As on the LAN |
-| `pushing.start`, `pushing.stop` | Cloud only, from viewer demand; the Cloud refuses them from clients | Required: see [Status mirror](#status-mirror) |
+| `pushing.hibernate`, `pushing.awake` | Cloud only, from viewer demand, to a Printer whose capability map sets `hibernate`; the Cloud refuses them from clients | Required with the `hibernate` capability: see [Hibernation](#hibernation) |
 | `system.set_update_policy` `{enabled: false, channel}` | Cloud, once per session after the request-topic SUBSCRIBE, and when the owner changes the channel | Optional; else unsupported fail echo |
 | `system.get_settings`, `system.set_settings` | Cloud, from the owner's settings page | Optional; the settings shape is OrcaSonar's |
 | `upgrade.start` `{"module":"orcasonar"}` | Cloud, the owner's *Update now* | Optional; the Cloud relays `upgrade.start` only in exactly this shape |
@@ -397,52 +401,52 @@ The Cloud correlates an echo with the request by namespace and `sequence_id`, so
 
 The Cloud classifies every report before fanning it out. A report that answers one of the Cloud's own pending round trips (same namespace and `sequence_id`) is consumed by it, unless it is a `print.push_status`. The Cloud MUST NOT take a `print.push_status` as the answer to a sequence-keyed request; a full `msg` 0 report may still answer `pushing.pushall`. A status report that answers a `pushall` still fans out. A report whose namespace body has a `result` field is a command echo; so is a report whose text contains `"result"` anywhere (as a key or a string value) and whose namespace body carries a `sequence_id` in the Cloud-minted band (2000000000–2899999999). An echo goes only to the client that sent that command and is never broadcast. Everything else is status and reaches every watching client. A Printer therefore MUST NOT put a `result` field in `push_status` reports and MUST NOT stamp them with a `sequence_id` from the Cloud-minted band.
 
-Commands reach the Printer with `sequence_id`s from the separate producer bands of [`sequence_id`](03-message-envelope.md#sequence_id): the Slicer's 20000 and up, the Cloud's status-mirror toggles and `timelapse.wake` in 90000–99999, the web dashboard's 1000000000–1899999999 and the Cloud-minted 2000000000–2899999999.
+Commands reach the Printer with `sequence_id`s from the separate producer bands of [`sequence_id`](03-message-envelope.md#sequence_id): the Slicer's 20000 and up, the Cloud's own `pushing.hibernate`, `pushing.awake` and `pushing.pushall` and `timelapse.wake` in 90000–99999, the web dashboard's 1000000000–1899999999 and the Cloud-minted 2000000000–2899999999.
 
-A Printer SHOULD number its own reports of state in the Printer band `30000`–`999999999` from one counter for both legs, leave `sequence_id` off its idle keep-alives, and MUST NOT use the Cloud-minted one ([`sequence_id`](03-message-envelope.md#sequence_id)). An idle keep-alive without a `sequence_id` matches no sequence-keyed pending request. Ids repeat within every band (`timelapse.wake` is always `90000`, the mirror toggles cycle through `90000`–`99999`, every Slicer restarts at `20000`), and all Cloud clients share the Printer's one session, so a Printer suppresses no repeated request on the Cloud leg ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
+A Printer SHOULD number its own reports of state in the Printer band `30000`–`999999999` from one counter for both legs, leave `sequence_id` off its idle keep-alives, and MUST NOT use the Cloud-minted one ([`sequence_id`](03-message-envelope.md#sequence_id)). An idle keep-alive without a `sequence_id` matches no sequence-keyed pending request. Ids repeat within every band (`timelapse.wake` is always `90000`, the Cloud's other commands cycle through `90000`–`99999`, every Slicer restarts at `20000`), and all Cloud clients share the Printer's one session, so a Printer suppresses no repeated request on the Cloud leg ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 
-### Status mirror
+### Hibernation
 
-`push_status` reports on the Cloud leg are demand-gated: the Cloud tells the Printer when someone is watching. A Printer:
+`push_status` reports on the Cloud leg are demand-gated (Orca extension): the Cloud tells a Printer whose capability map sets `hibernate` ([Capabilities](#capabilities)) when nobody watches it and when someone does again. A Printer:
 
-- MUST acknowledge every `pushing.start` and `pushing.stop` with a success echo, whatever its `sequence_id`;
-- MUST switch the mirror only for toggles whose `sequence_id` lies in `90000`–`99999`, and MUST NOT change the mirror state for any other toggle;
-- MUST, on the Cloud's `pushing.start`, publish one full `print.push_status` (`msg` 0) at once, then keep publishing its normal reports. On a `pushing.start` with any other `sequence_id` while the mirror is on it MAY also publish a full snapshot;
-- SHOULD, while the mirror is on, publish on the report topic at least every 10 s whether or not anything changed, as on the LAN ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)); when nothing else has gone out, a diff that carries only `command`, `msg` and, optionally, `t_utc`, with no `sequence_id`, is enough. Only what the Cloud passes to every watcher counts toward the 10 s: status reports and events. A command echo reaches only the client that sent the command, or the Cloud itself ([Commands the Printer receives](#commands-the-printer-receives)), so it does not. A Slicer that watches through the Cloud shows the printer as disconnected after 30 s without a message, as on the LAN;
-- MUST answer every `pushing.pushall` with a full `print.push_status`, whether the mirror is on or off: the answer is not a mirror report, and a REST `pushall` waits up to 20 s for any full report ([Commands over REST](10-cloud-client.md#commands-over-rest));
-- SHOULD, after the Cloud's `pushing.stop`, publish no other `push_status` reports until the next Cloud `pushing.start`;
-- MUST always publish command echoes, mirror or not;
-- SHOULD apply the Cloud's toggles in arrival order (a stop followed at once by a start must end in the started state).
+- MUST start every session awake;
+- MUST honour `pushing.hibernate` and `pushing.awake` only when their `sequence_id` is five digits in `90000`–`99999`, answering each with a success echo, and MUST answer one with any other `sequence_id` with `errno -19` `"unsupported command"` and leave its state as it is;
+- MUST NOT publish a snapshot of its own on `pushing.awake`: it answers with the echo and goes on with its normal reports. Whoever needs a full frame sends `pushing.pushall`;
+- SHOULD, while awake, publish on the report topic at least every 10 s whether or not anything changed, as on the LAN ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)); when nothing else has gone out, a diff that carries only `command`, `msg` and, optionally, `t_utc`, with no `sequence_id`, is enough. Only what the Cloud passes to every watcher counts toward the 10 s: status reports and events. A command echo reaches only the client that sent the command, or the Cloud itself ([Commands the Printer receives](#commands-the-printer-receives)), so it does not. A Slicer that watches through the Cloud shows the printer as disconnected after 30 s without a message, as on the LAN;
+- MUST answer every `pushing.pushall` with a full `print.push_status`, awake or hibernating: a REST `pushall` waits up to 20 s for any full report ([Commands over REST](10-cloud-client.md#commands-over-rest));
+- SHOULD, while hibernating, publish no other `push_status` reports and no idle reports. A report the Printer was already publishing when `pushing.hibernate` arrived may follow its echo;
+- MUST always publish command echoes, awake or hibernating;
+- SHOULD apply the Cloud's commands in arrival order (a `hibernate` followed at once by an `awake` must end awake).
 
 ```json
-{ "pushing": { "command": "start", "sequence_id": "90002" } }
+{ "pushing": { "command": "hibernate", "sequence_id": "90003" } }
 ```
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `pushing.command` | string | yes | `start` (someone is watching) or `stop` (nobody is) |
+| `pushing.command` | string | yes | `hibernate` (nobody watches) or `awake` (someone does) |
 | `pushing.sequence_id` | string | yes | Numeric string; 90000–99999 when the Cloud sends it |
 
 The echo:
 
 ```json
-{ "pushing": { "command": "start", "sequence_id": "90002", "result": "success", "errno": 0 } }
+{ "pushing": { "command": "hibernate", "sequence_id": "90003", "result": "success", "errno": 0 } }
 ```
 
-The Cloud sends the current state right after the first SUBSCRIBE of a session that covers the request topic, and again whenever demand switches between none and some (demand: MQTT viewers subscribed to the report topic, plus a live status-page lease). While the mirror is already on, it may send `pushing.start` again, at most every 30 s, to obtain a full frame. The Cloud's own toggles always carry a `sequence_id` in `90000`–`99999`. Until the first toggle of a session the mirror state is the Printer's choice; that toggle follows the SUBACK at once, and reports sent before it are relayed like any other.
+The Cloud sends its current state, `pushing.hibernate` or `pushing.awake`, right after the SUBACK of every session whose SUBSCRIBE covers the request topic, and again whenever demand switches between none and some (demand: MQTT viewers subscribed to the report topic, plus a live status-page lease). It reads a capability map that the Printer posts during a session for that session: when a Printer's first `hibernate: true` arrives after the SUBACK, the Cloud sends the state then, even if demand has not changed. When the Cloud needs a full frame, for its live status view, after a watched Printer reconnects, or for a viewer on a subscribe-only session, it sends `pushing.pushall` and sends it again when no full frame arrives. Its own commands carry a `sequence_id` in `90000`–`99999`. A Printer that does not set `hibernate` receives neither command and publishes its reports whenever its session is up.
 
-The two commands are reserved for the Cloud. A client MUST NOT send `pushing.start` or `pushing.stop` through the Cloud. The Cloud refuses them from clients and passes none on to the Printer: the REST command endpoint answers `400 VALIDATION_ERROR`, and a publish on a client's Cloud MQTT session is dropped and counts as a strike, as every refused publish does ([Status flow](10-cloud-client.md#status-flow)). The Cloud's demand already covers every client that subscribes to the report topic, so a client's toggle carries no information the Printer needs. The `sequence_id` rule above is the Printer's own guard behind that refusal: a toggle that reaches it with any other id cannot stop the mirror for the other watchers.
+The two commands are the Cloud's. A client MUST NOT send `pushing.hibernate` or `pushing.awake`. The Cloud refuses them from clients and passes none on to the Printer: the REST command endpoint answers `400 VALIDATION_ERROR`, and a publish on a client's Cloud MQTT session is dropped and counts as a strike, as every refused publish does ([Status flow](10-cloud-client.md#status-flow)). The `sequence_id` rule above is the Printer's own guard behind that refusal: a client's command that reaches it with an id from the client's band cannot silence the Printer for the other watchers.
 
-> **Reference implementation.** OrcaSonar's mirror is on when its process starts, and the flag carries across sessions until the Cloud's first toggle of the new session. It acks every `pushing.start` and `pushing.stop` but switches the mirror only for the Cloud's own (`90000`–`99999`), and answers the Cloud's `pushing.start` with a success reply, followed by a full `push_status` under its own status `sequence_id`. A `pushing.start` with any other `sequence_id` gets only its success reply. While the mirror is on, the session is up and its Klipper connection is up ([L-SONAR-30](appendix-c-known-limitations.md#l-sonar-30)), it publishes an empty diff at QoS 0 whenever no status report or event has gone out on the report topic for 2 s, and none while the mirror is off.
+> **Reference implementation.** OrcaSonar starts every Cloud session awake and advertises `hibernate: true` in its capability map. It switches on `hibernate` and `awake` with the Cloud's own `sequence_id`s, answers any other one with `-19`, and sends nothing but the echo for either. While it is awake, the session is up and its Klipper connection is up ([L-SONAR-30](appendix-c-known-limitations.md#l-sonar-30)), it publishes an empty diff at QoS 0 whenever no status report or event has gone out on the report topic for 2 s, and none while it hibernates.
 
 ### Console stream
 
 A `print.gcode_line` reply carries only the console lines of its own script, and only within the reply time ([`print.gcode_line`](05-commands.md#printgcode_line)). The optional console stream sends the Printer's whole firmware console to the Cloud while someone watches, as [`event.console.output`](05-commands.md#eventconsoleoutput) messages on the report topic. That section defines the message, its line objects and which lines it carries. A Printer that streams sets `console_stream` in its capability map ([Capabilities](#capabilities)) and in its manifest's `supported_features` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)).
 
-The stream follows the [status mirror](#status-mirror): it starts with a Cloud `pushing.start` and stops with the Cloud's `pushing.stop` (`sequence_id` `90000`–`99999`); a toggle with any other `sequence_id` changes nothing. A Printer that advertises `console_stream`:
+The stream follows [hibernation](#hibernation), but starts only on an explicit command: it starts with a Cloud `pushing.awake` and stops with the Cloud's `pushing.hibernate` (`sequence_id` `90000`–`99999`). A command with any other `sequence_id` changes nothing, and the awake state a session starts in does not start it. A Printer that advertises `console_stream`:
 
-- MUST NOT send `console.output` on this leg before the first Cloud `pushing.start` of the session, or after a Cloud `pushing.stop` until the next Cloud `pushing.start`;
-- MUST, on a Cloud `pushing.start` that starts the stream, after the full `push_status` the mirror requires, send a backlog of the most recent lines it holds, up to 100 and oldest first, then new lines as they arrive. A `pushing.start` that repeats while the stream runs sends no backlog. The Printer SHOULD hold at least 100 lines;
+- MUST NOT send `console.output` on this leg before the first Cloud `pushing.awake` of the session, or after a Cloud `pushing.hibernate` until the next Cloud `pushing.awake`;
+- MUST, on a Cloud `pushing.awake` that starts the stream, after its echo, send a backlog of the most recent lines it holds, up to 100 and oldest first, then new lines as they arrive. A `pushing.awake` that repeats while the stream runs sends no backlog. The Printer SHOULD hold at least 100 lines;
 - MUST keep to the batch, size and rate limits of [`event.console.output`](05-commands.md#eventconsoleoutput); those limits are the only reason it drops a line.
 
 A `console.output` message carries no `sequence_id` and no `result`, so the Cloud treats it as status and relays it to every session subscribed to the report topic ([Commands the Printer receives](#commands-the-printer-receives)). At 8 KiB it stays far under the [report size](#report-size) limit, and at the rate above it costs at most 10 of the 600 units per 10 s of the session's inbound rate ([MQTT session rules](#mqtt-session-rules)).
@@ -465,7 +469,7 @@ The Cloud closes the socket with `1002` on any packet whose MQTT remaining lengt
 
 ### Keepalive and liveness
 
-A Printer MUST send something at least every 420 s and SHOULD send a ping every 120 s. The Cloud answers every ping at once, but sends an unwatched Printer nothing else, so a pong is the Printer's only sign of a live link: it SHOULD treat the link as dead and reconnect when no frame, a pong included, has arrived for 360 s (three ping intervals), and SHOULD bound every socket read and write so a half-open connection cannot stall it. The 10 s report rule of the LAN applies on this leg only while the status mirror is on ([Status mirror](#status-mirror)); while it is off, the ping alone keeps the link alive.
+A Printer MUST send something at least every 420 s and SHOULD send a ping every 120 s. The Cloud answers every ping at once, but sends an unwatched Printer nothing else, so a pong is the Printer's only sign of a live link: it SHOULD treat the link as dead and reconnect when no frame, a pong included, has arrived for 360 s (three ping intervals), and SHOULD bound every socket read and write so a half-open connection cannot stall it. The 10 s report rule of the LAN applies on this leg only while the Printer is awake ([Hibernation](#hibernation)); while it hibernates, the ping alone keeps the link alive.
 
 | Item | Value |
 |---|---|
@@ -658,6 +662,7 @@ Content-Type: application/json
     "file_thumbnails": true,
     "timelapse": false,
     "macros": true,
+    "hibernate": true,
     "camera_signaling_versions": [1]
   }
 }
@@ -673,11 +678,12 @@ Content-Type: application/json
 | `capabilities.camera` | boolean | no | With `camera` or `timelapse` true, the Cloud hands camera viewers TURN relay credentials for the WebRTC path. |
 | `capabilities.console_stream` | boolean | no | The Printer streams its console as [Console stream](#console-stream) defines; the Cloud offers the console view and adds `console` to the status call ([Console stream](10-cloud-client.md#console-stream)). |
 | `capabilities.macros` | boolean | no | The Printer answers [`info.get_macros`](05-commands.md#infoget_macros); the Cloud offers the macro list of the printer's controls. |
+| `capabilities.hibernate` | boolean | no | The Printer implements [Hibernation](#hibernation). The Cloud sends `pushing.hibernate` and `pushing.awake` only to a Printer that sets it, and applies a map posted during a session to that session. |
 | other keys | any | no | Stored as sent and not read. `status`, `commands`, `status_snapshot`, `normalized_state_schema` and `camera_signaling_versions` in the examples are such keys. |
 
 No key is required. The Cloud checks only that `capabilities` is an object, and skips a post equal to the stored map. The body is limited to 16 KiB; `200 OK` answers `{"ok": true}`.
 
-> **Reference implementation.** OrcaSonar sends the map in `register` and, after each established session, posts it only when it differs from the last map accepted by the running process; a failed post is retried on the next session. It does not advertise `console_stream`. It always advertises `macros`, and answers `info.get_macros` `-6020` while Klipper is away.
+> **Reference implementation.** OrcaSonar sends the map in `register` and, after each established session, posts it only when it differs from the last map accepted by the running process; a failed post is retried on the next session. It does not advertise `console_stream`. It always advertises `hibernate` and `macros`, and answers `info.get_macros` `-6020` while Klipper is away.
 
 ## Ending a pairing
 
@@ -790,7 +796,7 @@ sequenceDiagram
 | Last seen | Any authenticated connector request | `last_seen_time` on the connector, within about 60 s |
 | Durable state | Status checkpoints | The printer's status snapshot in lists and detail views |
 | Job and error events | Consecutive checkpoints | `job.*` and `printer.error` events, print history, notifications |
-| Live state | Mirrored `push_status` frames while a client watches | A live overlay on the printer status (allow-listed fields, no camera URLs) |
+| Live state | `push_status` frames while a client watches | A live overlay on the printer status (allow-listed fields, no camera URLs) |
 | Console | `event.console.output` messages while a client watches | The last 200 lines, held in memory, through the status call ([Console stream](10-cloud-client.md#console-stream)) |
 | Command outcome | Echoes on the report topic | Command responses; `command.acknowledged` / `command.failed` events for Cloud print jobs |
 | Feature availability | The capability map | Which dashboard tabs and actions are offered |
@@ -808,9 +814,9 @@ A REST client sending a command while no session has completed CONNECT gets `409
 - [ ] Subscribe to `device/{printer_id}/request` immediately after CONNACK; publish only to `device/{printer_id}/report`; never use QoS 2.
 - [ ] Execute and echo every command with its namespace and `sequence_id` unchanged, never from a duplicate cache, except one a deadline-capable Printer receives after its `deadline_ms`, which it refuses with errno `-19` ([Command deadline](10-cloud-client.md#command-deadline)); answer unknown commands with the unsupported fail echo.
 - [ ] Keep `result` out of `push_status` reports and never stamp them with a Cloud-minted `sequence_id`.
-- [ ] Ack every `pushing.start` and `pushing.stop`. Switch the mirror only for the Cloud's own toggles (`90000`–`99999`): on its `start` publish one full `push_status` at once, on its `stop` stop status reports, in arrival order. Always publish echoes, and answer every `pushing.pushall` with a full report, mirror on or off.
-- [ ] While the mirror is on, publish on the report topic at least every 10 s, an empty diff when nothing else went out.
-- [ ] Optionally stream the console as `event.console.output` and advertise `console_stream`: only between the Cloud's own `pushing.start` and `pushing.stop`, a backlog of up to 100 lines first, batches of at most 50 lines and 8 KiB, at most 10 messages in any 10 s, dropping the oldest unsent lines when over.
+- [ ] To be hibernated, set `hibernate` in the capability map, start every session awake, and honour `pushing.hibernate` / `pushing.awake` only with the Cloud's own `sequence_id`s (`90000`–`99999`), in arrival order, answering every other one `-19`; send no snapshot on `awake`. Always publish echoes, and answer every `pushing.pushall` with a full report, awake or hibernating.
+- [ ] While awake, publish on the report topic at least every 10 s, an empty diff when nothing else went out; while hibernating, publish no status reports.
+- [ ] Optionally stream the console as `event.console.output` and advertise `console_stream`: only from a Cloud `pushing.awake` that starts it until the next `pushing.hibernate`, a backlog of up to 100 lines first, batches of at most 50 lines and 8 KiB, at most 10 messages in any 10 s, dropping the oldest unsent lines when over.
 - [ ] Keep every MQTT packet's remaining length under 64 KiB.
 - [ ] Send `{"type":"ping"}` every 120 s (never silent for 420 s); reconnect when nothing, a pong included, has arrived for 360 s.
 - [ ] Reconnect after any close with jittered exponential backoff (1 s to 32 s), a spread first retry after a healthy session, `Retry-After` as a floor, and a uniform [150 s, 300 s) wait after a credential failure.

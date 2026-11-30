@@ -52,7 +52,7 @@
     {
       "area": "Silence probe",
       "sends": "<code>pushing.start</code> while the user is signed in, after 20 s without a message, unless the status carried <code>support_mqtt_alive: true</code>.",
-      "answer": "Acknowledge it and keep streaming.",
+      "answer": "Answer it <code>-19</code> \"unsupported command\", as any command outside the protocol; the Slicer ignores the answer.",
       "kind": "passed"
     },
     {

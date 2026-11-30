@@ -37,62 +37,6 @@
    "gateNote": ""
   },
   {
-   "name": "pushing.start",
-   "group": "Session",
-   "dir": "Slicer or Cloud → Printer",
-   "purpose": "Asks the Printer to stream status to this channel",
-   "ref": "yes",
-   "req": {
-    "pushing": {
-     "command": "start",
-     "sequence_id": "20031"
-    }
-   },
-   "res": {
-    "pushing": {
-     "command": "start",
-     "sequence_id": "20031",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "Not sent at connect. On the LAN the Slicer sends it only as its silence probe; ack and keep streaming. Through the Cloud it is reserved for the Cloud, which refuses it from clients: switch the mirror only for the Cloud's own ids <code>90000</code>–<code>99999</code>.",
-   "level": "2",
-   "levelName": "2 · Connected",
-   "sends": "gated",
-   "gate": "LAN: the signed-in silence probe, sent unless <code>support_mqtt_alive</code> is <code>true</code> (manifest or status); Cloud: sent by the Cloud only (mirror control at level 7)",
-   "anchor": "05-commands.md#pushingstart--pushingstop",
-   "gateNote": ""
-  },
-  {
-   "name": "pushing.stop",
-   "group": "Session",
-   "dir": "Cloud → Printer",
-   "purpose": "Ends the status stream for this channel",
-   "ref": "yes",
-   "req": {
-    "pushing": {
-     "command": "stop",
-     "sequence_id": "90002"
-    }
-   },
-   "res": {
-    "pushing": {
-     "command": "stop",
-     "sequence_id": "90002",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "No Slicer sends it. Through the Cloud it is reserved for the Cloud, which refuses it from clients: stop the mirror only for the Cloud's own ids <code>90000</code>–<code>99999</code>. On the LAN, ack one that arrives and keep streaming.",
-   "level": "2",
-   "levelName": "2 · Connected",
-   "sends": "no",
-   "gate": "Sent by the Cloud only (mirror control at level 7)",
-   "anchor": "05-commands.md#pushingstart--pushingstop",
-   "gateNote": ""
-  },
-  {
    "name": "info.get_version",
    "group": "Session",
    "dir": "Slicer → Printer",
@@ -170,8 +114,6 @@
       "print.set_nozzle_temp",
       "print.stop",
       "pushing.pushall",
-      "pushing.start",
-      "pushing.stop",
       "system.get_access_code"
      ],
      "required_status_fields": [
@@ -301,7 +243,7 @@
    "level": "2",
    "levelName": "2 · Connected (optional)",
    "sends": "no",
-   "gate": "Cloud: connector capability <code>console_stream</code>, sent only between the Cloud's own <code>pushing.start</code> and <code>pushing.stop</code> (Console stream); LAN: —",
+   "gate": "Cloud: connector capability <code>console_stream</code>, sent only from a Cloud <code>pushing.awake</code> that starts the stream until the next <code>pushing.hibernate</code> (Console stream); LAN: —",
    "anchor": "05-commands.md#eventconsoleoutput",
    "gateNote": ""
   },
@@ -1119,7 +1061,7 @@
    "level": "4",
    "levelName": "4 · Printable",
    "sends": "yes",
-   "gate": "LAN: — (the <em>Storage</em> tab uses it for every Orca-agent printer); Cloud: connector capability <code>files</code>",
+   "gate": "LAN: not gated (the <em>Storage</em> tab uses it for every Orca-agent printer); Cloud: connector capability <code>files</code>",
    "anchor": "05-commands.md#files",
    "gateNote": ""
   },
@@ -1157,7 +1099,7 @@
    "level": "4",
    "levelName": "4 · Printable",
    "sends": "yes",
-   "gate": "LAN: — (the <em>Storage</em> tab uses it for every Orca-agent printer); Cloud: connector capability <code>files</code>",
+   "gate": "LAN: not gated (the <em>Storage</em> tab uses it for every Orca-agent printer); Cloud: connector capability <code>files</code>",
    "anchor": "05-commands.md#files",
    "gateNote": ""
   },
@@ -1188,7 +1130,7 @@
    "level": "4",
    "levelName": "4 · Printable",
    "sends": "yes",
-   "gate": "LAN: — (the <em>Storage</em> tab uses it for every Orca-agent printer); Cloud: connector capability <code>files</code>",
+   "gate": "LAN: not gated (the <em>Storage</em> tab uses it for every Orca-agent printer); Cloud: connector capability <code>files</code>",
    "anchor": "05-commands.md#files",
    "gateNote": ""
   },
@@ -1509,6 +1451,62 @@
    "gateNote": ""
   },
   {
+   "name": "pushing.hibernate",
+   "group": "Session",
+   "dir": "Cloud → Printer",
+   "purpose": "Tells the Printer that nobody watches it through the Cloud",
+   "ref": "yes",
+   "req": {
+    "pushing": {
+     "command": "hibernate",
+     "sequence_id": "90003"
+    }
+   },
+   "res": {
+    "pushing": {
+     "command": "hibernate",
+     "sequence_id": "90003",
+     "result": "success",
+     "errno": 0
+    }
+   },
+   "notes": "The Cloud's own: honour it only on the Cloud channel with a <code>sequence_id</code> in <code>90000</code>–<code>99999</code>, and answer any other <code>-19</code>. Stop status reports and idle reports on the Cloud leg; keep replies and <code>pushing.pushall</code> answers flowing.",
+   "level": "7",
+   "levelName": "7 · Cloud",
+   "sends": "no",
+   "gate": "Sent by the Cloud only, to a Printer whose connector capability map sets <code>hibernate</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#pushinghibernate--pushingawake"
+  },
+  {
+   "name": "pushing.awake",
+   "group": "Session",
+   "dir": "Cloud → Printer",
+   "purpose": "Tells the Printer that someone watches it through the Cloud again",
+   "ref": "yes",
+   "req": {
+    "pushing": {
+     "command": "awake",
+     "sequence_id": "90001"
+    }
+   },
+   "res": {
+    "pushing": {
+     "command": "awake",
+     "sequence_id": "90001",
+     "result": "success",
+     "errno": 0
+    }
+   },
+   "notes": "The Cloud's own: honour it only on the Cloud channel with a <code>sequence_id</code> in <code>90000</code>–<code>99999</code>, and answer any other <code>-19</code>. Resume status reports; send no snapshot, since whoever needs a full frame sends <code>pushing.pushall</code>. Every Cloud session starts awake.",
+   "level": "7",
+   "levelName": "7 · Cloud",
+   "sends": "no",
+   "gate": "Sent by the Cloud only, to a Printer whose connector capability map sets <code>hibernate</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#pushinghibernate--pushingawake"
+  },
+  {
    "name": "upgrade.start",
    "group": "Firmware",
    "dir": "Slicer → Printer",
@@ -1684,6 +1682,37 @@
    "gate": "connector capability <code>files</code>",
    "anchor": "05-commands.md#files",
    "gateNote": ""
+  },
+  {
+   "name": "files.rmdir",
+   "group": "Files",
+   "dir": "Cloud → Printer",
+   "purpose": "Removes one empty directory",
+   "ref": "yes",
+   "req": {
+    "files": {
+     "command": "rmdir",
+     "sequence_id": "2004211403",
+     "root": "gcodes",
+     "path": "archive"
+    }
+   },
+   "res": {
+    "files": {
+     "command": "rmdir",
+     "sequence_id": "2004211403",
+     "result": "success",
+     "errno": 0,
+     "path": "archive"
+    }
+   },
+   "notes": "Cloud capability <code>files</code>. A regular file, a directory that is not empty, and the root itself fail.",
+   "level": "7",
+   "levelName": "7 · Cloud",
+   "sends": "no",
+   "gate": "connector capability <code>files</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#files"
   },
   {
    "name": "files.upload",

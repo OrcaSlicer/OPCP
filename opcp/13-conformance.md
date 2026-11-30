@@ -107,14 +107,14 @@ The schemas, traces and checklist are published in this specification's reposito
 | `golden/05_upgrade_flow` | An offered firmware update, `upgrade.upgrade_confirm` | `upgrade_state` from the offer through `DOWNLOADING` and `FLASHING` to `UPGRADE_SUCCESS`, then the new `sw_ver` in `info.get_version` |
 | `golden/06_filament_slots` | `ams_filament_setting` | One virtual tray per tool; box trays; `filament_state` |
 | `golden/07_filament_mapping` | Mapped and unmapped `gcode_file` | Mapping committed before start; never echoed in status |
-| `golden/08_console_stream` | [Console stream](09-cloud-printer.md#console-stream) between the Cloud's `pushing.start` and `pushing.stop` | Backlog first, then new lines with consecutive `n`; a toggle with a `sequence_id` outside `90000`–`99999` does not stop it; nothing after the Cloud's `stop` |
+| `golden/08_console_stream` | [Console stream](09-cloud-printer.md#console-stream) from the Cloud's `pushing.awake` to its `pushing.hibernate` | The backlog right after the `awake` echo, then new lines with consecutive `n`; the Cloud's `pushing.pushall` answered with a full report; a `hibernate` with a `sequence_id` outside `90000`–`99999` answered `-19`, and the stream goes on; nothing after the Cloud's `hibernate` |
 | `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `errno` `-19` |
 | `negative/02_unsupported_command` | Unknown command | Reply `errno` `-19`, `"unsupported command"`, not retried |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |
 | `negative/04_auth_failure` | Cloud connector rejections | Classification of each answer; pairing cleared only after the definitive window |
 | `negative/05_reconnect_storm` | Lost connection | Exponential backoff capped at 32 s, as on the Cloud leg ([Reconnection](09-cloud-printer.md#reconnection)); the Slicer's own LAN retries cap at 30 s ([Reconnection and backoff](02-lan-connection.md#reconnection-and-backoff)) |
 | `negative/06_filament_mapping_errors` | Mapping refusals and ambiguous starts | No start on refusal; retryable vs non-retryable errors |
-| `negative/07_console_stream` | Bad and irregular [`event.console.output`](05-commands.md#eventconsoleoutput) | Schema rejects over 50 lines, over 512 characters, a line break and an unknown `level`; a gap in `n` is shown, not an error; a new `run` starts a new epoch; a message without `run` is rejected; a batch sent after the Cloud's `pushing.stop` breaks the Printer's rule; the Cloud still relays it as telemetry |
+| `negative/07_console_stream` | Bad and irregular [`event.console.output`](05-commands.md#eventconsoleoutput) | Schema rejects over 50 lines, over 512 characters, a line break and an unknown `level`; a gap in `n` is shown, not an error; a new `run` starts a new epoch; a message without `run` is rejected; a schema-valid batch sent after the Cloud's `pushing.hibernate` breaks the Printer's rule; the Cloud still relays it as telemetry |
 
 ### Trace record format
 
@@ -255,7 +255,7 @@ Install with `pip install -e .`, not from `requirements.txt`, which lacks Pillow
 |---|---|
 | `connect` | CONNECT with user `orcasonar` and the code, and the report subscription |
 | `status` | Live display of parsed `push_status` reports; sends `pushing.pushall` |
-| `cmd NAME` | One command and its reply. `NAME` is one of `pushall`, `version` (or `get_version`), `start_stream`, `stop_stream`, `light_on`, `light_off`, `home`, `center`, `stop_buzzer`, `get_access_code`, `calibration`, `idle_ignore`, `ignore_error`, `consistency_confirm`. Several of these change the printer's state |
+| `cmd NAME` | One command and its reply. `NAME` is one of `pushall`, `version` (or `get_version`), `light_on`, `light_off`, `home`, `center`, `stop_buzzer`, `get_access_code`, `calibration`, `idle_ignore`, `ignore_error`, `consistency_confirm`. Several of these change the printer's state |
 | `test` | Connection; subscription; a report within 5 s of `pushall`; a `get_version` reply with an `ota` module; an answer to `print.extrusion_cali_get` (a `fail` with a `reason` passes); `sequence_id` echo; parsing of status, temperatures, filament, camera and `xcam` fields; schema validity of the tool's own requests; the offline trace checks of `conformance`. It always connects to port 2026 for `--target orcasonar` and ignores `--port`. Exits non-zero on any failure, which with the published traces includes the `golden/07_filament_mapping` failure described for `conformance`, so judge a run by its individual results |
 | `conformance` | Offline: validates the published traces with the schema. It checks the artifacts and your toolchain, not your Printer. It reports `golden/07_filament_mapping` as failed, because it validates that trace's `client_internal` steps as messages, and exits `1` |
 
