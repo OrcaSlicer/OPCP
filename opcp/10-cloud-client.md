@@ -44,8 +44,10 @@ sequenceDiagram
     Cloud-->>Slicer: CONNACK rc=0
     Slicer->>Cloud: SUBSCRIBE device/{printer_id}/report
     Cloud-->>Slicer: SUBACK [0x00]
-    Cloud->>Printer: PUBLISH device/{printer_id}/request {"pushing":{"command":"start",...}} (first watcher)
+    Cloud->>Printer: PUBLISH device/{printer_id}/request {"pushing":{"command":"awake",...}} (first watcher)
     Printer-->>Cloud: pushing.awake ack (consumed by the Cloud)
+    Cloud->>Printer: PUBLISH device/{printer_id}/request {"pushing":{"command":"pushall",...}} (a full frame for its live view)
+    Printer-->>Cloud: full print.push_status (msg 0)
     Cloud-->>Slicer: PUBLISH report: print.push_status (msg 0)
     Slicer->>Cloud: PUBLISH device/{printer_id}/request pushing.pushall, info.get_version, info.get_capabilities
     Cloud->>Printer: forwards each request verbatim

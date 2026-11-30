@@ -46,6 +46,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | `gcodes` root | The Printer's one print-storage area; every file path in the protocol is relative to it ([The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root)). |
 | Generic filament | One of the Orca filament library's `Generic …` presets, whose `filament_id` and type a Printer reports for a material it recognises ([Generic filaments](06-filament.md#generic-filaments)). |
 | Golden trace | A published JSON Lines file that shows a correct exchange for one flow ([What each trace covers](13-conformance.md#what-each-trace-covers)). |
+| Hibernation | The state in which a Printer sends no status reports on the Cloud leg, because nobody watches it there; the Cloud's own `pushing.hibernate` starts it and `pushing.awake` ends it ([Hibernation](09-cloud-printer.md#hibernation)). |
 | HMS | Health-management items, reported in the `hms` status array. The Slicer has texts for them only for a device id that begins with a catalogued serial prefix ([Errors](04-status-reporting.md#errors)). |
 | Identity page | The `text/plain` page at `GET /` with `device_id=`, `device_name=` and `model_id=` lines, read when a printer is added by address ([Manual add by IP address](01-discovery.md#manual-add-by-ip-address)). |
 | In-band signaling | Camera signaling carried as text frames on the Printer's Cloud `/mqtt` WebSocket instead of the `/camera` socket. The production Cloud does not offer it ([In-band on the MQTT socket](08-camera.md#in-band-on-the-mqtt-socket-preferred)). |
@@ -87,7 +88,6 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Slot | One filament position: a lane of a box, or an external spool ([Slot identity](06-filament.md#slot-identity)). |
 | Stage | The current step of a job (heating, levelling, printing, …), reported as `stg_cur`, whose label the Slicer shows ([Stage fields](04-status-reporting.md#stage-fields)). |
 | Status checkpoint | A summary of printer state that a paired Printer posts to the Cloud over HTTPS for the dashboard, history and notifications ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). |
-| Hibernation | The state in which a Printer sends no status reports on the Cloud leg, because nobody watches it there; the Cloud's own `pushing.hibernate` starts it and `pushing.awake` ends it ([Hibernation](09-cloud-printer.md#hibernation)). |
 | Status report | A `print.push_status` message: a full snapshot or a diff ([`print.push_status`](04-status-reporting.md#printpush_status)). |
 | Status-page lease | A `?watch=1` status request by a Cloud client. It counts as watching, so the Printer's live status keeps flowing for about 20 s ([One printer](10-cloud-client.md#one-printer)). |
 | Tool | An independent hotend, numbered from 0 like the G-code tool numbers ([Slot identity](06-filament.md#slot-identity)). |
