@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orcaslicer.org/schemas/orca_capability_manifest_v1_1.schema.json",
+  "title": "OPCP v1.1 Capability Manifest and Profile Constraints",
+  "type": "object",
+  "required": [
+    "protocol_version",
+    "schema_version",
+    "profile",
+    "conformance_level",
+    "supported_commands",
+    "required_status_fields",
+    "supported_features"
+  ],
+  "properties": {
+    "protocol_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "profile": {
+      "type": "string",
+      "enum": ["vendor_backend", "bridge_adapter"]
+    },
+    "conformance_level": {
+      "type": "string",
+      "enum": ["Core", "Extended", "Optional"]
+    },
+    "agent_id": {
+      "type": "string"
+    },
+    "supported_commands": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event|files)\\.[a-z_]+$"
+      }
+    },
+    "required_status_fields": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "supported_features": {
+      "type": "object",
+      "properties": {
+        "lan": { "type": "boolean" },
+        "cloud": { "type": "boolean" },
+        "fms": { "type": "boolean" },
+        "filament_slots": { "type": "boolean" },
+        "filament_mapping": { "type": "boolean" },
+        "project_file_mapping": { "type": "boolean" },
+        "camera": { "type": "boolean" },
+        "ai_detection": { "type": "boolean" },
+        "upgrade": { "type": "boolean" },
+        "diff_updates": { "type": "boolean" },
+        "binding": { "type": "boolean" },
+        "console_stream": {
+          "description": "Optional (additive, v1.1.x). true when the Printer sends event.console.output on the Cloud leg while the status mirror is on (OPCP, Cloud relay: printer side, Console stream).",
+          "type": "boolean"
+        }
+      },
+      "required": ["lan", "cloud", "diff_updates"],
+      "additionalProperties": true
+    },
+    "bridge_requirements": {
+      "type": "object",
+      "properties": {
+        "native_transport_ingest": { "type": "boolean" },
+        "normalization": { "type": "boolean" },
+        "capability_mapping": { "type": "boolean" },
+        "canonical_emit": { "type": "boolean" },
+        "status_cache": { "type": "boolean" },
+        "thread_safe_callbacks": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "capabilities": {
+      "description": "Optional (additive, v1.1.x). Introspected capability block served by info.get_capabilities and consumed verbatim by the cloud gateway. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
+      "type": "object",
+      "properties": {
+        "source": { "type": "string" },
+        "flags_schema": { "type": "string", "enum": ["orca.capabilities.v1"] },
+        "protocol": {
+          "type": "object",
+          "properties": {
+            "supported_commands": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event|files)\\.[a-z_]+$"
+              }
+            },
+            "required_status_fields": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string" }
+            },
+            "features": {
+              "type": "object",
+              "additionalProperties": { "type": "boolean" }
+            }
+          },
+          "additionalProperties": true
+        },
+        "flags": {
+          "type": "object",
+          "propertyNames": { "pattern": "^support_[a-z0-9_]+$" },
+          "additionalProperties": {
+            "type": ["boolean", "integer", "object", "null"]
+          }
+        },
+        "machine_model": {
+          "description": "Optional (additive, v1.1.x). Operator-declared OrcaSlicer machine_model selected in the cloud pairing dialog. Absent = unknown (Klipper cannot report a model); identity is the (name, model_id) pair \u2014 model_id alone is not unique across vendors.",
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "model_id": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "topology": {
+          "description": "Optional (additive, v1.1.x). Vendor-neutral device-topology structure (tools / material_units / spools). Full contract: orca_topology_v1.schema.json#/$defs/TopologyStructure — validated loosely here to keep this schema self-contained.",
+          "type": "object",
+          "required": ["topology_schema", "structure_hash"],
+          "properties": {
+            "topology_schema": { "const": "orca.topology.v1" },
+            "structure_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{16}$" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "profile": { "const": "vendor_backend" },
+          "conformance_level": { "const": "Core" }
+        },
+        "required": ["profile", "conformance_level"]
+      },
+      "then": {
+        "properties": {
+          "supported_commands": {
+            "allOf": [
+              { "contains": { "const": "pushing.pushall" } },
+              { "contains": { "const": "info.get_version" } },
+              { "contains": { "const": "print.push_status" } },
+              { "contains": { "const": "print.pause" } },
+              { "contains": { "const": "print.resume" } },
+              { "contains": { "const": "print.stop" } },
+              { "contains": { "const": "print.gcode_line" } },
+              { "contains": { "const": "print.gcode_file" } },
+              { "contains": { "const": "print.set_bed_temp" } },
+              { "contains": { "const": "print.set_nozzle_temp" } },
+              { "contains": { "const": "system.get_access_code" } }
+            ]
+          },
+          "required_status_fields": {
+            "allOf": [
+              { "contains": { "const": "command" } },
+              { "contains": { "const": "msg" } },
+              { "contains": { "const": "gcode_state" } },
+              { "contains": { "const": "mc_percent" } },
+              { "contains": { "const": "print_error" } },
+              { "contains": { "const": "nozzle_temper" } },
+              { "contains": { "const": "bed_temper" } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "profile": { "const": "bridge_adapter" },
+          "conformance_level": { "const": "Core" }
+        },
+        "required": ["profile", "conformance_level"]
+      },
+      "then": {
+        "required": ["bridge_requirements"],
+        "properties": {
+          "supported_commands": {
+            "allOf": [
+              { "contains": { "const": "pushing.pushall" } },
+              { "contains": { "const": "print.push_status" } },
+              { "contains": { "const": "print.pause" } },
+              { "contains": { "const": "print.resume" } },
+              { "contains": { "const": "print.stop" } },
+              { "contains": { "const": "print.gcode_line" } }
+            ]
+          },
+          "bridge_requirements": {
+            "required": [
+              "native_transport_ingest",
+              "normalization",
+              "capability_mapping",
+              "canonical_emit",
+              "status_cache",
+              "thread_safe_callbacks"
+            ],
+            "properties": {
+              "native_transport_ingest": { "const": true },
+              "normalization": { "const": true },
+              "capability_mapping": { "const": true },
+              "canonical_emit": { "const": true },
+              "status_cache": { "const": true },
+              "thread_safe_callbacks": { "const": true }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": true
+}

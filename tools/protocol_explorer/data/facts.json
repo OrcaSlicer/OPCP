@@ -1,0 +1,23 @@
+{
+  "version": "OPCP 1.1",
+  "facts": [
+    ["Discovery", "SSDP M-SEARCH to 239.255.255.250:1900, then GET the device description"],
+    ["LAN session", "MQTT 3.1.1 over WebSocket at ws://{printer}:8280/mqtt"],
+    ["Topics", "device/{device_id}/request and device/{device_id}/report"],
+    ["Message", "JSON, one command or report per MQTT PUBLISH"]
+  ],
+  "ports": [
+    ["SSDP search: M-SEARCH to 239.255.255.250:1900, unicast 200 OK back", "UDP 1900 · Printer listens", "01-discovery.md"],
+    ["SSDP announcements, mDNS / DNS-SD (optional; the Orca agent uses neither)", "UDP multicast 1900; UDP 224.0.0.251:5353 · Printer sends", "01-discovery.md"],
+    ["Device description at the SSDP LOCATION", "HTTP, TCP 8280 recommended (8280 when LOCATION has no port) · Printer listens", "01-discovery.md"],
+    ["Identity page GET /", "HTTP, TCP 8280 or the port the user types · Printer listens", "01-discovery.md"],
+    ["LAN session GET /mqtt: WebSocket, MQTT 3.1.1", "Plain ws://, TCP 8280 (MUST) · Printer listens", "02-lan-connection.md"],
+    ["Thumbnails GET /files/thumbnail", "HTTP, TCP 8280 · Printer listens", "07-files-and-print-jobs.md"],
+    ["Native free-space check GET /files/space and upload POST /files/upload", "HTTP on the LAN session port, TCP 8280, with the access code in X-Api-Key · Printer listens", "07-files-and-print-jobs.md"],
+    ["Legacy free-space check GET /server/files/directory and upload POST /server/files/upload, for older Slicers", "HTTP, TCP 80 (443 when the stored address is https://); MAY also be on 8280 · Printer listens", "07-files-and-print-jobs.md"],
+    ["Camera streams advertised in ipcam.stream_mode", "HTTP MJPEG or snapshots, or RTSP, on any port, without credentials · Printer listens", "08-camera.md"],
+    ["Cloud REST: register, status checkpoints, capabilities, verify, unpair, print-job downloads, file exports", "HTTPS to {api_url}, TCP 443 · Printer dials", "09-cloud-printer.md"],
+    ["Cloud command session …/printer-connectors/{connector_id}/mqtt, and the /camera and /timelapse signaling sockets", "WSS to {api_url}, TCP 443 · Printer dials", "09-cloud-printer.md"],
+    ["WebRTC camera and timelapse data channels", "Ports chosen by ICE, with the Printer's own STUN servers · peer to peer, or through the viewer's TURN relay when that fails", "08-camera.md"]
+  ]
+}

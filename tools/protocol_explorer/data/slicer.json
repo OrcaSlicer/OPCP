@@ -1,0 +1,113 @@
+{
+  "lede": "OrcaSlicer's device layer builds the commands of every printer agent the Slicer has. The Orca agent rewrites a few user actions, refuses some commands before they leave the Slicer, and passes the rest through as the device layer built them. The table shows what an Orca printer receives in each case, and how it answers.",
+  "items": [
+    {
+      "area": "Jog an axis",
+      "sends": "<code>print.xyz_ctrl</code> <code>{axis, dir, distance}</code>, with <code>distance</code> positive in millimetres.",
+      "answer": "Move the axis. Answer <code>errno</code> -19 for an invalid axis, direction or distance, or while printing.",
+      "kind": "rewritten"
+    },
+    {
+      "area": "Nozzle temperature",
+      "sends": "<code>print.set_nozzle_temp</code> <code>{extruder_index: 0, target_temp}</code>.",
+      "answer": "Set the target and acknowledge.",
+      "kind": "rewritten"
+    },
+    {
+      "area": "Bed temperature",
+      "sends": "<code>print.set_bed_temp</code> <code>{temp}</code>.",
+      "answer": "Set the target and acknowledge.",
+      "kind": "rewritten"
+    },
+    {
+      "area": "Home",
+      "sends": "<code>print.back_to_center</code> when <code>fun</code> bit 32 is set, otherwise <code>print.gcode_line</code> with <code>G28</code> (<code>G28 X</code> while printing).",
+      "answer": "Run the G-code. A printer that sends no <code>fun</code> always gets it.",
+      "kind": "rewritten"
+    },
+    {
+      "area": "Re-read a slot's tag",
+      "sends": "<code>print.ams_get_rfid</code> <code>{tray_id}</code> with the flat index <code>4 × ams_id + slot_id</code>, or the slot index within its unit when the status uses the bit-field form.",
+      "answer": "Re-read the slot and report it in the next status.",
+      "kind": "rewritten"
+    },
+    {
+      "area": "Select a slot",
+      "sends": "<code>print.ams_change_filament</code> <code>{target}</code>.",
+      "answer": "Load the slot.",
+      "kind": "rewritten"
+    },
+    {
+      "area": "Edit a slot's filament",
+      "sends": "<code>print.ams_filament_setting</code> without <code>setting_id</code>, only when the printer advertises <code>filament_slots</code>.",
+      "answer": "Store the record and reply with the slot as stored.",
+      "kind": "rewritten"
+    },
+    {
+      "area": "Connect and resync",
+      "sends": "<code>pushing.pushall</code> <code>{version: 1, push_target: 1}</code> at connect, when a diff cannot be merged, and as the keep-alive while the user is signed in.",
+      "answer": "A full <code>print.push_status</code> with <code>msg</code> 0, not an acknowledgement.",
+      "kind": "passed"
+    },
+    {
+      "area": "Silence probe",
+      "sends": "<code>pushing.start</code> while the user is signed in, after 20 s without a message, unless the status carried <code>support_mqtt_alive: true</code>.",
+      "answer": "Acknowledge it and keep streaming.",
+      "kind": "passed"
+    },
+    {
+      "area": "Version check",
+      "sends": "<code>info.get_version</code> at connect, and again when <code>online.version</code> changes or <code>upgrade_state.dis_state</code> becomes 3.",
+      "answer": "<code>module[]</code> entries that pass the Slicer's check, or it asks again.",
+      "kind": "passed"
+    },
+    {
+      "area": "Pressure-advance table",
+      "sends": "<code>print.extrusion_cali_get</code> when the history dialog loads or <code>cali_version</code> changes; never to a printer that omits <code>cali_version</code>.",
+      "answer": "<code>filaments: []</code> and <code>result: \"success\"</code> when there is no table.",
+      "kind": "passed"
+    },
+    {
+      "area": "Fan change",
+      "sends": "<code>print.gcode_line</code> <code>M106 P{1|2|3} S{0-255}</code> for part cooling, auxiliary and chamber; <code>print.set_fan</code> instead when the status carries all four of <code>cfg</code>, <code>fun</code>, <code>aux</code> and <code>stat</code>.",
+      "answer": "Run the G-code, or implement <code>print.set_fan</code> before sending those four fields.",
+      "kind": "passed"
+    },
+    {
+      "area": "Air duct, heating protection, air filter",
+      "sends": "<code>print.set_airduct</code> (only when the status carries <code>device.airduct</code>), <code>print.set_against_continued_heating_mode</code>, <code>print.close_air_filt</code>.",
+      "answer": "<code>errno</code> -19, unless implemented.",
+      "kind": "outside"
+    },
+    {
+      "area": "Nozzle rack",
+      "sends": "<code>print.get_auto_nozzle_mapping</code>, <code>print.nozzle_holder_ctrl</code>, <code>print.nozzle_info_confirm</code>, <code>print.holder_nozzle_refresh</code>.",
+      "answer": "<code>errno</code> -19.",
+      "kind": "outside"
+    },
+    {
+      "area": "Camera storage and snapshots",
+      "sends": "<code>camera.ipcam_get_media_info</code>, <code>camera.ipcam_delete_oldest_timelapse</code>, <code>camera.ipcam_cap_pic_set</code>.",
+      "answer": "<code>errno</code> -19.",
+      "kind": "outside"
+    },
+    {
+      "area": "Accessory firmware",
+      "sends": "<code>upgrade.mc_for_ams_firmware_upgrade</code>, <code>upgrade.wtm_upgrade</code>.",
+      "answer": "<code>errno</code> -19.",
+      "kind": "outside"
+    },
+    {
+      "area": "Feeder commands",
+      "sends": "Nothing, unless the printer lists the command in <code>supported_commands</code>: the Orca agent refuses <code>print.ams_*</code> and <code>print.auto_stop_ams_dry</code> locally and shows a \"not supported\" notice.",
+      "answer": "Nothing reaches the printer.",
+      "kind": "refused"
+    },
+    {
+      "area": "Feeder calibration, camera start",
+      "sends": "Nothing: the Orca agent does not translate them and refuses them locally with error −7010.",
+      "answer": "Nothing reaches the printer.",
+      "kind": "refused"
+    }
+  ]
+}

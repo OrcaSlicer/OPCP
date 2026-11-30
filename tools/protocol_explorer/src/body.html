@@ -1,0 +1,157 @@
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top"><b>Orca Protocol Explorer</b><span id="ver"></span></a>
+    <nav class="nav" id="nav" aria-label="Sections"></nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="intro">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">Orca Printing Communication Protocol</p>
+        <h1>How OrcaSlicer finds a printer, connects to it and keeps talking</h1>
+        <p class="lede" id="lede"></p>
+      </div>
+      <dl class="facts" id="facts"></dl>
+    </div>
+  </section>
+
+  <section class="panel" id="map" data-nav="Map">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>Who talks to whom</h2>
+        <p>Three parties and seven links. On the LAN the Slicer talks to the Printer directly. Through the Cloud, both sides dial out to the relay and exchange the same JSON messages. Select a link to see what it carries.</p>
+      </div>
+      <div class="map-tools">
+        <div class="seg" id="map-mode" role="group" aria-label="Paths to show"></div>
+      </div>
+      <div class="map-grid">
+        <figure class="card map-fig">
+          <div id="map-svg"></div>
+          <figcaption class="note" id="map-cap"></figcaption>
+        </figure>
+        <div class="card map-detail" id="map-detail" aria-live="polite"></div>
+      </div>
+      <div id="ports" hidden>
+        <h3 class="sub">Ports and endpoints at a glance</h3>
+        <div class="card tbl-wrap"><table class="grid" id="ports-table"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="flows" data-nav="Flows">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>Message flows, step by step</h2>
+        <p>Every conversation in the protocol as a ladder diagram. Pick a flow, press play or step through it, and read the real payload of each message on the right.</p>
+      </div>
+      <div class="scn" id="scn"></div>
+      <div class="card player" id="player">
+        <div class="trace">
+          <div class="trace-head">
+            <h3 id="flow-title"></h3>
+            <div class="seg" id="flow-view" role="group" aria-label="View"></div>
+            <p id="flow-sum"></p>
+          </div>
+          <div class="trace-body" id="trace-body"></div>
+          <div class="ctl">
+            <button class="btn icon" id="b-prev" aria-label="Previous step"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+            <button class="btn primary" id="b-play"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg><span>Play</span></button>
+            <button class="btn icon" id="b-next" aria-label="Next step"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+            <input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Step">
+            <span class="count" id="count"></span>
+            <select class="sel" id="speed" aria-label="Playback speed">
+              <option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.8">1.8×</option>
+            </select>
+          </div>
+        </div>
+        <div class="insp" id="insp" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="anatomy" data-nav="Wire">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>One message on the wire</h2>
+        <p>A command is a small JSON object inside an MQTT PUBLISH inside a WebSocket frame. Pick a message and a path, select a layer to see what it adds, and read the exact bytes of the MQTT packet.</p>
+      </div>
+      <div class="ana-tools">
+        <div class="seg" id="ana-mode" role="group" aria-label="Path"></div>
+        <select class="sel" id="ana-msg" aria-label="Message"></select>
+      </div>
+      <div class="ana-grid">
+        <div>
+          <div class="card onion" id="onion"></div>
+          <div class="card ana-explain" id="ana-explain" aria-live="polite"></div>
+        </div>
+        <div class="card hex" id="hex"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="sync" data-nav="Status">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>Status sync lab</h2>
+        <p id="sync-lede"></p>
+      </div>
+      <div class="lab" id="lab"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="states" data-nav="States">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>The print state machine</h2>
+        <p id="sm-lede"></p>
+      </div>
+      <div class="sm-grid">
+        <figure class="card sm-fig"><div id="sm-svg"></div><figcaption class="note" id="sm-cap"></figcaption></figure>
+        <div class="card sm-side" id="sm-side" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="commands" data-nav="Commands">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>Command catalog</h2>
+        <p id="cmd-lede"></p>
+      </div>
+      <div class="tools">
+        <input type="search" id="cmd-q" placeholder="Filter by name or purpose" aria-label="Filter commands">
+        <div class="seg" id="cmd-level" role="group" aria-label="Level"></div>
+        <div class="seg" id="cmd-filter" role="group" aria-label="Group"></div>
+        <span class="note" id="cmd-count"></span>
+      </div>
+      <div class="card tbl-wrap tall"><table class="grid" id="cmd-table"></table></div>
+    </div>
+  </section>
+
+  <section class="panel" id="checklist" data-nav="Build">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>What a printer has to implement</h2>
+        <p>The protocol is layered so a printer can start small. The first two levels make the printer appear in OrcaSlicer and show live status. The specification's implementation guide lists, level by level, every endpoint, message, status field and manifest entry behind these items. Ticks are kept in this browser only.</p>
+      </div>
+      <div class="levels" id="levels"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="slicer" data-nav="Slicer">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>What OrcaSlicer sends</h2>
+        <p id="sends-lede"></p>
+      </div>
+      <div class="tools"><div class="seg" id="sends-filter" role="group" aria-label="Show"></div></div>
+      <div class="card tbl-wrap tall"><table class="grid" id="sends-table"></table></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap" id="foot"></div>
+</footer>

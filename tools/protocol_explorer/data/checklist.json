@@ -1,0 +1,287 @@
+[
+ {
+  "id": "visible",
+  "title": "1 · Visible",
+  "blurb": "The printer appears in OrcaSlicer's device list and can be added by its address.",
+  "items": [
+   {
+    "id": "visible-1",
+    "text": "Generate a <code>device_id</code> once and use it unchanged in <code>UDN</code>, <code>USN</code>, the identity page and the MQTT topics."
+   },
+   {
+    "id": "visible-2",
+    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>Basic:1</code> by unicast within 2 s."
+   },
+   {
+    "id": "visible-3",
+    "text": "Send <code>USN: uuid:&lt;device_id&gt;::urn:schemas-upnp-org:device:Basic:1</code> and a <code>LOCATION</code> with an explicit port."
+   },
+   {
+    "id": "visible-4",
+    "text": "Leave out the <code>SERVER</code> header, and answer from an address where your HTTP endpoints are reachable."
+   },
+   {
+    "id": "visible-5",
+    "text": "Serve the UPnP description at <code>LOCATION</code> without authentication, with <code>UDN</code>, <code>friendlyName</code> and <code>modelNumber</code>."
+   },
+   {
+    "id": "visible-6",
+    "text": "Set <code>modelNumber</code> and <code>model_id=</code> to the <code>model_id</code> of the printer's OrcaSlicer profile."
+   },
+   {
+    "id": "visible-7",
+    "text": "Answer <code>GET /</code> on 8280 with <code>text/plain</code> lines <code>device_id=</code>, <code>device_name=</code> and <code>model_id=</code>."
+   },
+   {
+    "id": "visible-8",
+    "text": "Generate an access code of 8 to 12 ASCII letters and digits, and show it to the owner."
+   }
+  ]
+ },
+ {
+  "id": "connected",
+  "title": "2 · Connected",
+  "blurb": "The device page shows live state, temperatures and progress.",
+  "items": [
+   {
+    "id": "connected-1",
+    "text": "Accept plain <code>ws://</code> upgrades at <code>/mqtt</code> on TCP 8280 and answer <code>101</code> with <code>Sec-WebSocket-Protocol: mqtt</code>."
+   },
+   {
+    "id": "connected-2",
+    "text": "Send the CONNACK as the first four bytes of the first WebSocket message, and accept client ids of up to 106 characters."
+   },
+   {
+    "id": "connected-3",
+    "text": "Authenticate user <code>orcasonar</code> with the access code as password, and refuse a wrong code with CONNACK return code 5."
+   },
+   {
+    "id": "connected-4",
+    "text": "Grant SUBSCRIBE <code>device/{device_id}/report</code> with <code>0x00</code> or <code>0x01</code>, and deliver at QoS 0 without needing PUBACKs."
+   },
+   {
+    "id": "connected-5",
+    "text": "Accept the burst after the SUBACK: <code>pushing.pushall</code>, <code>info.get_version</code>, <code>info.get_capabilities</code>, ids 20002–20004, and the device layer's own pair."
+   },
+   {
+    "id": "connected-6",
+    "text": "Answer every <code>pushing.pushall</code> with a full <code>push_status</code> (<code>msg</code> 0) from current state, never from a cache."
+   },
+   {
+    "id": "connected-7",
+    "text": "Return <code>module[]</code> with an <code>ota</code> module, a <code>sw_ver</code> on each, and an <code>sn</code> on every module but <code>ota</code> and <code>xm</code>."
+   },
+   {
+    "id": "connected-8",
+    "text": "Return a manifest that validates, lists exactly the commands you accept, and gives <code>null</code> for unknown flags."
+   },
+   {
+    "id": "connected-9",
+    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s."
+   }
+  ]
+ },
+ {
+  "id": "controllable",
+  "title": "3 · Controllable",
+  "blurb": "Pause, resume, stop and the manual controls of the device page work.",
+  "items": [
+   {
+    "id": "controllable-1",
+    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>: reply, then report <code>PAUSE</code>, <code>RUNNING</code> or <code>FAILED</code>."
+   },
+   {
+    "id": "controllable-2",
+    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> -19."
+   },
+   {
+    "id": "controllable-3",
+    "text": "Implement <code>print.set_bed_temp</code> and <code>print.set_nozzle_temp</code>, and report the new targets in <code>push_status</code>."
+   },
+   {
+    "id": "controllable-4",
+    "text": "Implement <code>print.xyz_ctrl</code> with <code>distance</code> in millimetres and <code>dir</code> applied as given."
+   },
+   {
+    "id": "controllable-5",
+    "text": "Run <code>print.gcode_line</code> scripts, and treat any <code>M112</code> line as an emergency stop that bypasses queued work."
+   },
+   {
+    "id": "controllable-6",
+    "text": "Expect fan changes as <code>gcode_line</code> <code>M106 P1|P2|P3 S0-255</code>: part, auxiliary and chamber fan."
+   },
+   {
+    "id": "controllable-7",
+    "text": "Implement <code>print.print_speed</code> with string levels <code>\"1\"</code>–<code>\"4\"</code>, <code>system.ledctrl</code> and the error-dialog commands."
+   },
+   {
+    "id": "controllable-8",
+    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with -19 and leave it out of <code>supported_commands</code>."
+   },
+   {
+    "id": "controllable-9",
+    "text": "Fail with <code>errno</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
+   },
+   {
+    "id": "controllable-10",
+    "text": "Acknowledge a <code>pause</code>, <code>resume</code>, <code>stop</code> or <code>gcode_line</code> that the firmware has not finished within 10 s with <code>\"running\": true</code> and a <code>reason</code>, never with a failure."
+   }
+  ]
+ },
+ {
+  "id": "printable",
+  "title": "4 · Printable",
+  "blurb": "Print and Send work from the Slicer, and its Storage tab browses the printer's files.",
+  "items": [
+   {
+    "id": "printable-1",
+    "text": "Serve authenticated <code>GET /files/space</code> and <code>POST /files/upload</code> on the LAN session port. Retain the legacy port-80 endpoints for older clients; require no key on their directory request."
+   },
+   {
+    "id": "printable-2",
+    "text": "Return <code>free_bytes</code> as a nonnegative integer from the native space endpoint. For legacy clients, return <code>result.disk_usage.free</code> capped at 2147483647 from the directory endpoint."
+   },
+   {
+    "id": "printable-3",
+    "text": "Store each upload atomically under its file name, replace an existing file, and answer <code>201</code> or <code>200</code>, also for <code>verify_job.gcode</code>."
+   },
+   {
+    "id": "printable-4",
+    "text": "Report <code>sdcard: true</code> in every full snapshot and <code>support_send_to_sd: true</code>, or the Slicer refuses to print."
+   },
+   {
+    "id": "printable-5",
+    "text": "On <code>print.gcode_file</code>, confine <code>param</code> to <code>gcodes</code>, refuse while printing or paused, start the file, then reply."
+   },
+   {
+    "id": "printable-6",
+    "text": "Show the job in <code>push_status</code> at once: <code>gcode_state</code>, <code>subtask_name</code>, <code>mc_percent</code>, through to <code>FINISH</code> or <code>FAILED</code>."
+   },
+   {
+    "id": "printable-7",
+    "text": "Implement <code>files.list</code> (one level, <code>entries</code> under 56 KiB), <code>files.metadata</code> and <code>files.delete</code>, each within 10 s."
+   },
+   {
+    "id": "printable-8",
+    "text": "Serve <code>GET /files/thumbnail?root=gcodes&amp;path=…</code> on 8280: <code>200</code> image, <code>204</code> no thumbnail, <code>404</code> unknown."
+   }
+  ]
+ },
+ {
+  "id": "multi-material",
+  "title": "5 · Multi-material",
+  "blurb": "Filament sync and slot mapping in the print dialog work.",
+  "items": [
+   {
+    "id": "multi-material-1",
+    "text": "Send <code>ams</code> and one <code>vir_slot</code> entry per tool in every full snapshot, also with no multi-material unit."
+   },
+   {
+    "id": "multi-material-2",
+    "text": "Address slots as <code>(ams_id, slot_id)</code>; the external slot of tool n is <code>ams_id</code> 255 − n, <code>slot_id</code> 0."
+   },
+   {
+    "id": "multi-material-3",
+    "text": "Give every box a stable <code>ams_id</code>, and keep every flat index 4 × <code>ams_id</code> + <code>slot_id</code> at 30 or below."
+   },
+   {
+    "id": "multi-material-4",
+    "text": "Use the exact JSON types: string ids and temperatures, hex-string bitmasks, <code>RRGGBBAA</code> colours, a 16-digit <code>tag_uid</code>."
+   },
+   {
+    "id": "multi-material-5",
+    "text": "Send the complete <code>ams.ams</code> and <code>vir_slot</code> arrays in every diff that changes them."
+   },
+   {
+    "id": "multi-material-6",
+    "text": "Implement <code>print.ams_filament_setting</code>: ignore <code>tray_id</code>, persist the record, reply (SHOULD) with the complete slot as stored, then publish the slot."
+   },
+   {
+    "id": "multi-material-7",
+    "text": "Store <code>tray_info_idx</code> verbatim and report it back unchanged."
+   },
+   {
+    "id": "multi-material-8",
+    "text": "Advertise <code>filament_slots</code>, <code>fms</code> and <code>filament_mapping</code> truthfully, and list only the commands you accept."
+   },
+   {
+    "id": "multi-material-9",
+    "text": "With <code>filament_mapping</code>, apply the map atomically with the start and for that job only, on <code>gcode_file</code> and <code>project_file</code>."
+   }
+  ]
+ },
+ {
+  "id": "camera",
+  "title": "6 · Camera",
+  "blurb": "Live view works on the LAN, along with the camera and AI-detection settings.",
+  "items": [
+   {
+    "id": "camera-1",
+    "text": "Advertise streams in <code>ipcam.stream_mode</code> in every full snapshot, best first, with a playable entry at the top."
+   },
+   {
+    "id": "camera-2",
+    "text": "Withdraw a stream with <code>\"stream_mode\": []</code> in a diff."
+   },
+   {
+    "id": "camera-3",
+    "text": "Never advertise a URL with credentials, a loopback or unspecified host, or no host, and probe inferred URLs before advertising them."
+   },
+   {
+    "id": "camera-4",
+    "text": "Serve streams without authentication: MJPEG at least 320 px wide with no stall over 5 s, snapshots as one fresh image per request."
+   },
+   {
+    "id": "camera-5",
+    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code> and <code>ipcam_resolution_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer -19 for the rest."
+   },
+   {
+    "id": "camera-6",
+    "text": "With AI detection, implement <code>xcam.xcam_control_set</code>, accept aliases and report canonical module names in <code>xcam</code>."
+   }
+  ]
+ },
+ {
+  "id": "cloud",
+  "title": "7 · Cloud",
+  "blurb": "The printer can be reached remotely through OrcaCloud.",
+  "items": [
+   {
+    "id": "cloud-1",
+    "text": "Redeem the pairing code with one <code>POST /register</code>, then persist <code>api_url</code>, <code>connector_id</code>, token and <code>printer_id</code> together."
+   },
+   {
+    "id": "cloud-2",
+    "text": "Open <code>wss://{api}/api/v1/printer-connectors/{connector_id}/mqtt</code> with <code>Authorization: Bearer &lt;connector-token&gt;</code>."
+   },
+   {
+    "id": "cloud-3",
+    "text": "Subscribe to <code>device/{printer_id}/request</code> right after CONNACK, and publish only to <code>device/{printer_id}/report</code>."
+   },
+   {
+    "id": "cloud-4",
+    "text": "Ack every <code>pushing.start</code> and <code>pushing.stop</code>; switch the status mirror only for the Cloud's ids <code>90000</code>–<code>99999</code>; while it is on, publish at least every 10 s."
+   },
+   {
+    "id": "cloud-5",
+    "text": "Keep <code>result</code> and Cloud-minted <code>sequence_id</code>s out of <code>push_status</code>, and every MQTT packet under 64 KiB."
+   },
+   {
+    "id": "cloud-6",
+    "text": "Send <code>{\"type\":\"ping\"}</code> every 120 s, and redial with jittered backoff that never comes before <code>Retry-After</code>."
+   },
+   {
+    "id": "cloud-7",
+    "text": "Post <code>orca.printer_state.v1</code> checkpoints on every <code>job.state</code> change, in order and unmerged, and at least every 15 min."
+   },
+   {
+    "id": "cloud-8",
+    "text": "Implement <code>print.project_file</code>: download with a bearer token, store atomically, start unless <code>start</code> is false, reply once."
+   },
+   {
+    "id": "cloud-9",
+    "text": "Treat only <code>401 CONNECTOR_UNKNOWN</code> and <code>403 CONNECTOR_REVOKED</code> as a lost pairing, and self-deauth only after 24 h and a <code>verify</code>."
+   }
+  ]
+ }
+]

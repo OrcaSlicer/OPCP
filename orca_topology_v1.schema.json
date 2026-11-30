@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orcaslicer.org/schemas/orca_topology_v1.schema.json",
+  "title": "OPCP Device Topology v1 — vendor-neutral canonical model",
+  "$comment": "Canonical source of truth for the material path: tools (extruder+nozzle), material_units (multi-lane feeders), spools (direct/bypass feeds), routing (source->tool). The status vocabulary (ams/tray/vt_tray) does not appear here; the ams/vir_slot status shape is a lossy projection computed FROM this model, never the reverse. Delivery: TopologyStructure rides inside the capability manifest's `capabilities` block (served by info.get_capabilities, consumed by the gateway /info endpoint and cached in printer_info_cache). TopologyState rides in the orca.printer_state.v1 status POST (primary web path) and additively in print.push_status. Tristate contract everywhere: value = authoritative, null = acknowledged-unknown, absent = unknown; arrays additionally: absent = unknown (pre-bootstrap), [] = authoritatively-none (objects/list is exhaustive for host-driven hardware).",
+  "$defs": {
+    "ToolId": { "type": "string", "pattern": "^T[0-9]+$" },
+    "UnitId": { "type": "string", "pattern": "^unit[0-9]+$" },
+    "SpoolId": { "type": "string", "pattern": "^spool[0-9]+$" },
+    "ColorRGBA": { "type": "string", "pattern": "^[0-9A-Fa-f]{8}$" },
+
+    "TopologyStructure": {
+      "$comment": "Slow-changing structure. structure_hash is a content hash of this block (minus the hash itself) — restart-proof, no persisted counter; TopologyState echoes it so consumers can detect a stale structure/state pairing.",
+      "type": "object",
+      "required": ["topology_schema", "structure_hash"],
+      "properties": {
+        "topology_schema": { "const": "orca.topology.v1" },
+        "structure_hash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{16}$",
+          "description": "sha256 (truncated hex) over the canonical JSON of this block without structure_hash."
+        },
+        "source": { "type": "string", "description": "Provenance, e.g. klipper_introspection." },
+        "tools": {
+          "description": "One entry per independent hotend, in ordinal order (Klipper extruder->T0, extruder1->T1, ...). Authoritative from objects/list names matching ^extruder[0-9]*$ (extruder_stepper is a synced stepper, not a tool). Absent = pre-bootstrap unknown.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ToolId" },
+              "extruder_object": { "type": "string", "description": "The Klipper object backing this tool (provenance)." },
+              "nozzle": {
+                "type": "object",
+                "properties": {
+                  "diameter_mm": { "type": ["number", "null"], "description": "From configfile.settings.<extruder>.nozzle_diameter. null = unknown." },
+                  "type": { "type": ["string", "null"], "description": "Always absent from Klipper (no hardened/steel signal); reserved for vendor backends. Never synthesized." },
+                  "flow_class": { "type": ["string", "null"], "description": "Always absent from Klipper; reserved. Never synthesized." }
+                },
+                "additionalProperties": true
+              },
+              "filament_sensor": { "type": ["string", "null"], "description": "Bound Klipper filament_switch_sensor/filament_motion_sensor object. Bound only when fully unambiguous: single tool + single sensor + authoritatively no material unit (MMU drivers register their own gate sensors as ordinary filament_switch_sensor objects); otherwise absent — never guessed." }
+            },
+            "additionalProperties": true
+          }
+        },
+        "motion": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": ["string", "null"],
+              "enum": ["single", "idex", "toolchanger", "multi_tool", null],
+              "description": "single = 1 tool. idex = [dual_carriage] + >=2 tools (asserts two independent carriages ONLY — deliberately no left/right or geometry field anywhere in this schema; Klipper cannot say which carriage is physically which). toolchanger = toolchanger object present. multi_tool = >=2 tools, mechanics unknown."
+            },
+            "carriages": { "type": ["integer", "null"], "description": "2 when kind=idex; absent otherwise." }
+          },
+          "additionalProperties": true
+        },
+        "material_units": {
+          "description": "Multi-lane feeders (MMU). Absent = unknown (pre-bootstrap, or ANY detected feeder driver whose shape is not yet derivable — a partial list is never emitted); [] = authoritatively none (no known feeder-driver objects in the exhaustive objects/list); [..] = authoritative AND exhaustive. A >4-lane unit stays ONE unit (lane_count is never capped at 4).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "kind", "driver", "lane_count"],
+            "properties": {
+              "id": { "$ref": "#/$defs/UnitId" },
+              "kind": { "const": "mmu", "description": "Generic multi-lane feeder; brand identity lives in driver." },
+              "driver": { "type": "string", "description": "Detected Klipper plugin: happy_hare ([mmu]/[mmu_machine]; ERCF, Tradrack), afc (AFC_* objects; Box Turtle), open for others." },
+              "unit_name": { "type": ["string", "null"], "description": "The driver's own name for this physical unit; null when the driver reports no grouping." },
+              "lane_count": { "type": "integer", "minimum": 1 },
+              "feeds": { "type": ["array", "null"], "items": { "$ref": "#/$defs/ToolId" }, "description": "Tools this unit CAN feed (structural, not live routing). [\"T0\"] is authoritative when the printer has exactly one tool; driver-reported otherwise; absent = unknown. Never inferred for multi-tool." },
+              "environment": {
+                "type": "object",
+                "description": "Sensor PRESENCE only (tristate booleans) — live readings belong in TopologyState.units[].environment. Always absent from Klipper (no humidity/dryer objects); reserved for vendor backends.",
+                "properties": {
+                  "humidity_sensor": { "type": ["boolean", "null"] },
+                  "dryer": { "type": ["boolean", "null"] }
+                },
+                "additionalProperties": true
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "spools": {
+          "description": "External direct-feed filament sources. Construction rule (scoped — never fabricate): a direct spool per tool is emitted ONLY when material_units is authoritatively [] (every hotend with no feeder has a spool holder), or when every unit's feeds are known and exclude that tool. Units present with unknown feeds/bypass => absent (unknown).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "kind", "feeds"],
+            "properties": {
+              "id": { "$ref": "#/$defs/SpoolId" },
+              "kind": { "type": "string", "enum": ["direct", "bypass"] },
+              "feeds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ToolId" } },
+              "filament_sensor": { "type": ["string", "null"], "description": "Same binding semantics as tools[].filament_sensor." }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+
+    "TopologyState": {
+      "$comment": "Live state. EMITTED since the topology_state runtime milestone: the tools/active_tool/spools/routing subset; units (lane runtime) stays absent until the MMU milestone verifies real driver payloads. Primary path: a topology_state key in the orca.printer_state.v1 status POST body (lands in printer_status_snapshots with zero gateway changes); additively inside print.push_status for LAN/desktop. Declared material/color are user-declared values relayed verbatim — authoritative-as-declared, never sensed.",
+      "type": "object",
+      "required": ["topology_schema", "structure_hash"],
+      "properties": {
+        "topology_schema": { "const": "orca.topology.v1" },
+        "structure_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{16}$", "description": "Must equal the current TopologyStructure.structure_hash; consumers drop state referencing an unknown hash." },
+        "active_tool": { "type": ["string", "null"], "description": "From toolhead.extruder. null = unknown." },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ToolId" },
+              "temp_c": { "type": ["number", "null"] },
+              "target_c": { "type": ["number", "null"] },
+              "filament_present": { "type": ["boolean", "null"], "description": "From the bound sensor; null when no sensor bound — never false-for-unknown." }
+            },
+            "additionalProperties": true
+          }
+        },
+        "units": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "lanes"],
+            "properties": {
+              "id": { "$ref": "#/$defs/UnitId" },
+              "selector_state": { "type": ["string", "null"], "enum": ["lane", "parked", "bypass", null], "description": "Authoritative selector position class; null = unknown. Distinguishes parked/bypass from unknown — selected_lane alone cannot." },
+              "selected_lane": { "type": ["integer", "null"], "description": "Lane index when selector_state=lane; null = unknown ONLY (parked/none is expressed via selector_state, never via null here)." },
+              "environment": {
+                "type": "object",
+                "description": "Live readings (moved here from structure): only when the unit's structure declares the matching sensor present.",
+                "properties": {
+                  "humidity_pct": { "type": ["number", "null"] },
+                  "temperature_c": { "type": ["number", "null"] },
+                  "drying": { "type": ["boolean", "null"] }
+                },
+                "additionalProperties": true
+              },
+              "lanes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["index"],
+                  "properties": {
+                    "index": { "type": "integer", "minimum": 0 },
+                    "loaded": { "type": ["boolean", "null"], "description": "Sensed where the driver reports it; null = unknown." },
+                    "material": { "type": ["string", "null"], "description": "Declared (gate map); empty string normalizes to null." },
+                    "color": { "oneOf": [{ "$ref": "#/$defs/ColorRGBA" }, { "type": "null" }] },
+                    "spool_ref": { "type": ["string", "null"], "description": "Spoolman spool id (a DB id, NOT an RFID tag — never projected as tag_uid)." }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "spools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": { "$ref": "#/$defs/SpoolId" },
+              "loaded": { "type": ["boolean", "null"] },
+              "material": { "type": ["string", "null"] },
+              "color": { "oneOf": [{ "$ref": "#/$defs/ColorRGBA" }, { "type": "null" }] }
+            },
+            "additionalProperties": true
+          }
+        },
+        "routing": {
+          "description": "Live source->tool mapping. source null = nothing loaded / unknown — a distinction lossy dialect projections cannot carry; only this model preserves it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["tool"],
+            "properties": {
+              "tool": { "$ref": "#/$defs/ToolId" },
+              "source": {
+                "oneOf": [
+                  { "type": "object", "required": ["unit", "lane"], "properties": { "unit": { "$ref": "#/$defs/UnitId" }, "lane": { "type": "integer", "minimum": 0 } }, "additionalProperties": false },
+                  { "type": "object", "required": ["spool"], "properties": { "spool": { "$ref": "#/$defs/SpoolId" } }, "additionalProperties": false },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "anyOf": [
+    { "$ref": "#/$defs/TopologyStructure" },
+    { "$ref": "#/$defs/TopologyState" }
+  ]
+}

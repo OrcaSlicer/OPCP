@@ -1,0 +1,3 @@
+tools/protocol_explorer/dist/
+tools/spec_lint/out/
+__pycache__/
