@@ -503,7 +503,7 @@ The Printer only dials out at this level.
 | `101` on `/mqtt` | `CONNECT` (MQTT 3.1.1, clean session) within 30 s; `SUBSCRIBE device/{printer_id}/request` right after `CONNACK`; publishing only to `device/{printer_id}/report` | MUST | [MQTT session rules](09-cloud-printer.md#mqtt-session-rules), [Connecting](09-cloud-printer.md#connecting) |
 | A close, or a failed dial | A redial with jittered exponential backoff (SHOULD), never before a `Retry-After` (MUST NOT) | MUST add jitter | [Reconnection](09-cloud-printer.md#reconnection) |
 | No frame, a pong included, for 360 s | The link treated as dead and redialed | SHOULD | [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness) |
-| `pushing.hibernate` or `pushing.awake`, whatever its `sequence_id`, with `hibernate` set in the capability map | Ack; status reports stopped or resumed; no snapshot on `awake` | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
+| `pushing.hibernate` or `pushing.awake`, whatever band its `sequence_id` is in, with `hibernate` set in the capability map | Ack; status reports stopped or resumed; no snapshot on `awake` | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | `pushing.pushall` | A full `print.push_status`, awake or hibernating | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | Every other relayed command | Executed and echoed with its namespace and `sequence_id` unchanged, never suppressed as a duplicate; a frame without `sequence_id` dropped | MUST | [Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives) |
 | `print.project_file` `{url, param, subtask_name, size, expires_at, start, filament_mapping}` | Download with the token as a bearer header, store atomically, start unless `start` is `false` with any mapping applied, reply once with `filename` and `size` | MUST, to print through the Cloud | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
@@ -523,7 +523,7 @@ The Printer only dials out at this level.
 |---|---|---|---|
 | Command echoes, awake or hibernating | report | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | A message on the report topic at least every 10 s while awake; a diff with only `command` and `msg` (and optionally `t_utc`), with no `sequence_id`, will do | — | SHOULD | [Hibernation](09-cloud-printer.md#hibernation) |
-| Status reports from the start of every session, until the Cloud's `pushing.hibernate` | report | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
+| Every session starts awake: no status report is held back to wait for a `pushing.awake` | — | MUST | [Hibernation](09-cloud-printer.md#hibernation) |
 | `print.push_status` after the Cloud's `pushing.hibernate`, other than the answer to a `pushing.pushall` and a report already being published when it arrived | — | SHOULD NOT, until the Cloud's next `pushing.awake` | [Hibernation](09-cloud-printer.md#hibernation) |
 | `result`, or a `sequence_id` in `2000000000`–`2899999999`, in a `push_status` | — | MUST NOT | [Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives) |
 | Every MQTT packet, replies and reports alike, at most 64 KiB of remaining length | — | MUST | [Report size](09-cloud-printer.md#report-size) |

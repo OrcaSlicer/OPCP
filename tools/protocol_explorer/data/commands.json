@@ -1470,7 +1470,7 @@
      "errno": 0
     }
    },
-   "notes": "The Cloud's own: honour it on the Cloud channel, whatever its <code>sequence_id</code>, and answer it <code>-19</code> on the LAN. Stop status reports and idle reports on the Cloud leg; keep replies and <code>pushing.pushall</code> answers flowing.",
+   "notes": "The Cloud's own: honour it on the Cloud channel, whatever band its <code>sequence_id</code> is in, and answer it <code>-19</code> on the LAN. Stop status reports and idle reports on the Cloud leg; keep replies and <code>pushing.pushall</code> answers flowing.",
    "level": "7",
    "levelName": "7 · Cloud",
    "sends": "no",
@@ -1498,7 +1498,7 @@
      "errno": 0
     }
    },
-   "notes": "The Cloud's own: honour it on the Cloud channel, whatever its <code>sequence_id</code>, and answer it <code>-19</code> on the LAN. Resume status reports; send no snapshot, since whoever needs a full frame sends <code>pushing.pushall</code>. Every Cloud session starts awake.",
+   "notes": "The Cloud's own: honour it on the Cloud channel, whatever band its <code>sequence_id</code> is in, and answer it <code>-19</code> on the LAN. Resume status reports; send no snapshot, since whoever needs a full frame sends <code>pushing.pushall</code>. Every Cloud session starts awake.",
    "level": "7",
    "levelName": "7 · Cloud",
    "sends": "no",
