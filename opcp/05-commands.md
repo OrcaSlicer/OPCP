@@ -654,9 +654,9 @@ The light nodes:
 | `chamber_light` | The main light of the build space. |
 | `chamber_light2` | A second chamber light. |
 | `toolhead_light` | The light on the toolhead. On a Printer with several tools it is the active tool's light, and its on/off state carries across a tool change: with the light on, the Printer switches on the light of the tool that becomes active and leaves the docked tool's light as it is. |
-| `work_light` | The work light of Bambu printers. OPCP gives it no meaning for other Printers, which answer it `-19`. |
+| `work_light` | The work light of Bambu printers. A Printer without such a light answers it `-19`. |
 
-**Reply:** plain ack. **Errors:** `-19` (`"no light on <node>"`) for an unknown `led_node`, `work_light`, or a node with no light on this Printer, including `toolhead_light` while the active tool has none; `-1` (`"lights not ready"`) while the Printer cannot yet tell which light is which, for example before it has read its firmware's configuration, so retry later; `-4` with the firmware's message when the firmware fails the switch.
+**Reply:** plain ack. **Errors:** `-19` (`"no light on <node>"`) for an unknown `led_node` or a node with no light on this Printer, such as `work_light` on a Printer without a work light, or `toolhead_light` while the active tool has none; `-1` (`"lights not ready"`) while the Printer cannot yet tell which light is which, for example before it has read its firmware's configuration, so retry later; `-4` with the firmware's message when the firmware fails the switch.
 
 ```json
 {"system":{"command":"ledctrl","sequence_id":"20046","led_node":"chamber_light","led_mode":"on","led_on_time":500,"led_off_time":500,"loop_times":1,"interval_time":1000}}
@@ -1557,7 +1557,7 @@ The Slicer can emit these commands when a printer reports the capability or stat
 - [ ] Report a gate signal (a `support_*` flag, `cali_version`, `upgrade_state`) only for a control you implement; [Capability flags the Slicer reads](04-status-reporting.md#capability-flags-the-slicer-reads) gives the effect of each flag.
 - [ ] Treat any `gcode_line` containing `M112` as an emergency stop that bypasses queued work.
 - [ ] Expect fan changes as `gcode_line` `M106 P<1|2|3> S<0-255>`, and interpret `P` yourself (`P2` auxiliary, `P3` chamber), unless your status frames use the bit-field status form. Set the fan a one-line fan script names, answer `-19` for a fan you do not report, and never hand such a line to a firmware `M106` that ignores `P`.
-- [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and `work_light` with `-19`.
+- [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
 - [ ] Use `set_ctt` / `ams_change_filament` `errno -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 - [ ] Answer every command you do not implement, including the [device-layer commands outside the protocol](#device-layer-commands-outside-the-protocol), with `errno -19`.
 - [ ] If you advertise `console_stream`: set `hibernate` too, send `event.console.output` on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, with every line the firmware prints and none of the commands, at most 50 lines and 8 KiB per message and 10 messages in any 10 s, dropping the oldest unsent lines over that.
