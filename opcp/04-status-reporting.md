@@ -82,7 +82,7 @@ The Slicer keeps one merged JSON document per device:
 Every report is then parsed from the merged document, so a field keeps its last value until it is sent again. Consequences for a Printer:
 
 - A diff cannot remove a field. To clear a value, send it explicitly (`""`, `0`, `false`, `[]`). Fields absent from a later full snapshot vanish from the merged document, but the Slicer keeps the value it already parsed for most of them. The exceptions, reset when absent, are listed in the field registry.
-- A diff MAY carry nested objects partially (`"upgrade_state": {"progress": "40"}`) or whole. Both merge the same way. Arrays (`lights_report`, `hms`, `vir_slot`, `ams.ams`) MUST always be sent complete.
+- A diff MAY carry nested objects partially (`"upgrade_state": {"progress": "40"}`) or whole. Both merge the same way. Arrays (`lights_report`, `hms`, `vir_slot`, `ams.ams`) MUST always be sent complete, and an array that has become empty is sent as `[]`. Once a session has reported a light, a Printer that has no light left MUST send `lights_report: []` and never leave the field out, so that a diff clears the last light.
 - The Slicer cannot detect a lost diff. Diffs carry absolute values, so a field missed in one diff stays stale until it changes again or a full snapshot arrives.
 
 A Printer MUST send a full snapshot:
@@ -491,9 +491,11 @@ The Slicer reads per-tool state only from `device.extruder`, and only in the bit
 | `heatbreak_fan_speed` | string | no | Decimal. Parsed, not rendered |
 | `spd_mag` | integer | no | Speed percentage (100 = normal), shown as the speed label. SHOULD report the factor in effect after `print.print_speed` |
 | `spd_lvl` | integer | no | Speed preset: 1 Silent, 2 Standard, 3 Sport, 4 Ludicrous. Selects the entry in the speed menu. Whenever `cfg` is present, even as `""`, `cfg` bits 8–10 replace it, and an empty `cfg` gives 0 (none). The factor each level maps to is the Printer's choice ([`print.print_speed`](05-commands.md#printprint_speed)) |
-| `lights_report` | array of object | no | `{"node": string, "mode": "on" \| "off" \| "flashing"}`. The Slicer reads node `chamber_light` for its lamp toggle. When `cfg`, `fun`, `aux` and `stat` are all present and `cfg` is non-empty, `cfg` bit 7 overrides it |
+| `lights_report` | array of object | no | `{"node": string, "mode": "on" \| "off" \| "flashing"}`, one entry per light the Printer shows (a light its owner hid is left out), in the order `chamber_light`, `chamber_light2`, `toolhead_light`, `work_light` ([`system.ledctrl`](05-commands.md#systemledctrl)). The Slicer reads node `chamber_light` for its lamp toggle; the Cloud shows a switch per node. Once a session has reported a light, a Printer with no light left sends `[]`, never leaving the field out. When `cfg`, `fun`, `aux` and `stat` are all present and `cfg` is non-empty, `cfg` bit 7 overrides it |
 
 Fan readings are displayed in 10 % steps. A `fan_gear` byte `b` shows round(b / 25.5) × 10 %. A string value `s` shows floor(s / 1.5) × 10 %, so `"15"` is 100 % and `"8"` is 50 %. Each string fan that is absent and has no `fan_gear` reads as 0.
+
+A Printer leaves out the string field of a fan it does not have or does not show, such as one its owner hid. On a Printer with several tools, `cooling_fan_speed`, `heatbreak_fan_speed` and the `toolhead_light` entry describe the active tool, and are absent while that tool has no such fan or light. A field that goes away needs a full snapshot, because a diff cannot remove it ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 
 > **Reference implementation.** OrcaSonar reports the four string fan fields as percentages (`"0"`–`"100"`), not on the 0–15 scale, and does not send `fan_gear` or `spd_lvl` ([L-SONAR-07](appendix-c-known-limitations.md#l-sonar-07)).
 

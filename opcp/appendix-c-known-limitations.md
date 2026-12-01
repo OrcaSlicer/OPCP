@@ -276,6 +276,18 @@ These entries describe the reference implementation. A Printer that copies it in
 |---|---|---|
 | On a printer with more than one tool, OrcaSonar runs the `ORCA_AMS_CHANGE_FILAMENT` macro for a load of the external spool that names no `extruder_id`, instead of refusing it. It does not pass `extruder_id` to the macro. | Only the macro can refuse such a load, and its refusal is answered `-4`, not `-19`. A macro that does not refuse it has to guess which tool's spool is meant. | Refuse an external-spool load that names no `extruder_id` with `errno -19` ([`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload)). |
 
+### L-SONAR-33
+
+| Behaviour | Effect | What a Printer should do |
+|---|---|---|
+| OrcaSonar switches `toolhead_light` with `SET_LED` on every LED of the strips the mapping gives it. On a toolchanger the same strip often shows the tool's status colours, which the toolchanger's own macros set. | Switching the toolhead light overwrites the status colours, and the toolchanger's next status change overwrites the light. | Give `toolhead_light` lights that the firmware's status macros do not use, or leave it hidden ([`system.ledctrl`](05-commands.md#systemledctrl)). |
+
+### L-SONAR-34
+
+| Behaviour | Effect | What a Printer should do |
+|---|---|---|
+| OrcaSonar reports a fan that Klipper runs by itself (`heater_fan`, `controller_fan`, `temperature_fan`) only as the hotend fan, in `heatbreak_fan_speed`. It never puts one on the auxiliary or chamber slot, whose controls set a speed. | A printer whose exhaust or auxiliary fan is such a fan shows no reading and no control for it. | Report a fan as the auxiliary or chamber fan only when the Printer can set its speed ([Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights)). |
+
 ## OrcaCloud
 
 These entries describe wire-visible behaviour of the production Cloud.
