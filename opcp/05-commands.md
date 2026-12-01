@@ -518,6 +518,8 @@ The Slicer uses it for homing (`G28`), bed levelling (`G29`), absolute mode (`G9
 
 A script that contains an `M112` line (optionally `N`-numbered, `;` comments stripped) is an emergency stop: the Printer SHOULD stop the firmware immediately, ahead of queued commands and of the rest of the script. The Slicer never sends `M112`; the Cloud's web dashboard sends its emergency stop as `gcode_line` with `param` `"M112"`.
 
+A script that is one fan line is a fan command. Such a line, after the whitespace around it is trimmed, is `M106` in any case with `P1`, `P2` or `P3` and `S0` to `S255`, in either order, and nothing else; the Slicer sends `"M106 P<fan> S<speed> \n"`. A Printer that interprets these lines ([What a Printer must do](#what-a-printer-must-do), item 13) SHOULD set the fan that `P` names, as the matching [`print.print_option`](#printprint_option) fan field does, and answer `-19` for a fan it does not report. It SHOULD NOT pass such a line to a firmware `M106` that ignores `P`, which would set the part-cooling fan instead. Every other script, including one that holds a fan line among other lines, goes to the firmware unchanged.
+
 **Reply:** after the firmware finished the script, or an ack with `"running": true` when a script such as a long heat-and-wait is still running at the end of the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)).
 
 | Field | Type | Required | Description |
@@ -553,7 +555,7 @@ sequenceDiagram
     Note over Printer,Firmware: the interrupted script (1000004711) ends with a firmware-dependent reply
 ```
 
-> **Reference implementation.** OrcaSonar acks an unknown G-code command `success`, with Klipper's `// Unknown command:"…"` line in `output`, and answers an out-of-range move `-4` with the firmware's text. Its `output` holds at most 50 lines and 8 KiB, and an absolute host path in a line is cut to its base name. Stock Klipper ignores `M106`'s `P` parameter, so with it the Slicer's `M106 P2` and `M106 P3` set the part-cooling fan.
+> **Reference implementation.** OrcaSonar acks an unknown G-code command `success`, with Klipper's `// Unknown command:"…"` line in `output`, and answers an out-of-range move `-4` with the firmware's text. Its `output` holds at most 50 lines and 8 KiB, and an absolute host path in a line is cut to its base name. It sets the fan that a one-line `M106 P<n> S<v>` script names through its fan mapping, and answers `-19` when that fan is hidden; every other script goes to Klipper, whose stock `M106` ignores `P` ([Fans, lights and speed](appendix-d-reference-implementation.md#fans-lights-and-speed)).
 
 ## Fans, lights and speed
 
@@ -634,18 +636,27 @@ The *Print Options* dialog opens from a button that appears only with one of fou
 Switches a light.\
 Slicer → Printer · Level 3
 
-The device page always offers the Lamp button and shows it on or off from status `lights_report` node `chamber_light` ([Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights)). Each toggle sends two requests, one for `chamber_light` and one for `chamber_light2`, with `led_mode` `"on"` or `"off"` and the flash fields below; a Printer with one light answers the second `-19`, and a Printer without a light answers both `-19`.
+The device page always offers the Lamp button and shows it on or off from status `lights_report` node `chamber_light` ([Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights)). Each toggle sends two requests, one for `chamber_light` and one for `chamber_light2`, with `led_mode` `"on"` or `"off"` and the flash fields below; a Printer with one light answers the second `-19`, and a Printer without a light answers both `-19`. The Cloud's web dashboard shows a switch for each light in `lights_report` and sends one request per switch.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `led_node` | string | Yes | `"chamber_light"`, `"chamber_light2"` or `"work_light"`. |
+| `led_node` | string | Yes | `"chamber_light"`, `"chamber_light2"`, `"toolhead_light"` or `"work_light"`. |
 | `led_mode` | string | Yes | `"on"`, `"off"` or `"flashing"`. |
 | `led_on_time` | integer | No | Flash on-time, ms (Slicer: 500). |
 | `led_off_time` | integer | No | Flash off-time, ms (Slicer: 500). |
 | `loop_times` | integer | No | Flash cycles (Slicer: 1). |
 | `interval_time` | integer | No | Pause between cycles, ms (Slicer: 1000). |
 
-**Reply:** plain ack. **Errors:** `-19` unknown `led_node`.
+The light nodes:
+
+| `led_node` | Light |
+|---|---|
+| `chamber_light` | The main light of the build space. |
+| `chamber_light2` | A second chamber light. |
+| `toolhead_light` | The light on the toolhead. On a Printer with several tools it is the active tool's light, and its on/off state carries across a tool change: with the light on, the Printer switches on the light of the tool that becomes active and leaves the docked tool's light as it is. |
+| `work_light` | The work light of Bambu printers. OPCP gives it no meaning for other Printers, which answer it `-19`. |
+
+**Reply:** plain ack. **Errors:** `-19` (`"no light on <node>"`) for an unknown `led_node`, `work_light`, or a node with no light on this Printer, including `toolhead_light` while the active tool has none; `-1` (`"lights not ready"`) while the Printer cannot yet tell which light is which, for example before it has read its firmware's configuration, so retry later; `-4` with the firmware's message when the firmware fails the switch.
 
 ```json
 {"system":{"command":"ledctrl","sequence_id":"20046","led_node":"chamber_light","led_mode":"on","led_on_time":500,"led_off_time":500,"loop_times":1,"interval_time":1000}}
@@ -655,7 +666,15 @@ The device page always offers the Lamp button and shows it on or off from status
 {"system":{"command":"ledctrl","sequence_id":"20046","result":"success","errno":0}}
 ```
 
-> **Reference implementation.** OrcaSonar switches the light off for every `led_mode` other than `"on"`, including `"flashing"`, and answers `-19` (`"unknown led_node: chamber_light"`) for a `led_node` that has no light, discovered or chosen by the owner.
+```json
+{"system":{"command":"ledctrl","sequence_id":"2000004720","led_node":"toolhead_light","led_mode":"off"}}
+```
+
+```json
+{"system":{"command":"ledctrl","sequence_id":"2000004720","result":"fail","errno":-19,"reason":"no light on toolhead_light"}}
+```
+
+> **Reference implementation.** OrcaSonar switches the light off for every `led_mode` other than `"on"`, including `"flashing"`. It finds each light from the owner's choice or from the names in Klipper's configuration ([Fans, lights and speed](appendix-d-reference-implementation.md#fans-lights-and-speed)).
 
 ## Calibration
 
@@ -1088,8 +1107,9 @@ Only the sections below are honoured; any other key is ignored. The settings sha
 | `discovery.mdns_enabled` | boolean | No | mDNS advertising. |
 | `discovery.ssdp_enabled` | boolean | No | SSDP advertising. |
 | `moonraker_compat.enabled` | boolean | No | Reference-implementation compatibility API. |
+| `devices` | object | No | Which firmware objects are the Printer's lights and fans, by slot. Applied at once, without a restart (below). |
 
-**Reply:** data `applied`: `"restarting"`, `"deferred: <reason>"` or `"no change"`. **Errors:** `-19` no recognised section or invalid value, or `"unsupported command"` from a Printer that does not implement it; `-1` the Printer implements the command but cannot apply settings now.
+**Reply:** data `applied`: `"restarting"`, `"deferred: <reason>"`, `"now"` or `"no change"`. `"now"` means every section applied at once without a restart; only a request whose sections all apply that way gets it, which today means `devices` alone. A request that mixes `devices` with a section that needs a restart reports the restart outcome, and `devices` still applies at once. **Errors:** `-19` no recognised section or invalid value, or `"unsupported command"` from a Printer that does not implement it; `-1` the Printer implements the command but cannot apply settings now; `-4` the Printer could not store the settings.
 
 ```json
 {"system":{"command":"set_settings","sequence_id":"2000004713","camera":{"enabled":true,"fps":8},"discovery":{"mdns_enabled":false}}}
@@ -1099,6 +1119,43 @@ Only the sections below are honoured; any other key is ignored. The settings sha
 {"system":{"command":"set_settings","sequence_id":"2000004713","result":"success","errno":0,"applied":"restarting"}}
 ```
 
+**The `devices` section.** Each key is a slot. A slot in the request replaces that whole slot; a slot left out keeps what is stored.
+
+| Slot | What it drives | Per tool |
+|---|---|---|
+| `chamber_light` | `system.ledctrl` `chamber_light` | No |
+| `chamber_light2` | `system.ledctrl` `chamber_light2` | No |
+| `toolhead_light` | `system.ledctrl` `toolhead_light` | Yes |
+| `part_cooling_fan` | The part-cooling fan: `M106 P1`, status `cooling_fan_speed` | Yes |
+| `aux_fan` | The auxiliary fan: `M106 P2`, `print_option` `aux_fan_speed`, status `big_fan1_speed` | No |
+| `chamber_fan` | The chamber fan: `M106 P3`, `print_option` `chamber_fan_speed`, status `big_fan2_speed` | No |
+| `hotend_fan` | The hotend fan's reading, status `heatbreak_fan_speed`; no command sets it | Yes |
+
+A slot's value is one of:
+
+| Value | Meaning |
+|---|---|
+| `{"mode": "name"}` | The Printer picks the slot's objects by their names in the firmware's configuration. |
+| `{"mode": "hide"}` | The slot has no object: its command answers `-19` and its status field is left out. |
+| `{"mode": "choose", "objects": [<object>, …]}` | These objects, switched together. For a slot that is not per tool. |
+| `{"mode": "choose", "tools": {"*" \| "T<n>": [<object>, …]}}` | For a per-tool slot. A tool's objects are those under `"*"` plus those under its own key; `T0` is the first tool. A client sends every tool key of the slot. |
+
+An `<object>` is the firmware's name for an object. For Klipper it is the configuration section, such as `output_pin Light`, `neopixel T0_leds` or `fan`, and the name after the type matches `^[A-Za-z0-9_.-]+$`. Each object name is at most 64 characters, each list at most 16 objects, a slot at most 16 tool keys, and the serialized `devices` value at most 8 KiB, both in the request and once it is merged with the stored mapping. One object serves one slot.
+
+A refused `devices` section is answered `-19` with two data fields: `field`, the slot or tool at fault as `devices.<slot>` or `devices.<slot>.<tool>`, and `object`, the object at fault when there is one. While the firmware is not connected, the Printer checks only the section's shape and stores it; the problems show in `system.get_settings` once the firmware connects.
+
+```json
+{"system":{"command":"set_settings","sequence_id":"2000004715","devices":{"chamber_light":{"mode":"choose","objects":["output_pin Light"]},"toolhead_light":{"mode":"choose","tools":{"T0":["neopixel T0_leds"],"T1":["neopixel T1_leds"]}}}}}
+```
+
+```json
+{"system":{"command":"set_settings","sequence_id":"2000004715","result":"success","errno":0,"applied":"now"}}
+```
+
+```json
+{"system":{"command":"set_settings","sequence_id":"2000004716","result":"fail","errno":-19,"reason":"neopixel T9_leds is not on this printer","field":"devices.toolhead_light.T1","object":"neopixel T9_leds"}}
+```
+
 ### `system.get_settings`
 
 Returns the current Cloud-editable settings.\
@@ -1106,7 +1163,7 @@ Cloud → Printer · Level 7
 
 No request fields. MUST NOT be served from a duplicate cache.
 
-**Reply:** data `settings` (same shape as `set_settings`) and a read-only `local` block: `camera_webrtc_enabled` (boolean), `update_enabled` (boolean, always `false`: the Printer service installs an update only when a person asks; it is still sent because Clouds that read it as an automatic-updates switch require it), `update_channel` (string), `connector_version` (string), the optional `camera_source_available` (boolean), and the optional update fields below.
+**Reply:** data `settings` (same shape as `set_settings`, with the stored `devices` section) and a read-only `local` block: `camera_webrtc_enabled` (boolean), `update_enabled` (boolean, always `false`: the Printer service installs an update only when a person asks; it is still sent because Clouds that read it as an automatic-updates switch require it), `update_channel` (string), `connector_version` (string), the optional `camera_source_available` (boolean), and the optional update fields below.
 
 The update fields say what the Printer's last check for an update of its own service found, so that a Cloud can show the result of an [`upgrade.start`](#upgradestart) with `module: "orcasonar"` and offer a newer release. The check may be one the Printer runs by itself, which installs nothing. A missing field means unknown.
 
@@ -1123,12 +1180,34 @@ A check that ends in `"applying"` keeps `update_busy` `true` until the Printer s
 
 `camera_source_available` says whether the Printer could turn its camera on with its current camera settings. It is `false` for source type `"none"`, and for `"moonraker"` when the webcam list names no enabled stream and no local stream answers. It is `true` for an `"mjpeg"` or `"snapshot"` source with an address, even one that is down. A Printer MAY omit it while the camera is on, or when it cannot tell within its reply time. A missing field means unknown, and a Cloud MUST NOT read it as `false`. The value may come from a recent check of the camera source; that check is an observation of the camera, not the duplicate cache that [What a Printer must do](#what-a-printer-must-do) item 10 forbids.
 
+`local.devices` describes the Printer's lights and fans for an editor of the `devices` section. It and `settings.devices` come from one snapshot of the mapping.
+
+| Field | Type | Description |
+|---|---|---|
+| `known` | boolean | The Printer has read its firmware's objects. `false` while the firmware is not connected, and `objects` is then empty. |
+| `revision` | integer | Identifies the mapping in force; it changes whenever the mapping does. |
+| `truncated` | boolean | Parts of the block were left out to keep it within 16 KiB (below). |
+| `tools` | array of strings | The tools, `"T0"`, `"T1"`, … |
+| `problems` | array of `{code}` | Problems with the whole stored section. |
+| `objects` | array of objects | The firmware's light and fan objects: `name` (as an `<object>` above), `type`, `kind` (`"light"`, `"fan"` or `"either"`), `auto` (`true` for a fan the firmware runs by itself), `pwm` (`true` when it takes a level, not only on and off), `eligible` (the slots it can fill), and, when they apply, `tool`, `slot` (the slot it is on) and `problem`. |
+| `slots` | object | Per slot: `shown` (boolean), `mode`, `tools` (for each tool key, or `"*"`, the objects it drives as `{name, source}`, with `source` `"chosen"`, `"role"`, `"alias"` or `"klipper"`), `problems` (`{code, object?, tool?}`), and, when entries were left out, `more` (for each tool key, how many further objects) and `more_tools` (how many tools). |
+
+The problem codes are `missing_object` (a chosen object is not in the firmware), `wrong_type` (it cannot fill that slot), `used_by_other_slot`, `unknown_tool`, `unsafe_name`, `klipper_not_connected` and `invalid_stored_entry` (a stored slot, or the whole stored section, that cannot be used; it is left out of the mapping in force).
+
+The whole `local.devices` is at most 16 KiB. Past that, the Printer leaves out, in this order, objects on no slot, objects on a slot, a slot's problems after the first, a slot's objects after the first for each tool (counted in `more`), and last the entries of whole tools from the highest down (counted in `more_tools`), and it sets `truncated`. It never leaves out a slot's `shown` and `mode`, nor `settings.devices`. An editor offers to add an object by its name while `known` is `false` or `truncated` is `true`.
+
 ```json
 {"system":{"command":"get_settings","sequence_id":"2000004714"}}
 ```
 
 ```json
 {"system":{"command":"get_settings","sequence_id":"2000004714","result":"success","errno":0,"settings":{"camera":{"enabled":false,"source_type":"mjpeg","source_url":"http://192.0.2.10/webcam/?action=stream","fps":8,"max_peers":2},"discovery":{"mdns_enabled":true,"ssdp_enabled":true},"moonraker_compat":{"enabled":false}},"local":{"camera_webrtc_enabled":true,"update_enabled":false,"update_channel":"stable","connector_version":"1.4.2","camera_source_available":true,"update_busy":false,"update_last_check":1794816000,"update_last_outcome":"up_to_date","update_latest_version":"1.4.2"}}}
+```
+
+The `devices` part of a reply from a printer with two tools whose chamber light the owner chose, whose toolhead lights were found by their names, and whose fans have no names the Printer knows:
+
+```json
+{"settings":{"devices":{"chamber_light":{"mode":"choose","objects":["output_pin Light"]}}},"local":{"devices":{"known":true,"revision":4,"truncated":false,"tools":["T0","T1"],"problems":[],"objects":[{"name":"output_pin Light","type":"output_pin","kind":"light","auto":false,"pwm":false,"eligible":["chamber_light","chamber_light2","toolhead_light"],"slot":"chamber_light"},{"name":"neopixel T0_leds","type":"neopixel","kind":"light","auto":false,"pwm":true,"eligible":["chamber_light","chamber_light2","toolhead_light"],"tool":"T0","slot":"toolhead_light"},{"name":"neopixel T1_leds","type":"neopixel","kind":"light","auto":false,"pwm":true,"eligible":["chamber_light","chamber_light2","toolhead_light"],"tool":"T1","slot":"toolhead_light"}],"slots":{"chamber_light":{"shown":true,"mode":"choose","tools":{"*":[{"name":"output_pin Light","source":"chosen"}]},"problems":[]},"toolhead_light":{"shown":true,"mode":"name","tools":{"T0":[{"name":"neopixel T0_leds","source":"alias"}],"T1":[{"name":"neopixel T1_leds","source":"alias"}]},"problems":[]},"chamber_light2":{"shown":false,"mode":"name","tools":{},"problems":[]},"part_cooling_fan":{"shown":false,"mode":"name","tools":{},"problems":[]},"aux_fan":{"shown":false,"mode":"name","tools":{},"problems":[]},"chamber_fan":{"shown":false,"mode":"name","tools":{},"problems":[]},"hotend_fan":{"shown":false,"mode":"name","tools":{},"problems":[]}}}}}
 ```
 
 ## Macros
@@ -1443,7 +1522,7 @@ OrcaSlicer's device layer builds the commands for all of the Slicer's printer ag
 | `print.extrusion_cali_get` `{filament_id, nozzle_diameter[, extruder_id, nozzle_id, nozzle_pos, nozzle_sn]}` | the history dialog of *Manage result* loads, or a status report's `cali_version` changes; both need `cali_version` ≥ 0, so a Printer that omits it never receives the command ([Calibration](#calibration)) | Reply with `filaments: []` and `result: "success"` when there is no table |
 | `print.set_fan` `{fan_index, speed}` (`speed` a percentage in steps of 10), `print.set_airduct` `{modeId, submode}` | user changes a fan or the airduct mode: `set_fan` only when the status carries all four of `cfg`, `fun`, `aux`, `stat`, `set_airduct` only when it also carries `device.airduct` | Implement them, or do not send all four keys; without them the Slicer uses `gcode_line` `"M106 P{fan} S{0-255} \n"` (`P1` part cooling, `P2` auxiliary, `P3` chamber) |
 | `print.extrusion_cali_sel` `{ams_id, slot_id, tray_id, cali_idx, filament_id, nozzle_diameter}` | not sent by the Orca agent: the slot dialog sends it only on other agents' paths ([`print.extrusion_cali_sel`](#printextrusion_cali_sel)) | Apply it or answer `errno: -19` |
-| `print.gcode_line` | the fan fallback above (`M106 P{fan} S{0-255} \n`, forwarded unchanged), and the Orca agent's own `"G28\n"` / `"G28 X\n"` (home), `"G29\n"` (bed levelling) and `"G90\n"`. The Orca agent never sends the `M620`, `M1002` or `M211` sequences of other agents | Run what the firmware understands; answer `result: "fail"` otherwise |
+| `print.gcode_line` | the fan fallback above (`M106 P{fan} S{0-255} \n`, as the device layer builds it), and the Orca agent's own `"G28\n"` / `"G28 X\n"` (home), `"G29\n"` (bed levelling) and `"G90\n"`. The Orca agent never sends the `M620`, `M1002` or `M211` sequences of other agents | Set the fan that a one-line fan script names, or answer `-19` for a fan you do not report ([`print.gcode_line`](#printgcode_line)); run other scripts as far as the firmware understands them, and answer `result: "fail"` otherwise |
 
 ## Device-layer commands outside the protocol
 
@@ -1477,7 +1556,8 @@ The Slicer can emit these commands when a printer reports the capability or stat
 - [ ] Treat `xyz_ctrl` `distance` as millimetres and `dir` as already corrected for machine kinematics.
 - [ ] Report a gate signal (a `support_*` flag, `cali_version`, `upgrade_state`) only for a control you implement; [Capability flags the Slicer reads](04-status-reporting.md#capability-flags-the-slicer-reads) gives the effect of each flag.
 - [ ] Treat any `gcode_line` containing `M112` as an emergency stop that bypasses queued work.
-- [ ] Expect fan changes as `gcode_line` `M106 P<1|2|3> S<0-255>`, and interpret `P` yourself (`P2` auxiliary, `P3` chamber), unless your status frames use the bit-field status form.
+- [ ] Expect fan changes as `gcode_line` `M106 P<1|2|3> S<0-255>`, and interpret `P` yourself (`P2` auxiliary, `P3` chamber), unless your status frames use the bit-field status form. Set the fan a one-line fan script names, answer `-19` for a fan you do not report, and never hand such a line to a firmware `M106` that ignores `P`.
+- [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and `work_light` with `-19`.
 - [ ] Use `set_ctt` / `ams_change_filament` `errno -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 - [ ] Answer every command you do not implement, including the [device-layer commands outside the protocol](#device-layer-commands-outside-the-protocol), with `errno -19`.
 - [ ] If you advertise `console_stream`: set `hibernate` too, send `event.console.output` on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, with every line the firmware prints and none of the commands, at most 50 lines and 8 KiB per message and 10 messages in any 10 s, dropping the oldest unsent lines over that.

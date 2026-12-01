@@ -179,10 +179,10 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `print.xyz_ctrl` `{axis, dir, distance}` | Plain ack; `-19` for an invalid value or while printing | MUST | [`print.xyz_ctrl`](05-commands.md#printxyz_ctrl) |
 | `print.gcode_line` `{param}`: `G28\n`, `G28 X\n`, `G29\n`, `G90\n`, `M106 P1\|P2\|P3 S0–255` | Reply once the firmware finished the script | MUST | [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.pause`, `print.resume`, `print.stop` or `print.gcode_line` that the firmware has not finished within 10 s | Ack with `"running": true` and a `reason`; never a failure while the command keeps running | MUST | [Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts) |
-| The same, `M106 P<n>` | `P1` part, `P2` auxiliary, `P3` chamber fan, unless the status uses the bit-field status form | SHOULD | [`print.gcode_line`](05-commands.md#printgcode_line) |
+| The same, `M106 P<n>` | `P1` part, `P2` auxiliary, `P3` chamber fan, unless the status uses the bit-field status form; `-19` for a fan the Printer does not report, never handed to a firmware `M106` that ignores `P` | SHOULD | [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.gcode_line` containing `M112` | Emergency stop ahead of queued work and of the rest of the script | SHOULD | [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.print_speed` `{param}`: `"1"` to `"4"` | Plain ack | MUST | [`print.print_speed`](05-commands.md#printprint_speed) |
-| `system.ledctrl` `{led_node, led_mode}`, twice per lamp toggle (`chamber_light`, `chamber_light2`) | Plain ack; `-19` for a node without a light | MUST | [`system.ledctrl`](05-commands.md#systemledctrl) |
+| `system.ledctrl` `{led_node, led_mode}`, twice per lamp toggle (`chamber_light`, `chamber_light2`), and from the Cloud once per light in `lights_report`, `toolhead_light` included | Plain ack; `-19` for a node without a light and for `work_light`; `-1` while the Printer cannot yet tell which light is which | MUST | [`system.ledctrl`](05-commands.md#systemledctrl) |
 | `system.uiop` `{name, action: "close", source, type, err}`, when the user closes the error dialog | Plain ack | MUST | [`system.uiop`](05-commands.md#systemuiop) |
 | `print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.buzzer_ctrl`, `print.resume` and `print.stop` with `err` | Plain ack; `print.buzzer_ctrl` `-19` without a buzzer. Sent only from the buttons of an error-text catalogue entry, so never to a device id without a catalogued serial prefix | MUST | [Error dialog](05-commands.md#error-dialog) |
 | A gated command whose gate signal the Printer reports (**Optional** below) | Implemented as its entry defines | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do) |
@@ -197,7 +197,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `spd_mag`, the factor in effect after `print.print_speed` | integer | SHOULD | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
 | `spd_lvl`, `1` to `4` | integer | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
 | `fan_gear`, or `cooling_fan_speed`, `big_fan1_speed`, `big_fan2_speed` on the 0–15 scale | integer; strings | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
-| `lights_report`, with node `chamber_light` | array of `{node, mode}` | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
+| `lights_report`, with the nodes `chamber_light`, `chamber_light2` and `toolhead_light` in that order, and `[]` once a reported light is gone | array of `{node, mode}` | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
 | `print_error` kept while the condition lasts, back to `0` when it clears, `0` before the same code is raised again; codes that keep the level in bits 12–15 | integer | SHOULD | [Errors](04-status-reporting.md#errors) |
 | `ctt`, `chamber_temper` | number | optional | [Temperatures](04-status-reporting.md#temperatures) |
 | `cali_version`, at the top level of `print`, changed with every change of the pressure-advance table | integer | optional | [Fields defined in other chapters](04-status-reporting.md#fields-defined-in-other-chapters) |

@@ -627,7 +627,7 @@
      "errno": 0
     }
    },
-   "notes": "The Slicer sends <code>G28</code>, <code>G29</code>, <code>G90</code> and fan lines <code>M106 P&lt;1|2|3&gt; S&lt;0-255&gt;</code>. Treat a script with <code>M112</code> as an emergency stop that skips the queue.",
+   "notes": "The Slicer sends <code>G28</code>, <code>G29</code>, <code>G90</code> and fan lines <code>M106 P&lt;1|2|3&gt; S&lt;0-255&gt;</code>. A script that is one fan line sets that fan, or is -19 for a fan the Printer does not report. Treat a script with <code>M112</code> as an emergency stop that skips the queue.",
    "level": "3",
    "levelName": "3 · Controllable",
    "sends": "yes",
@@ -719,7 +719,7 @@
      "errno": 0
     }
    },
-   "notes": "Each Lamp toggle sends two requests, for <code>chamber_light</code> and <code>chamber_light2</code>. A Printer with one light answers the second with -19.",
+   "notes": "Each Lamp toggle sends two requests, for <code>chamber_light</code> and <code>chamber_light2</code>. A Printer with one light answers the second with -19. <code>toolhead_light</code> is the active tool's light; <code>work_light</code> is answered -19, and -1 means the lights are not ready yet.",
    "level": "3",
    "levelName": "3 · Controllable",
    "sends": "yes",
@@ -1901,7 +1901,7 @@
      "applied": "restarting"
     }
    },
-   "notes": "The settings shape is OrcaSonar's; a Printer whose settings differ answers -19 <code>\"unsupported command\"</code>.",
+   "notes": "The settings shape is OrcaSonar's; a Printer whose settings differ answers -19 <code>\"unsupported command\"</code>. The <code>devices</code> section maps lights and fans, applies at once (<code>\"applied\": \"now\"</code>), and a refusal names its <code>field</code> and <code>object</code>.",
    "level": "7",
    "levelName": "7 · Cloud",
    "sends": "no",
@@ -1956,7 +1956,7 @@
      }
     }
    },
-   "notes": "Never served from a duplicate cache.",
+   "notes": "Never served from a duplicate cache. <code>settings.devices</code> is the stored light and fan mapping, and <code>local.devices</code> the view an editor shows, at most 16 KiB.",
    "level": "7",
    "levelName": "7 · Cloud",
    "sends": "no",
