@@ -90,7 +90,9 @@ When a condition clears and reappears between received reports, the client canno
 {"error":"0x8001000000000001"}
 ```
 
-Cloud status checkpoints use `status.errors` as an array of IDs, with the same set and clearing rules as printer status. A failed asynchronous transfer or thumbnail item carries `error_id` alongside its failed outcome. Camera signaling uses the same field:
+Cloud status checkpoints use `status.errors` as an array of IDs, with the same set and clearing rules as printer status. Unrelated service-health IDs can appear in a checkpoint without turning a cancelled job into a failed job or changing the printer's job-derived connection state.
+
+A failed asynchronous transfer or thumbnail item carries `error_id` alongside its failed outcome. Camera signaling uses the same field:
 
 ```json
 {"type":"camera.error","error":{"error_id":"0x8007000000000002"}}
