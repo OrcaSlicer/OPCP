@@ -2,6 +2,8 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
+The error fields and values described below reflect the legacy representation. [Error identifiers](14-error-identifiers.md) specifies their replacement and takes precedence over conflicting error rules and examples in this chapter.
+
 This part of the protocol tells the Slicer what the Printer is doing: job state, progress, temperatures, fans, lights, errors, firmware versions and the features the Printer supports. The Printer streams its state as `print.push_status` reports (a full snapshot on request, diffs in between) and answers two queries, `info.get_version` and `info.get_capabilities`. Every Printer needs this chapter: until the Slicer has a full snapshot and a version reply, it does not refresh the device page and does not let the user send a print. Filament slots (`ams`, `vir_slot`) and camera fields (`ipcam`, `xcam`) travel in the same reports and are defined in [Filament system](06-filament.md) and [Camera](08-camera.md).
 
 ## What a Printer must do

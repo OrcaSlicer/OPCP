@@ -2,6 +2,8 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
+The replacement of the legacy error fields by [error identifiers](14-error-identifiers.md) is an exception to this chapter's 1.x compatibility rules. It breaks compatibility with implementations that use those fields.
+
 This chapter explains how OPCP evolves without breaking deployed Slicers and Printers: which version identifiers exist on the wire, how each side learns what the other supports, and how a manufacturer adds data or commands of its own without colliding with future protocol additions. A Printer implementer needs it before adding anything that is not in the command and field catalogues.
 
 ## In brief

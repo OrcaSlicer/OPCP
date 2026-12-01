@@ -2,6 +2,8 @@
 
 **Protocol version:** 1.1 &nbsp;·&nbsp; **Status:** draft
 
+The [error identifier format](14-error-identifiers.md) replaces the legacy error fields described in the other chapters. Existing implementations and conformance artifacts use the legacy representation.
+
 The Orca Printing Communication Protocol (OPCP) is how OrcaSlicer finds a 3D printer, connects to it, watches its status, sends it jobs and controls it, either directly on the local network or through the OrcaCloud relay. Any printer can implement it, whatever its firmware.
 
 This specification is written for printer manufacturers and community developers who want a printer to work with OrcaSlicer's built-in **Orca** printer agent. Everything a printer has to do on the wire is described here: discovery, the connection handshake, the message format, status reporting, every command, file transfer, camera, and the cloud relay. Nothing but this document is needed to implement the protocol; the JSON Schemas and reference traces that help to check an implementation are published with it, and the test tool and simulator with OrcaSonar ([Conformance artifacts](13-conformance.md#conformance-artifacts)). [OrcaSonar](#reference-implementation) is the open-source reference implementation of the printer side and is useful to compare against, but nothing in the protocol depends on it.
@@ -146,10 +148,12 @@ A printer engineer keeps the [Implementation guide](implementation-guide.md) ope
 | 11 | [Security](11-security.md) | Trust model, credentials, transport security, what an implementation must protect |
 | 12 | [Versioning and extensions](12-versioning.md) | Version numbers, compatibility rules, vendor extensions |
 | 13 | [Conformance and testing](13-conformance.md) | Conformance levels, schemas, reference traces, the test tool, the simulator |
+| 14 | [Error identifiers](14-error-identifiers.md) | Error ID layout, wire representation and client catalogue |
 | A | [Slicer compatibility](appendix-a-slicer-compatibility.md) | What OrcaSlicer's device layer sends and expects beyond the chapters: the Orca agent's command rewrites, status fields that switch the Slicer's behaviour, commands it refuses locally |
 | B | [Capturing and inspecting traffic](appendix-b-capturing-traffic.md) | The Slicer's capture log and how to debug a conversation with it |
 | C | [Known limitations of current implementations](appendix-c-known-limitations.md) | Behaviours of today's OrcaSlicer, OrcaSonar and OrcaCloud that differ from the protocol or that a Printer must tolerate |
 | D | [Reference implementation notes](appendix-d-reference-implementation.md) | How OrcaSonar implements the Printer role, beyond what a tester observes on the wire |
+| E | [Error protocol reference](appendix-e-error-reference.md) | Single-page overview of the error format, reporting and catalogue |
 | | [Glossary](glossary.md) | Every term the specification uses, with a link to the section that defines it |
 
 ## Conventions
