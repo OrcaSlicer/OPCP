@@ -6,6 +6,8 @@ This repository holds the Orca Printing Communication Protocol (OPCP) and the fi
 
 [`opcp/`](opcp/README.md) is the protocol specification: discovery, the LAN session, the message format, status reporting, every command, files, camera and the cloud relay. Start at [`opcp/README.md`](opcp/README.md). The folder stands alone: it links to no file outside itself, so it can be read or shared as a unit.
 
+The [error identifier format](opcp/14-error-identifiers.md) replaces the legacy error fields. The schemas and traces below still describe the legacy representation and cannot establish conformance to the replacement.
+
 ## Conformance artifacts
 
 - `orca_printer_comm_v1_1.schema.json`: the message schema

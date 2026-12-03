@@ -597,6 +597,8 @@ Producers keep their `sequence_id` values in separate bands, so a Printer can te
 
 ### Receiving reports
 
+The `result`-based classification below describes the legacy representation. [Error identifiers](14-error-identifiers.md#reporting) specifies the replacement routing rules.
+
 The Cloud sorts each Printer report by its namespace body:
 
 - A body without `result` is telemetry (for example `print.push_status`, including the msg 0 reply to `pushing.pushall`). It is sent to every session subscribed to the printer's report topic, byte for byte.
