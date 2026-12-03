@@ -328,7 +328,7 @@ The Cloud terminates the MQTT session itself; it is a minimal broker for exactly
 
 ### Connecting
 
-A Printer MUST subscribe to its request topic immediately after CONNACK. The Cloud counts a Printer as online from CONNACK, but cannot deliver to it until the subscription exists: client commands sent in between are lost (a Cloud round trip fails at once with `504 CONNECTOR_TIMEOUT`). Right after the SUBACK of the first SUBSCRIBE that covers the request topic, the Cloud publishes, in this order, the owner's update policy (`system.set_update_policy`, plus any settings change left undelivered by a session that dropped moments earlier) and, to a Printer whose capability map sets `hibernate`, the hibernation state (`pushing.hibernate` or `pushing.awake`, [Hibernation](#hibernation)). A later SUBSCRIBE in the same session triggers neither again. A Printer that does not implement `set_update_policy` answers it with the standard unsupported-command fail echo, as every command it does not implement ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)).
+A Printer MUST subscribe to its request topic immediately after CONNACK. The Cloud counts a Printer as online from CONNACK, but cannot deliver to it until the subscription exists: client commands sent in between are lost (a Cloud round trip fails at once with `504 CONNECTOR_TIMEOUT`). Right after the SUBACK of the first SUBSCRIBE that covers the request topic, the Cloud publishes, in this order, the owner's update policy (`system.set_update_policy` without `channel`, which keeps the Printer's own channel, plus any settings change left undelivered by a session that dropped moments earlier) and, to a Printer whose capability map sets `hibernate`, the hibernation state (`pushing.hibernate` or `pushing.awake`, [Hibernation](#hibernation)). A later SUBSCRIBE in the same session triggers neither again. A Printer that does not implement `set_update_policy` answers it with the standard unsupported-command fail echo, as every command it does not implement ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)).
 
 ```mermaid
 sequenceDiagram
@@ -371,7 +371,7 @@ S->C  CONNACK   session present 0, return code 0x00
 C->S  SUBSCRIBE packet id 1, filter "device/11111111-1111-4111-8111-111111111111/request" QoS 0
 S->C  SUBACK    packet id 1, [0x00]
 S->C  PUBLISH   QoS 0 "device/11111111-1111-4111-8111-111111111111/request"
-                {"system":{"command":"set_update_policy","sequence_id":"2000000417","enabled":false,"channel":"stable"}}
+                {"system":{"command":"set_update_policy","sequence_id":"2000000417","enabled":false}}
 S->C  PUBLISH   QoS 0 "device/11111111-1111-4111-8111-111111111111/request"
                 {"pushing":{"command":"hibernate","sequence_id":"90001"}}
 C->S  PUBLISH   QoS 1 packet id 2 "device/11111111-1111-4111-8111-111111111111/report"
@@ -389,7 +389,7 @@ The request topic carries the same command frames as the LAN, relayed verbatim f
 |---|---|---|
 | Any catalogue command (`print.pause`, `print.gcode_line`, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `system.get_access_code`, ...) | Slicers and Cloud clients, relayed verbatim | As on the LAN |
 | `pushing.hibernate`, `pushing.awake` | Cloud only, from viewer demand, to a Printer whose capability map sets `hibernate`; the Cloud refuses them from clients | Required with the `hibernate` capability: see [Hibernation](#hibernation) |
-| `system.set_update_policy` `{enabled: false, channel}` | Cloud, once per session after the request-topic SUBSCRIBE, and when the owner changes the channel | Optional; else unsupported fail echo |
+| `system.set_update_policy` `{enabled: false, channel}` | Cloud: once per session after the request-topic SUBSCRIBE, without `channel`; with `channel` only when the owner changes the channel through the Cloud | Optional; else unsupported fail echo |
 | `system.get_settings`, `system.set_settings` | Cloud, from the owner's settings page | Optional; the settings shape is OrcaSonar's |
 | `upgrade.start` `{"module":"orcasonar"}` | Cloud, the owner's *Update now* | Optional; the Cloud relays `upgrade.start` only in exactly this shape |
 | `print.project_file` with a signed download `url` | Cloud print jobs | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
