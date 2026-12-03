@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-The error fields and values described below reflect the legacy representation. [Error identifiers](14-error-identifiers.md) specifies their replacement and takes precedence over conflicting error rules and examples in this chapter.
+[Error identifiers](14-error-identifiers.md) defines the error fields and catalogue. Existing implementation observations below describe legacy behavior.
 
 This part of the protocol tells the Slicer what the Printer is doing: job state, progress, temperatures, fans, lights, errors, firmware versions and the features the Printer supports. The Printer streams its state as `print.push_status` reports (a full snapshot on request, diffs in between) and answers two queries, `info.get_version` and `info.get_capabilities`. Every Printer needs this chapter: until the Slicer has a full snapshot and a version reply, it does not refresh the device page and does not let the user send a print. Filament slots (`ams`, `vir_slot`) and camera fields (`ipcam`, `xcam`) travel in the same reports and are defined in [Filament system](06-filament.md) and [Camera](08-camera.md).
 
@@ -229,7 +229,7 @@ A Printer MUST send only the values in the table below. The Slicer treats any ot
 | `RUNNING` | Printing | Pause enabled. Shows progress, remaining time, layers and stage label |
 | `PAUSE` | Paused | Resume enabled |
 | `FINISH` | Job completed | Finished job kept on screen. Controls disabled. Not printing |
-| `FAILED` | Job ended by a fault or by user cancel | Not printing. Job panel cleared. The error dialog appears only if `print_error` > 0 |
+| `FAILED` | Job ended by a fault or by user cancel | Not printing. Job panel cleared. The error dialog appears only if `print_error` is nonzero |
 | `SLICING` | Cloud slicing | Counts as printing. Shows "Cloud Slicing…" and `queue_number` |
 
 A Printer MAY stay in `FINISH` or `FAILED` until the next job starts, or return to `IDLE` when the job is cleared on the printer (for example when the user dismisses it on the touchscreen). The Slicer lets the user start a print in all three states.
@@ -517,12 +517,19 @@ Fan readings are displayed in 10 % steps. A `fan_gear` byte `b` shows round(b / 
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `print_error` | integer | **yes** | Active job error code, `0` (or any value ≤ 0) = none. Each new positive value opens an error dialog showing the code as `XXXX-XXXX` (hex), plus a message on the job panel. Bits 12–15 give the level: `0x4` error, `0x8` warning, `0xC` info |
-| `hms` | array of object | no | Health items `{"attr": uint32, "code": uint32}`. `attr` bits 24–31 = module, 16–23 = module number, 8–15 = part. `code` bits 16–31 = level, 0–15 = message code. Other keys are ignored. The list replaces the stored one; send `[]` to clear |
+| `print_error` | unsigned 32-bit integer | **yes** | Current error requiring attention; `0` means none. Bits 12–15 give the level: `0x4` error, `0x8` warning, `0xC` info |
+| `message` | string | no | Optional external-software text for the current module `88` `print_error`; see [Error identifiers](14-error-identifiers.md) |
+| `hms` | array of object | full snapshot | Complete current health list, with `{"attr": uint32, "code": uint32}` and optional external `message` per item. A present list replaces the stored list; `[]` clears it |
 
-Message texts, and the action buttons of the error dialog, for both `print_error` and `hms` come from an error-text catalogue keyed by the device id's serial prefix, its first three characters. The Slicer ships catalogues for the prefixes `093`, `094`, `20P`, `22E`, `239`, `26A` and `31B`, and while another agent's network plug-in is enabled it fetches the catalogue of any other serial prefix online. A device id that does not begin with a serial prefix, for example one that begins with a letter as `printer-0a1b2c3d4e` does, finds no catalogue: the dialog says "Unknown error." and shows no action button, and HMS items have no description. OPCP 1.1 defines no field whose text the Slicer shows for a Printer's error, and no allocation of `print_error` or `hms` codes to vendors; with such a device id no code carries a catalogue meaning. Until 1.1 defines them, a Printer SHOULD keep `print_error` codes in the bit layout above (so the level shows correctly), SHOULD use a device id that does not begin with a serial prefix, and MAY carry its own text under `ext` ([Vendor fields](12-versioning.md#vendor-fields)), which the Slicer ignores.
+The [OPCP error catalogue](14-error-identifiers.md) specifies codes and
+message handling. Printer agents translate printer-specific error semantics.
+Current OrcaSlicer versions instead select existing catalogues by device ID
+prefix and require changes to support OPCP codes and external messages.
 
-The dialog follows `print_error`. It opens once for each change to a new positive value; the same value sent again does not reopen it, and a value of `0` or below clears the error message of the job panel. When the user closes the dialog, the Slicer sends `system.uiop` with `action` `"close"`. The other error-dialog commands (`print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.resume` and `print.stop` with `err`, `print.buzzer_ctrl`) come only from the buttons a catalogue entry lists, so a Printer without a catalogue receives only `system.uiop` ([Error dialog](05-commands.md#error-dialog)). A Printer SHOULD keep `print_error` at its code while the condition lasts, SHOULD return it to `0` when the condition clears, when the next job starts or on `print.clean_print_error`, and SHOULD report `0` before it raises the same code again. A `system.uiop` close tells it the user has seen the error; it MAY close its own dialog then.
+The dialog follows `print_error`; `0` clears it. Repeated unchanged status
+does not itself report a new occurrence. If a clear is missed, a recurrence
+with the same code may not reopen the dialog. Closing a dialog acknowledges
+display, not recovery. The sender decides when its condition clears.
 
 ### Connectivity
 
@@ -814,7 +821,11 @@ A Printer sends `support_tool_select: true` only when it has two to fifteen tool
 
 ## Health and self-diagnosis
 
-Printer health diagnostics (socket, authentication and camera faults) are not part of the Slicer protocol. A Printer reports a job-affecting fault through `gcode_state: "FAILED"` and `print_error`. A Printer MAY expose richer diagnostics elsewhere.
+The Printer MAY report active health conditions, including socket,
+authentication and camera faults, in `hms`. The sender decides how to detect
+and clear each condition. A job-affecting fault is reported through
+`gcode_state: "FAILED"` and `print_error`. Absence of an HMS item does not
+prove the corresponding component was checked or is healthy.
 
 > **Reference implementation.** OrcaSonar serves `GET /healthz` on its HTTP port and adds the same issue list to its Cloud status snapshot ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). The Slicer reads neither.
 

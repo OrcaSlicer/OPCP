@@ -102,7 +102,7 @@ Names reach the firmware's start command, so the Printer MUST also refuse names 
 | `.3mf` (unsliced project) | yes | yes | no |
 | anything else | yes (the upload API stores what it is given) | no | no |
 
-When asked to print a `.gcode.3mf`, the Printer MUST open the archive and print the sliced G-code inside it, `Metadata/plate_<N>.gcode`. `print.gcode_file` carries no plate number, so the Printer MUST print `Metadata/plate_1.gcode`. What it does when that entry is missing (refuse with `errno -19`, or fall back to another plate) is its own choice.
+When asked to print a `.gcode.3mf`, the Printer MUST open the archive and print the sliced G-code inside it, `Metadata/plate_<N>.gcode`. `print.gcode_file` carries no plate number, so the Printer MUST print `Metadata/plate_1.gcode`. What it does when that entry is missing (refuse with `errno 2214608897`, or fall back to another plate) is its own choice.
 
 The Slicer's Orca printer agent always uploads plain G-code under a `.gcode` name: it uploads the plate G-code file that sits next to the exported `.3mf` and renames it. A `.gcode.3mf` reaches the Printer only from other tools, but the Slicer's file browser can start one.
 
@@ -297,18 +297,18 @@ The success reply means the firmware accepted the start:
 ```
 
 ```json
-{"print":{"command":"gcode_file","sequence_id":"1763012345678901234","result":"fail","errno":-19,"reason":"cannot start a print while the printer is printing"}}
+{"print":{"command":"gcode_file","sequence_id":"1763012345678901234","result":"fail","errno":2147500037,"reason":"cannot start a print while the printer is printing"}}
 ```
 
 | Condition | `errno` | Retry |
 |---|---|---|
-| `param` missing or empty | -19 | no |
-| Name escapes the root, is a dotfile, or contains control or reserved characters | -19 | no |
-| File not in the `gcodes` root, or staging/extraction failed | -19 | no |
-| A job is preparing, running or paused | -19 | no |
-| Mapping invalid, or not supported by the Printer | -19 | no |
-| Print state unknown, firmware refusal or error, or start outcome ambiguous | -4 | yes |
-| Command not supported | -19 (`reason: "unsupported command"`) | no |
+| `param` missing or empty | 2147500035 | no |
+| Name escapes the root, is a dotfile, or contains control or reserved characters | 2214608903 | no |
+| File not in the `gcodes` root, or staging/extraction failed | Select by condition from the [error catalogue](14-error-identifiers.md#catalogue) | no |
+| A job is preparing, running or paused | 2147500037 | no |
+| Mapping invalid, or not supported by the Printer | 2231386116 | no |
+| Print state unknown, firmware refusal or error, or start outcome ambiguous | Select by condition from the [error catalogue](14-error-identifiers.md#catalogue) | Do not automatically retry an unknown start outcome until the printer state is checked |
+| Command not supported | 2147500034 (`reason: "unsupported command"`) | no |
 
 The Slicer does not wait for this reply. It reports the job as sent as soon as the command is published, and the reply's `result` is not shown to the user. Progress after the start is visible only through `print.push_status` ([Job status](#job-status-in-printpush_status)), so a Printer MUST reflect a started print in its status promptly.
 
@@ -356,9 +356,9 @@ Which command acts in which `gcode_state`, and what the Printer replies:
 | `PAUSE` | Nothing to act on | Resumes: `success`, then `RUNNING` | Cancels: `success`, then `FAILED` |
 | `IDLE`, `FINISH`, `FAILED` | Nothing to act on | Nothing to act on | Nothing to act on |
 
-The reply comes before the status change: send the reply, then the status report with the new `gcode_state`. When the firmware has not finished the action within the reply time, the reply is an ack with `"running": true`, and the status change follows when the firmware finishes ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). Where the command acts and the firmware refuses it, the reply is `result: "fail"`, `errno: -4` and the firmware's reason. These are action commands: the Printer MUST NOT repeat them on its own, and the Slicer does not retry them. The rule for repeated requests is in [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency).
+The reply comes before the status change: send the reply, then the status report with the new `gcode_state`. When the firmware has not finished the action within the reply time, the reply is an ack with `"running": true`, and the status change follows when the firmware finishes ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). Where the command acts and the firmware refuses it, the reply is `result: "fail"`, `errno: 2281717760` and the firmware's reason. These are action commands: the Printer MUST NOT repeat them on its own, and the Slicer does not retry them. The rule for repeated requests is in [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency).
 
-*Nothing to act on* (pause outside `RUNNING`, resume outside `PAUSE`, stop with no job running or paused): the command MUST leave the job and the state unchanged, and MUST NOT change what a later command does. It SHOULD be answered `fail` with `errno -19` and a `reason`, since nothing ran ([Input validation](11-security.md#input-validation-and-path-confinement)). The Slicer never reads the reply, so a Printer that answers `success`, as the reference implementation does, still interoperates.
+*Nothing to act on* (pause outside `RUNNING`, resume outside `PAUSE`, stop with no job running or paused): the command MUST leave the job and the state unchanged, and MUST NOT change what a later command does. It SHOULD be answered `fail` with `errno 2147500037` and a `reason`, since nothing ran ([Input validation](11-security.md#input-validation-and-path-confinement)). The Slicer never reads the reply, so a Printer that answers `success`, as the reference implementation does, still interoperates.
 
 ```json
 {"print":{"command":"pause","param":"","sequence_id":"20017"}}
@@ -416,7 +416,7 @@ Rules shared by every `files.*` command:
 - `result: "success"` is success. Anything else is a failure, and the Slicer does not show `reason`.
 - The Slicer waits 10 s for a reply, then fails the request.
 - Every reply MUST fit in one MQTT packet of at most 64 KiB, because the Cloud closes a Printer connection that sends a larger packet. Each command below has its own budget.
-- Errors: `errno -19` for validation errors (`reason` such as `path is required`, `to is required`, `only the gcodes root is writable`, `invalid_root`, `invalid_request`, `unsupported command`), `errno -4` for storage errors. Like every `reason`, these MUST NOT contain absolute host paths ([Reply fields](03-message-envelope.md#reply-fields)).
+- Errors: select `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue), retaining `reason` such as `path is required`, `to is required`, `only the gcodes root is writable`, `invalid_root`, `invalid_request`, or `unsupported command`. Like every `reason`, these MUST NOT contain absolute host paths ([Reply fields](03-message-envelope.md#reply-fields)).
 - Through the Cloud, the user needs viewer access for `list`, `metadata` and `thumbnails`, and operator access for writes. The Cloud forwards `list` and `metadata` only for the `gcodes` and `timelapse` roots, and writes only for `gcodes`.
 
 > **Reference implementation.** OrcaSonar's storage-error reasons are `directory not found` (also for a missing file or an unknown root), `a file with that name already exists` and `could not list files` (every other failure).
@@ -505,7 +505,7 @@ The Printer derives these values from the file. Missing or non-numeric values co
 | `mkdir` | `path` | no (Cloud only) | Create a directory, with any missing parents. An existing directory is a success. |
 | `rmdir` | `path` | no (Cloud only) | Remove one empty directory. A regular file, a directory that is not empty, and the root itself fail. |
 
-Writes are allowed in `gcodes` only. Any other `root` answers `errno -19`, `reason: "only the gcodes root is writable"`. The success reply echoes the request's `path` (for `move`, the source). A Printer that does not implement `rmdir` answers it as an unknown command.
+Writes are allowed in `gcodes` only. Any other `root` answers `errno 2214608904`, `reason: "only the gcodes root is writable"`. The success reply echoes the request's `path` (for `move`, the source). A Printer that does not implement `rmdir` answers it as an unknown command.
 
 ### Thumbnails over HTTP (LAN)
 
@@ -538,8 +538,8 @@ Over the Cloud there is no inbound HTTP path to the Printer, so thumbnails ride 
 
 | Request field | Type | Required | Description |
 |---|---|---|---|
-| `root` | string | no | `gcodes` (default). Anything else answers `errno -19`, `reason: "invalid_root"`. |
-| `paths` | array of strings | yes | 1–40 non-empty paths of at most 512 characters each. Duplicates are ignored. Otherwise the reply is `errno -19`, `reason: "invalid_request"`. |
+| `root` | string | no | `gcodes` (default). Anything else answers `errno 2147500036`, `reason: "invalid_root"`. |
+| `paths` | array of strings | yes | 1–40 non-empty paths of at most 512 characters each. Duplicates are ignored. Otherwise the reply has an `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), `reason: "invalid_request"`. |
 | `max_width` | integer | no | Default 64, clamped to 16–512 |
 | `max_bytes` | integer | no | Total budget for the base64 `data` strings. Default and maximum 40960. |
 
@@ -676,10 +676,10 @@ The Printer handles the command in the background, because a download can take m
 ```
 
 ```json
-{"print":{"command":"project_file","sequence_id":"2004211337","result":"fail","errno":-1,"reason":"download gcode: unexpected status 401"}}
+{"print":{"command":"project_file","sequence_id":"2004211337","result":"fail","errno":2264940548,"reason":"download gcode: unexpected status 401"}}
 ```
 
-A failure answers `errno` `-1`. The exception is a start that the Printer refuses in step 3: it answers with the `errno` that `print.gcode_file` gives for the same refusal, for example `-19` for a job already running or `-4` for an unknown print state ([Reply](#reply)).
+A failure answers with an `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue). A start refused in step 3 carries the same `errno` as `print.gcode_file` for that refusal ([Reply](#reply)).
 
 A start the firmware has not answered yet MAY be acknowledged as running once the Printer sees it started ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)); the success reply then carries `"running": true` and a `reason`:
 
@@ -746,7 +746,7 @@ sequenceDiagram
 
 ## Downloading a printer file through the Cloud: `files.upload` (optional)
 
-The Cloud's web dashboard lets a user download a file from the `gcodes` root. The Printer pushes the file to a Cloud-issued URL, and the browser downloads it from the Cloud. The Slicer does not use this, and on the LAN the command is unsupported (`errno -19`). A Printer advertises it with the connector capability `file_download` ([Capabilities](09-cloud-printer.md#capabilities)). The production Cloud does not offer it ([L-CLOUD-09](appendix-c-known-limitations.md#l-cloud-09)). Because the Cloud decides by that capability, the two commands need not appear in `supported_commands`.
+The Cloud's web dashboard lets a user download a file from the `gcodes` root. The Printer pushes the file to a Cloud-issued URL, and the browser downloads it from the Cloud. The Slicer does not use this, and on the LAN the command is unsupported (`errno 2147500034`). A Printer advertises it with the connector capability `file_download` ([Capabilities](09-cloud-printer.md#capabilities)). The production Cloud does not offer it ([L-CLOUD-09](appendix-c-known-limitations.md#l-cloud-09)). Because the Cloud decides by that capability, the two commands need not appear in `supported_commands`.
 
 ```json
 {"files":{"command":"upload","sequence_id":"2004211400","export_id":"0f3c2a1b4d5e6f708192a3b4c5d6e7f8","attempt_id":"6a1e9c40-0000-4000-8000-000000000001","ticket":"<opaque>","root":"gcodes","path":"Cube.gcode","size":1834512,"modified":1763012345,"budget_s":600,"allow_while_printing":true}}
@@ -768,13 +768,13 @@ The Printer answers within the Cloud's 8 s request timeout:
 {"files":{"command":"upload","sequence_id":"2004211400","result":"success","errno":0,"state":"started","export_id":"0f3c2a1b4d5e6f708192a3b4c5d6e7f8","attempt_id":"6a1e9c40-0000-4000-8000-000000000001","remaining_s":600}}
 ```
 
-`state` is `started`, or `in_progress` when the same export is already running, in which case `attempt_id` names the running attempt. The reply never carries a URL: the Printer asks the Cloud for its upload URLs itself, as the transfer below describes. A refusal is `errno -1` with `reason` `busy` (plus `path` of the running upload), `not_found`, `invalid_path`, `invalid_root`, `changed`, `too_large` (over 512 MiB), `printing` or `read_error`; a malformed `export_id`, a missing `attempt_id` or `ticket`, or a non-integer `size` also answers `invalid_path`. One export runs at a time. `{"files":{"command":"upload_cancel","sequence_id":"…","export_id":"…","attempt_id":"…"}}` frees the slot and answers `success` with `cancelled: true|false`.
+`state` is `started`, or `in_progress` when the same export is already running, in which case `attempt_id` names the running attempt. The reply never carries a URL: the Printer asks the Cloud for its upload URLs itself, as the transfer below describes. A refusal carries an `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), with `reason` `busy` (plus `path` of the running upload), `not_found`, `invalid_path`, `invalid_root`, `changed`, `too_large` (over 512 MiB), `printing` or `read_error`; a malformed `export_id`, a missing `attempt_id` or `ticket`, or a non-integer `size` also answers `invalid_path`. One export runs at a time. `{"files":{"command":"upload_cancel","sequence_id":"…","export_id":"…","attempt_id":"…"}}` frees the slot and answers `success` with `cancelled: true|false`.
 
 The transfer:
 
 1. `POST /api/v1/printer-connectors/{connector_id}/file-exports/{export_id}/upload-urls` with `Authorization: Bearer <connector-token>` and `{"ticket":"<opaque>"}`. The answer is `{"data_url","status_url","expires_at"}`. `410` means cancelled. `401`, `403` and `404` here end only this export and never affect the pairing.
 2. `PUT data_url` with the file and its exact `Content-Length`. Network errors, `5xx`, `408` and `429` are retried; another `4xx` is final.
-3. Every 30 s, `PUT status_url` with exactly 256 bytes: compact JSON padded with spaces, for example `{"v":1,"state":"uploading","bytes":4194304,"size":12345678,"throttled":false,"reason":""}`. On a final failure the Printer writes `state: "failed"` with `reason` `timeout`, `restart`, `printing`, `changed`, `read_error`, `upload_rejected` or `upload_unreachable`. If that write fails as well, it repeats step 1 with `{"ticket":"…","report":{"reason":"…"}}`.
+3. Every 30 s, `PUT status_url` with exactly 256 bytes: valid UTF-8 compact JSON padded with spaces, for example `{"v":1,"state":"uploading","bytes":4194304,"size":12345678,"throttled":false,"reason":""}`. On a final failure the Printer writes `state: "failed"` with `reason` `timeout`, `restart`, `printing`, `changed`, `read_error`, `upload_rejected` or `upload_unreachable`, and the primary numeric `errno` selected from the [error catalogue](14-error-identifiers.md#catalogue). Omit optional details if needed to fit; never truncate serialized JSON. If that write fails as well, it repeats step 1 with `{"ticket":"…","report":{"reason":"changed","errno":2214608907}}`, carrying the same primary `errno` and `reason`.
 
 > **Reference implementation.** OrcaSonar fetches the URLs within 100 s of the reply, retries data PUTs after 5, 15 and 45 s, and abandons an attempt that moves no bytes for 60 s. It paces uploads to 1 MiB/s while printing and re-asks for URLs every 10th heartbeat to notice a cancel.
 
@@ -788,7 +788,7 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 | List videos (Cloud) | `files.list` with `root: "timelapse"` | Videos are files in a `timelapse` root. The Cloud reads this root; the Slicer does not. |
 | Fetch a video (Cloud) | `{"timelapse":{"command":"wake","sequence_id":"90000"}}`, then WebRTC | Advertised by the connector capability `timelapse` |
 
-`timelapse.wake` asks the Printer to open its Cloud timelapse signaling socket for a browser that is waiting. The Printer replies `success`. A Printer that does not implement the command answers `-19` `"unsupported command"`; one that implements it but cannot serve a transfer answers `-1` ([Error model](03-message-envelope.md#error-model)). Signaling runs on the Printer's `/timelapse` socket ([The timelapse socket](08-camera.md#the-timelapse-socket)). The file then travels over a reliable, ordered data channel labelled `timelapse`:
+`timelapse.wake` asks the Printer to open its Cloud timelapse signaling socket for a browser that is waiting. The Printer replies `success`. A Printer that does not implement the command answers `2147500034` `"unsupported command"`; one that implements it but cannot serve a transfer selects an error by condition from the [catalogue](14-error-identifiers.md#catalogue) ([Error model](03-message-envelope.md#error-model)). Signaling runs on the Printer's `/timelapse` socket ([The timelapse socket](08-camera.md#the-timelapse-socket)). The file then travels over a reliable, ordered data channel labelled `timelapse`:
 
 1. The browser sends a text message `{"file":"<name in the timelapse root>"}`.
 2. The Printer sends a text message `{"type":"header","name":"…","size":<bytes>}`, then binary chunks of at most 16 KiB (smaller if the peer's maximum message size is smaller), honouring channel backpressure, then the text message `{"type":"eof"}`.
@@ -822,9 +822,9 @@ The *Storage* tab sends `files.*` commands on the LAN session when the Slicer's 
 - [ ] Return `free_bytes` as a nonnegative integer from the native space endpoint. For legacy clients, return `result.disk_usage.free` capped at 2147483647 from the directory endpoint.
 - [ ] Accept a multipart upload with `root=gcodes`, `print=false` and a `file` part. Store it atomically under the part's file name, replacing an existing file, accept at least 1 GiB, and answer `201` (or `200`).
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
-- [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `errno -19` for a missing file, refuse while printing or paused, print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
+- [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `errno 2214608897` for a missing file, refuse while printing or paused, print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end.
-- [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `errno -19` and let it affect nothing, and never replay cached replies across sessions.
+- [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `errno 2147500037` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Implement `files.list` (one level, string `sequence_id`, `entries` under 56 KiB, `truncated`), `files.metadata` and `files.delete` on the `gcodes` root, with path-free error reasons.
 - [ ] Serve `GET /files/thumbnail?root=gcodes&path=…` on the MQTT session's host and port: `200` image, `204` none, `404` missing.
 - [ ] For Cloud printers, implement `files.thumbnails` within the 40-path, 40960-byte and 56 KiB limits, answering `busy` instead of queueing.

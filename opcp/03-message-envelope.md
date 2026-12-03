@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-The error fields and values described below reflect the legacy representation. [Error identifiers](14-error-identifiers.md) specifies their replacement and takes precedence over conflicting error rules and examples in this chapter.
+[Error identifiers](14-error-identifiers.md) defines the shared catalogue and takes precedence over conflicting error examples in this chapter.
 
 Every OPCP command, reply, status report and event is one JSON object carried as a single MQTT message. This chapter defines that object: how a request is addressed, how the Printer answers it and how the reply is matched to its request, how failures are reported, how repeated requests are handled, and the value conventions every field follows. An implementer needs it before writing any command handler. The transport (LAN MQTT over WebSocket, or the Cloud relay) does not change the body: requests travel on `device/{device_id}/request`, replies, status reports and events on `device/{device_id}/report` ([Topics and QoS](02-lan-connection.md#topics-and-qos)), and the Cloud relays the same bodies byte for byte.
 
@@ -14,10 +14,10 @@ Every OPCP command, reply, status report and event is one JSON object carried as
 4. MUST NOT give your own messages a `sequence_id` in the Cloud-minted band `2000000000`–`2899999999` ([`sequence_id`](#sequence_id)).
 5. MUST answer each accepted request with exactly one reply on the report topic of the channel it arrived on (a `pushing.pushall` with a full snapshot instead), carrying `command`, `sequence_id`, `result`, `errno` and, on failure, `reason` ([Reply fields](#reply-fields)).
 6. SHOULD NOT echo request parameters in a reply beyond the reply fields the command defines ([Reply fields](#reply-fields)).
-7. MUST report a failure as `result: "fail"` with a negative `errno`: `-19` (rejected), `-4` (firmware failure), `-1` (subsystem unavailable) or `-6020` (firmware disconnected) ([Error model](#error-model)).
-8. SHOULD use `-2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the Slicer shows for them ([Error model](#error-model)).
+7. MUST report a failure as `result: "fail"` with a nonzero unsigned 32-bit OPCP `errno` ([Error model](#error-model)).
+8. MUST preserve all 32 bits of error codes, including when sending a code back to the Printer.
 9. SHOULD drop or reject a malformed request as the table in [Malformed requests](#malformed-requests) says.
-10. MUST answer every command you do not implement with `-19` `"unsupported command"`, never with silence, and MUST ignore request fields you do not know ([Unknown fields and forward compatibility](#unknown-fields-and-forward-compatibility)).
+10. MUST answer every command you do not implement with `2147500034` (`0x80004002`), never with silence, and MUST ignore request fields you do not know ([Unknown fields and forward compatibility](#unknown-fields-and-forward-compatibility)).
 11. SHOULD execute one client's commands in arrival order, and SHOULD reply within 10 s ([Ordering and timeouts](#ordering-and-timeouts)).
 12. MUST execute every request, repeated `sequence_id`s included; MAY suppress an exact repeat only as [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) allows, and MUST NOT suppress anything on the Cloud leg.
 13. MUST encode values as [Value conventions](#value-conventions) lists them.
@@ -126,10 +126,10 @@ A Printer MUST send exactly one reply per accepted request, on the report topic 
 | `command` | string | Yes | The request's command name. |
 | `sequence_id` | string | Yes | The request's `sequence_id`, unchanged. |
 | `result` | string | Yes | `"success"` or `"fail"`, lower case. |
-| `errno` | integer | Yes | `0` on success; a negative code from the [error table](#error-model) on failure. |
-| `reason` | string | On failure | Human-readable cause. MAY be present (often `""`) on success. MUST NOT contain an absolute path on the Printer's host: every LAN subscriber, and through the Cloud the requesting client, reads it. |
+| `errno` | unsigned 32-bit integer | Yes | `0` on success; a nonzero [OPCP code](14-error-identifiers.md) on failure. |
+| `reason` | string | On failure | Human-readable cause; MAY be empty. Remove filesystem path details from external text. Every LAN subscriber, and through the Cloud the requesting client, reads it. |
 | `running` | boolean | No | `true` in an ack for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished. |
-| `err_code` | integer | No | Positive device error code shown to the user as an error dialog. Omit unless it maps to the Slicer's device-error catalogue. |
+| `err_code` | unsigned 32-bit integer | No | Device error code for a dialog; it does not determine the request outcome. |
 | command data | any | Per command | Result data (`module`, `access_code`, `entries`, …) as listed in the [Command reference](05-commands.md). |
 
 Success reply:
@@ -141,7 +141,7 @@ Success reply:
 Error reply:
 
 ```json
-{"print":{"command":"xyz_ctrl","sequence_id":"20013","result":"fail","errno":-19,"reason":"xyz_ctrl is not allowed while printing"}}
+{"print":{"command":"xyz_ctrl","sequence_id":"20013","result":"fail","errno":2147500037,"reason":"xyz_ctrl is not allowed while printing"}}
 ```
 
 Rules:
@@ -151,32 +151,16 @@ Rules:
 
 ## Error model
 
-`result: "fail"` plus a negative `errno` reports a failure. `reason` explains it; the Slicer shows `reason` only for failed `print.extrusion_cali` and `print.flowrate_cali` (a few known reasons are replaced by fixed messages, any other text is shown verbatim) and otherwise logs it.
+`result: "fail"` plus a nonzero unsigned 32-bit `errno` reports a failure.
+`result: "success"` requires `errno: 0`. Missing, invalid or contradictory
+values make a reply malformed. `running: true` with success means accepted,
+not finished. A reply describes one request and does not by itself establish
+an active health condition. The [error catalogue](14-error-identifiers.md)
+defines code selection, external text and retry precautions.
 
-| `errno` | Meaning | Retry |
-|---|---|---|
-| `0` | Success. | — |
-| `-19` | Request rejected: unknown or unsupported command, missing or invalid field, file not found, capability not available, action not allowed in the current printer state, malformed `sequence_id`. | No |
-| `-4` | The printer firmware or storage failed the action (a firmware error such as `"Must home axis first"`, a timeout, an I/O or record-store failure, an ambiguous print start). | Only when the cause is transient |
-| `-1` | A Printer subsystem needed by the command is unavailable or failed (capability source, settings or update manager, timelapse transfer), a cloud download failed, or a reply was too large for the Cloud. | Later |
-| `-6020` | The printer firmware is not connected to the Printer service. | Yes, after reconnect |
-
-The reply has no machine-readable retry flag; retry policy is the client's decision.
-
-Command-specific codes the Slicer interprets. A Printer SHOULD use these values for these commands only with this meaning, because the Slicer shows a fixed message for them:
-
-| Command | `errno` | Slicer message |
-|---|---|---|
-| `print.set_ctt` | `-2` | Low-temperature filament is loaded; chamber temperature cannot be set. |
-| `print.set_ctt` | `-4` | Targets below 40 °C disable chamber control and set the target to 0 °C. |
-| `print.ams_change_filament` | `-2` | Chamber too hot for low-temperature filament (or, with `soft_temp`, chamber above `soft_temp`). |
-| `print.ams_change_filament` | `-4` with `soft_temp` | Feeder unit above `soft_temp`. |
-
-The Slicer shows the `set_ctt` messages only for replies whose `sequence_id` lies in `20000`–`29999`, and the `ams_change_filament` messages for any reply, whatever its `result`. Because `-4` is taken on `print.set_ctt`, a firmware failure of that command is answered `-1`.
-
-`err_code`: when a reply in `print` or `upgrade` carries a positive integer `err_code` and its `sequence_id` lies in `20000`–`29999`, the Slicer opens its device-error dialog for that code.
-
-> **Reference implementation.** OrcaSonar sends only the codes of the first table, with `result` always `"success"` or `"fail"`. It answers any firmware failure of `print.set_ctt` with `-4` ([L-SONAR-10](appendix-c-known-limitations.md#l-sonar-10)).
+Current OrcaSlicer and OrcaSonar implementations still interpret legacy
+negative values, including command-specific `-2` and `-4`; printer agents
+must translate printer-specific values for the new model.
 
 ### Malformed requests
 
@@ -185,16 +169,16 @@ The Slicer shows the `set_ctt` messages only for replies whose `sequence_id` lie
 | Not JSON, not an object, no known namespace key (`{}`, `{"bogus":{…}}`, `{"PRINT":{…}}`), or more than one known namespace key | Dropped, no reply. An unknown key beside one known namespace is ignored and the request is processed. |
 | Namespace value not an object, or `command` missing, empty or not a string | Dropped, no reply. |
 | `sequence_id` absent | Dropped, no reply. |
-| `sequence_id` present but not a string of digits (a number, `null`, `""`, `"abc"`, `"-5"`) | Error reply, `errno -19`, `reason` `"sequence_id must be numeric string"`, with `sequence_id` set to the received value as a string: a string as received, any other value as its compact JSON text (`21001` → `"21001"`, `null` → `"null"`). No client relies on the exact text: the Slicer sends only digit strings, and the Cloud drops any other id before it reaches the Printer. |
-| Known namespace, unknown command | Error reply, `errno -19`, `reason` `"unsupported command"`. |
-| `print.push_status` sent to the Printer | Error reply, `errno -19`, `reason` `"push_status is outbound-only"`. |
-| An `event` object sent to the Printer | Error reply in the `event` namespace, `command` set to the event name, `sequence_id` `""`, `errno -19`, `reason` `"unsupported command"`. |
-| Command known but the Printer lacks the capability | Error reply, `errno -19`. |
+| `sequence_id` present but not a string of digits (a number, `null`, `""`, `"abc"`, `"-5"`) | Error reply, `errno 2147500036` (`0x80004004`), `reason` `"sequence_id must be numeric string"`, with `sequence_id` set to the received value as a string: a string as received, any other value as its compact JSON text (`21001` → `"21001"`, `null` → `"null"`). |
+| Known namespace, unknown command | Error reply, `errno 2147500034`, `reason` `"unsupported command"`. |
+| `print.push_status` sent to the Printer | Error reply, `errno 2147500034`, `reason` `"push_status is outbound-only"`. |
+| An `event` object sent to the Printer | Error reply in the `event` namespace, `command` set to the event name, `sequence_id` `""`, `errno 2147500034`, `reason` `"unsupported command"`. |
+| Command known but the Printer lacks the capability | Error reply with an appropriate nonzero OPCP code. |
 
 The reply to a `print.pause` whose `sequence_id` is the number `21001`:
 
 ```json
-{"print":{"command":"pause","sequence_id":"21001","result":"fail","errno":-19,"reason":"sequence_id must be numeric string"}}
+{"print":{"command":"pause","sequence_id":"21001","result":"fail","errno":2147500036,"reason":"sequence_id must be numeric string"}}
 ```
 
 > **Reference implementation.** OrcaSonar echoes a non-string `sequence_id` in its own text form: a number of seven or more digits comes back in exponent form (`730187712` as `"7.30187712e+08"`) and `null` as `"<nil>"`. It answers an `event` object that carries `command` and `sequence_id` instead of `event` with `errno -4`, `reason` `"invalid canonical envelope: missing command"`.
@@ -212,9 +196,9 @@ sequenceDiagram
     Printer-->>Slicer: {"print":{"command":"set_bed_temp","sequence_id":"20012","result":"success","errno":0}}
     Printer-->>Slicer: push_status msg=1 (bed_target_temper: 60)
     Slicer->>Printer: {"print":{"command":"teleport","sequence_id":"20013"}}
-    Printer-->>Slicer: result "fail", errno -19, "unsupported command"
+    Printer-->>Slicer: result "fail", errno 2147500034, "unsupported command"
     Slicer->>Printer: {"print":{"command":"pause","sequence_id":20014}}
-    Printer-->>Slicer: result "fail", errno -19, "sequence_id must be numeric string"
+    Printer-->>Slicer: result "fail", errno 2147500036, "sequence_id must be numeric string"
     Slicer->>Printer: {"print":{"command":"pause"}}
     Note over Printer: no sequence_id: dropped, no reply
 ```
@@ -224,7 +208,7 @@ sequenceDiagram
 - A Printer MUST ignore request fields it does not know. The Slicer sends extra fields (`param: ""`, `led_on_time`, `mode`, `version`, `push_target`, …) that a Printer may not use.
 - The Slicer ignores reply and status fields it does not know, and a reply that lacks a field it would read is treated as "no data", not an error.
 - New fields and new commands are additive. A Printer advertises the commands it accepts in its capability manifest (`supported_commands`). The Slicer gates feeder-unit commands on that list and on the `fms`, `filament_slots` and `filament_mapping` features, refuses them locally when absent, and sends every other command without consulting the list ([How the Slicer uses the manifest](04-status-reporting.md#how-the-slicer-uses-the-manifest)).
-- Commands outside the Printer's list MUST still get the `-19` "unsupported command" reply, never silence.
+- Commands outside the Printer's list MUST still get the `2147500034` (`0x80004002`) "unsupported command" reply, never silence.
 
 > **Reference implementation.** OrcaSonar answers commands outside its accept set with `-19`, but its accept set is wider than its manifest: it executes `camera.*`, `xcam.*`, `upgrade.upgrade_confirm` and `upgrade.consistency_confirm` when the manifest leaves them out. It acknowledges a command it forwards to an undefined printer macro with `success`, except for the feeder macros, which it checks first (`-19`) ([L-SONAR-14](appendix-c-known-limitations.md#l-sonar-14)).
 
@@ -237,7 +221,7 @@ sequenceDiagram
 - A firmware error that arrives before such an ack is answered as a failure, as usual.
 - A Printer MAY acknowledge a `print.resume` sent while the firmware was idle as running before the reply time ends, once the firmware reports itself busy with it and at least 2 s have passed without an answer.
 - Some firmwares answer a print start (`print.gcode_file`, and the start inside `print.project_file`) only after the start G-code has heated the bed and nozzle. A Printer MAY acknowledge such a start as running once the firmware shows it started: the job's file in a printing or preparing state, or the firmware, idle when the start was sent, busy with it for at least 2 s. A firmware error that arrives later then shows in the status reports, not in the reply.
-- Any other command whose firmware work outlasts the reply time MAY be answered `errno -4` while the work continues, so a `-4` does not prove that nothing happened.
+- Any other command whose firmware work outlasts the reply time MAY be answered with an appropriate nonzero timeout code while the work continues; a timeout does not prove that nothing happened.
 
 An ack for a resume that is still running:
 
@@ -328,12 +312,12 @@ The Cloud relays only well-formed requests for the commands on its allow-list an
 ## Implementation checklist
 
 - [ ] Parse exactly one known namespace key; ignore other top-level keys.
-- [ ] Require a string `command` and a digit-string `sequence_id`; answer a non-string or non-digit `sequence_id` with `errno -19`, drop messages without a `command` or without a `sequence_id`.
+- [ ] Require a string `command` and a digit-string `sequence_id`; answer a non-string or non-digit `sequence_id` with `errno 2147500036`, drop messages without a `command` or without a `sequence_id`.
 - [ ] Number every status report of state you originate from one counter, normally one value per report, on either leg; leave `sequence_id` off the idle keep-alive; and never use the Cloud-minted band `2000000000`–`2899999999`.
 - [ ] Reply once per request on the report topic with `command`, echoed `sequence_id`, `result` (`"success"`/`"fail"`) and `errno`; add `reason` on failure.
 - [ ] Do not echo request parameters in replies, except the stored slot in a `print.ams_filament_setting` success reply (SHOULD) and `control` or `resolution` in a `camera.*` reply (MAY).
-- [ ] Use `-19` for rejected requests, `-4` for firmware failures, `-1` for unavailable subsystems, `-6020` when the firmware is disconnected; reserve `-2`/`-4` on `set_ctt` and `ams_change_filament` for the meanings the Slicer shows for them (a firmware failure of `set_ctt` is `-1`).
-- [ ] Answer unknown commands and inbound `push_status` with `errno -19`.
+- [ ] Use unsigned OPCP catalogue codes for failures, preserving all 32 bits; keep `result` consistent with `errno`.
+- [ ] Answer unknown commands and inbound `push_status` with `errno 2147500034`.
 - [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans.
 - [ ] Execute one client's commands in arrival order, let `M112` bypass any queue, and reply within 10 s.
 - [ ] Acknowledge a `pause`, `resume`, `stop` or `gcode_line` that the firmware has not finished within 10 s with `"running": true` and a `reason`, never with a failure.

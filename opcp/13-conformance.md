@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-The existing schemas, traces and test tool described in this chapter validate the legacy error representation, not the replacement in [Error identifiers](14-error-identifiers.md). They cannot establish conformance to that replacement.
+The schema includes the numeric error field shapes in [Error identifiers](14-error-identifiers.md), but existing traces and test tools may still use legacy error values and cannot establish conformance to the new error model.
 
 This part defines what a Printer has to do to claim OPCP conformance and the smallest set of behaviours that makes OrcaSlicer's device view work. It says where the published artifacts are (schemas, traces, the test tool, the simulator) and how to test an implementation with them, step by step. Use it to plan an implementation and to check it before release.
 

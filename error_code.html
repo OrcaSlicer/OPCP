@@ -1,0 +1,1405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPCP Error Codes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+/* Design presentation for OPCP error codes. Colours are tokens so the page and its inline SVG
+   diagrams follow the light and dark themes together. */
+:root {
+  --bg: #f2f5f4;
+  --surface: #ffffff;
+  --surface-2: #e8eeed;
+  --ink: #0f1f1d;
+  --ink-2: #3d514d;
+  --ink-3: #667a76;
+  --line: #ccd8d6;
+  --accent: #00796b;
+  --accent-soft: #d5ece7;
+  --new: #00796b;
+  --new-soft: #dcf0ec;
+  --chg: #9a5b00;
+  --chg-soft: #fbedd8;
+  --keep: #61716e;
+  --keep-soft: #eef2f1;
+  --err: #b3261e;
+  --warn: #8f6200;
+  --info: #1b5fcc;
+  --m-today: #7a5cc8;
+  --m-bambu: #c56a1c;
+  --m-opcp: #00796b;
+  --m-opcp-res: #9fd3c9;
+  --m-vendor: #2c66c9;
+  --m-free: #e3e9e8;
+  --m-reserved: #9aa7a4;
+  --m-ink-dark: #ffffff;
+  --win-title: #f6f6f6;
+  --btn: #00ae42;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1413;
+    --surface: #151f1e;
+    --surface-2: #1d2927;
+    --ink: #e3edeb;
+    --ink-2: #b0c1bd;
+    --ink-3: #82938f;
+    --line: #2d3d3a;
+    --accent: #4fc4b1;
+    --accent-soft: #173733;
+    --new: #4fc4b1;
+    --new-soft: #15322e;
+    --chg: #e3a54f;
+    --chg-soft: #372813;
+    --keep: #95a5a1;
+    --keep-soft: #1b2524;
+    --err: #ff8a80;
+    --warn: #e9b949;
+    --info: #82b1ff;
+    --m-today: #a68ef0;
+    --m-bambu: #e39150;
+    --m-opcp: #2fae9a;
+    --m-opcp-res: #24524b;
+    --m-vendor: #5b8fe8;
+    --m-free: #222f2d;
+    --m-reserved: #56635f;
+    --win-title: #232c2b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1413;
+  --surface: #151f1e;
+  --surface-2: #1d2927;
+  --ink: #e3edeb;
+  --ink-2: #b0c1bd;
+  --ink-3: #82938f;
+  --line: #2d3d3a;
+  --accent: #4fc4b1;
+  --accent-soft: #173733;
+  --new: #4fc4b1;
+  --new-soft: #15322e;
+  --chg: #e3a54f;
+  --chg-soft: #372813;
+  --keep: #95a5a1;
+  --keep-soft: #1b2524;
+  --err: #ff8a80;
+  --warn: #e9b949;
+  --info: #82b1ff;
+  --m-today: #a68ef0;
+  --m-bambu: #e39150;
+  --m-opcp: #2fae9a;
+  --m-opcp-res: #24524b;
+  --m-vendor: #5b8fe8;
+  --m-free: #222f2d;
+  --m-reserved: #56635f;
+  --win-title: #232c2b;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.6 var(--font-body);
+}
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px 80px; }
+header.hero { padding: 48px 0 20px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.eyebrow { font: 600 12px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 600 44px/1.05 var(--font-display); margin: 12px 0 16px; letter-spacing: -.01em; }
+.thesis { font-size: 20px; line-height: 1.5; color: var(--ink-2); max-width: 64ch; margin: 0; }
+.thesis strong { color: var(--ink); font-weight: 600; }
+.meta { margin-top: 18px; font-size: 13px; color: var(--ink-3); }
+.theme-btn { float: right; margin-top: -4px; font: 500 12px var(--font-mono); background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+
+nav.toc { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+nav.toc a { font: 500 12.5px/1 var(--font-body); color: var(--ink-2); text-decoration: none; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+nav.toc a:hover { color: var(--accent); border-color: var(--accent); }
+
+section { padding: 40px 0 8px; scroll-margin-top: 56px; }
+h2 { font: 600 28px/1.15 var(--font-display); margin: 0 0 6px; }
+h2 .num { font: 500 14px var(--font-mono); color: var(--ink-3); margin-right: 10px; vertical-align: 4px; }
+h3 { font: 600 18px/1.3 var(--font-body); margin: 28px 0 8px; }
+.lede { color: var(--ink-2); max-width: 72ch; margin: 0 0 18px; }
+p { max-width: 76ch; }
+code, .mono { font-family: var(--font-mono); font-size: .88em; }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 12px 0 8px; overflow: hidden; }
+.figure svg { display: block; width: 100%; height: auto; }
+.caption { font-size: 13px; color: var(--ink-3); margin: 8px 2px 0; }
+
+/* Terms */
+dl.terms { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 0; margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+dl.terms dt, dl.terms dd { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); }
+dl.terms dt:first-of-type, dl.terms dd:first-of-type { border-top: 0; }
+dl.terms dt { font: 500 14px/1.45 var(--font-mono); color: var(--ink); background: var(--surface-2); }
+dl.terms dd { font-size: 15px; color: var(--ink-2); }
+
+/* Tables */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line); }
+thead th { border-top: 0; font: 600 12px/1.3 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); background: var(--surface-2); }
+td.k { font-family: var(--font-mono); font-size: 13.5px; white-space: nowrap; color: var(--ink); }
+
+/* Chips */
+.chip { display: inline-block; font: 600 11px/1 var(--font-mono); letter-spacing: .04em; padding: 4px 7px; border-radius: 5px; vertical-align: 1px; white-space: nowrap; }
+.chip.new { color: var(--new); background: var(--new-soft); border: 1px dashed var(--new); }
+.chip.chg { color: var(--chg); background: var(--chg-soft); border: 1px solid var(--chg); }
+.chip.keep { color: var(--keep); background: var(--keep-soft); border: 1px solid var(--line); }
+.chip.err { color: var(--err); border: 1px solid currentColor; }
+.chip.warn { color: var(--warn); border: 1px solid currentColor; }
+.chip.info { color: var(--info); border: 1px solid currentColor; }
+.chip.repo { color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line); }
+
+/* Two-up comparisons */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.two > div > .label { font: 600 12px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 8px; }
+.two > div > .label.proposed { color: var(--accent); }
+
+/* OrcaSlicer dialog mockup (layout follows DeviceErrorDialog: level as title, message, code with time, buttons) */
+.win { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); box-shadow: 0 6px 20px rgba(0,0,0,.08); max-width: 380px; }
+.win .bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--win-title); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.win .bar .x { color: var(--ink-3); font-weight: 400; }
+.win .body { padding: 22px 26px 16px; text-align: center; }
+.win .msg { font-size: 14.5px; color: var(--ink); }
+.win .detail { margin-top: 10px; font: 12.5px/1.45 var(--font-mono); color: var(--ink-2); background: var(--surface-2); border-radius: 6px; padding: 8px 10px; text-align: left; }
+.win .detail b { font-family: var(--font-body); font-weight: 600; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); display: block; margin-bottom: 2px; }
+.win .code { margin-top: 12px; font: 12px var(--font-mono); color: var(--ink-3); }
+.win .btns { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 14px; min-height: 14px; }
+.win .btn { font-size: 13px; padding: 6px 16px; border-radius: 6px; background: var(--btn); color: #fff; }
+.mock-note { font-size: 12.5px; color: var(--ink-3); margin-top: 8px; }
+
+.hms { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); max-width: 420px; min-height: 120px; }
+.hms .bar { padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--win-title); font-size: 13px; font-weight: 600; }
+.hms .empty { padding: 26px 16px; color: var(--ink-3); font-size: 13.5px; text-align: center; font-style: italic; }
+.hms .item { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 14px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.hms .item:last-child { border-bottom: 0; }
+.hms .dot { width: 18px; height: 18px; border-radius: 50%; margin-top: 2px; display: grid; place-items: center; color: #fff; font: 700 11px var(--font-mono); }
+.hms .dot.lv2 { background: #e76f00; }
+.hms .dot.lv3 { background: #e0b000; }
+.hms .sub { font: 12.5px/1.45 var(--font-mono); color: var(--ink-2); margin-top: 6px; }
+
+/* Scenario rails */
+.scenario { margin: 18px 0 30px; }
+.scenario h3 { margin-top: 0; }
+.scenario .why { color: var(--ink-2); margin: 0 0 12px; }
+ol.rail { list-style: none; margin: 0; padding: 0; counter-reset: s; border-left: 2px solid var(--line); margin-left: 14px; }
+ol.rail > li { counter-increment: s; position: relative; padding: 0 0 18px 26px; }
+ol.rail > li::before { content: counter(s); position: absolute; left: -15px; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); color: var(--accent); font: 600 13px/24px var(--font-mono); text-align: center; }
+ol.rail > li .who { display: inline-block; margin-right: 6px; }
+ol.rail > li .what { color: var(--ink); }
+pre.wire { margin: 8px 0 0; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; overflow-x: auto; font: 12.5px/1.5 var(--font-mono); color: var(--ink); white-space: pre; }
+.k1 { color: var(--accent); }
+.c1 { color: var(--ink-3); }
+
+/* Module grid */
+.grid-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+ul.legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; font-size: 14.5px; }
+ul.legend li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
+ul.legend .sw { width: 16px; height: 16px; border-radius: 4px; margin-top: 4px; border: 1px solid var(--line); }
+ul.legend b { font-weight: 600; }
+svg .g-today { fill: var(--m-today); }
+svg .g-bambu { fill: var(--m-bambu); }
+svg .g-opcp { fill: var(--m-opcp); }
+svg .g-opcp-res { fill: var(--m-opcp-res); }
+svg .g-vendor { fill: var(--m-vendor); }
+svg .g-free { fill: var(--m-free); }
+svg .g-reserved { fill: var(--m-reserved); }
+svg .gt { font: 500 10px var(--font-mono); fill: var(--ink-2); }
+svg .gt.on { fill: #fff; }
+svg .gh { font: 600 11px var(--font-mono); fill: var(--ink-3); }
+
+/* Shared SVG styling */
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+svg .box.keep { fill: var(--keep-soft); stroke: var(--keep); }
+svg .box.chg { fill: var(--chg-soft); stroke: var(--chg); stroke-width: 1.5; }
+svg .box.new { fill: var(--new-soft); stroke: var(--new); stroke-width: 1.5; stroke-dasharray: 5 3; }
+svg .box.group { fill: none; stroke: var(--ink-3); stroke-width: 1.2; }
+svg .t { font: 600 13.5px var(--font-body); fill: var(--ink); }
+svg .t.big { font: 600 15px var(--font-display); letter-spacing: .02em; }
+svg .s { font: 400 11.5px var(--font-body); fill: var(--ink-2); }
+svg .m { font: 500 11.5px var(--font-mono); fill: var(--ink-2); }
+svg .lbl { font: 600 10.5px var(--font-mono); fill: var(--ink-3); letter-spacing: .08em; text-transform: uppercase; }
+svg .ar { stroke: var(--ink-3); stroke-width: 1.5; fill: none; }
+svg .ar.acc { stroke: var(--accent); }
+svg .ar.dash { stroke-dasharray: 5 4; }
+svg .ah { fill: var(--ink-3); }
+svg .ah.acc { fill: var(--accent); }
+svg .seg { stroke: var(--line); stroke-width: 1.2; fill: var(--surface-2); }
+svg .seg.hi { fill: var(--new-soft); stroke: var(--new); }
+svg .val { font: 600 24px var(--font-mono); fill: var(--ink); }
+svg .val.sm { font-size: 18px; }
+
+/* Decision cards */
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; margin: 18px 0; }
+.decision .dh { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.decision .dh .id { font: 600 13px var(--font-mono); color: var(--surface); background: var(--accent); padding: 3px 8px; border-radius: 6px; }
+.decision .dh h3 { margin: 0; font-size: 20px; }
+.decision .settles { color: var(--ink-2); margin: 10px 0 16px; }
+.decision .settles b { color: var(--ink); }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.opt { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--bg); position: relative; }
+.opt.pick { border: 2px solid var(--accent); background: var(--accent-soft); }
+.opt .on { font: 600 12px var(--font-mono); color: var(--ink-3); }
+.opt.pick .on { color: var(--accent); }
+.opt .badge { position: absolute; top: -11px; right: 12px; font: 600 11px var(--font-mono); background: var(--accent); color: var(--surface); padding: 3px 8px; border-radius: 999px; letter-spacing: .06em; }
+.opt h4 { margin: 4px 0 8px; font-size: 15.5px; }
+.opt .ex { font-size: 13.5px; color: var(--ink-2); }
+.opt .ex code { font-size: 12px; }
+.opt .cost { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13.5px; color: var(--ink-2); }
+.opt .cost b { color: var(--ink); font-weight: 600; }
+.decision .whypick { margin: 14px 0 0; padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 15px; }
+
+/* Change plan */
+ol.plan { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; counter-reset: p; }
+ol.plan > li { counter-increment: p; display: grid; grid-template-columns: 44px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+ol.plan > li::before { content: counter(p); width: 36px; height: 36px; border-radius: 8px; background: var(--accent); color: var(--surface); display: grid; place-items: center; font: 600 16px var(--font-mono); }
+ol.plan h4 { margin: 2px 0 6px; font-size: 16px; }
+ol.plan ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 14.5px; }
+ol.plan ul li { margin: 3px 0; }
+.consent { display: inline-block; font: 600 11px var(--font-mono); color: var(--chg); border: 1px solid var(--chg); border-radius: 5px; padding: 3px 7px; margin-left: 6px; vertical-align: 2px; }
+
+.callout { border: 1px solid var(--line); border-left: 4px solid var(--chg); background: var(--surface); border-radius: 0 10px 10px 0; padding: 14px 16px; margin: 16px 0; font-size: 15px; }
+.callout b { color: var(--ink); }
+.reco { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; padding: 22px; }
+.reco h3 { margin-top: 0; }
+ul.qs { padding-left: 20px; }
+ul.qs li { margin: 6px 0; }
+
+@media (max-width: 760px) {
+  h1 { font-size: 34px; }
+  .thesis { font-size: 17px; }
+  .two, .grid-layout { grid-template-columns: 1fr; }
+  dl.terms { grid-template-columns: 1fr; }
+  dl.terms dd { border-top: 0; padding-top: 0; }
+  ol.plan > li { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <button class="theme-btn" id="themeBtn" type="button">Theme</button>
+  <div class="eyebrow">OPCP · OrcaSonar · OrcaSlicer — design for approval</div>
+  <h1>OPCP Error Codes</h1>
+  <p class="thesis"><strong>Give OPCP printers error codes of their own inside Bambu's 32-bit layout, ship one catalogue for them with OrcaSlicer, and keep the firmware's own words beside each code</strong>. OrcaSlicer's error dialog and health tab then work for Klipper, Marlin and RepRapFirmware printers after a few small changes, and today's OrcaSlicer keeps working.</p>
+  <p class="meta">Concept-map level. The codes in the examples are illustrative; the registry itself is drafted after you approve this level. Nothing is written to the spec or code yet.</p>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <a href="#terms">Terms</a>
+  <a href="#problem">Problem</a>
+  <a href="#map">Component map</a>
+  <a href="#layout">Code layout</a>
+  <a href="#space">Code space</a>
+  <a href="#channels">What goes where</a>
+  <a href="#today">Today vs proposed</a>
+  <a href="#scenarios">Scenarios</a>
+  <a href="#compat">Compatibility</a>
+  <a href="#decisions">Decisions</a>
+  <a href="#plan">Change order</a>
+  <a href="#next">Next level</a>
+  <a href="#reco">Recommendation</a>
+</nav>
+
+<!-- ============================================================ TERMS -->
+<section id="terms">
+  <h2><span class="num">01</span>Terms</h2>
+  <dl class="terms">
+    <dt>print_error</dt><dd>A 32-bit integer in <code>print.push_status</code>. Each change to a new positive value opens OrcaSlicer's error dialog; <code>0</code> clears it.</dd>
+    <dt>hms[]</dt><dd>The health list in the same status message: every active condition as <code>{attr, code}</code>, shown on the device page's HMS (health management system) tab. The list replaces the stored one.</dd>
+    <dt>err_code</dt><dd>A positive code in a command reply. It opens the same dialog, but only for replies to OrcaSlicer's own commands (sequence ids 20000–29999).</dd>
+    <dt>Catalogue</dt><dd>Two JSON files OrcaSlicer reads: <code>hms_&lt;lang&gt;_&lt;type&gt;.json</code> maps a code to its text, <code>hms_action_&lt;type&gt;.json</code> maps it to dialog buttons and a picture. Lookups are exact matches on the upper-case hex code.</dd>
+    <dt>Catalogue type</dt><dd>Which catalogue a printer gets. Today it is the device id's first three characters; OrcaSlicer ships 7 Bambu types and asks Bambu's server for any other.</dd>
+    <dt>Module byte</dt><dd>The top byte of a code: which part of the printer. Bambu uses <code>03</code>–<code>1A</code>.</dd>
+    <dt>Unit byte</dt><dd>The second byte: which instance of that part, such as an AMS unit or an extruder.</dd>
+    <dt>Level</dt><dd>Inside <code>print_error</code>, bits 12–15: <code>4</code> error, <code>8</code> warning, <code>C</code> info. Inside an <code>hms</code> code, the high 16 bits: 1 fatal, 2 serious, 3 common, 4 info.</dd>
+    <dt>Orca agent</dt><dd>OrcaSlicer's printer agent for OPCP printers. Its <code>printer_agent_id</code> is <code>"orca"</code>.</dd>
+    <dt>Firmware rules</dt><dd><span class="chip new">NEW</span> OrcaSonar's per-firmware table: where a message appears (a shutdown, a <code>!!</code> line, a config warning) decides its level and channel.</dd>
+    <dt>Pattern table</dt><dd><span class="chip new">NEW</span> OrcaSonar's list of known firmware texts and the code each one gets.</dd>
+  </dl>
+</section>
+
+<!-- ============================================================ PROBLEM -->
+<section id="problem">
+  <h2><span class="num">02</span>The problem</h2>
+  <p class="lede">An OPCP printer can only send numbers that OrcaSlicer has no words for. A Klipper heater fault reaches the user as a dialog titled <b>“Unknown”</b> that says <b>“Unknown error.”</b> with the code <code>0000-0001</code>, and every health item is hidden because it has no text. The firmware knew exactly what went wrong; the user learns nothing.</p>
+  <p>OrcaSlicer already has everything needed to do better: a dialog that takes its level from the code, a health tab, per-code buttons, translated texts, and a catalogue format. All of it is keyed to Bambu's codes. OPCP chapter 4 says so plainly: 1.1 defines no allocation of codes to vendors and no field whose text the Slicer shows. This design fills that gap <em>inside</em> the layout OrcaSlicer already decodes, instead of replacing it.</p>
+</section>
+
+<!-- ============================================================ MAP -->
+<section id="map">
+  <h2><span class="num">03</span>Component map</h2>
+  <p class="lede">Who feeds whom. The wire fields in the middle all exist in OPCP 1.1 today; the new parts are the registry and catalogue at the top, and OrcaSonar's two tables on the left.</p>
+  <div class="figure">
+    <svg viewBox="0 0 1000 650" role="img" aria-label="Component diagram: firmware feeds OrcaSonar, which sends print_error, hms and err_code to OrcaSlicer and errors to OrcaCloud; the OPCP repository supplies codes to OrcaSonar and the catalogue to OrcaSlicer.">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah acc" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+
+      <!-- legend -->
+      <rect class="box new" x="20" y="18" width="26" height="16" rx="3"/><text class="s" x="54" y="31">new</text>
+      <rect class="box chg" x="100" y="18" width="26" height="16" rx="3"/><text class="s" x="134" y="31">changed</text>
+      <rect class="box keep" x="208" y="18" width="26" height="16" rx="3"/><text class="s" x="242" y="31">unchanged</text>
+
+      <!-- OPCP repository -->
+      <rect class="box group" x="360" y="60" width="280" height="110" rx="10"/>
+      <text class="t big" x="376" y="83">OPCP repository</text>
+      <rect class="box new" x="375" y="95" width="250" height="28" rx="6"/>
+      <text class="m" x="388" y="113">code registry (module bytes 80–FF)</text>
+      <rect class="box new" x="375" y="130" width="250" height="28" rx="6"/>
+      <text class="m" x="388" y="148">catalogue in Bambu's file format</text>
+
+      <!-- Firmware -->
+      <rect class="box keep" x="20" y="200" width="240" height="70" rx="8"/>
+      <text class="t" x="36" y="226">Firmware</text>
+      <text class="s" x="36" y="246">Klipper · Marlin · RepRapFirmware</text>
+      <text class="s" x="36" y="262">states, !! / Error: lines, warnings</text>
+      <path class="ar" d="M140,270 V288" marker-end="url(#ah)"/>
+
+      <!-- OrcaSonar -->
+      <rect class="box group" x="20" y="290" width="240" height="280" rx="10"/>
+      <text class="t big" x="36" y="313">OrcaSonar</text>
+      <rect class="box new" x="35" y="325" width="210" height="50" rx="6"/>
+      <text class="t" x="48" y="345">Firmware rules</text>
+      <text class="s" x="48" y="363">where it appears → level, channel</text>
+      <rect class="box new" x="35" y="385" width="210" height="50" rx="6"/>
+      <text class="t" x="48" y="405">Pattern table</text>
+      <text class="s" x="48" y="423">known text → code</text>
+      <rect class="box chg" x="35" y="445" width="210" height="110" rx="6"/>
+      <text class="t" x="48" y="466">Status &amp; reply builder</text>
+      <text class="s" x="48" y="485">print_error · hms · err_code</text>
+      <text class="s" x="48" y="502">+ the firmware's text</text>
+      <text class="s" x="48" y="519">replaces 0x4001/0x4002 and 1</text>
+      <path class="ar" d="M140,375 V383" marker-end="url(#ah)"/>
+      <path class="ar" d="M140,435 V443" marker-end="url(#ah)"/>
+
+      <!-- registry to OrcaSonar -->
+      <path class="ar acc dash" d="M380,170 V190 H290 V350 H249" marker-end="url(#aha)"/>
+      <text class="s" x="298" y="268">codes come from</text>
+      <text class="s" x="298" y="284">the registry</text>
+
+      <!-- wire lanes -->
+      <text class="lbl" x="300" y="440">OPCP 1.1 wire · fields exist today</text>
+      <path class="ar" d="M245,465 H712" marker-end="url(#ah)"/>
+      <text class="m" x="290" y="459">print_error 0x82004001  + its text</text>
+      <path class="ar" d="M245,495 H712" marker-end="url(#ah)"/>
+      <text class="m" x="290" y="489">hms [{attr, code, msg}]</text>
+      <path class="ar" d="M245,525 H712" marker-end="url(#ah)"/>
+      <text class="m" x="290" y="519">reply err_code 0x81004002 + reason</text>
+
+      <!-- OrcaCloud -->
+      <path class="ar" d="M245,545 H310 V607 H358" marker-end="url(#ah)"/>
+      <text class="m" x="372" y="577">errors[{code, message}]</text>
+      <rect class="box keep" x="360" y="585" width="280" height="45" rx="8"/>
+      <text class="t" x="376" y="605">OrcaCloud</text>
+      <text class="s" x="376" y="621">dashboard · printer.error event</text>
+
+      <!-- OrcaSlicer -->
+      <rect class="box group" x="700" y="190" width="280" height="370" rx="10"/>
+      <text class="t big" x="716" y="213">OrcaSlicer</text>
+      <rect class="box new" x="715" y="225" width="250" height="44" rx="6"/>
+      <text class="t" x="728" y="243">resources/hms</text>
+      <text class="m" x="728" y="260">hms_*_opcp.json</text>
+      <rect class="box chg" x="715" y="287" width="250" height="44" rx="6"/>
+      <text class="t" x="728" y="305">HMSQuery (HMS.cpp)</text>
+      <text class="s" x="728" y="322">type "opcp" for the Orca agent</text>
+      <rect class="box chg" x="715" y="352" width="120" height="50" rx="6"/>
+      <text class="t" x="726" y="372">Error dialog</text>
+      <text class="s" x="726" y="390">+ printer text</text>
+      <rect class="box chg" x="845" y="352" width="120" height="50" rx="6"/>
+      <text class="t" x="856" y="372">HMS tab</text>
+      <text class="s" x="856" y="390">+ printer text</text>
+      <rect class="box keep" x="715" y="450" width="250" height="90" rx="6"/>
+      <text class="t" x="728" y="474">DeviceManager</text>
+      <text class="s" x="728" y="493">parses push_status and replies</text>
+      <text class="s" x="728" y="510">unchanged</text>
+
+      <path class="ar" d="M775,450 V404" marker-end="url(#ah)"/>
+      <path class="ar" d="M905,450 V404" marker-end="url(#ah)"/>
+      <path class="ar" d="M775,352 V333" marker-end="url(#ah)"/>
+      <path class="ar" d="M905,352 V333" marker-end="url(#ah)"/>
+      <path class="ar" d="M840,287 V271" marker-end="url(#ah)"/>
+      <text class="s" x="785" y="430">opens</text>
+      <text class="s" x="915" y="430">lists</text>
+      <text class="s" x="848" y="282">reads</text>
+
+      <!-- registry to catalogue -->
+      <path class="ar acc dash" d="M640,115 H840 V223" marker-end="url(#aha)"/>
+      <text class="s" x="660" y="91">shipped with OrcaSlicer,</text>
+      <text class="s" x="660" y="106">translated like its other text</text>
+    </svg>
+  </div>
+  <p class="caption">Arrows point the way data flows. Dashed teal arrows are the new contract: one registry in the OPCP repository decides both what OrcaSonar sends and what OrcaSlicer can say about it.</p>
+</section>
+
+<!-- ============================================================ LAYOUT -->
+<section id="layout">
+  <h2><span class="num">04</span>The code layout we keep</h2>
+  <p class="lede">Bambu packs everything into the number itself, and OrcaSlicer decodes it the same way for every printer. We reuse it bit for bit.</p>
+  <h3><code>print_error</code> and reply <code>err_code</code></h3>
+  <div class="figure">
+    <svg viewBox="0 0 820 180" role="img" aria-label="print_error bit layout with the example 0x82004001">
+      <text class="lbl" x="110" y="26" text-anchor="middle">bits 31–24 · module</text>
+      <text class="lbl" x="310" y="26" text-anchor="middle">23–16 · unit</text>
+      <text class="lbl" x="460" y="26" text-anchor="middle">15–12 · level</text>
+      <text class="lbl" x="660" y="26" text-anchor="middle">11–0 · code</text>
+      <rect class="seg hi" x="10" y="36" width="200" height="54" rx="4"/>
+      <rect class="seg" x="210" y="36" width="200" height="54" rx="4"/>
+      <rect class="seg" x="410" y="36" width="100" height="54" rx="4"/>
+      <rect class="seg" x="510" y="36" width="300" height="54" rx="4"/>
+      <text class="val" x="110" y="72" text-anchor="middle">82</text>
+      <text class="val" x="310" y="72" text-anchor="middle">00</text>
+      <text class="val" x="460" y="72" text-anchor="middle">4</text>
+      <text class="val" x="660" y="72" text-anchor="middle">001</text>
+      <text class="s" x="110" y="110" text-anchor="middle">heating &amp; thermal (OPCP module)</text>
+      <text class="s" x="310" y="110" text-anchor="middle">first heater (extruder)</text>
+      <text class="s" x="460" y="110" text-anchor="middle">error → dialog title</text>
+      <text class="s" x="660" y="110" text-anchor="middle">“not heating as expected”</text>
+      <text class="m" x="10" y="150">shown as 8200-4001 · decimal 2181054465 · catalogue key "82004001"</text>
+    </svg>
+  </div>
+  <h3><code>hms</code> item</h3>
+  <div class="figure">
+    <svg viewBox="0 0 820 180" role="img" aria-label="hms attr and code layout with the example attr 0x83000100 and code 0x00030001">
+      <text class="lbl" x="205" y="26" text-anchor="middle">attr</text>
+      <text class="lbl" x="620" y="26" text-anchor="middle">code</text>
+      <rect class="seg hi" x="10" y="36" width="98" height="54" rx="4"/>
+      <rect class="seg" x="108" y="36" width="98" height="54" rx="4"/>
+      <rect class="seg" x="206" y="36" width="98" height="54" rx="4"/>
+      <rect class="seg" x="304" y="36" width="98" height="54" rx="4"/>
+      <rect class="seg" x="430" y="36" width="190" height="54" rx="4"/>
+      <rect class="seg" x="620" y="36" width="190" height="54" rx="4"/>
+      <text class="val sm" x="59" y="70" text-anchor="middle">83</text>
+      <text class="val sm" x="157" y="70" text-anchor="middle">00</text>
+      <text class="val sm" x="255" y="70" text-anchor="middle">01</text>
+      <text class="val sm" x="353" y="70" text-anchor="middle">00</text>
+      <text class="val sm" x="525" y="70" text-anchor="middle">0003</text>
+      <text class="val sm" x="715" y="70" text-anchor="middle">0001</text>
+      <text class="s" x="59" y="110" text-anchor="middle">module</text>
+      <text class="s" x="157" y="110" text-anchor="middle">number</text>
+      <text class="s" x="255" y="110" text-anchor="middle">part</text>
+      <text class="s" x="353" y="110" text-anchor="middle">unused</text>
+      <text class="s" x="525" y="110" text-anchor="middle">level 3 · common</text>
+      <text class="s" x="715" y="110" text-anchor="middle">message</text>
+      <text class="m" x="10" y="150">catalogue key "8300010000030001" = module, number, part, 00000, level digit, message</text>
+    </svg>
+  </div>
+  <div class="callout"><b>Why the layout matters more than the catalogue.</b> The level lives inside the number. Even an OrcaSlicer that has never seen our catalogue titles the dialog “Error”, “Warning” or “Info” correctly, and only falls back to “Unknown error.” for the text. Today's <code>print_error 1</code> has level <code>0</code>, so its dialog is titled “Unknown”.</div>
+</section>
+
+<!-- ============================================================ CODE SPACE -->
+<section id="space">
+  <h2><span class="num">05</span>The room left in the code space</h2>
+  <p class="lede">All 256 module bytes. Bambu's shipped catalogues use eight of them, all below <code>0x20</code>. OrcaSlicer's only code-specific logic (the retry buttons for <code>0701/0702/0703/07FF-80xx</code> and the live-view jump for <code>0300-800x</code>) sits inside Bambu's modules, so nothing from <code>0x80</code> up triggers anything special.</p>
+  <div class="grid-layout">
+    <div class="figure">
+      <svg viewBox="0 0 578 566" role="img" aria-label="Map of the 256 module bytes: Bambu uses eight below 0x20, OrcaSonar's current codes sit in 00, OPCP function modules are 80 to 87, 88 to BF are reserved, vendors get C0 to FE.">
+<text class="gh" x="50.0" y="14" text-anchor="middle">0</text>
+<text class="gh" x="84.0" y="14" text-anchor="middle">1</text>
+<text class="gh" x="118.0" y="14" text-anchor="middle">2</text>
+<text class="gh" x="152.0" y="14" text-anchor="middle">3</text>
+<text class="gh" x="186.0" y="14" text-anchor="middle">4</text>
+<text class="gh" x="220.0" y="14" text-anchor="middle">5</text>
+<text class="gh" x="254.0" y="14" text-anchor="middle">6</text>
+<text class="gh" x="288.0" y="14" text-anchor="middle">7</text>
+<text class="gh" x="322.0" y="14" text-anchor="middle">8</text>
+<text class="gh" x="356.0" y="14" text-anchor="middle">9</text>
+<text class="gh" x="390.0" y="14" text-anchor="middle">A</text>
+<text class="gh" x="424.0" y="14" text-anchor="middle">B</text>
+<text class="gh" x="458.0" y="14" text-anchor="middle">C</text>
+<text class="gh" x="492.0" y="14" text-anchor="middle">D</text>
+<text class="gh" x="526.0" y="14" text-anchor="middle">E</text>
+<text class="gh" x="560.0" y="14" text-anchor="middle">F</text>
+<text class="gh" x="26" y="42.0" text-anchor="end">0·</text>
+<rect class="g-today" x="34" y="22" width="32" height="32" rx="3"><title>0x00 · today</title></rect>
+<text class="gt on" x="50.0" y="41.5" text-anchor="middle">00</text>
+<rect class="g-free" x="68" y="22" width="32" height="32" rx="3"><title>0x01 · free</title></rect>
+<text class="gt" x="84.0" y="41.5" text-anchor="middle">01</text>
+<rect class="g-free" x="102" y="22" width="32" height="32" rx="3"><title>0x02 · free</title></rect>
+<text class="gt" x="118.0" y="41.5" text-anchor="middle">02</text>
+<rect class="g-bambu" x="136" y="22" width="32" height="32" rx="3"><title>0x03 · bambu</title></rect>
+<text class="gt on" x="152.0" y="41.5" text-anchor="middle">03</text>
+<rect class="g-free" x="170" y="22" width="32" height="32" rx="3"><title>0x04 · free</title></rect>
+<text class="gt" x="186.0" y="41.5" text-anchor="middle">04</text>
+<rect class="g-bambu" x="204" y="22" width="32" height="32" rx="3"><title>0x05 · bambu</title></rect>
+<text class="gt on" x="220.0" y="41.5" text-anchor="middle">05</text>
+<rect class="g-free" x="238" y="22" width="32" height="32" rx="3"><title>0x06 · free</title></rect>
+<text class="gt" x="254.0" y="41.5" text-anchor="middle">06</text>
+<rect class="g-bambu" x="272" y="22" width="32" height="32" rx="3"><title>0x07 · bambu</title></rect>
+<text class="gt on" x="288.0" y="41.5" text-anchor="middle">07</text>
+<rect class="g-free" x="306" y="22" width="32" height="32" rx="3"><title>0x08 · free</title></rect>
+<text class="gt" x="322.0" y="41.5" text-anchor="middle">08</text>
+<rect class="g-free" x="340" y="22" width="32" height="32" rx="3"><title>0x09 · free</title></rect>
+<text class="gt" x="356.0" y="41.5" text-anchor="middle">09</text>
+<rect class="g-free" x="374" y="22" width="32" height="32" rx="3"><title>0x0A · free</title></rect>
+<text class="gt" x="390.0" y="41.5" text-anchor="middle">0A</text>
+<rect class="g-free" x="408" y="22" width="32" height="32" rx="3"><title>0x0B · free</title></rect>
+<text class="gt" x="424.0" y="41.5" text-anchor="middle">0B</text>
+<rect class="g-bambu" x="442" y="22" width="32" height="32" rx="3"><title>0x0C · bambu</title></rect>
+<text class="gt on" x="458.0" y="41.5" text-anchor="middle">0C</text>
+<rect class="g-free" x="476" y="22" width="32" height="32" rx="3"><title>0x0D · free</title></rect>
+<text class="gt" x="492.0" y="41.5" text-anchor="middle">0D</text>
+<rect class="g-free" x="510" y="22" width="32" height="32" rx="3"><title>0x0E · free</title></rect>
+<text class="gt" x="526.0" y="41.5" text-anchor="middle">0E</text>
+<rect class="g-free" x="544" y="22" width="32" height="32" rx="3"><title>0x0F · free</title></rect>
+<text class="gt" x="560.0" y="41.5" text-anchor="middle">0F</text>
+<text class="gh" x="26" y="76.0" text-anchor="end">1·</text>
+<rect class="g-bambu" x="34" y="56" width="32" height="32" rx="3"><title>0x10 · bambu</title></rect>
+<text class="gt on" x="50.0" y="75.5" text-anchor="middle">10</text>
+<rect class="g-free" x="68" y="56" width="32" height="32" rx="3"><title>0x11 · free</title></rect>
+<text class="gt" x="84.0" y="75.5" text-anchor="middle">11</text>
+<rect class="g-bambu" x="102" y="56" width="32" height="32" rx="3"><title>0x12 · bambu</title></rect>
+<text class="gt on" x="118.0" y="75.5" text-anchor="middle">12</text>
+<rect class="g-free" x="136" y="56" width="32" height="32" rx="3"><title>0x13 · free</title></rect>
+<text class="gt" x="152.0" y="75.5" text-anchor="middle">13</text>
+<rect class="g-free" x="170" y="56" width="32" height="32" rx="3"><title>0x14 · free</title></rect>
+<text class="gt" x="186.0" y="75.5" text-anchor="middle">14</text>
+<rect class="g-free" x="204" y="56" width="32" height="32" rx="3"><title>0x15 · free</title></rect>
+<text class="gt" x="220.0" y="75.5" text-anchor="middle">15</text>
+<rect class="g-free" x="238" y="56" width="32" height="32" rx="3"><title>0x16 · free</title></rect>
+<text class="gt" x="254.0" y="75.5" text-anchor="middle">16</text>
+<rect class="g-free" x="272" y="56" width="32" height="32" rx="3"><title>0x17 · free</title></rect>
+<text class="gt" x="288.0" y="75.5" text-anchor="middle">17</text>
+<rect class="g-bambu" x="306" y="56" width="32" height="32" rx="3"><title>0x18 · bambu</title></rect>
+<text class="gt on" x="322.0" y="75.5" text-anchor="middle">18</text>
+<rect class="g-free" x="340" y="56" width="32" height="32" rx="3"><title>0x19 · free</title></rect>
+<text class="gt" x="356.0" y="75.5" text-anchor="middle">19</text>
+<rect class="g-bambu" x="374" y="56" width="32" height="32" rx="3"><title>0x1A · bambu</title></rect>
+<text class="gt on" x="390.0" y="75.5" text-anchor="middle">1A</text>
+<rect class="g-free" x="408" y="56" width="32" height="32" rx="3"><title>0x1B · free</title></rect>
+<text class="gt" x="424.0" y="75.5" text-anchor="middle">1B</text>
+<rect class="g-free" x="442" y="56" width="32" height="32" rx="3"><title>0x1C · free</title></rect>
+<text class="gt" x="458.0" y="75.5" text-anchor="middle">1C</text>
+<rect class="g-free" x="476" y="56" width="32" height="32" rx="3"><title>0x1D · free</title></rect>
+<text class="gt" x="492.0" y="75.5" text-anchor="middle">1D</text>
+<rect class="g-free" x="510" y="56" width="32" height="32" rx="3"><title>0x1E · free</title></rect>
+<text class="gt" x="526.0" y="75.5" text-anchor="middle">1E</text>
+<rect class="g-free" x="544" y="56" width="32" height="32" rx="3"><title>0x1F · free</title></rect>
+<text class="gt" x="560.0" y="75.5" text-anchor="middle">1F</text>
+<text class="gh" x="26" y="110.0" text-anchor="end">2·</text>
+<rect class="g-free" x="34" y="90" width="32" height="32" rx="3"><title>0x20 · free</title></rect>
+<text class="gt" x="50.0" y="109.5" text-anchor="middle">20</text>
+<rect class="g-free" x="68" y="90" width="32" height="32" rx="3"><title>0x21 · free</title></rect>
+<text class="gt" x="84.0" y="109.5" text-anchor="middle">21</text>
+<rect class="g-free" x="102" y="90" width="32" height="32" rx="3"><title>0x22 · free</title></rect>
+<text class="gt" x="118.0" y="109.5" text-anchor="middle">22</text>
+<rect class="g-free" x="136" y="90" width="32" height="32" rx="3"><title>0x23 · free</title></rect>
+<text class="gt" x="152.0" y="109.5" text-anchor="middle">23</text>
+<rect class="g-free" x="170" y="90" width="32" height="32" rx="3"><title>0x24 · free</title></rect>
+<text class="gt" x="186.0" y="109.5" text-anchor="middle">24</text>
+<rect class="g-free" x="204" y="90" width="32" height="32" rx="3"><title>0x25 · free</title></rect>
+<text class="gt" x="220.0" y="109.5" text-anchor="middle">25</text>
+<rect class="g-free" x="238" y="90" width="32" height="32" rx="3"><title>0x26 · free</title></rect>
+<text class="gt" x="254.0" y="109.5" text-anchor="middle">26</text>
+<rect class="g-free" x="272" y="90" width="32" height="32" rx="3"><title>0x27 · free</title></rect>
+<text class="gt" x="288.0" y="109.5" text-anchor="middle">27</text>
+<rect class="g-free" x="306" y="90" width="32" height="32" rx="3"><title>0x28 · free</title></rect>
+<text class="gt" x="322.0" y="109.5" text-anchor="middle">28</text>
+<rect class="g-free" x="340" y="90" width="32" height="32" rx="3"><title>0x29 · free</title></rect>
+<text class="gt" x="356.0" y="109.5" text-anchor="middle">29</text>
+<rect class="g-free" x="374" y="90" width="32" height="32" rx="3"><title>0x2A · free</title></rect>
+<text class="gt" x="390.0" y="109.5" text-anchor="middle">2A</text>
+<rect class="g-free" x="408" y="90" width="32" height="32" rx="3"><title>0x2B · free</title></rect>
+<text class="gt" x="424.0" y="109.5" text-anchor="middle">2B</text>
+<rect class="g-free" x="442" y="90" width="32" height="32" rx="3"><title>0x2C · free</title></rect>
+<text class="gt" x="458.0" y="109.5" text-anchor="middle">2C</text>
+<rect class="g-free" x="476" y="90" width="32" height="32" rx="3"><title>0x2D · free</title></rect>
+<text class="gt" x="492.0" y="109.5" text-anchor="middle">2D</text>
+<rect class="g-free" x="510" y="90" width="32" height="32" rx="3"><title>0x2E · free</title></rect>
+<text class="gt" x="526.0" y="109.5" text-anchor="middle">2E</text>
+<rect class="g-free" x="544" y="90" width="32" height="32" rx="3"><title>0x2F · free</title></rect>
+<text class="gt" x="560.0" y="109.5" text-anchor="middle">2F</text>
+<text class="gh" x="26" y="144.0" text-anchor="end">3·</text>
+<rect class="g-free" x="34" y="124" width="32" height="32" rx="3"><title>0x30 · free</title></rect>
+<text class="gt" x="50.0" y="143.5" text-anchor="middle">30</text>
+<rect class="g-free" x="68" y="124" width="32" height="32" rx="3"><title>0x31 · free</title></rect>
+<text class="gt" x="84.0" y="143.5" text-anchor="middle">31</text>
+<rect class="g-free" x="102" y="124" width="32" height="32" rx="3"><title>0x32 · free</title></rect>
+<text class="gt" x="118.0" y="143.5" text-anchor="middle">32</text>
+<rect class="g-free" x="136" y="124" width="32" height="32" rx="3"><title>0x33 · free</title></rect>
+<text class="gt" x="152.0" y="143.5" text-anchor="middle">33</text>
+<rect class="g-free" x="170" y="124" width="32" height="32" rx="3"><title>0x34 · free</title></rect>
+<text class="gt" x="186.0" y="143.5" text-anchor="middle">34</text>
+<rect class="g-free" x="204" y="124" width="32" height="32" rx="3"><title>0x35 · free</title></rect>
+<text class="gt" x="220.0" y="143.5" text-anchor="middle">35</text>
+<rect class="g-free" x="238" y="124" width="32" height="32" rx="3"><title>0x36 · free</title></rect>
+<text class="gt" x="254.0" y="143.5" text-anchor="middle">36</text>
+<rect class="g-free" x="272" y="124" width="32" height="32" rx="3"><title>0x37 · free</title></rect>
+<text class="gt" x="288.0" y="143.5" text-anchor="middle">37</text>
+<rect class="g-free" x="306" y="124" width="32" height="32" rx="3"><title>0x38 · free</title></rect>
+<text class="gt" x="322.0" y="143.5" text-anchor="middle">38</text>
+<rect class="g-free" x="340" y="124" width="32" height="32" rx="3"><title>0x39 · free</title></rect>
+<text class="gt" x="356.0" y="143.5" text-anchor="middle">39</text>
+<rect class="g-free" x="374" y="124" width="32" height="32" rx="3"><title>0x3A · free</title></rect>
+<text class="gt" x="390.0" y="143.5" text-anchor="middle">3A</text>
+<rect class="g-free" x="408" y="124" width="32" height="32" rx="3"><title>0x3B · free</title></rect>
+<text class="gt" x="424.0" y="143.5" text-anchor="middle">3B</text>
+<rect class="g-free" x="442" y="124" width="32" height="32" rx="3"><title>0x3C · free</title></rect>
+<text class="gt" x="458.0" y="143.5" text-anchor="middle">3C</text>
+<rect class="g-free" x="476" y="124" width="32" height="32" rx="3"><title>0x3D · free</title></rect>
+<text class="gt" x="492.0" y="143.5" text-anchor="middle">3D</text>
+<rect class="g-free" x="510" y="124" width="32" height="32" rx="3"><title>0x3E · free</title></rect>
+<text class="gt" x="526.0" y="143.5" text-anchor="middle">3E</text>
+<rect class="g-free" x="544" y="124" width="32" height="32" rx="3"><title>0x3F · free</title></rect>
+<text class="gt" x="560.0" y="143.5" text-anchor="middle">3F</text>
+<text class="gh" x="26" y="178.0" text-anchor="end">4·</text>
+<rect class="g-free" x="34" y="158" width="32" height="32" rx="3"><title>0x40 · free</title></rect>
+<text class="gt" x="50.0" y="177.5" text-anchor="middle">40</text>
+<rect class="g-free" x="68" y="158" width="32" height="32" rx="3"><title>0x41 · free</title></rect>
+<text class="gt" x="84.0" y="177.5" text-anchor="middle">41</text>
+<rect class="g-free" x="102" y="158" width="32" height="32" rx="3"><title>0x42 · free</title></rect>
+<text class="gt" x="118.0" y="177.5" text-anchor="middle">42</text>
+<rect class="g-free" x="136" y="158" width="32" height="32" rx="3"><title>0x43 · free</title></rect>
+<text class="gt" x="152.0" y="177.5" text-anchor="middle">43</text>
+<rect class="g-free" x="170" y="158" width="32" height="32" rx="3"><title>0x44 · free</title></rect>
+<text class="gt" x="186.0" y="177.5" text-anchor="middle">44</text>
+<rect class="g-free" x="204" y="158" width="32" height="32" rx="3"><title>0x45 · free</title></rect>
+<text class="gt" x="220.0" y="177.5" text-anchor="middle">45</text>
+<rect class="g-free" x="238" y="158" width="32" height="32" rx="3"><title>0x46 · free</title></rect>
+<text class="gt" x="254.0" y="177.5" text-anchor="middle">46</text>
+<rect class="g-free" x="272" y="158" width="32" height="32" rx="3"><title>0x47 · free</title></rect>
+<text class="gt" x="288.0" y="177.5" text-anchor="middle">47</text>
+<rect class="g-free" x="306" y="158" width="32" height="32" rx="3"><title>0x48 · free</title></rect>
+<text class="gt" x="322.0" y="177.5" text-anchor="middle">48</text>
+<rect class="g-free" x="340" y="158" width="32" height="32" rx="3"><title>0x49 · free</title></rect>
+<text class="gt" x="356.0" y="177.5" text-anchor="middle">49</text>
+<rect class="g-free" x="374" y="158" width="32" height="32" rx="3"><title>0x4A · free</title></rect>
+<text class="gt" x="390.0" y="177.5" text-anchor="middle">4A</text>
+<rect class="g-free" x="408" y="158" width="32" height="32" rx="3"><title>0x4B · free</title></rect>
+<text class="gt" x="424.0" y="177.5" text-anchor="middle">4B</text>
+<rect class="g-free" x="442" y="158" width="32" height="32" rx="3"><title>0x4C · free</title></rect>
+<text class="gt" x="458.0" y="177.5" text-anchor="middle">4C</text>
+<rect class="g-free" x="476" y="158" width="32" height="32" rx="3"><title>0x4D · free</title></rect>
+<text class="gt" x="492.0" y="177.5" text-anchor="middle">4D</text>
+<rect class="g-free" x="510" y="158" width="32" height="32" rx="3"><title>0x4E · free</title></rect>
+<text class="gt" x="526.0" y="177.5" text-anchor="middle">4E</text>
+<rect class="g-free" x="544" y="158" width="32" height="32" rx="3"><title>0x4F · free</title></rect>
+<text class="gt" x="560.0" y="177.5" text-anchor="middle">4F</text>
+<text class="gh" x="26" y="212.0" text-anchor="end">5·</text>
+<rect class="g-free" x="34" y="192" width="32" height="32" rx="3"><title>0x50 · free</title></rect>
+<text class="gt" x="50.0" y="211.5" text-anchor="middle">50</text>
+<rect class="g-free" x="68" y="192" width="32" height="32" rx="3"><title>0x51 · free</title></rect>
+<text class="gt" x="84.0" y="211.5" text-anchor="middle">51</text>
+<rect class="g-free" x="102" y="192" width="32" height="32" rx="3"><title>0x52 · free</title></rect>
+<text class="gt" x="118.0" y="211.5" text-anchor="middle">52</text>
+<rect class="g-free" x="136" y="192" width="32" height="32" rx="3"><title>0x53 · free</title></rect>
+<text class="gt" x="152.0" y="211.5" text-anchor="middle">53</text>
+<rect class="g-free" x="170" y="192" width="32" height="32" rx="3"><title>0x54 · free</title></rect>
+<text class="gt" x="186.0" y="211.5" text-anchor="middle">54</text>
+<rect class="g-free" x="204" y="192" width="32" height="32" rx="3"><title>0x55 · free</title></rect>
+<text class="gt" x="220.0" y="211.5" text-anchor="middle">55</text>
+<rect class="g-free" x="238" y="192" width="32" height="32" rx="3"><title>0x56 · free</title></rect>
+<text class="gt" x="254.0" y="211.5" text-anchor="middle">56</text>
+<rect class="g-free" x="272" y="192" width="32" height="32" rx="3"><title>0x57 · free</title></rect>
+<text class="gt" x="288.0" y="211.5" text-anchor="middle">57</text>
+<rect class="g-free" x="306" y="192" width="32" height="32" rx="3"><title>0x58 · free</title></rect>
+<text class="gt" x="322.0" y="211.5" text-anchor="middle">58</text>
+<rect class="g-free" x="340" y="192" width="32" height="32" rx="3"><title>0x59 · free</title></rect>
+<text class="gt" x="356.0" y="211.5" text-anchor="middle">59</text>
+<rect class="g-free" x="374" y="192" width="32" height="32" rx="3"><title>0x5A · free</title></rect>
+<text class="gt" x="390.0" y="211.5" text-anchor="middle">5A</text>
+<rect class="g-free" x="408" y="192" width="32" height="32" rx="3"><title>0x5B · free</title></rect>
+<text class="gt" x="424.0" y="211.5" text-anchor="middle">5B</text>
+<rect class="g-free" x="442" y="192" width="32" height="32" rx="3"><title>0x5C · free</title></rect>
+<text class="gt" x="458.0" y="211.5" text-anchor="middle">5C</text>
+<rect class="g-free" x="476" y="192" width="32" height="32" rx="3"><title>0x5D · free</title></rect>
+<text class="gt" x="492.0" y="211.5" text-anchor="middle">5D</text>
+<rect class="g-free" x="510" y="192" width="32" height="32" rx="3"><title>0x5E · free</title></rect>
+<text class="gt" x="526.0" y="211.5" text-anchor="middle">5E</text>
+<rect class="g-free" x="544" y="192" width="32" height="32" rx="3"><title>0x5F · free</title></rect>
+<text class="gt" x="560.0" y="211.5" text-anchor="middle">5F</text>
+<text class="gh" x="26" y="246.0" text-anchor="end">6·</text>
+<rect class="g-free" x="34" y="226" width="32" height="32" rx="3"><title>0x60 · free</title></rect>
+<text class="gt" x="50.0" y="245.5" text-anchor="middle">60</text>
+<rect class="g-free" x="68" y="226" width="32" height="32" rx="3"><title>0x61 · free</title></rect>
+<text class="gt" x="84.0" y="245.5" text-anchor="middle">61</text>
+<rect class="g-free" x="102" y="226" width="32" height="32" rx="3"><title>0x62 · free</title></rect>
+<text class="gt" x="118.0" y="245.5" text-anchor="middle">62</text>
+<rect class="g-free" x="136" y="226" width="32" height="32" rx="3"><title>0x63 · free</title></rect>
+<text class="gt" x="152.0" y="245.5" text-anchor="middle">63</text>
+<rect class="g-free" x="170" y="226" width="32" height="32" rx="3"><title>0x64 · free</title></rect>
+<text class="gt" x="186.0" y="245.5" text-anchor="middle">64</text>
+<rect class="g-free" x="204" y="226" width="32" height="32" rx="3"><title>0x65 · free</title></rect>
+<text class="gt" x="220.0" y="245.5" text-anchor="middle">65</text>
+<rect class="g-free" x="238" y="226" width="32" height="32" rx="3"><title>0x66 · free</title></rect>
+<text class="gt" x="254.0" y="245.5" text-anchor="middle">66</text>
+<rect class="g-free" x="272" y="226" width="32" height="32" rx="3"><title>0x67 · free</title></rect>
+<text class="gt" x="288.0" y="245.5" text-anchor="middle">67</text>
+<rect class="g-free" x="306" y="226" width="32" height="32" rx="3"><title>0x68 · free</title></rect>
+<text class="gt" x="322.0" y="245.5" text-anchor="middle">68</text>
+<rect class="g-free" x="340" y="226" width="32" height="32" rx="3"><title>0x69 · free</title></rect>
+<text class="gt" x="356.0" y="245.5" text-anchor="middle">69</text>
+<rect class="g-free" x="374" y="226" width="32" height="32" rx="3"><title>0x6A · free</title></rect>
+<text class="gt" x="390.0" y="245.5" text-anchor="middle">6A</text>
+<rect class="g-free" x="408" y="226" width="32" height="32" rx="3"><title>0x6B · free</title></rect>
+<text class="gt" x="424.0" y="245.5" text-anchor="middle">6B</text>
+<rect class="g-free" x="442" y="226" width="32" height="32" rx="3"><title>0x6C · free</title></rect>
+<text class="gt" x="458.0" y="245.5" text-anchor="middle">6C</text>
+<rect class="g-free" x="476" y="226" width="32" height="32" rx="3"><title>0x6D · free</title></rect>
+<text class="gt" x="492.0" y="245.5" text-anchor="middle">6D</text>
+<rect class="g-free" x="510" y="226" width="32" height="32" rx="3"><title>0x6E · free</title></rect>
+<text class="gt" x="526.0" y="245.5" text-anchor="middle">6E</text>
+<rect class="g-free" x="544" y="226" width="32" height="32" rx="3"><title>0x6F · free</title></rect>
+<text class="gt" x="560.0" y="245.5" text-anchor="middle">6F</text>
+<text class="gh" x="26" y="280.0" text-anchor="end">7·</text>
+<rect class="g-free" x="34" y="260" width="32" height="32" rx="3"><title>0x70 · free</title></rect>
+<text class="gt" x="50.0" y="279.5" text-anchor="middle">70</text>
+<rect class="g-free" x="68" y="260" width="32" height="32" rx="3"><title>0x71 · free</title></rect>
+<text class="gt" x="84.0" y="279.5" text-anchor="middle">71</text>
+<rect class="g-free" x="102" y="260" width="32" height="32" rx="3"><title>0x72 · free</title></rect>
+<text class="gt" x="118.0" y="279.5" text-anchor="middle">72</text>
+<rect class="g-free" x="136" y="260" width="32" height="32" rx="3"><title>0x73 · free</title></rect>
+<text class="gt" x="152.0" y="279.5" text-anchor="middle">73</text>
+<rect class="g-free" x="170" y="260" width="32" height="32" rx="3"><title>0x74 · free</title></rect>
+<text class="gt" x="186.0" y="279.5" text-anchor="middle">74</text>
+<rect class="g-free" x="204" y="260" width="32" height="32" rx="3"><title>0x75 · free</title></rect>
+<text class="gt" x="220.0" y="279.5" text-anchor="middle">75</text>
+<rect class="g-free" x="238" y="260" width="32" height="32" rx="3"><title>0x76 · free</title></rect>
+<text class="gt" x="254.0" y="279.5" text-anchor="middle">76</text>
+<rect class="g-free" x="272" y="260" width="32" height="32" rx="3"><title>0x77 · free</title></rect>
+<text class="gt" x="288.0" y="279.5" text-anchor="middle">77</text>
+<rect class="g-free" x="306" y="260" width="32" height="32" rx="3"><title>0x78 · free</title></rect>
+<text class="gt" x="322.0" y="279.5" text-anchor="middle">78</text>
+<rect class="g-free" x="340" y="260" width="32" height="32" rx="3"><title>0x79 · free</title></rect>
+<text class="gt" x="356.0" y="279.5" text-anchor="middle">79</text>
+<rect class="g-free" x="374" y="260" width="32" height="32" rx="3"><title>0x7A · free</title></rect>
+<text class="gt" x="390.0" y="279.5" text-anchor="middle">7A</text>
+<rect class="g-free" x="408" y="260" width="32" height="32" rx="3"><title>0x7B · free</title></rect>
+<text class="gt" x="424.0" y="279.5" text-anchor="middle">7B</text>
+<rect class="g-free" x="442" y="260" width="32" height="32" rx="3"><title>0x7C · free</title></rect>
+<text class="gt" x="458.0" y="279.5" text-anchor="middle">7C</text>
+<rect class="g-free" x="476" y="260" width="32" height="32" rx="3"><title>0x7D · free</title></rect>
+<text class="gt" x="492.0" y="279.5" text-anchor="middle">7D</text>
+<rect class="g-free" x="510" y="260" width="32" height="32" rx="3"><title>0x7E · free</title></rect>
+<text class="gt" x="526.0" y="279.5" text-anchor="middle">7E</text>
+<rect class="g-free" x="544" y="260" width="32" height="32" rx="3"><title>0x7F · free</title></rect>
+<text class="gt" x="560.0" y="279.5" text-anchor="middle">7F</text>
+<text class="gh" x="26" y="314.0" text-anchor="end">8·</text>
+<rect class="g-opcp" x="34" y="294" width="32" height="32" rx="3"><title>0x80 · opcp</title></rect>
+<text class="gt on" x="50.0" y="313.5" text-anchor="middle">80</text>
+<rect class="g-opcp" x="68" y="294" width="32" height="32" rx="3"><title>0x81 · opcp</title></rect>
+<text class="gt on" x="84.0" y="313.5" text-anchor="middle">81</text>
+<rect class="g-opcp" x="102" y="294" width="32" height="32" rx="3"><title>0x82 · opcp</title></rect>
+<text class="gt on" x="118.0" y="313.5" text-anchor="middle">82</text>
+<rect class="g-opcp" x="136" y="294" width="32" height="32" rx="3"><title>0x83 · opcp</title></rect>
+<text class="gt on" x="152.0" y="313.5" text-anchor="middle">83</text>
+<rect class="g-opcp" x="170" y="294" width="32" height="32" rx="3"><title>0x84 · opcp</title></rect>
+<text class="gt on" x="186.0" y="313.5" text-anchor="middle">84</text>
+<rect class="g-opcp" x="204" y="294" width="32" height="32" rx="3"><title>0x85 · opcp</title></rect>
+<text class="gt on" x="220.0" y="313.5" text-anchor="middle">85</text>
+<rect class="g-opcp" x="238" y="294" width="32" height="32" rx="3"><title>0x86 · opcp</title></rect>
+<text class="gt on" x="254.0" y="313.5" text-anchor="middle">86</text>
+<rect class="g-opcp" x="272" y="294" width="32" height="32" rx="3"><title>0x87 · opcp</title></rect>
+<text class="gt on" x="288.0" y="313.5" text-anchor="middle">87</text>
+<rect class="g-opcp-res" x="306" y="294" width="32" height="32" rx="3"><title>0x88 · opcp-res</title></rect>
+<text class="gt" x="322.0" y="313.5" text-anchor="middle">88</text>
+<rect class="g-opcp-res" x="340" y="294" width="32" height="32" rx="3"><title>0x89 · opcp-res</title></rect>
+<text class="gt" x="356.0" y="313.5" text-anchor="middle">89</text>
+<rect class="g-opcp-res" x="374" y="294" width="32" height="32" rx="3"><title>0x8A · opcp-res</title></rect>
+<text class="gt" x="390.0" y="313.5" text-anchor="middle">8A</text>
+<rect class="g-opcp-res" x="408" y="294" width="32" height="32" rx="3"><title>0x8B · opcp-res</title></rect>
+<text class="gt" x="424.0" y="313.5" text-anchor="middle">8B</text>
+<rect class="g-opcp-res" x="442" y="294" width="32" height="32" rx="3"><title>0x8C · opcp-res</title></rect>
+<text class="gt" x="458.0" y="313.5" text-anchor="middle">8C</text>
+<rect class="g-opcp-res" x="476" y="294" width="32" height="32" rx="3"><title>0x8D · opcp-res</title></rect>
+<text class="gt" x="492.0" y="313.5" text-anchor="middle">8D</text>
+<rect class="g-opcp-res" x="510" y="294" width="32" height="32" rx="3"><title>0x8E · opcp-res</title></rect>
+<text class="gt" x="526.0" y="313.5" text-anchor="middle">8E</text>
+<rect class="g-opcp-res" x="544" y="294" width="32" height="32" rx="3"><title>0x8F · opcp-res</title></rect>
+<text class="gt" x="560.0" y="313.5" text-anchor="middle">8F</text>
+<text class="gh" x="26" y="348.0" text-anchor="end">9·</text>
+<rect class="g-opcp-res" x="34" y="328" width="32" height="32" rx="3"><title>0x90 · opcp-res</title></rect>
+<text class="gt" x="50.0" y="347.5" text-anchor="middle">90</text>
+<rect class="g-opcp-res" x="68" y="328" width="32" height="32" rx="3"><title>0x91 · opcp-res</title></rect>
+<text class="gt" x="84.0" y="347.5" text-anchor="middle">91</text>
+<rect class="g-opcp-res" x="102" y="328" width="32" height="32" rx="3"><title>0x92 · opcp-res</title></rect>
+<text class="gt" x="118.0" y="347.5" text-anchor="middle">92</text>
+<rect class="g-opcp-res" x="136" y="328" width="32" height="32" rx="3"><title>0x93 · opcp-res</title></rect>
+<text class="gt" x="152.0" y="347.5" text-anchor="middle">93</text>
+<rect class="g-opcp-res" x="170" y="328" width="32" height="32" rx="3"><title>0x94 · opcp-res</title></rect>
+<text class="gt" x="186.0" y="347.5" text-anchor="middle">94</text>
+<rect class="g-opcp-res" x="204" y="328" width="32" height="32" rx="3"><title>0x95 · opcp-res</title></rect>
+<text class="gt" x="220.0" y="347.5" text-anchor="middle">95</text>
+<rect class="g-opcp-res" x="238" y="328" width="32" height="32" rx="3"><title>0x96 · opcp-res</title></rect>
+<text class="gt" x="254.0" y="347.5" text-anchor="middle">96</text>
+<rect class="g-opcp-res" x="272" y="328" width="32" height="32" rx="3"><title>0x97 · opcp-res</title></rect>
+<text class="gt" x="288.0" y="347.5" text-anchor="middle">97</text>
+<rect class="g-opcp-res" x="306" y="328" width="32" height="32" rx="3"><title>0x98 · opcp-res</title></rect>
+<text class="gt" x="322.0" y="347.5" text-anchor="middle">98</text>
+<rect class="g-opcp-res" x="340" y="328" width="32" height="32" rx="3"><title>0x99 · opcp-res</title></rect>
+<text class="gt" x="356.0" y="347.5" text-anchor="middle">99</text>
+<rect class="g-opcp-res" x="374" y="328" width="32" height="32" rx="3"><title>0x9A · opcp-res</title></rect>
+<text class="gt" x="390.0" y="347.5" text-anchor="middle">9A</text>
+<rect class="g-opcp-res" x="408" y="328" width="32" height="32" rx="3"><title>0x9B · opcp-res</title></rect>
+<text class="gt" x="424.0" y="347.5" text-anchor="middle">9B</text>
+<rect class="g-opcp-res" x="442" y="328" width="32" height="32" rx="3"><title>0x9C · opcp-res</title></rect>
+<text class="gt" x="458.0" y="347.5" text-anchor="middle">9C</text>
+<rect class="g-opcp-res" x="476" y="328" width="32" height="32" rx="3"><title>0x9D · opcp-res</title></rect>
+<text class="gt" x="492.0" y="347.5" text-anchor="middle">9D</text>
+<rect class="g-opcp-res" x="510" y="328" width="32" height="32" rx="3"><title>0x9E · opcp-res</title></rect>
+<text class="gt" x="526.0" y="347.5" text-anchor="middle">9E</text>
+<rect class="g-opcp-res" x="544" y="328" width="32" height="32" rx="3"><title>0x9F · opcp-res</title></rect>
+<text class="gt" x="560.0" y="347.5" text-anchor="middle">9F</text>
+<text class="gh" x="26" y="382.0" text-anchor="end">A·</text>
+<rect class="g-opcp-res" x="34" y="362" width="32" height="32" rx="3"><title>0xA0 · opcp-res</title></rect>
+<text class="gt" x="50.0" y="381.5" text-anchor="middle">A0</text>
+<rect class="g-opcp-res" x="68" y="362" width="32" height="32" rx="3"><title>0xA1 · opcp-res</title></rect>
+<text class="gt" x="84.0" y="381.5" text-anchor="middle">A1</text>
+<rect class="g-opcp-res" x="102" y="362" width="32" height="32" rx="3"><title>0xA2 · opcp-res</title></rect>
+<text class="gt" x="118.0" y="381.5" text-anchor="middle">A2</text>
+<rect class="g-opcp-res" x="136" y="362" width="32" height="32" rx="3"><title>0xA3 · opcp-res</title></rect>
+<text class="gt" x="152.0" y="381.5" text-anchor="middle">A3</text>
+<rect class="g-opcp-res" x="170" y="362" width="32" height="32" rx="3"><title>0xA4 · opcp-res</title></rect>
+<text class="gt" x="186.0" y="381.5" text-anchor="middle">A4</text>
+<rect class="g-opcp-res" x="204" y="362" width="32" height="32" rx="3"><title>0xA5 · opcp-res</title></rect>
+<text class="gt" x="220.0" y="381.5" text-anchor="middle">A5</text>
+<rect class="g-opcp-res" x="238" y="362" width="32" height="32" rx="3"><title>0xA6 · opcp-res</title></rect>
+<text class="gt" x="254.0" y="381.5" text-anchor="middle">A6</text>
+<rect class="g-opcp-res" x="272" y="362" width="32" height="32" rx="3"><title>0xA7 · opcp-res</title></rect>
+<text class="gt" x="288.0" y="381.5" text-anchor="middle">A7</text>
+<rect class="g-opcp-res" x="306" y="362" width="32" height="32" rx="3"><title>0xA8 · opcp-res</title></rect>
+<text class="gt" x="322.0" y="381.5" text-anchor="middle">A8</text>
+<rect class="g-opcp-res" x="340" y="362" width="32" height="32" rx="3"><title>0xA9 · opcp-res</title></rect>
+<text class="gt" x="356.0" y="381.5" text-anchor="middle">A9</text>
+<rect class="g-opcp-res" x="374" y="362" width="32" height="32" rx="3"><title>0xAA · opcp-res</title></rect>
+<text class="gt" x="390.0" y="381.5" text-anchor="middle">AA</text>
+<rect class="g-opcp-res" x="408" y="362" width="32" height="32" rx="3"><title>0xAB · opcp-res</title></rect>
+<text class="gt" x="424.0" y="381.5" text-anchor="middle">AB</text>
+<rect class="g-opcp-res" x="442" y="362" width="32" height="32" rx="3"><title>0xAC · opcp-res</title></rect>
+<text class="gt" x="458.0" y="381.5" text-anchor="middle">AC</text>
+<rect class="g-opcp-res" x="476" y="362" width="32" height="32" rx="3"><title>0xAD · opcp-res</title></rect>
+<text class="gt" x="492.0" y="381.5" text-anchor="middle">AD</text>
+<rect class="g-opcp-res" x="510" y="362" width="32" height="32" rx="3"><title>0xAE · opcp-res</title></rect>
+<text class="gt" x="526.0" y="381.5" text-anchor="middle">AE</text>
+<rect class="g-opcp-res" x="544" y="362" width="32" height="32" rx="3"><title>0xAF · opcp-res</title></rect>
+<text class="gt" x="560.0" y="381.5" text-anchor="middle">AF</text>
+<text class="gh" x="26" y="416.0" text-anchor="end">B·</text>
+<rect class="g-opcp-res" x="34" y="396" width="32" height="32" rx="3"><title>0xB0 · opcp-res</title></rect>
+<text class="gt" x="50.0" y="415.5" text-anchor="middle">B0</text>
+<rect class="g-opcp-res" x="68" y="396" width="32" height="32" rx="3"><title>0xB1 · opcp-res</title></rect>
+<text class="gt" x="84.0" y="415.5" text-anchor="middle">B1</text>
+<rect class="g-opcp-res" x="102" y="396" width="32" height="32" rx="3"><title>0xB2 · opcp-res</title></rect>
+<text class="gt" x="118.0" y="415.5" text-anchor="middle">B2</text>
+<rect class="g-opcp-res" x="136" y="396" width="32" height="32" rx="3"><title>0xB3 · opcp-res</title></rect>
+<text class="gt" x="152.0" y="415.5" text-anchor="middle">B3</text>
+<rect class="g-opcp-res" x="170" y="396" width="32" height="32" rx="3"><title>0xB4 · opcp-res</title></rect>
+<text class="gt" x="186.0" y="415.5" text-anchor="middle">B4</text>
+<rect class="g-opcp-res" x="204" y="396" width="32" height="32" rx="3"><title>0xB5 · opcp-res</title></rect>
+<text class="gt" x="220.0" y="415.5" text-anchor="middle">B5</text>
+<rect class="g-opcp-res" x="238" y="396" width="32" height="32" rx="3"><title>0xB6 · opcp-res</title></rect>
+<text class="gt" x="254.0" y="415.5" text-anchor="middle">B6</text>
+<rect class="g-opcp-res" x="272" y="396" width="32" height="32" rx="3"><title>0xB7 · opcp-res</title></rect>
+<text class="gt" x="288.0" y="415.5" text-anchor="middle">B7</text>
+<rect class="g-opcp-res" x="306" y="396" width="32" height="32" rx="3"><title>0xB8 · opcp-res</title></rect>
+<text class="gt" x="322.0" y="415.5" text-anchor="middle">B8</text>
+<rect class="g-opcp-res" x="340" y="396" width="32" height="32" rx="3"><title>0xB9 · opcp-res</title></rect>
+<text class="gt" x="356.0" y="415.5" text-anchor="middle">B9</text>
+<rect class="g-opcp-res" x="374" y="396" width="32" height="32" rx="3"><title>0xBA · opcp-res</title></rect>
+<text class="gt" x="390.0" y="415.5" text-anchor="middle">BA</text>
+<rect class="g-opcp-res" x="408" y="396" width="32" height="32" rx="3"><title>0xBB · opcp-res</title></rect>
+<text class="gt" x="424.0" y="415.5" text-anchor="middle">BB</text>
+<rect class="g-opcp-res" x="442" y="396" width="32" height="32" rx="3"><title>0xBC · opcp-res</title></rect>
+<text class="gt" x="458.0" y="415.5" text-anchor="middle">BC</text>
+<rect class="g-opcp-res" x="476" y="396" width="32" height="32" rx="3"><title>0xBD · opcp-res</title></rect>
+<text class="gt" x="492.0" y="415.5" text-anchor="middle">BD</text>
+<rect class="g-opcp-res" x="510" y="396" width="32" height="32" rx="3"><title>0xBE · opcp-res</title></rect>
+<text class="gt" x="526.0" y="415.5" text-anchor="middle">BE</text>
+<rect class="g-opcp-res" x="544" y="396" width="32" height="32" rx="3"><title>0xBF · opcp-res</title></rect>
+<text class="gt" x="560.0" y="415.5" text-anchor="middle">BF</text>
+<text class="gh" x="26" y="450.0" text-anchor="end">C·</text>
+<rect class="g-vendor" x="34" y="430" width="32" height="32" rx="3"><title>0xC0 · vendor</title></rect>
+<text class="gt on" x="50.0" y="449.5" text-anchor="middle">C0</text>
+<rect class="g-vendor" x="68" y="430" width="32" height="32" rx="3"><title>0xC1 · vendor</title></rect>
+<text class="gt on" x="84.0" y="449.5" text-anchor="middle">C1</text>
+<rect class="g-vendor" x="102" y="430" width="32" height="32" rx="3"><title>0xC2 · vendor</title></rect>
+<text class="gt on" x="118.0" y="449.5" text-anchor="middle">C2</text>
+<rect class="g-vendor" x="136" y="430" width="32" height="32" rx="3"><title>0xC3 · vendor</title></rect>
+<text class="gt on" x="152.0" y="449.5" text-anchor="middle">C3</text>
+<rect class="g-vendor" x="170" y="430" width="32" height="32" rx="3"><title>0xC4 · vendor</title></rect>
+<text class="gt on" x="186.0" y="449.5" text-anchor="middle">C4</text>
+<rect class="g-vendor" x="204" y="430" width="32" height="32" rx="3"><title>0xC5 · vendor</title></rect>
+<text class="gt on" x="220.0" y="449.5" text-anchor="middle">C5</text>
+<rect class="g-vendor" x="238" y="430" width="32" height="32" rx="3"><title>0xC6 · vendor</title></rect>
+<text class="gt on" x="254.0" y="449.5" text-anchor="middle">C6</text>
+<rect class="g-vendor" x="272" y="430" width="32" height="32" rx="3"><title>0xC7 · vendor</title></rect>
+<text class="gt on" x="288.0" y="449.5" text-anchor="middle">C7</text>
+<rect class="g-vendor" x="306" y="430" width="32" height="32" rx="3"><title>0xC8 · vendor</title></rect>
+<text class="gt on" x="322.0" y="449.5" text-anchor="middle">C8</text>
+<rect class="g-vendor" x="340" y="430" width="32" height="32" rx="3"><title>0xC9 · vendor</title></rect>
+<text class="gt on" x="356.0" y="449.5" text-anchor="middle">C9</text>
+<rect class="g-vendor" x="374" y="430" width="32" height="32" rx="3"><title>0xCA · vendor</title></rect>
+<text class="gt on" x="390.0" y="449.5" text-anchor="middle">CA</text>
+<rect class="g-vendor" x="408" y="430" width="32" height="32" rx="3"><title>0xCB · vendor</title></rect>
+<text class="gt on" x="424.0" y="449.5" text-anchor="middle">CB</text>
+<rect class="g-vendor" x="442" y="430" width="32" height="32" rx="3"><title>0xCC · vendor</title></rect>
+<text class="gt on" x="458.0" y="449.5" text-anchor="middle">CC</text>
+<rect class="g-vendor" x="476" y="430" width="32" height="32" rx="3"><title>0xCD · vendor</title></rect>
+<text class="gt on" x="492.0" y="449.5" text-anchor="middle">CD</text>
+<rect class="g-vendor" x="510" y="430" width="32" height="32" rx="3"><title>0xCE · vendor</title></rect>
+<text class="gt on" x="526.0" y="449.5" text-anchor="middle">CE</text>
+<rect class="g-vendor" x="544" y="430" width="32" height="32" rx="3"><title>0xCF · vendor</title></rect>
+<text class="gt on" x="560.0" y="449.5" text-anchor="middle">CF</text>
+<text class="gh" x="26" y="484.0" text-anchor="end">D·</text>
+<rect class="g-vendor" x="34" y="464" width="32" height="32" rx="3"><title>0xD0 · vendor</title></rect>
+<text class="gt on" x="50.0" y="483.5" text-anchor="middle">D0</text>
+<rect class="g-vendor" x="68" y="464" width="32" height="32" rx="3"><title>0xD1 · vendor</title></rect>
+<text class="gt on" x="84.0" y="483.5" text-anchor="middle">D1</text>
+<rect class="g-vendor" x="102" y="464" width="32" height="32" rx="3"><title>0xD2 · vendor</title></rect>
+<text class="gt on" x="118.0" y="483.5" text-anchor="middle">D2</text>
+<rect class="g-vendor" x="136" y="464" width="32" height="32" rx="3"><title>0xD3 · vendor</title></rect>
+<text class="gt on" x="152.0" y="483.5" text-anchor="middle">D3</text>
+<rect class="g-vendor" x="170" y="464" width="32" height="32" rx="3"><title>0xD4 · vendor</title></rect>
+<text class="gt on" x="186.0" y="483.5" text-anchor="middle">D4</text>
+<rect class="g-vendor" x="204" y="464" width="32" height="32" rx="3"><title>0xD5 · vendor</title></rect>
+<text class="gt on" x="220.0" y="483.5" text-anchor="middle">D5</text>
+<rect class="g-vendor" x="238" y="464" width="32" height="32" rx="3"><title>0xD6 · vendor</title></rect>
+<text class="gt on" x="254.0" y="483.5" text-anchor="middle">D6</text>
+<rect class="g-vendor" x="272" y="464" width="32" height="32" rx="3"><title>0xD7 · vendor</title></rect>
+<text class="gt on" x="288.0" y="483.5" text-anchor="middle">D7</text>
+<rect class="g-vendor" x="306" y="464" width="32" height="32" rx="3"><title>0xD8 · vendor</title></rect>
+<text class="gt on" x="322.0" y="483.5" text-anchor="middle">D8</text>
+<rect class="g-vendor" x="340" y="464" width="32" height="32" rx="3"><title>0xD9 · vendor</title></rect>
+<text class="gt on" x="356.0" y="483.5" text-anchor="middle">D9</text>
+<rect class="g-vendor" x="374" y="464" width="32" height="32" rx="3"><title>0xDA · vendor</title></rect>
+<text class="gt on" x="390.0" y="483.5" text-anchor="middle">DA</text>
+<rect class="g-vendor" x="408" y="464" width="32" height="32" rx="3"><title>0xDB · vendor</title></rect>
+<text class="gt on" x="424.0" y="483.5" text-anchor="middle">DB</text>
+<rect class="g-vendor" x="442" y="464" width="32" height="32" rx="3"><title>0xDC · vendor</title></rect>
+<text class="gt on" x="458.0" y="483.5" text-anchor="middle">DC</text>
+<rect class="g-vendor" x="476" y="464" width="32" height="32" rx="3"><title>0xDD · vendor</title></rect>
+<text class="gt on" x="492.0" y="483.5" text-anchor="middle">DD</text>
+<rect class="g-vendor" x="510" y="464" width="32" height="32" rx="3"><title>0xDE · vendor</title></rect>
+<text class="gt on" x="526.0" y="483.5" text-anchor="middle">DE</text>
+<rect class="g-vendor" x="544" y="464" width="32" height="32" rx="3"><title>0xDF · vendor</title></rect>
+<text class="gt on" x="560.0" y="483.5" text-anchor="middle">DF</text>
+<text class="gh" x="26" y="518.0" text-anchor="end">E·</text>
+<rect class="g-vendor" x="34" y="498" width="32" height="32" rx="3"><title>0xE0 · vendor</title></rect>
+<text class="gt on" x="50.0" y="517.5" text-anchor="middle">E0</text>
+<rect class="g-vendor" x="68" y="498" width="32" height="32" rx="3"><title>0xE1 · vendor</title></rect>
+<text class="gt on" x="84.0" y="517.5" text-anchor="middle">E1</text>
+<rect class="g-vendor" x="102" y="498" width="32" height="32" rx="3"><title>0xE2 · vendor</title></rect>
+<text class="gt on" x="118.0" y="517.5" text-anchor="middle">E2</text>
+<rect class="g-vendor" x="136" y="498" width="32" height="32" rx="3"><title>0xE3 · vendor</title></rect>
+<text class="gt on" x="152.0" y="517.5" text-anchor="middle">E3</text>
+<rect class="g-vendor" x="170" y="498" width="32" height="32" rx="3"><title>0xE4 · vendor</title></rect>
+<text class="gt on" x="186.0" y="517.5" text-anchor="middle">E4</text>
+<rect class="g-vendor" x="204" y="498" width="32" height="32" rx="3"><title>0xE5 · vendor</title></rect>
+<text class="gt on" x="220.0" y="517.5" text-anchor="middle">E5</text>
+<rect class="g-vendor" x="238" y="498" width="32" height="32" rx="3"><title>0xE6 · vendor</title></rect>
+<text class="gt on" x="254.0" y="517.5" text-anchor="middle">E6</text>
+<rect class="g-vendor" x="272" y="498" width="32" height="32" rx="3"><title>0xE7 · vendor</title></rect>
+<text class="gt on" x="288.0" y="517.5" text-anchor="middle">E7</text>
+<rect class="g-vendor" x="306" y="498" width="32" height="32" rx="3"><title>0xE8 · vendor</title></rect>
+<text class="gt on" x="322.0" y="517.5" text-anchor="middle">E8</text>
+<rect class="g-vendor" x="340" y="498" width="32" height="32" rx="3"><title>0xE9 · vendor</title></rect>
+<text class="gt on" x="356.0" y="517.5" text-anchor="middle">E9</text>
+<rect class="g-vendor" x="374" y="498" width="32" height="32" rx="3"><title>0xEA · vendor</title></rect>
+<text class="gt on" x="390.0" y="517.5" text-anchor="middle">EA</text>
+<rect class="g-vendor" x="408" y="498" width="32" height="32" rx="3"><title>0xEB · vendor</title></rect>
+<text class="gt on" x="424.0" y="517.5" text-anchor="middle">EB</text>
+<rect class="g-vendor" x="442" y="498" width="32" height="32" rx="3"><title>0xEC · vendor</title></rect>
+<text class="gt on" x="458.0" y="517.5" text-anchor="middle">EC</text>
+<rect class="g-vendor" x="476" y="498" width="32" height="32" rx="3"><title>0xED · vendor</title></rect>
+<text class="gt on" x="492.0" y="517.5" text-anchor="middle">ED</text>
+<rect class="g-vendor" x="510" y="498" width="32" height="32" rx="3"><title>0xEE · vendor</title></rect>
+<text class="gt on" x="526.0" y="517.5" text-anchor="middle">EE</text>
+<rect class="g-vendor" x="544" y="498" width="32" height="32" rx="3"><title>0xEF · vendor</title></rect>
+<text class="gt on" x="560.0" y="517.5" text-anchor="middle">EF</text>
+<text class="gh" x="26" y="552.0" text-anchor="end">F·</text>
+<rect class="g-vendor" x="34" y="532" width="32" height="32" rx="3"><title>0xF0 · vendor</title></rect>
+<text class="gt on" x="50.0" y="551.5" text-anchor="middle">F0</text>
+<rect class="g-vendor" x="68" y="532" width="32" height="32" rx="3"><title>0xF1 · vendor</title></rect>
+<text class="gt on" x="84.0" y="551.5" text-anchor="middle">F1</text>
+<rect class="g-vendor" x="102" y="532" width="32" height="32" rx="3"><title>0xF2 · vendor</title></rect>
+<text class="gt on" x="118.0" y="551.5" text-anchor="middle">F2</text>
+<rect class="g-vendor" x="136" y="532" width="32" height="32" rx="3"><title>0xF3 · vendor</title></rect>
+<text class="gt on" x="152.0" y="551.5" text-anchor="middle">F3</text>
+<rect class="g-vendor" x="170" y="532" width="32" height="32" rx="3"><title>0xF4 · vendor</title></rect>
+<text class="gt on" x="186.0" y="551.5" text-anchor="middle">F4</text>
+<rect class="g-vendor" x="204" y="532" width="32" height="32" rx="3"><title>0xF5 · vendor</title></rect>
+<text class="gt on" x="220.0" y="551.5" text-anchor="middle">F5</text>
+<rect class="g-vendor" x="238" y="532" width="32" height="32" rx="3"><title>0xF6 · vendor</title></rect>
+<text class="gt on" x="254.0" y="551.5" text-anchor="middle">F6</text>
+<rect class="g-vendor" x="272" y="532" width="32" height="32" rx="3"><title>0xF7 · vendor</title></rect>
+<text class="gt on" x="288.0" y="551.5" text-anchor="middle">F7</text>
+<rect class="g-vendor" x="306" y="532" width="32" height="32" rx="3"><title>0xF8 · vendor</title></rect>
+<text class="gt on" x="322.0" y="551.5" text-anchor="middle">F8</text>
+<rect class="g-vendor" x="340" y="532" width="32" height="32" rx="3"><title>0xF9 · vendor</title></rect>
+<text class="gt on" x="356.0" y="551.5" text-anchor="middle">F9</text>
+<rect class="g-vendor" x="374" y="532" width="32" height="32" rx="3"><title>0xFA · vendor</title></rect>
+<text class="gt on" x="390.0" y="551.5" text-anchor="middle">FA</text>
+<rect class="g-vendor" x="408" y="532" width="32" height="32" rx="3"><title>0xFB · vendor</title></rect>
+<text class="gt on" x="424.0" y="551.5" text-anchor="middle">FB</text>
+<rect class="g-vendor" x="442" y="532" width="32" height="32" rx="3"><title>0xFC · vendor</title></rect>
+<text class="gt on" x="458.0" y="551.5" text-anchor="middle">FC</text>
+<rect class="g-vendor" x="476" y="532" width="32" height="32" rx="3"><title>0xFD · vendor</title></rect>
+<text class="gt on" x="492.0" y="551.5" text-anchor="middle">FD</text>
+<rect class="g-vendor" x="510" y="532" width="32" height="32" rx="3"><title>0xFE · vendor</title></rect>
+<text class="gt on" x="526.0" y="551.5" text-anchor="middle">FE</text>
+<rect class="g-reserved" x="544" y="532" width="32" height="32" rx="3"><title>0xFF · reserved</title></rect>
+<text class="gt" x="560.0" y="551.5" text-anchor="middle">FF</text>
+</svg>
+    </div>
+    <div>
+      <ul class="legend">
+        <li><span class="sw" style="background:var(--m-bambu)"></span><span><b>Bambu</b> — 03, 05, 07, 0C, 10, 12, 18, 1A. Left alone.</span></li>
+        <li><span class="sw" style="background:var(--m-today)"></span><span><b>OrcaSonar today</b> — <code>0x4001</code>, <code>0x4002</code> and <code>1</code> all fall in module 00. They move into the registry.</span></li>
+        <li><span class="sw" style="background:var(--m-free)"></span><span><b>Below 0x80, unused</b> — left free so Bambu can grow without colliding with us.</span></li>
+        <li><span class="sw" style="background:var(--m-opcp)"></span><span><b>OPCP function modules</b> — 80–87, shared by every firmware (decision 2).</span></li>
+        <li><span class="sw" style="background:var(--m-opcp-res)"></span><span><b>Reserved for later OPCP functions</b> — 88–BF.</span></li>
+        <li><span class="sw" style="background:var(--m-vendor)"></span><span><b>Vendor modules</b> — C0–FE, one per vendor on request, for conditions only their hardware has.</span></li>
+        <li><span class="sw" style="background:var(--m-reserved)"></span><span><b>FF</b> — reserved.</span></li>
+      </ul>
+      <h3>First draft of the function modules</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Module</th><th>Function</th><th>Example conditions</th></tr></thead>
+          <tbody>
+            <tr><td class="k">80</td><td>Service &amp; protocol</td><td>firmware unreachable, command not supported</td></tr>
+            <tr><td class="k">81</td><td>Motion &amp; homing</td><td>homing failed, move out of range</td></tr>
+            <tr><td class="k">82</td><td>Heating &amp; thermal</td><td>not heating, thermal runaway, sensor out of range</td></tr>
+            <tr><td class="k">83</td><td>Firmware, MCU &amp; config</td><td>shutdown, MCU lost, config warnings</td></tr>
+            <tr><td class="k">84</td><td>Print job &amp; files</td><td>job stopped by an error, file missing</td></tr>
+            <tr><td class="k">85</td><td>Filament</td><td>runout, slot faults</td></tr>
+            <tr><td class="k">86</td><td>Camera</td><td>stream failed</td></tr>
+            <tr><td class="k">87</td><td>Cloud &amp; network</td><td>pairing lost, upload failed</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CHANNELS -->
+<section id="channels">
+  <h2><span class="num">06</span>What goes where</h2>
+  <p class="lede">Every condition takes one code from the registry. Where OrcaSonar sends it depends on what the user has to do about it. The channels and their behaviour in OrcaSlicer are unchanged; this table only fixes which one each kind of condition uses.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Channel</th><th>Carries</th><th>OrcaSlicer shows it as</th><th>Level from</th><th>Text beside it</th></tr></thead>
+      <tbody>
+        <tr><td class="k">print_error</td><td>The one condition that needs the user now: a job that stopped, a firmware shutdown</td><td>The error dialog, once per new value, and the job panel message</td><td>bits 12–15</td><td>a status field next to it <span class="chip new">NEW</span></td></tr>
+        <tr><td class="k">hms[]</td><td>Every active condition, warnings and info included</td><td>The HMS tab and the Monitor tag</td><td>code bits 16–31</td><td><code>msg</code> on the item <span class="chip new">NEW</span></td></tr>
+        <tr><td class="k">reply err_code</td><td>A command from OrcaSlicer that failed</td><td>The error dialog</td><td>bits 12–15</td><td><code>reason</code>, already sent</td></tr>
+        <tr><td class="k">Cloud errors[]</td><td>The same code and the firmware's text</td><td>OrcaCloud dashboard, <code>printer.error</code></td><td>in the code</td><td><code>message</code>, already sent</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>How the firmware rules pick a channel (illustrative)</h3>
+  <p>Firmwares do mark severity, but by <em>where</em> a message appears rather than with a field. The rules table turns that into a level and a channel; the pattern table then picks the code.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Firmware signal</th><th>Channel</th><th>Level</th></tr></thead>
+      <tbody>
+        <tr><td>Klipper <code>webhooks.state</code> <code>shutdown</code> or <code>error</code></td><td class="k">print_error</td><td><span class="chip err">error</span></td></tr>
+        <tr><td>Klipper <code>print_stats.state</code> <code>error</code></td><td class="k">print_error</td><td><span class="chip err">error</span></td></tr>
+        <tr><td>Klipper <code>!!</code> line answering an OrcaSlicer command</td><td class="k">reply err_code</td><td><span class="chip err">error</span></td></tr>
+        <tr><td>Klipper <code>configfile.warnings</code></td><td class="k">hms[]</td><td><span class="chip warn">common</span></td></tr>
+        <tr><td>Klipper <code>//</code> and <code>echo:</code> lines</td><td class="k">console only</td><td>—</td></tr>
+        <tr><td>Marlin <code>Error:</code> <span class="c1">(from its documentation)</span></td><td class="k">print_error or reply</td><td><span class="chip err">error</span></td></tr>
+        <tr><td>RepRapFirmware <code>Warning:</code> <span class="c1">(from its documentation)</span></td><td class="k">hms[]</td><td><span class="chip warn">common</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ TODAY VS PROPOSED -->
+<section id="today">
+  <h2><span class="num">07</span>Today versus proposed</h2>
+  <p class="lede">The same Klipper heater fault, and the same deprecated config option, as a user sees them. Layouts follow OrcaSlicer's <code>DeviceErrorDialog</code> (the level as title, the message, the code with the time, the buttons) and its HMS tab.</p>
+  <div class="two">
+    <div>
+      <p class="label">Today</p>
+      <div class="win">
+        <div class="bar"><span>Unknown</span><span class="x">✕</span></div>
+        <div class="body">
+          <div class="msg">Unknown error.</div>
+          <div class="code">[0000-0001 143002]</div>
+        </div>
+        <div class="btns"></div>
+      </div>
+      <p class="mock-note">Firmware shutdown → <code>print_error 1</code>. Level nibble 0, no catalogue, no buttons. Klipper's reason travels only in <code>klipper_message</code>, which OrcaSlicer ignores.</p>
+    </div>
+    <div>
+      <p class="label proposed">Proposed</p>
+      <div class="win">
+        <div class="bar"><span>Error</span><span class="x">✕</span></div>
+        <div class="body">
+          <div class="msg">The nozzle is not heating as expected. Check the heater cartridge and thermistor wiring, then restart the firmware.</div>
+          <div class="detail"><b>Printer reported</b>Heater extruder not heating at expected rate</div>
+          <div class="code">[8200-4001 143002]</div>
+        </div>
+        <div class="btns"><span class="btn">OK</span></div>
+      </div>
+      <p class="mock-note">Translated catalogue text, the firmware's words as detail, the right level, and the buttons the action catalogue lists.</p>
+    </div>
+  </div>
+  <div class="two" style="margin-top:22px">
+    <div>
+      <p class="label">Today · HMS tab</p>
+      <div class="hms">
+        <div class="bar">HMS</div>
+        <div class="empty">(empty — items without catalogue text are skipped)</div>
+      </div>
+    </div>
+    <div>
+      <p class="label proposed">Proposed · HMS tab</p>
+      <div class="hms">
+        <div class="bar">HMS</div>
+        <div class="item"><span class="dot lv3">!</span><div>The printer configuration uses an option that a future firmware will remove.<div class="sub">Option 'z_offset' in section 'probe_eddy_current btt_eddy' is deprecated.</div></div></div>
+      </div>
+    </div>
+  </div>
+  <p class="mock-note">Mockups, not screenshots. Catalogue wording is a placeholder.</p>
+</section>
+
+<!-- ============================================================ SCENARIOS -->
+<section id="scenarios">
+  <h2><span class="num">08</span>Scenarios, step by step</h2>
+
+  <div class="scenario card">
+    <h3>A · A heater fault stops a print</h3>
+    <p class="why">The main case: one condition that needs the user now, reported on all three surfaces.</p>
+    <ol class="rail">
+      <li><span class="chip keep who">Klipper</span><span class="what"><code>verify_heater</code> trips and Klipper shuts down with <code>Heater extruder not heating at expected rate</code>. <code>webhooks.state</code> becomes <code>shutdown</code>.</span></li>
+      <li><span class="chip new who">Firmware rules</span><span class="what">A shutdown needs the user now → channel <code>print_error</code>, level error.</span></li>
+      <li><span class="chip new who">Pattern table</span><span class="what"><code>Heater (\S+) not heating at expected rate</code> → module <code>82</code>, code <code>001</code>; the heater name <code>extruder</code> → unit <code>00</code>. Result: <code>0x82004001</code>.</span></li>
+      <li><span class="chip chg who">OrcaSonar → OrcaSlicer</span><span class="what">Status carries the code and the text beside it, and the condition also joins <code>hms</code>.</span>
+<pre class="wire">{"print":{"command":"push_status","gcode_state":"FAILED",
+  "print_error":2181054465,               <span class="c1">// 0x82004001</span>
+  <span class="k1">"print_error_msg"</span>:"Heater extruder not heating at expected rate",  <span class="c1">// name settled later</span>
+  "hms":[{"attr":2181038080,"code":131073,<span class="k1">"msg"</span>:"Heater extruder not …"}]}}</pre></li>
+      <li><span class="chip chg who">OrcaSlicer</span><span class="what">New positive value → dialog. <code>HMSQuery</code> uses type <code>opcp</code> (Orca agent), finds <code>82004001</code> in <code>hms_en_opcp.json</code> and its buttons in <code>hms_action_opcp.json</code>; the printer's text goes under it.</span></li>
+      <li><span class="chip keep who">User</span><span class="what">Clicks <b>OK</b> → OrcaSlicer sends <code>print.clean_print_error</code>, which OPCP already defines.</span></li>
+      <li><span class="chip keep who">OrcaCloud</span><span class="what"><code>errors[{code: 2181054465, message: "Heater extruder not heating at expected rate"}]</code> → <code>printer.error</code>. Same number as the Slicer saw, so support can match them.</span></li>
+    </ol>
+  </div>
+
+  <div class="scenario card">
+    <h3>B · A command from OrcaSlicer fails</h3>
+    <p class="why">Command failures already have a channel; it is simply unused because no catalogue gives our codes a meaning.</p>
+    <ol class="rail">
+      <li><span class="chip keep who">OrcaSlicer</span><span class="what">Sends a move with <code>print.gcode_line</code>, sequence id <code>20041</code> (inside 20000–29999, so a reply <code>err_code</code> will be shown).</span></li>
+      <li><span class="chip keep who">Klipper</span><span class="what">Answers <code>!! Move out of range: 0.000 0.000 300.200 [0.000]</code>.</span></li>
+      <li><span class="chip new who">Rules + patterns</span><span class="what"><code>!!</code> answering a command → reply channel; <code>Move out of range</code> → <code>0x81004002</code>.</span>
+<pre class="wire">{"print":{"command":"gcode_line","sequence_id":"20041","result":"fail","errno":-1,
+  "reason":"Move out of range: 0.000 0.000 300.200 [0.000]",
+  <span class="k1">"err_code"</span>:2164277250}}                <span class="c1">// 0x81004002</span></pre></li>
+      <li><span class="chip chg who">OrcaSlicer</span><span class="what"><code>add_command_error_code_dlg</code> opens the same dialog: “The move goes outside the print area.” with the reason as detail.</span></li>
+    </ol>
+  </div>
+
+  <div class="scenario card">
+    <h3>C · A warning that stops nothing</h3>
+    <p class="why">Warnings and info belong in the health list, not in a dialog that interrupts the user.</p>
+    <ol class="rail">
+      <li><span class="chip keep who">Klipper</span><span class="what"><code>configfile.warnings</code> lists <code>{type: deprecated_option, message: "Option 'z_offset' in section 'probe_eddy_current btt_eddy' is deprecated."}</code>.</span></li>
+      <li><span class="chip new who">Rules + patterns</span><span class="what">Config warning → <code>hms</code>, level common; <code>deprecated_option</code> → module <code>83</code>, part <code>01</code>, message <code>0001</code>.</span></li>
+      <li><span class="chip chg who">OrcaSlicer</span><span class="what">The HMS tab looks up <code>8300010000030001</code>, shows the catalogue line with Klipper's message under it. No dialog opens; <code>print_error</code> stays <code>0</code>.</span></li>
+      <li><span class="chip keep who">Later</span><span class="what">The user fixes the config; the next <code>hms</code> list omits the item and the tab clears.</span></li>
+    </ol>
+  </div>
+
+  <div class="scenario card">
+    <h3>D · A message nobody has catalogued</h3>
+    <p class="why">The pattern table will never know every macro's text. Each channel needs a catch-all code so the level and the module are still right.</p>
+    <ol class="rail">
+      <li><span class="chip keep who">Klipper</span><span class="what">A user macro runs <code>action_raise_error</code> with <code>Purge bucket missing</code>; the job ends in <code>error</code>.</span></li>
+      <li><span class="chip new who">Rules + patterns</span><span class="what">Job error → <code>print_error</code>, level error; no pattern matches → the catch-all <code>0x84004000</code> (“The printer stopped the job because of an error.”).</span></li>
+      <li><span class="chip chg who">OrcaSlicer</span><span class="what">Shows the catch-all text with <code>Purge bucket missing</code> as detail. The user still reads exactly what the macro author wrote.</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================================================ COMPAT -->
+<section id="compat">
+  <h2><span class="num">09</span>Compatibility</h2>
+  <p class="lede">Nothing is removed and no field changes meaning, so the change is additive within OPCP 1.1. It is an alternative to the 64-bit format proposed in <a href="https://github.com/OrcaSlicer/OPCP/pull/5">OrcaSlicer/OPCP#5</a>, which replaces these fields.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Who</th><th>Error dialog</th><th>HMS tab</th><th>Command failures</th></tr></thead>
+      <tbody>
+        <tr><td><b>OrcaSlicer today</b> + new OrcaSonar</td><td>“Unknown error.” with the right code and the right level title</td><td>Items hidden, as today</td><td>Dialog with “Unknown error.”</td></tr>
+        <tr><td><b>OrcaSlicer with the change</b> + new OrcaSonar</td><td>Translated text, printer text as detail, buttons</td><td>Items listed with text</td><td>Translated text + <code>reason</code></td></tr>
+        <tr><td><b>OrcaSlicer with the change</b> + today's OrcaSonar</td><td>Printer text for <code>0000-4001</code> / <code>0000-0001</code> if the fallback reads <code>klipper_message</code> (a detail question)</td><td>Empty, as today</td><td>No dialog, as today</td></tr>
+        <tr><td><b>Bambu printers</b></td><td colspan="3">Unaffected: they keep their own catalogue types, and their codes never fall in 80–FF.</td></tr>
+        <tr><td><b>OrcaCloud</b></td><td colspan="3">Keeps <code>errors[{code, message}]</code>; <code>code</code> becomes the same registry code the Slicer sees.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ DECISIONS -->
+<section id="decisions">
+  <h2><span class="num">10</span>The three decisions</h2>
+  <p class="lede">Everything else in the design hangs on these. Each has my pick; the detail questions come after you settle them.</p>
+
+  <div class="decision">
+    <div class="dh"><span class="id">D1</span><h3>How OrcaSlicer finds the catalogue for an OPCP printer</h3></div>
+    <p class="settles"><b>Settles:</b> which catalogue file an OPCP printer's codes are looked up in, and whether OrcaSlicer ever asks Bambu's server about one. Today chapter 4 keys the catalogue by the device id's first three characters and tells a Printer to use an id that does not start with a serial prefix (such as <code>printer-0a1b2c3d4e</code>), so that no Bambu catalogue matches.</p>
+    <div class="opts">
+      <div class="opt">
+        <div class="on">Option A</div>
+        <h4>Keep the device-id prefix</h4>
+        <div class="ex">OrcaSonar's <code>orcasonar-0a1b2c3d4e</code> gets type <code>orc</code>; OrcaSlicer ships <code>hms_en_orc.json</code>. Each vendor's id prefix picks its own file.</div>
+        <div class="cost"><b>Cost:</b> the catalogue depends on how a vendor names devices, two vendors starting <code>orc…</code> collide, a type not shipped is fetched from Bambu's server while the Bambu plug-in is on, and chapter 4's advice is reversed.</div>
+      </div>
+      <div class="opt pick">
+        <span class="badge">PICK</span>
+        <div class="on">Option B</div>
+        <h4>Every Orca-agent printer uses type <code>opcp</code></h4>
+        <div class="ex"><code>HMSQuery::get_dev_id_type()</code> returns <code>"opcp"</code> when <code>printer_agent_id == "orca"</code>; <code>opcp</code> joins the locally shipped types and is never downloaded or linked to Bambu's wiki.</div>
+        <div class="cost"><b>Cost:</b> about ten lines in <code>HMS.cpp</code>, including the HMS-tab path that passes a bare device id. All OPCP printers share one catalogue, which is what decision 2 wants anyway.</div>
+      </div>
+      <div class="opt">
+        <div class="on">Option C</div>
+        <h4>The capability manifest names it</h4>
+        <div class="ex"><code>info.get_capabilities</code> returns <code>"error_catalogue": "opcp"</code>, or a vendor's own name.</div>
+        <div class="cost"><b>Cost:</b> a new spec field, OrcaSlicer code to read it, and catalogues for vendors to ship. Pays off only once vendors want private catalogues.</div>
+      </div>
+    </div>
+    <p class="whypick"><b>Pick B.</b> The smallest change that takes Bambu out of the loop and does not depend on device naming. C can be layered on later without changing B's behaviour.</p>
+  </div>
+
+  <div class="decision">
+    <div class="dh"><span class="id">D2</span><h3>How the module bytes are split</h3></div>
+    <p class="settles"><b>Settles:</b> whether one condition has one code on every firmware, and where a vendor puts conditions only its hardware has. Example: Klipper's <code>Heater extruder not heating at expected rate</code> and Marlin's <code>Error:Thermal Runaway, system stopped! …</code> describe the same thing.</p>
+    <div class="opts">
+      <div class="opt">
+        <div class="on">Option A</div>
+        <h4>One module per firmware</h4>
+        <div class="ex"><code>80</code> Klipper, <code>81</code> Marlin, <code>82</code> RRF. The example becomes <code>8000-4001</code> and <code>8100-4001</code>: two entries, same text.</div>
+        <div class="cost"><b>Cost:</b> every shared condition is written and translated once per firmware, and OrcaCloud cannot group the two faults.</div>
+      </div>
+      <div class="opt pick">
+        <span class="badge">PICK</span>
+        <div class="on">Option B</div>
+        <h4>One module per function, plus vendor modules</h4>
+        <div class="ex"><code>80</code>–<code>87</code> by function, shared by all firmwares; <code>C0</code>–<code>FE</code> handed to vendors. The example becomes <code>8200-4001</code> on both firmwares, with the unit byte naming the heater.</div>
+        <div class="cost"><b>Cost:</b> someone decides which firmware messages count as the same condition, once per pattern.</div>
+      </div>
+    </div>
+    <p class="whypick"><b>Pick B.</b> It mirrors how Bambu splits its own codes, gives users the same message whatever the firmware, keeps the catalogue small, and vendor modules never collide with each other or with OPCP.</p>
+  </div>
+
+  <div class="decision">
+    <div class="dh"><span class="id">D3</span><h3>Whether the firmware's own words travel with the code</h3></div>
+    <p class="settles"><b>Settles:</b> whether the user still sees specifics that no fixed message can hold, such as <code>Move out of range: 235.0 10.0 0.2 [0.0]</code> or a macro's own text.</p>
+    <div class="opts">
+      <div class="opt">
+        <div class="on">Option A</div>
+        <h4>Codes only, as Bambu does</h4>
+        <div class="ex">The dialog says “The move goes outside the print area.” A catch-all code says only its generic sentence.</div>
+        <div class="cost"><b>Cost:</b> coordinates, heater names and macro texts are lost; a firmware message no pattern knows tells the user nothing.</div>
+      </div>
+      <div class="opt pick">
+        <span class="badge">PICK</span>
+        <div class="on">Option B</div>
+        <h4>Text beside every code</h4>
+        <div class="ex">A status field next to <code>print_error</code> (grown out of today's <code>klipper_message</code>), <code>msg</code> on each <code>hms</code> item (chapter 4 says other keys are ignored), and <code>reason</code> on replies, which exists. OrcaSlicer shows it under the catalogue text, or alone when there is none.</div>
+        <div class="cost"><b>Cost:</b> a small change in the dialog, the HMS tab and the Monitor tag. The text is English only, with paths stripped and length capped as today.</div>
+      </div>
+    </div>
+    <p class="whypick"><b>Pick B.</b> The catalogue brings translation and buttons, the text keeps the facts, and OrcaCloud keeps showing Klipper's reason as it does today.</p>
+  </div>
+</section>
+
+<!-- ============================================================ PLAN -->
+<section id="plan">
+  <h2><span class="num">11</span>What the change touches, in order</h2>
+  <p class="lede">The registry is the contract, so it lands first. After that the OrcaSlicer and OrcaSonar changes are independent, and either can ship first without breaking anyone.</p>
+  <ol class="plan">
+    <li><div>
+      <h4><span class="chip repo">OrcaSlicer/OPCP</span> Spec, registry and catalogue <span class="consent">needs your consent</span></h4>
+      <ul>
+        <li>Chapter 4 Errors: the module-byte allocation, the <code>opcp</code> catalogue type, the text fields, which condition goes to which channel.</li>
+        <li>Chapter 3 <code>err_code</code> and chapter 5's error-dialog commands: “maps to the OPCP catalogue” instead of “a catalogued serial prefix”.</li>
+        <li>The registry and the English catalogue files, with a lint that every code is unique, in layout, and has a level matching its entry.</li>
+        <li>Appendix C entries that the change resolves or alters.</li>
+      </ul>
+    </div></li>
+    <li><div>
+      <h4><span class="chip repo">OrcaSlicer</span> Catalogue type, files and text display</h4>
+      <ul>
+        <li><code>HMS.cpp</code>: type <code>opcp</code> for the Orca agent in both lookup paths; local-only; no Bambu download or wiki link.</li>
+        <li><code>resources/hms</code>: <code>hms_en_opcp.json</code>, <code>hms_action_opcp.json</code>; other languages through the usual translation flow.</li>
+        <li><code>DeviceErrorDialog</code>, <code>HMSPanel</code>, Monitor tag: show the printer's text as detail or fallback.</li>
+      </ul>
+    </div></li>
+    <li><div>
+      <h4><span class="chip repo">OrcaSonar</span> Firmware rules, pattern table, codes on every channel</h4>
+      <ul>
+        <li>Klipper adapter: the rules and patterns; registry codes replace <code>0x4001</code>/<code>0x4002</code> and <code>1</code>; <code>hms</code> filled; <code>err_code</code> set on failed OrcaSlicer commands.</li>
+        <li>Cloud status: <code>errors[]</code> carries the same code.</li>
+        <li>Unit and end-to-end tests; <code>docs/high-level-design.md</code> and a component document for error reporting.</li>
+      </ul>
+    </div></li>
+    <li><div>
+      <h4><span class="chip repo">OrcaCloud</span> Nothing required</h4>
+      <ul><li>The dashboard can later decode module and level from the code for grouping.</li></ul>
+    </div></li>
+  </ol>
+</section>
+
+<!-- ============================================================ NEXT -->
+<section id="next">
+  <h2><span class="num">12</span>For the next level</h2>
+  <p class="lede">Questions that depend on the three decisions, asked together once they are settled.</p>
+  <ul class="qs">
+    <li><b>Which conditions go to <code>print_error</code></b> and which only to <code>hms</code>, and whether a <code>print_error</code> condition is also listed in <code>hms</code> (Bambu does both).</li>
+    <li><b>How the unit byte is used.</b> Lookups are exact, so every unit value needs its own catalogue entry, just as Bambu lists <code>0700</code>–<code>0707</code> separately.</li>
+    <li><b>Raising the same code twice.</b> Today OrcaSonar alternates <code>0x4001</code>/<code>0x4002</code> because the Slicer can miss the <code>0</code> in between; with one code per condition the alternative is holding <code>0</code> long enough.</li>
+    <li><b>Mapping levels</b> between <code>print_error</code>'s error/warning/info and <code>hms</code>'s fatal/serious/common/info.</li>
+    <li><b>The name of the status text field</b>, and whether the updated Slicer falls back to <code>klipper_message</code> for today's printers.</li>
+    <li><b>The size of the first catalogue</b> and the catch-all codes per module.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ RECO -->
+<section id="reco">
+  <div class="reco">
+    <h3>Recommendation</h3>
+    <p>Approve <b>D1 B</b> (type <code>opcp</code> for the Orca agent), <b>D2 B</b> (modules by function from <code>0x80</code>, vendor modules from <code>0xC0</code>) and <b>D3 B</b> (the firmware's text beside every code). Together they reuse every piece of OrcaSlicer's error handling as it is, change about a dozen places in OrcaSlicer, and leave today's OrcaSlicer and Bambu printers exactly as they behave now.</p>
+    <p style="margin-bottom:0">Next I would go component by component (the registry and first catalogue, the OrcaSlicer change, OrcaSonar's rules), then ask the questions above in one batch. The spec part goes to OrcaSlicer/OPCP as its own pull request, and only with your consent.</p>
+  </div>
+</section>
+
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var btn = document.getElementById('themeBtn');
+  var key = 'opcp-error-codes-theme';
+  try { var saved = localStorage.getItem(key); if (saved) root.setAttribute('data-theme', saved); } catch (e) {}
+  function current() {
+    var t = root.getAttribute('data-theme');
+    if (t) return t;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() { btn.textContent = current() === 'dark' ? 'Light theme' : 'Dark theme'; }
+  btn.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem(key, next); } catch (e) {}
+    label();
+  });
+  label();
+})();
+</script>
+</body>
+</html>

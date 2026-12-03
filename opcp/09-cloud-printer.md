@@ -37,10 +37,11 @@ All Printer calls go to the Cloud's API base URL, written `{api_url}` below (for
 | `/{connector_id}/camera`, `/{connector_id}/timelapse` | GET, WebSocket upgrade | Connector token | Camera and timelapse WebRTC signaling | Optional ([Printer side: signaling transports](08-camera.md#printer-side-signaling-transports), [The timelapse socket](08-camera.md#the-timelapse-socket)) |
 | `/{connector_id}/file-exports/{export_id}/upload-urls` | POST | Connector token | Upload URLs for a file the Cloud asked the Printer to export | Optional ([Downloading a printer file](07-files-and-print-jobs.md#downloading-a-printer-file-through-the-cloud-filesupload-optional)) |
 
-Every route answers errors with the same JSON envelope. A validation failure may add `"details": [{"field": "...", "issue": "..."}]` inside `error`.
+Every OPCP route answers errors with the same JSON envelope, using an unsigned
+OPCP code. A validation failure may add `"details": [{"field": "...", "issue": "..."}]` inside `error`. Existing Cloud releases use string codes; the names in the legacy behavior and pairing tables below identify conditions, not wire values. In particular, `CONNECTOR_UNKNOWN` and `CONNECTOR_REVOKED` both use `2264940547` (`0x87004003`); preserve the endpoint-specific HTTP status and verification safeguards.
 
 ```json
-{ "error": { "code": "CONNECTOR_UNKNOWN", "message": "Printer connector no longer exists; re-pair to reconnect." } }
+{ "error": { "code": 2264940547, "message": "Printer connector no longer exists; re-pair to reconnect." } }
 ```
 
 ## Connector lifecycle
@@ -520,7 +521,7 @@ sequenceDiagram
     alt 101 and session lives >= 60 s, then drops
         Printer->>Printer: wait uniform [1 s, 45 s), reset backoff
     else 401 / 403 CONNECTOR_REVOKED
-        Cloud-->>Printer: 401 {"error":{"code":"CONNECTOR_UNKNOWN"}}
+        Cloud-->>Printer: 401 {"error":{"code":2264940547}}
         Printer->>Printer: wait uniform [150 s, 300 s), record definitive rejection
     else 429 / 503 with Retry-After R
         Cloud-->>Printer: 503 TEMPORARILY_UNAVAILABLE, Retry-After: 27
@@ -590,7 +591,7 @@ Accept: application/json
 | `status.job.progress` | number | no | 0.0 to 1.0. |
 | `status.job.elapsed_seconds` | integer | no | Print time so far; reported in completion and failure notifications. |
 | `status.job.remaining_seconds`, `status.job.total_seconds` | integer | no | Omit when unknown. |
-| `status.errors` | array of `{code, message}` | no | Printer-reported errors; each new non-empty set raises a `printer.error` event. The Cloud reads no `print_error` or `hms`, so a Printer derives the list from its own error state, for example one entry with `code` set to `print_error` while that is non-zero; the Cloud checks no element shape. |
+| `status.errors` | array of `{code, message}` | no | Complete replacement list of current printer-reported errors with unsigned OPCP dialog codes. `[]` clears it; omission leaves it unchanged. Compare multisets of codes for error events, ignoring ordering and message-only changes. HMS keys need an explicit dialog-code mapping. |
 | `status.connection` | object `{state, message}` | no | `state`: `online`, `printing`, `paused` or `error` (a job-level state, not presence; see [Job and connection state](#job-and-connection-state)). `message`: short text for the owner. |
 | `status.temperatures` | object | no | `extruder` (tool 0), `heater_bed` and optionally `chamber`, each `{actual, target}` in °C. Version 1.1 defines no key for further tools; a Printer MAY add them as `extruder1`, `extruder2`, …, which the Cloud stores as sent. |
 | `status.camera` | object | no | The camera's orientation as the Printer reports it in `ipcam`: `flip_horizontal` (boolean), `flip_vertical` (boolean) and `rotation` (integer, `0`, `90`, `180` or `270`). A Printer with its camera enabled sends all three, the defaults included; a camera viewer applies them ([Camera orientation](08-camera.md#camera-orientation)). Other keys of the object are stored as sent. |
@@ -614,6 +615,8 @@ A Printer derives `job.state` and `connection.state` from its `push_status` stat
 | `FAILED` with a non-zero `print_error` (fault) | `error` | `error` |
 
 `connection.state` is `error` whenever `print_error` is non-zero, whatever the `gcode_state`.
+Unrelated service-health conditions do not turn a cancelled job into an error
+or change its job-derived connection state.
 
 A Printer SHOULD NOT bend `connection.state` to suit a client: presence is `relay.connector_online` ([List printers](10-cloud-client.md#list-printers), [L-SLICER-11](appendix-c-known-limitations.md#l-slicer-11)).
 

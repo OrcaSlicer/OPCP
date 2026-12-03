@@ -251,7 +251,7 @@ A Printer with a camera SHOULD implement the command of each setting its camera 
 ```
 
 ```json
-{"camera":{"command":"ipcam_resolution_set","sequence_id":"23003","result":"fail","errno":-19,"reason":"resolution must be 720p or 1080p"}}
+{"camera":{"command":"ipcam_resolution_set","sequence_id":"23003","result":"fail","errno":2248163331,"reason":"resolution must be 720p or 1080p"}}
 ```
 
 The Slicer also sends two camera commands outside the protocol, `ipcam_get_media_info` (`sub_command: "is_timelapse_storage_enough"`) and `ipcam_delete_oldest_timelapse`. It does so only for printers that set `fun` bit 28 (timelapse to internal storage), which it reads only in the bit-field status form. Other Printers MAY reply `unsupported command`.
@@ -417,9 +417,9 @@ The `/timelapse` socket carries the signaling of a timelapse file transfer ([Tim
 | `camera.hello` | `versions`: array of integer | Once per MQTT session, after the SUBACK |
 | `webrtc.answer` | `viewer_id`; `sdp` | After applying an offer |
 | `webrtc.ice` | `viewer_id`; `candidate`: object | For each local candidate gathered |
-| `webrtc.unavailable` | `viewer_id`; `reason`: `busy` \| `disabled` \| `error` | The offer cannot be served |
+| `webrtc.unavailable` | `viewer_id`; `reason`: `busy` \| `disabled` \| `error`; unsigned OPCP `code` | The offer cannot be served |
 | `camera.started` | — | The camera source started |
-| `camera.error` | `error`: `{message: string}` | The camera source failed to start or stopped with an error |
+| `camera.error` | `error`: `{code: uint32, message?: string}` | The camera source failed to start or stopped with an error |
 | `ping` | — | Keepalive (`/camera` socket, and `/mqtt` per [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness)) |
 
 The Printer never sends `webrtc.closed` and ignores unknown types.
@@ -454,7 +454,7 @@ Every viewer, the Slicer included, trickles its candidates in this form, which i
 ```
 
 ```json
-{"type":"webrtc.unavailable","viewer_id":"8d3e1c52-7a4b-4f0e-9c1d-2b6a5f4e3d21","reason":"busy"}
+{"type":"webrtc.unavailable","viewer_id":"8d3e1c52-7a4b-4f0e-9c1d-2b6a5f4e3d21","reason":"busy","code":2248163333}
 ```
 
 ```json
@@ -462,7 +462,7 @@ Every viewer, the Slicer included, trickles its candidates in this form, which i
 ```
 
 ```json
-{"type":"camera.error","error":{"message":"mjpeg source returned 503"}}
+{"type":"camera.error","error":{"code":2281717760,"message":"mjpeg source returned 503"}}
 ```
 
 ### Demand

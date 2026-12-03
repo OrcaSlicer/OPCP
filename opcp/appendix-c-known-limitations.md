@@ -78,7 +78,7 @@ These entries describe OrcaSlicer's built-in Orca printer agent.
 
 | Behaviour | Effect | What a Printer should do |
 |---|---|---|
-| `print.ams_change_filament` carries `ams_id` 255 for the external spool of tool 1 as well as tool 0. To a Printer in the bit-field status form, `print.ams_get_rfid` carries the slot index within a box and no box id. | On a multi-tool or multi-box Printer these requests do not say which spool or box is meant. | Refuse an ambiguous request with `errno -19` rather than guess ([`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload)). |
+| `print.ams_change_filament` carries `ams_id` 255 for the external spool of tool 1 as well as tool 0. To a Printer in the bit-field status form, `print.ams_get_rfid` carries the slot index within a box and no box id. | On a multi-tool or multi-box Printer these requests do not say which spool or box is meant. | Refuse an ambiguous request with an appropriate OPCP code rather than guess ([`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload)). |
 
 ### L-SLICER-16
 
@@ -114,7 +114,7 @@ These entries describe OrcaSlicer's built-in Orca printer agent.
 
 | Behaviour | Effect | What a Printer should do |
 |---|---|---|
-| The Slicer reads `print_error` for its error dialog only while its device page is shown, about once a second, and compares it with the value it read the time before. | A `0` between two reports of the same code goes unseen when it lasts less than about a second or while the device page is closed, and the second fault then opens no dialog. | Raise a different code for a new fault than for the one before it ([Errors](04-status-reporting.md#errors)). |
+| The Slicer reads `print_error` for its error dialog only while its device page is shown, about once a second, and compares it with the value it read the time before. | A `0` between two reports of the same code goes unseen when it lasts less than about a second or while the device page is closed, and the second fault then opens no dialog. | Preserve the actual condition code. Do not alternate codes to simulate occurrences; the state stream cannot guarantee a repeat notification ([Errors](04-status-reporting.md#errors)). |
 
 ### L-SLICER-22
 
@@ -166,7 +166,7 @@ These entries describe the reference implementation. A Printer that copies it in
 
 | Behaviour | Effect | What a Printer should do |
 |---|---|---|
-| OrcaSonar answers any firmware failure of `print.set_ctt` with `errno -4`. | The Slicer shows the "targets below 40 °C disable chamber control" notice for an unrelated failure. | Answer a firmware failure of `print.set_ctt` with `-1` ([Error model](03-message-envelope.md#error-model)). |
+| OrcaSonar answers any firmware failure of `print.set_ctt` with `errno -4`. | The Slicer shows the "targets below 40 °C disable chamber control" notice for an unrelated failure. | Report the appropriate OPCP condition; printer agents translate printer-specific values ([Error model](03-message-envelope.md#error-model)). |
 
 ### L-SONAR-11
 
@@ -184,7 +184,7 @@ These entries describe the reference implementation. A Printer that copies it in
 
 | Behaviour | Effect | What a Printer should do |
 |---|---|---|
-| OrcaSonar forwards `print.pause`, `print.resume` and `print.stop` to the firmware in every state and answers `success`; a `pause` outside a print leaves the firmware's pause flag set. | A no-op is reported as success, and a stray `pause` can make the first `pause` of the next print do nothing. | Answer a command with nothing to act on `errno -19` and change nothing ([Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop)). |
+| OrcaSonar forwards `print.pause`, `print.resume` and `print.stop` to the firmware in every state and answers `success`; a `pause` outside a print leaves the firmware's pause flag set. | A no-op is reported as success, and a stray `pause` can make the first `pause` of the next print do nothing. | Refuse a command with nothing to act on using an appropriate OPCP code and change nothing ([Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop)). |
 
 ### L-SONAR-14
 
@@ -274,7 +274,7 @@ These entries describe the reference implementation. A Printer that copies it in
 
 | Behaviour | Effect | What a Printer should do |
 |---|---|---|
-| On a printer with more than one tool, OrcaSonar runs the `ORCA_AMS_CHANGE_FILAMENT` macro for a load of the external spool that names no `extruder_id`, instead of refusing it. It does not pass `extruder_id` to the macro. | Only the macro can refuse such a load, and its refusal is answered `-4`, not `-19`. A macro that does not refuse it has to guess which tool's spool is meant. | Refuse an external-spool load that names no `extruder_id` with `errno -19` ([`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload)). |
+| On a printer with more than one tool, OrcaSonar runs the `ORCA_AMS_CHANGE_FILAMENT` macro for a load of the external spool that names no `extruder_id`, instead of refusing it. It does not pass `extruder_id` to the macro. | Only the macro can refuse such a load, and its refusal is answered `-4`, not `-19`. A macro that does not refuse it has to guess which tool's spool is meant. | Refuse an external-spool load that names no `extruder_id` with an appropriate OPCP code ([`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload)). |
 
 ## OrcaCloud
 

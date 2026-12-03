@@ -200,14 +200,14 @@ Timing:
 - On the LAN nothing gates the report stream: the Printer publishes reports for every subscriber.
 - The Slicer's later `pushing.pushall` requests are listed in [Keep-alive and liveness](#keep-alive-and-liveness).
 
-A signed-in Slicer may send `pushing.start`, a Bambu command that this protocol does not define, with a `sequence_id` from its device-layer counter, as the silence probe of [The Slicer's liveness timers](#the-slicers-liveness-timers). A Printer answers it `errno -19` `"unsupported command"`, like any command it does not implement. The Slicer does not wait for the reply; any reply counts as a sign of life, and a Printer that reports `support_mqtt_alive: true` never receives the probe.
+A signed-in Slicer may send `pushing.start`, a Bambu command that this protocol does not define, with a `sequence_id` from its device-layer counter, as the silence probe of [The Slicer's liveness timers](#the-slicers-liveness-timers). A Printer answers it `errno 2147500034` `"unsupported command"`, like any command it does not implement. The Slicer does not wait for the reply; any reply counts as a sign of life, and a Printer that reports `support_mqtt_alive: true` never receives the probe.
 
 ```json
 {"pushing":{"command":"start","sequence_id":"20031"}}
 ```
 
 ```json
-{"pushing":{"command":"start","sequence_id":"20031","result":"fail","errno":-19,"reason":"unsupported command"}}
+{"pushing":{"command":"start","sequence_id":"20031","result":"fail","errno":2147500034,"reason":"unsupported command"}}
 ```
 
 ```mermaid

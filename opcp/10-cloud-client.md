@@ -597,7 +597,7 @@ Producers keep their `sequence_id` values in separate bands, so a Printer can te
 
 ### Receiving reports
 
-The `result`-based classification below describes the legacy representation. [Error identifiers](14-error-identifiers.md#reporting) specifies the replacement routing rules.
+Command replies retain `result`; [Error identifiers](14-error-identifiers.md) defines their outcome and code rules.
 
 The Cloud sorts each Printer report by its namespace body:
 

@@ -2,7 +2,9 @@
 
 **Protocol version:** 1.1 &nbsp;·&nbsp; **Status:** draft
 
-The [error identifier format](14-error-identifiers.md) replaces the legacy error fields described in the other chapters. Existing implementations and conformance artifacts use the legacy representation.
+The [error protocol](14-error-identifiers.md) retains Bambu-shaped error fields
+with OPCP catalogue codes. Existing implementations and conformance artifacts
+may still use legacy error values.
 
 The Orca Printing Communication Protocol (OPCP) is how OrcaSlicer finds a 3D printer, connects to it, watches its status, sends it jobs and controls it, either directly on the local network or through the OrcaCloud relay. Any printer can implement it, whatever its firmware.
 

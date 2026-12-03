@@ -10,7 +10,7 @@ OrcaSlicer's device layer builds the commands and parses the status of every pri
 - The Slicer shows a Printer that has published nothing for 30 s as disconnected, so a Printer publishes on the report topic at least every 10 s, an empty diff when nothing else went out ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)).
 - A `sequence_id` repeated in a new session is not a duplicate: the Slicer restarts at 20000 and its handshake always uses 20002–20004 ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 - The Orca agent rewrites a few user actions: `xyz_ctrl` carries `distance`, `ams_get_rfid` carries `tray_id`, and temperatures are set with `set_nozzle_temp` and `set_bed_temp` instead of G-code ([Commands](#commands)).
-- Commands that the device layer builds for other agents still reach a Printer, which answers those it does not implement with `errno -19` ([Device-layer messages a Printer still receives](05-commands.md#device-layer-messages-a-printer-still-receives)).
+- Commands that the device layer builds for other agents still reach a Printer, which answers those it does not implement with OPCP `errno 2147500034` ([Device-layer messages a Printer still receives](05-commands.md#device-layer-messages-a-printer-still-receives)).
 - `cfg`, `fun`, `aux` and `stat` together switch the Slicer to the bit-field status form, so a Printer sends them only if it handles `print.set_fan` and the `device.*` objects they unlock ([Status fields that switch the Slicer's behaviour](#status-fields-that-switch-the-slicers-behaviour)).
 - A Printer advertises its cameras in `ipcam.stream_mode` and leaves out the camera fields that other agents read ([Status fields](#status-fields)).
 
@@ -35,7 +35,7 @@ What the Orca agent sends for the user actions it rewrites:
 | Select a tray | `ams_change_filament` `{target}` |
 | Edit a slot's filament | `ams_filament_setting` without `setting_id`; refused locally unless the Printer advertises `filament_slots` |
 
-Everything else reaches the Printer as the device layer builds it. [Device-layer messages a Printer still receives](05-commands.md#device-layer-messages-a-printer-still-receives) lists those messages, when the Slicer sends each, and how a Printer answers; [Device-layer commands outside the protocol](05-commands.md#device-layer-commands-outside-the-protocol) lists the ones a Printer answers with `errno -19`.
+Everything else reaches the Printer as the device layer builds it. [Device-layer messages a Printer still receives](05-commands.md#device-layer-messages-a-printer-still-receives) lists those messages, when the Slicer sends each, and how a Printer answers; [Device-layer commands outside the protocol](05-commands.md#device-layer-commands-outside-the-protocol) lists the ones a Printer answers as unsupported.
 
 ## Status fields
 
@@ -66,7 +66,7 @@ A Printer MAY omit the following fields, which the reference implementation does
 
 ## Implementation checklist
 
-- [ ] Accept every namespace the Slicer can send, and answer unknown commands with `result: "fail"`, `errno: -19`, echoing `command` and `sequence_id`.
+- [ ] Accept every namespace the Slicer can send, and answer unknown commands with `result: "fail"`, `errno: 2147500034`, echoing `command` and `sequence_id`.
 - [ ] Answer `pushing.pushall` with a `msg: 0` snapshot, not an acknowledgement.
 - [ ] Publish on the report topic at least every 10 s even when idle: an empty diff when nothing else went out.
 - [ ] Answer `info.get_version` with `module[]` entries that pass the Slicer's check (`sw_ver` always, `sn` except for `ota`/`xm`).
