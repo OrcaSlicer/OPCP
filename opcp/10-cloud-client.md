@@ -279,7 +279,6 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
       "model": "Voron 2.4 350",
       "model_id": "voron-24-350",
       "connection_type": "remote_connector",
-      "settings": { "update_channel": "stable" },
       "orphaned_time": null,
       "orphaned_reason": null,
       "created_time": 1793000000,
@@ -330,7 +329,6 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
 | `name` | string | yes | Display name |
 | `model`, `model_id` | string or null | yes | Machine model chosen at pairing (name and id travel together) |
 | `connection_type` | string | yes | `remote_connector` |
-| `settings` | object | yes | Owner settings; `update_channel` (string) is always present |
 | `orphaned_time` | integer or null | no | Set when the device re-paired elsewhere or was reset; it will not reconnect |
 | `created_time`, `updated_time` | integer | yes | Unix seconds |
 | `connectors` | array | yes | Connector registrations: `id`, `name`, `capabilities` (object), `last_seen_time`, `revoked_time` |
