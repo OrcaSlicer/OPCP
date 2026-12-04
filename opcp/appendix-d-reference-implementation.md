@@ -10,7 +10,7 @@ The sections follow the chapters. Each topic links back to the chapter section i
 
 ### Device id, name and model
 
-[Device identity](01-discovery.md#device-identity). OrcaSonar generates its `device_id` on first start as `orcasonar-` followed by 10 lowercase hex characters (40 random bits), for example `orcasonar-0a1b2c3d4e`. It writes the id to its configuration file and never rotates it. A hand-edited id must match `^[a-z0-9][a-z0-9-]{0,62}$` and must not end in `-`, or the daemon refuses to start. `device_name`, `model_id` and the UPnP `manufacturer` come from its configuration file. Pairing with the Cloud fills `device_name` and `model_id` with the display name and `model_id` of the printer model chosen while pairing (or with the values passed to the setup command), and clearing the pairing (a factory reset, or a re-pair that replaces a pairing the Cloud no longer knows) empties them again. While they are empty, which is the reference printer's default state, the device description carries an empty `friendlyName` and `manufacturer` and no `modelNumber` element, and the identity page has no `device_name=` or `model_id=` line, so the Slicer lists the printer as `orcasonar` with the model "OrcaSonar Printer". The UPnP `modelName` is fixed to `OrcaSonar Core LAN MVP`, and the Slicer does not read it. OrcaSonar sends the description as `application/xml`; with a name, manufacturer and model set it reads:
+[Device identity](01-discovery.md#device-identity). OrcaSonar generates its `device_id` on first start as `orcasonar-` followed by 10 lowercase hex characters (40 random bits), for example `orcasonar-0a1b2c3d4e`. It writes the id to its configuration file and never rotates it. A hand-edited id must match `^[a-z0-9][a-z0-9-]{0,62}$` and must not end in `-`, or the daemon refuses to start. `device_name`, `model_id` and the UPnP `manufacturer` come from its configuration file. The owner sets them on the admin page, or passes them to the setup command. Pairing with the Cloud keeps them, except that a printer with no name takes its host name, else its model's name. A factory reset empties them again; a re-pair that replaces a pairing the Cloud no longer knows keeps them. While they are empty, which is the reference printer's default state, the device description carries an empty `friendlyName` and `manufacturer` and no `modelNumber` element, and the identity page has no `device_name=` or `model_id=` line, so the Slicer lists the printer as `orcasonar` with the model "OrcaSonar Printer". The UPnP `modelName` is fixed to `OrcaSonar Core LAN MVP`, and the Slicer does not read it. OrcaSonar sends the description as `application/xml`; with a name, manufacturer and model set it reads:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -444,7 +444,11 @@ This supplements [Timelapse](07-files-and-print-jobs.md#timelapse). OrcaSonar pa
 
 ### Pairing from the command line
 
-[Register errors and retries](09-cloud-printer.md#register-errors-and-retries). OrcaSonar pairs with `orcasonar setup --pairing-code CODE [--api-url URL]`. A running OrcaSonar service picks up a new pairing only after it restarts.
+[Register errors and retries](09-cloud-printer.md#register-errors-and-retries). OrcaSonar pairs with `orcasonar setup --pairing-code CODE [--api-url URL]`. A running OrcaSonar service picks up a pairing made this way only after it restarts.
+
+### Pairing from the admin page
+
+[Pairing](09-cloud-printer.md#pairing). On the printer's network, OrcaSonar's admin page pairs with a code the owner pastes, with a code in a link the Cloud opens (`/admin/#pair=<code>`), or with one the Cloud's Connect window hands back to the page. It takes a handed-back code only from the window it opened and only from the web address the Cloud's `/connect` redirects to, which the service looks up without following the redirect. Pairing needs a signed-in local account, and a link's code waits for the owner to confirm. The page pairs with the printer's own `cloud.api_url`, never with an address the code or the link names, and follows the same re-pair rule as the command line without a way to force it. It then turns the Cloud on and restarts the service; during a print the restart waits until the print ends.
 
 ### Re-pairing
 

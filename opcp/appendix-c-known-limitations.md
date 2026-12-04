@@ -314,7 +314,7 @@ These entries describe wire-visible behaviour of the production Cloud.
 
 | Behaviour | Effect | What a Printer (or client) should do |
 |---|---|---|
-| The member (sharing) routes are not enabled in production and answer `404`. | A printer cannot be shared with other accounts. | Clients: treat sharing as unavailable ([Rename, remove, share](10-cloud-client.md#rename-remove-share)). |
+| The member (sharing) routes are not enabled in production and answer `404`. | A printer cannot be shared with other accounts. | Clients: treat sharing as unavailable ([Remove and share](10-cloud-client.md#remove-and-share)). |
 
 ### L-CLOUD-06
 
@@ -326,7 +326,7 @@ These entries describe wire-visible behaviour of the production Cloud.
 
 | Behaviour | Effect | What a Printer (or client) should do |
 |---|---|---|
-| The *Add Printer* dialog shows the pairing code with an OrcaSonar install command, and the Cloud names a connector `OrcaSonar` when `register` carries no `connector_name`. | Owners of other Printers see OrcaSonar instructions and an OrcaSonar label. | Printers: accept the code on their own user interface and send `connector_name` ([Register request](09-cloud-printer.md#register-request)). |
+| The *Add Printer* dialog shows the pairing code with an OrcaSonar install command or with a link that opens an OrcaSonar admin page, and the Cloud names a connector `OrcaSonar` when `register` carries no `connector_name`. | Owners of other Printers see OrcaSonar instructions and an OrcaSonar label. | Printers: accept the code on their own user interface and send `connector_name` ([Register request](09-cloud-printer.md#register-request)). |
 
 ### L-CLOUD-08
 
