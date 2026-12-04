@@ -1080,7 +1080,7 @@ A Printer service updates itself only when a person asks for it, through [`upgra
 | `channel` | string | No | Release channel, for example `"beta"`. Absent keeps the current channel. |
 | `enabled` | boolean | No | Ignored. The Cloud sends `false`, because Printer services from before this version read it as an automatic-updates switch, and `false` stops them installing updates by themselves. |
 
-The channel belongs to the Printer, which may also let its owner choose it on the Printer itself. The Cloud sends `channel` only when the owner changes it through the Cloud, and the policy it sends on every connect ([Connecting](09-cloud-printer.md#connecting)) has none, so a reconnect never undoes a choice made on the Printer. A Printer applies and keeps the channel it is sent, and reports its current one as `update_channel` in the `local` block of [`system.get_settings`](#systemget_settings).
+The channel belongs to the Printer, which may also let its owner choose it on the Printer itself. The Cloud itself never sends `channel`: the policy it sends on every connect ([Connecting](09-cloud-printer.md#connecting)) has none, so a reconnect never undoes a choice made on the Printer. A Printer applies and keeps the channel it is sent, and reports its current one as `update_channel` in the `local` block of [`system.get_settings`](#systemget_settings).
 
 **Reply:** plain ack. **Errors:** `"unsupported command"` (`-19`) from a Printer that does not implement it; `-1` cannot apply or persist.
 

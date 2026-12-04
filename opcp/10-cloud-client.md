@@ -279,7 +279,6 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
       "model": "Voron 2.4 350",
       "model_id": "voron-24-350",
       "connection_type": "remote_connector",
-      "settings": { "update_channel": "stable" },
       "orphaned_time": null,
       "orphaned_reason": null,
       "created_time": 1793000000,
@@ -330,7 +329,6 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
 | `name` | string | yes | Display name |
 | `model`, `model_id` | string or null | yes | Machine model chosen at pairing (name and id travel together) |
 | `connection_type` | string | yes | `remote_connector` |
-| `settings` | object | yes | Owner settings; `update_channel` (string) is always present |
 | `orphaned_time` | integer or null | no | Set when the device re-paired elsewhere or was reset; it will not reconnect |
 | `created_time`, `updated_time` | integer | yes | Unix seconds |
 | `connectors` | array | yes | Connector registrations: `id`, `name`, `capabilities` (object), `last_seen_time`, `revoked_time` |
@@ -659,9 +657,9 @@ A clock request makes the socket deadline-capable until it closes; a new socket 
 | Command | `deadline_ms` |
 |---|---|
 | A Cloud round trip that waits `w` for the answer (`POST /commands` waits 20 s) | Send time + `w` − 2 s, at least 1 s and at most 10 s |
-| Every other command: a print start from `/start`, a settings change, a command published on a relay session | Send time + 10 s |
+| Every other command: a print start from `/start`, a command published on a relay session | Send time + 10 s |
 
-The Cloud's own hibernation state (`pushing.hibernate`, `pushing.awake`) and the settings changes it held while the Printer was offline, sent right after its SUBSCRIBE, carry no `deadline_ms`: they bring the Printer to the Cloud's current state, so they still apply when they arrive late.
+The Cloud's own hibernation state (`pushing.hibernate`, `pushing.awake`) and its update policy, sent right after its SUBSCRIBE, carry no `deadline_ms`: they bring the Printer to the Cloud's current state, so they still apply when they arrive late.
 
 ```json
 {"print":{"command":"pause","param":"","sequence_id":"20017"},"deadline_ms":1795491374123}

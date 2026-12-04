@@ -559,9 +559,9 @@ The controls of this level are those of the Cloud's web dashboard.
 | Console view | `console_stream` `true`, with `hibernate` `true` (connector capability map) | — (the stream starts with the Cloud's `pushing.awake` and stops with its `pushing.hibernate`) | — (`event.console.output` lines, and `console` in the status call) |
 | TURN relay credentials for camera viewers | `camera` or `timelapse` `true` (connector capability map); viewing itself needs no flag | `camera.start`, then `webrtc.offer` on the signaling transport | — |
 | Printer information, for an owner or operator | — | `system.get_access_code` | — (reply data) |
-| Update channel | — (`{enabled: false}` after every request-topic `SUBSCRIBE`; `channel` only when the owner changes it through the Cloud) | `system.set_update_policy` `{enabled: false, channel}` | — |
+| Update channel | — (none: the channel is chosen on the Printer; the policy sent after every request-topic `SUBSCRIBE` is `{enabled: false}` without `channel`) | `system.set_update_policy` `{enabled: false}` | — |
 | Update notice | — | — | `software.available_version` in status checkpoints; `sw_new_ver` of the `orcasonar` module in `info.get_version` |
-| Device settings page | — | `system.get_settings`, `system.set_settings` | — (reply data) |
+| Device settings page | — | None: the dashboard shows the Printer's own settings page, which it reaches outside OPCP. It stores no settings and sends no `system.set_settings` | — |
 | *Update now* | — | `upgrade.start` `{module: "orcasonar"}`, then `system.get_settings` until the check has finished | — (the update fields of the `get_settings` `local` block) |
 
 **Check it**
