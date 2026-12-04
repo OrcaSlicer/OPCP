@@ -77,7 +77,7 @@ stateDiagram-v2
 
 The contract in this chapter is enough for any Printer to pair with and use the Cloud; nothing in it checks that the client is OrcaSonar. Points a third-party implementer needs to plan for:
 
-- **Code entry.** The Cloud's *Add Printer* dialog shows the code together with an OrcaSonar install command ([L-CLOUD-07](appendix-c-known-limitations.md#l-cloud-07)). A Printer that does not run OrcaSonar needs its own way to accept the code (a touchscreen field, a local web page) and calls `register` itself ([Pairing](#pairing)).
+- **Code entry.** The Cloud's *Add Printer* dialog shows the code together with an OrcaSonar install command, or opens an OrcaSonar admin page with it ([L-CLOUD-07](appendix-c-known-limitations.md#l-cloud-07)). A Printer that does not run OrcaSonar needs its own way to accept the code (a touchscreen field, a local web page) and calls `register` itself ([Pairing](#pairing)).
 - **Naming.** The Cloud names the connector "OrcaSonar" unless `register` carries `connector_name`; there is no other field for vendor, firmware or connector type. Send `connector_name` ([Register request](#register-request)).
 - **Minimum to be usable from a Slicer:** `register`, the `/mqtt` session (subscribe, echo every command, ping, backoff, credential classification) and the command catalogue of the other chapters.
 - **Minimum for the Cloud dashboard:** status checkpoints in `orca.printer_state.v1` with at least `job.state` ([Status checkpoints](#status-checkpoints)).
@@ -104,8 +104,8 @@ The Cloud does not identify a Printer by hardware (serial number, MAC). A printe
 
 The owner starts pairing in the Cloud web app; the Printer finishes it with one unauthenticated HTTP call. The Slicer takes no part.
 
-1. The owner opens *Add Printer*, names the printer and optionally picks its model. The web app mints a pairing code for the signed-in user and shows it, together with an OrcaSonar install command that carries the code ([L-CLOUD-07](appendix-c-known-limitations.md#l-cloud-07)).
-2. The code reaches the Printer: the owner runs the install command on the printer host, or, for a Printer with its own UI, types the code into it.
+1. The owner opens *Add Printer*. The web app mints a pairing code for the signed-in user without asking for a name or a model, since the Printer has its own. It shows the code together with an OrcaSonar install command that carries the code ([L-CLOUD-07](appendix-c-known-limitations.md#l-cloud-07)), or hands it to the admin page of a Printer that already runs OrcaSonar.
+2. The code reaches the Printer: the owner runs the install command on the printer host, opens the Printer's admin page with the code, or types the code into the Printer's own UI.
 3. The Printer calls `register` with the code. The Cloud claims the code atomically, creates the printer record in the owner's account, creates a connector for it and returns the credentials.
 4. The web app polls the code's status until it reads `claimed`, then shows the new printer.
 
@@ -150,7 +150,7 @@ Accept: application/json
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `pairing_code` | string | yes | The code as entered; 7 to 32 characters after trimming. |
-| `device_name` | string | no | The Printer's own model name (1 to 120 chars), for example `Voron 2.4`. Becomes the printer's model when the owner picked none in the dialog, and is shown to the owner to resolve a mismatch. A Printer SHOULD send the model name it shows to its owner. It is not the LAN `device_name` of [Device identity](01-discovery.md#device-identity), which is the owner's display name for the printer: the two fields share a name and carry different things. |
+| `device_name` | string | no | The Printer's own model name (1 to 120 chars), for example `Voron 2.4`. Becomes the printer's model when the pairing code carries none, and its name when the code carries no name. It is shown to the owner to resolve a mismatch. A Printer SHOULD send the model name it shows to its owner. It is not the LAN `device_name` of [Device identity](01-discovery.md#device-identity), which is the owner's display name for the printer: the two fields share a name and carry different things. |
 | `model_id` | string | no | The Printer's own model id (1 to 120 chars), paired with `device_name`. A Printer SHOULD send the same `model_id` it reports in discovery ([Device identity](01-discovery.md#device-identity)). |
 | `capabilities` | object | no | Initial capability map (see [Capabilities](#capabilities)); no key is required. |
 | `previous_connector_id` | string (UUID) | no | On a forced re-pair: the connector id of the pairing being replaced. |
@@ -191,8 +191,8 @@ The body is limited to 16 KiB. Unknown keys are ignored.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `printer.id` | string (UUID) | yes | The `printer_id`. A Printer MUST fail pairing if it is missing. |
-| `printer.name` | string | yes | Display name the owner chose. |
-| `printer.model`, `printer.model_id` | string or null | yes | Model resolved at claim: the owner's pick, else the Printer's `device_name`/`model_id`, else null. A Printer MAY adopt them as its display model. |
+| `printer.name` | string | yes | The name the Cloud gave the printer record: the name the pairing code carries, else the Printer's `device_name`, else a placeholder. A Printer that has a name of its own keeps it. |
+| `printer.model`, `printer.model_id` | string or null | yes | Model resolved at claim: the model the pairing code carries, else the Printer's `device_name`/`model_id`, else null. A Printer MAY adopt them as its display model. |
 | `connector.id` | string (UUID) | yes | The `connector_id`. |
 | `connector_token` | string | yes | The connector token. Returned only in this response. |
 | other fields | various | — | Owner and account fields; a Printer MUST ignore fields it does not use. |
@@ -786,7 +786,7 @@ sequenceDiagram
 | The model the Printer adopted from the register response (`printer.model`, `printer.model_id`), if it adopted one | kept | cleared |
 | LAN device id, LAN credentials | kept | device id kept; credentials are the reset's own concern |
 
-> **Reference implementation.** OrcaSonar stores a non-empty `printer.model` and `printer.model_id` as its own `device_name` and `model_id`, and its factory reset clears both whatever their origin. The reset also rotates the LAN access code and waits at most 5 s for `unpair`. Its [uninstall](appendix-d-reference-implementation.md#uninstall) calls `unpair` before it clears anything and waits at most 10 s; when the call fails it removes nothing unless the owner confirms again. It clears what self-deauth clears, and the removal that follows deletes the configuration file.
+> **Reference implementation.** OrcaSonar keeps its own name and model and adopts neither `printer.name` nor `printer.model`; a printer with no name takes its host name when it pairs, else its model's name. Its factory reset clears its `device_name` and `model_id` whatever their origin. The reset also rotates the LAN access code and waits at most 5 s for `unpair`. Its [uninstall](appendix-d-reference-implementation.md#uninstall) calls `unpair` before it clears anything and waits at most 10 s; when the call fails it removes nothing unless the owner confirms again. It clears what self-deauth clears, and the removal that follows deletes the configuration file.
 
 ## What the Cloud derives from the Printer
 
