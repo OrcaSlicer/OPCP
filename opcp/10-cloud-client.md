@@ -659,9 +659,9 @@ A clock request makes the socket deadline-capable until it closes; a new socket 
 | Command | `deadline_ms` |
 |---|---|
 | A Cloud round trip that waits `w` for the answer (`POST /commands` waits 20 s) | Send time + `w` − 2 s, at least 1 s and at most 10 s |
-| Every other command: a print start from `/start`, a settings change, a command published on a relay session | Send time + 10 s |
+| Every other command: a print start from `/start`, a command published on a relay session | Send time + 10 s |
 
-The Cloud's own hibernation state (`pushing.hibernate`, `pushing.awake`) and the settings changes it held while the Printer was offline, sent right after its SUBSCRIBE, carry no `deadline_ms`: they bring the Printer to the Cloud's current state, so they still apply when they arrive late.
+The Cloud's own hibernation state (`pushing.hibernate`, `pushing.awake`) and its update policy, sent right after its SUBSCRIBE, carry no `deadline_ms`: they bring the Printer to the Cloud's current state, so they still apply when they arrive late.
 
 ```json
 {"print":{"command":"pause","param":"","sequence_id":"20017"},"deadline_ms":1795491374123}
