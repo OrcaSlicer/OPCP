@@ -422,8 +422,7 @@ sequenceDiagram
 
 | Request | Body | Success |
 |---|---|---|
-| `POST /api/v1/printers/pairing-codes` | `printer_name` (string, 1–120, required); `model_name`, `model_id` (strings, 1–120, both or neither); `expires_in_seconds` (integer 60–1800, default 600); `replaces_code` (string, optional: a previous unclaimed code to delete) | `201 {"code","expires_at"}` |
-| `PATCH /api/v1/printers/pairing-codes` | `code`, `printer_name`, optional `model_name` + `model_id` | `200 {"code","expires_at"}` (expiry unchanged) |
+| `POST /api/v1/printers/pairing-codes` | `printer_name` (string, 1–120, optional); `model_name`, `model_id` (strings, 1–120, both or neither); `expires_in_seconds` (integer 60–1800, default 600); `replaces_code` (string, optional: a previous unclaimed code to delete) | `201 {"code","expires_at"}` |
 | `POST /api/v1/printers/pairing-codes/status` | `code` | `200 {"status","printer_id","expires_at","device_model_name","device_model_id"}` |
 
 ```json
@@ -444,13 +443,12 @@ sequenceDiagram
 }
 ```
 
-Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `409 PRINTER_LIMIT_REACHED` (100 printers per owner), `429 PAIRING_CODE_LIMIT_REACHED` (20 live codes), `404 PAIRING_CODE_NOT_FOUND` (PATCH on a claimed or expired code), `404 NOT_FOUND` (status of an unknown code).
+Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `409 PRINTER_LIMIT_REACHED` (100 printers per owner), `429 PAIRING_CODE_LIMIT_REACHED` (20 live codes), `404 NOT_FOUND` (status of an unknown code).
 
-### Rename, remove, share
+### Remove and share
 
 | Request | Who | Body | Success | Effect |
 |---|---|---|---|---|
-| `PATCH /api/v1/printers/{printer_id}` | owner | `name` (1–120) and/or `model` + `model_id` (both strings, or both `null`) | `200 {"printer":{…}}` | Cloud record only; nothing is sent to the Printer |
 | `DELETE /api/v1/printers/{printer_id}` | owner | none | `200 {"ok":true}` | Removes the printer and its pairing; closes the Printer's and clients' relay sessions for it |
 | `POST /api/v1/printers/{printer_id}/members` | owner | `username`, `role` (`viewer` or `operator`) | `201 {"member":{…}}` | Shares the printer (12 members at most) |
 | `GET /api/v1/printers/{printer_id}/members` | owner | none | `200 {"members":[…]}` | |
@@ -924,7 +922,7 @@ Two body shapes exist:
 | 400 | `VALIDATION_ERROR` (optional `details[]` of `{field, issue}`) | Fix the request |
 | 401 | `missing_authorization`, `invalid_token`, `invalid_token_claims`, `invalid_token_stale`, `invalid_token_revoked`, `user_banned` (string form); `UNAUTHORIZED` (structured) | Refresh once and retry; sign out only if the refresh is rejected |
 | 403 | `FORBIDDEN` (role too low), `MFA_REQUIRED` (step up; do not sign out), `OAUTH_CLIENT_API_ACCESS_DENIED` | |
-| 404 | `NOT_FOUND` (also for a printer the caller cannot see), `PAIRING_CODE_NOT_FOUND`, `USER_NOT_FOUND` | |
+| 404 | `NOT_FOUND` (also for a printer the caller cannot see), `USER_NOT_FOUND` | |
 | 409 | `CONNECTOR_OFFLINE`, `PRINTER_BUSY`, `PRINTER_LIMIT_REACHED`, `MEMBER_LIMIT_REACHED`, `AUDIT_WARNINGS` | |
 | 413 | `PAYLOAD_TOO_LARGE` | |
 | 426 | `WEBSOCKET_REQUIRED` (a relay route called without `Upgrade: websocket`) | |
@@ -943,7 +941,7 @@ Limits are counted over 60 s windows per account (per account and printer for co
 | `POST /printers/{id}/commands` | 120 per printer |
 | `POST /printers/{id}/live-token` | 60 |
 | `POST /printers/pairing-codes` | 20 |
-| `POST /printers/pairing-codes/status`, `PATCH /printers/pairing-codes` | 120 |
+| `POST /printers/pairing-codes/status` | 120 |
 | Print-job uploads; print-job starts | 120 each |
 | `GET /printers/overview` | 60 |
 
