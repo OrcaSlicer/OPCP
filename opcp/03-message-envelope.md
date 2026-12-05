@@ -16,7 +16,7 @@ Every OPCP command, reply, status report and event is one JSON object carried as
 8. SHOULD use `-2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings defined for them ([Error model](#error-model)).
 9. SHOULD drop or reject a malformed request as the table in [Malformed requests](#malformed-requests) says.
 10. MUST answer every command you do not implement with `-19` `"unsupported command"`, never with silence, and MUST ignore request fields you do not know ([Unknown fields and forward compatibility](#unknown-fields-and-forward-compatibility)).
-11. SHOULD execute one client's commands in arrival order, and SHOULD reply within 10 s ([Ordering and timeouts](#ordering-and-timeouts)).
+11. SHOULD execute one client's commands in arrival order, SHOULD let an emergency stop bypass any queue and any command rate limit, and SHOULD reply within 10 s ([Ordering and timeouts](#ordering-and-timeouts)).
 12. MUST execute every request, repeated `sequence_id`s included; MAY suppress an exact repeat only as [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) allows, and MUST NOT suppress anything on the Cloud leg.
 13. MUST encode values as [Value conventions](#value-conventions) lists them.
 14. SHOULD accept numeric strings for integers and `0`/`1` for booleans ([Value conventions](#value-conventions)).
@@ -212,7 +212,7 @@ sequenceDiagram
 ## Ordering and timeouts
 
 - A Printer SHOULD execute commands from one client in arrival order.
-- `print.gcode_line` containing `M112` is an emergency stop and SHOULD bypass any queue (see [`print.gcode_line`](05-commands.md#printgcode_line)).
+- `print.gcode_line` containing `M112` is an emergency stop and SHOULD bypass any queue and any command rate limit; a Printer MAY bound emergency stops separately (see [`print.gcode_line`](05-commands.md#printgcode_line), [Rate limiting and storm protection](11-security.md#rate-limiting-and-storm-protection)).
 - A reply SHOULD be sent within 10 s, the reply time.
 - Firmware may answer `print.pause`, `print.resume`, `print.stop` and `print.gcode_line` only when the whole macro or script has finished, and a heat-and-wait, homing, or a vendor resume that reheats the nozzle and purges can take minutes. When the firmware has not answered one of these four within the reply time, the Printer MUST reply with an ack that carries `"running": true` and a `reason` saying that the command is still running. It MUST NOT answer the command as a failure while it keeps running, because a failure invites a sender to repeat a move or a resume. A sender learns how the command ends from the status reports: for a resume, `gcode_state` leaving `PAUSE`.
 - A firmware error that arrives before such an ack is answered as a failure, as usual.
@@ -307,7 +307,7 @@ The Cloud relays only well-formed requests for the commands on its allow-list an
 - [ ] Use `-19` for rejected requests, `-4` for firmware failures, `-1` for unavailable subsystems, `-6020` when the firmware is disconnected; reserve `-2`/`-4` on `set_ctt` and `ams_change_filament` for the meanings defined for them (a firmware failure of `set_ctt` is `-1`).
 - [ ] Answer unknown commands and inbound `push_status` with `errno -19`.
 - [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans.
-- [ ] Execute one client's commands in arrival order, let `M112` bypass any queue, and reply within 10 s.
+- [ ] Execute one client's commands in arrival order, let `M112` bypass any queue and any command rate limit, and reply within 10 s.
 - [ ] Acknowledge a `pause`, `resume`, `stop` or `gcode_line` that the firmware has not finished within 10 s with `"running": true` and a `reason`, never with a failure.
 - [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version` or `info.get_capabilities` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s), never on the Cloud leg.
 - [ ] If you send `t_utc` (milliseconds), put it inside `print` on status reports.

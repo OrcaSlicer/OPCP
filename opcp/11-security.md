@@ -127,7 +127,7 @@ Treat every `push_status` as visible to every connected client and every Cloud v
 
 | Party | Limit | On excess |
 |---|---|---|
-| Printer, LAN commands | A Printer SHOULD bound the commands it queues per client and the commands it executes per second | Implementation-defined. The Slicer cannot tell a dropped command from a lost one: it simply gets no reply |
+| Printer, LAN commands | A Printer SHOULD bound the commands it queues per client and the commands it executes per second. An emergency stop (`print.gcode_line` containing `M112`) SHOULD bypass any queue and any command rate limit; a Printer MAY bound emergency stops separately | Implementation-defined. The Slicer cannot tell a dropped command from a lost one: it simply gets no reply |
 | Printer → Cloud reconnect | MUST back off exponentially with jitter between failed attempts: 1, 2, 4 … 32 s, then 32 s ([Reconnection](09-cloud-printer.md#reconnection)). MUST NOT redial sooner than a `Retry-After` the Cloud sent. SHOULD retry a token rejection only every few minutes | — |
 | Cloud, connector session | 600 inbound units per 10 s, where each WebSocket frame, pings included, costs one unit and each further MQTT packet or SUBSCRIBE or UNSUBSCRIBE filter in the same frame one more ([MQTT session rules](09-cloud-printer.md#mqtt-session-rules)) | Socket closed with code `4429` |
 | Cloud, connector upgrades | 30 per minute per connector and socket type | `429` with `{"error":{"code":"RATE_LIMITED",...}}` and `Retry-After: 60` |

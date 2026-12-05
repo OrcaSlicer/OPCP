@@ -588,7 +588,7 @@
      "errno": 0
     }
    },
-   "notes": "Fan changes arrive as <code>M106 P&lt;1|2|3&gt; S&lt;0-255&gt;</code> unless the status frames use the bit-field status form, which gets <code>print.set_fan</code> instead. A script that is one fan line sets that fan, or is -19 for a fan the Printer does not report. Treat a script with <code>M112</code> as an emergency stop that skips the queue.",
+   "notes": "Fan changes arrive as <code>M106 P&lt;1|2|3&gt; S&lt;0-255&gt;</code> unless the status frames use the bit-field status form, which gets <code>print.set_fan</code> instead. A script that is one fan line sets that fan, or is -19 for a fan the Printer does not report. Treat a script with <code>M112</code> as an emergency stop that skips the queue and any command rate limit.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",

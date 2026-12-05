@@ -104,7 +104,7 @@
    },
    {
     "id": "controllable-5",
-    "text": "Run <code>print.gcode_line</code> scripts, and treat any <code>M112</code> line as an emergency stop that bypasses queued work."
+    "text": "Run <code>print.gcode_line</code> scripts, and treat any <code>M112</code> line as an emergency stop that bypasses queued work and any command rate limit."
    },
    {
     "id": "controllable-6",
