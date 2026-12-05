@@ -2,7 +2,7 @@
  {
   "id": "visible",
   "title": "1 · Visible",
-  "blurb": "The printer appears in OrcaSlicer's device list and can be added by its address.",
+  "blurb": "A Slicer finds the printer on the LAN, or adds it by its address.",
   "items": [
    {
     "id": "visible-1",
@@ -41,7 +41,7 @@
  {
   "id": "connected",
   "title": "2 · Connected",
-  "blurb": "The device page shows live state, temperatures and progress.",
+  "blurb": "A Slicer connects and receives live state, temperatures and progress.",
   "items": [
    {
     "id": "connected-1",
@@ -61,7 +61,7 @@
    },
    {
     "id": "connected-5",
-    "text": "Accept the burst after the SUBACK: <code>pushing.pushall</code>, <code>info.get_version</code>, <code>info.get_capabilities</code>, ids 20002–20004, and the device layer's own pair."
+    "text": "Answer each request of the burst after the SUBACK, repeats included: <code>pushing.pushall</code>, <code>info.get_version</code> and <code>info.get_capabilities</code>."
    },
    {
     "id": "connected-6",
@@ -84,7 +84,7 @@
  {
   "id": "controllable",
   "title": "3 · Controllable",
-  "blurb": "Pause, resume, stop and the manual controls of the device page work.",
+  "blurb": "A client can pause, resume and stop a job, and drive the manual controls.",
   "items": [
    {
     "id": "controllable-1",
@@ -112,7 +112,7 @@
    },
    {
     "id": "controllable-7",
-    "text": "Implement <code>print.print_speed</code> with string levels <code>\"1\"</code>–<code>\"4\"</code>, <code>system.ledctrl</code> and the error-dialog commands."
+    "text": "Implement <code>print.print_speed</code> with string levels <code>\"1\"</code>–<code>\"4\"</code>, <code>system.ledctrl</code> and the error-handling commands."
    },
    {
     "id": "controllable-8",
@@ -131,7 +131,7 @@
  {
   "id": "printable",
   "title": "4 · Printable",
-  "blurb": "Print and Send work from the Slicer, and its Storage tab browses the printer's files.",
+  "blurb": "A Slicer uploads and starts a job, and browses the printer's stored files.",
   "items": [
    {
     "id": "printable-1",
@@ -170,7 +170,7 @@
  {
   "id": "multi-material",
   "title": "5 · Multi-material",
-  "blurb": "Filament sync and slot mapping in the print dialog work.",
+  "blurb": "A Slicer reads the printer's filaments and maps a print onto its slots.",
   "items": [
    {
     "id": "multi-material-1",
@@ -244,7 +244,7 @@
  {
   "id": "cloud",
   "title": "7 · Cloud",
-  "blurb": "The printer can be reached remotely through OrcaCloud.",
+  "blurb": "The printer can be reached remotely through the Cloud.",
   "items": [
    {
     "id": "cloud-1",

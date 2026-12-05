@@ -2,9 +2,9 @@
 
 **Protocol version:** 1.1 &nbsp;·&nbsp; **Status:** draft
 
-The Orca Printing Communication Protocol (OPCP) is how OrcaSlicer finds a 3D printer, connects to it, watches its status, sends it jobs and controls it, either directly on the local network or through the OrcaCloud relay. Any printer can implement it, whatever its firmware.
+The Orca Printing Communication Protocol (OPCP) is how a slicer finds a 3D printer, connects to it, watches its status, sends it jobs and controls it, either directly on the local network or through a cloud relay. Any printer can implement it, whatever its firmware.
 
-This specification is written for printer manufacturers and community developers who want a printer to work with OrcaSlicer's built-in **Orca** printer agent. Everything a printer has to do on the wire is described here: discovery, the connection handshake, the message format, status reporting, every command, file transfer, camera, and the cloud relay. Nothing but this document is needed to implement the protocol; the JSON Schemas and reference traces that help to check an implementation are published with it, and the test tool and simulator with OrcaSonar ([Conformance artifacts](13-conformance.md#conformance-artifacts)). [OrcaSonar](#reference-implementation) is the open-source reference implementation of the printer side and is useful to compare against, but nothing in the protocol depends on it.
+This specification is written for printer manufacturers and community developers who want a printer to work with the programs that speak OPCP, such as OrcaSlicer's built-in **Orca** printer agent. Everything a printer has to do on the wire is described here: discovery, the connection handshake, the message format, status reporting, every command, file transfer, camera, and the cloud relay. Nothing but this document is needed to implement the protocol; the JSON Schemas and reference traces that help to check an implementation are published with it ([Conformance artifacts](13-conformance.md#conformance-artifacts)). [Implementations](#implementations) names the programs that implement the roles; nothing in the protocol depends on any of them.
 
 The [Orca Protocol Explorer](orca-protocol-explorer.html) is an interactive companion to this document. It animates every message flow, shows a message byte by byte, and lets you experiment with status synchronisation. Open it in a browser alongside the text.
 
@@ -13,10 +13,10 @@ The [Orca Protocol Explorer](orca-protocol-explorer.html) is an interactive comp
 ```mermaid
 flowchart LR
     subgraph LAN["Local network"]
-        S["Slicer<br/>OrcaSlicer, Orca agent"]
-        P["Printer<br/>your firmware or OrcaSonar"]
+        S["Slicer"]
+        P["Printer<br/>firmware or a companion service"]
     end
-    C["Cloud<br/>OrcaCloud relay"]
+    C["Cloud<br/>relay"]
     S -- "1 · SSDP search, HTTP identity" --> P
     S <-- "2 · MQTT over WebSocket<br/>commands and reports" --> P
     S -- "3 · HTTP file upload" --> P
@@ -26,9 +26,9 @@ flowchart LR
 
 | Role | What it is | In this document |
 |---|---|---|
-| **Slicer** | The client. OrcaSlicer with the Orca printer agent, or any other program that speaks the protocol. | Sends commands, receives reports. |
+| **Slicer** | The client on the local network: a slicer, or any other program that speaks the protocol. | Sends commands, receives reports. |
 | **Printer** | The printer-side implementation: firmware, or a companion service running beside the firmware. | Answers discovery, hosts the LAN session, executes commands, reports status. |
-| **Cloud** | The OrcaCloud relay. Optional. | Forwards the same messages between a Slicer and a Printer that are not on the same network. |
+| **Cloud** | The relay service. Optional. | Forwards the same messages between a Slicer and a Printer that are not on the same network. |
 | **Firmware** | The motion controller behind the Printer (for example Klipper). | Outside the protocol. |
 
 There are two paths between a Slicer and a Printer, and they carry the same messages:
@@ -53,7 +53,7 @@ Everything a Printer listens on or dials. Native file uploads use the LAN sessio
 | Endpoint | Transport and port | Direction | Needed for | Defined in |
 |---|---|---|---|---|
 | SSDP search: `M-SEARCH` to `239.255.255.250:1900`, unicast `200 OK` back | UDP 1900 | Printer listens | Level 1, automatic discovery | [SSDP search](01-discovery.md#ssdp-search) |
-| SSDP announcements, mDNS / DNS-SD | UDP multicast 1900; UDP `224.0.0.251:5353` | Printer sends | Optional; the Orca agent uses neither | [Discovery](01-discovery.md#mechanisms-at-a-glance) |
+| SSDP announcements, mDNS / DNS-SD | UDP multicast 1900; UDP `224.0.0.251:5353` | Printer sends | Optional; a Slicer needs neither | [Discovery](01-discovery.md#mechanisms-at-a-glance) |
 | Device description at the SSDP `LOCATION` | HTTP, TCP 8280 recommended (8280 when `LOCATION` has no port) | Printer listens | Level 1 | [Device description](01-discovery.md#device-description-slicer--printer-http) |
 | Identity page `GET /` | HTTP, TCP 8280 or the port the user types | Printer listens | Level 1, add by IP | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
 | LAN session `GET /mqtt`: WebSocket, MQTT 3.1.1 | Plain `ws://`, TCP 8280 (MUST) | Printer listens | Level 2 | [Addressing](02-lan-connection.md#addressing) |
@@ -67,7 +67,7 @@ Everything a Printer listens on or dials. Native file uploads use the LAN sessio
 
 ## A LAN session in twelve steps
 
-This is the whole conversation that puts a printer on the OrcaSlicer device page. Each step is specified in the chapter named beside it.
+This is the whole conversation that connects a Slicer to a Printer. Each step is specified in the chapter named beside it.
 
 ```mermaid
 sequenceDiagram
@@ -110,17 +110,17 @@ Status travels on the same report topic. A full snapshot carries `"msg": 0` and 
 
 ## What a printer has to implement
 
-The protocol is layered. Each level builds on the ones above it and unlocks more of OrcaSlicer.
+The protocol is layered. Each level builds on the ones above it and lets a client do more.
 
-| Level | A Printer implements | What then works in OrcaSlicer | Chapters |
+| Level | A Printer implements | What a client can then do | Chapters |
 |---|---|---|---|
-| 1. Visible | SSDP search response, device description, identity page | The printer appears in the device list and can be added by address | [1](01-discovery.md) |
-| 2. Connected | The `/mqtt` WebSocket endpoint, MQTT 3.1.1 session, access-code check, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `print.push_status` | The device page shows live state, temperatures and progress | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
-| 3. Controllable | Print control, temperature, motion, speed, light and error-dialog commands, G-code passthrough, and the optional controls that the Printer's flags and status enable | Pause, resume, stop, and the manual controls of the device page | [5](05-commands.md) |
-| 4. Printable | HTTP upload, `print.gcode_file`, `files.list`, `files.metadata`, `files.delete` | Print and Send from the Slicer, and the printer file browser | [7](07-files-and-print-jobs.md) |
-| 5. Multi-material | Filament slots in status, slot editing, per-print filament mapping | Filament sync and slot mapping in the print dialog | [6](06-filament.md) |
-| 6. Camera | Stream URLs in status, the `camera` and `xcam` commands | Live view on the LAN, camera and AI-detection settings | [8](08-camera.md) |
-| 7. Cloud | Pairing, the connector session, status checkpoints, `print.project_file`, the optional Cloud commands (`pushing.hibernate` and `pushing.awake`, `files.thumbnails`, `timelapse.wake`, settings, updates) and the optional WebRTC camera | Remote access through OrcaCloud ([which Cloud flows today's OrcaSlicer performs](10-cloud-client.md#cloud-flows-and-orcaslicer)) | [9](09-cloud-printer.md), [10](10-cloud-client.md), [8](08-camera.md) |
+| 1. Visible | SSDP search response, device description, identity page | Find the printer, or add it by address | [1](01-discovery.md) |
+| 2. Connected | The `/mqtt` WebSocket endpoint, MQTT 3.1.1 session, access-code check, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `print.push_status` | Show live state, temperatures and progress | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
+| 3. Controllable | Print control, temperature, motion, speed, light and error-dialog commands, G-code passthrough, and the optional controls that the Printer's flags and status enable | Pause, resume and stop a job, and use the manual controls | [5](05-commands.md) |
+| 4. Printable | HTTP upload, `print.gcode_file`, `files.list`, `files.metadata`, `files.delete` | Print and send files, and browse the printer's files | [7](07-files-and-print-jobs.md) |
+| 5. Multi-material | Filament slots in status, slot editing, per-print filament mapping | Sync filament and map a print's filaments to slots | [6](06-filament.md) |
+| 6. Camera | Stream URLs in status, the `camera` and `xcam` commands | Show the camera on the LAN, and change camera and AI-detection settings | [8](08-camera.md) |
+| 7. Cloud | Pairing, the connector session, status checkpoints, `print.project_file`, the optional Cloud commands (`pushing.hibernate` and `pushing.awake`, `files.thumbnails`, `timelapse.wake`, settings, updates) and the optional WebRTC camera | Reach the printer through the Cloud | [9](09-cloud-printer.md), [10](10-cloud-client.md), [8](08-camera.md) |
 
 Levels 1 and 2 together are the smallest useful implementation. Levels 1 to 4 make a complete single-tool printer, whose connect-time answers the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives in full.
 
@@ -145,30 +145,24 @@ A printer engineer keeps the [Implementation guide](implementation-guide.md) ope
 | 10 | [Cloud relay: client side](10-cloud-client.md) | Sign-in, the printer list, the relay session as a client sees it, the client's REST calls for print jobs and camera |
 | 11 | [Security](11-security.md) | Trust model, credentials, transport security, what an implementation must protect |
 | 12 | [Versioning and extensions](12-versioning.md) | Version numbers, compatibility rules, vendor extensions |
-| 13 | [Conformance and testing](13-conformance.md) | Conformance levels, schemas, reference traces, the test tool, the simulator |
-| A | [Slicer compatibility](appendix-a-slicer-compatibility.md) | What OrcaSlicer's device layer sends and expects beyond the chapters: the Orca agent's command rewrites, status fields that switch the Slicer's behaviour, commands it refuses locally |
-| B | [Capturing and inspecting traffic](appendix-b-capturing-traffic.md) | The Slicer's capture log and how to debug a conversation with it |
-| C | [Known limitations of current implementations](appendix-c-known-limitations.md) | Behaviours of today's OrcaSlicer, OrcaSonar and OrcaCloud that differ from the protocol or that a Printer must tolerate |
-| D | [Reference implementation notes](appendix-d-reference-implementation.md) | How OrcaSonar implements the Printer role, beyond what a tester observes on the wire |
+| 13 | [Conformance and testing](13-conformance.md) | Conformance levels, schemas, reference traces, how to validate an implementation |
 | | [Glossary](glossary.md) | Every term the specification uses, with a link to the section that defines it |
 
 ## Conventions
 
-**Requirement keywords.** MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119 and RFC 8174, and only in capitals. A MUST is something OrcaSlicer or the Cloud depends on; an implementation that ignores it will not interoperate. Every item of a chapter's "What a Printer must do" list begins with its keyword.
+**Requirement keywords.** MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119 and RFC 8174, and only in capitals. A MUST is something a Slicer or the Cloud depends on; an implementation that ignores it will not interoperate. Every item of a chapter's "What a Printer must do" list begins with its keyword.
 
-**Schemas.** This text is normative. The JSON Schemas published with the reference implementation ([Conformance artifacts](13-conformance.md#conformance-artifacts)) are a machine-readable aid: a Printer's messages SHOULD validate against them, and where a schema and this text differ, the text wins.
+**Schemas.** This text is normative. The JSON Schemas published with this specification ([Conformance artifacts](13-conformance.md#conformance-artifacts)) are a machine-readable aid: a Printer's messages SHOULD validate against them, and where a schema and this text differ, the text wins.
 
-**What the Slicer does.** Where the protocol leaves a choice open, the text states what OrcaSlicer's Orca agent does today, because that is what a Printer will actually see on the wire. Where today's OrcaSlicer, OrcaSonar or OrcaCloud departs from the protocol, the chapter states the protocol's rule and links to an entry of [Appendix C](appendix-c-known-limitations.md).
-
-**Reference implementation notes.** Blocks that start with **Reference implementation** describe what OrcaSonar does where the protocol allows more than one behaviour. They are informative, not requirements.
+**Client behaviour.** Where a Printer rule exists because of what a client does, the chapter states that behaviour on the role (Slicer, Cloud, client) as the rule's reason, without naming a program. How a program implements a role, and where it departs from this specification, is documented in that program's own repository.
 
 **Example values.** Examples use the device id `printer-0a1b2c3d4e`, the printer address `192.0.2.10`, the slicer address `192.0.2.20`, host names under `example.com`, and the placeholders `<access-code>`, `<access-token>` and `<connector-token>`. Cloud identifiers are shown as UUIDs such as `11111111-1111-4111-8111-111111111111` (printer id) and `22222222-2222-4222-8222-222222222222` (connector id). Slicer `sequence_id`s in examples start at 20001 and Printer status `sequence_id`s at 30001.
 
 **JSON.** Messages are UTF-8 JSON objects. Several numeric fields are sent as strings; each field table gives the exact type. Unknown fields MUST be ignored by both sides.
 
-## Reference implementation
+## Implementations
 
-OrcaSonar is the open-source reference implementation of the Printer role. It runs beside Klipper, translates the protocol into Klipper's API, and connects the printer to OrcaCloud. It ships with a Docker-based simulator of a complete printer and with the protocol test tool described in [Conformance and testing](13-conformance.md). When this document and OrcaSonar disagree, this document is the specification and the difference is a defect in one of them.
+Three programs implement the roles: [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) implements the Slicer role through its Orca printer agent, OrcaCloud runs the Cloud, and [OrcaSonar](https://github.com/OrcaSlicer/OrcaSonar) implements the Printer role beside Klipper. OrcaSonar also ships the protocol test tool, a simulator of a complete printer and a stand-in for the Cloud's connector routes ([Conformance and testing](13-conformance.md)). How each program behaves, and where it departs from this specification, is documented in its own repository. When this document and an implementation disagree, this document is the specification and the difference is a defect in one of them.
 
 ## Glossary
 
