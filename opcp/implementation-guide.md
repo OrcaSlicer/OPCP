@@ -483,6 +483,7 @@ The Printer only dials out at this level.
 | TURN credentials for viewers | `camera` or `timelapse` `true` (connector capability map); viewing itself needs no flag | `camera.start`, then `webrtc.offer` on the signaling transport | — |
 | Printer information, for an owner or operator | — | `system.get_access_code` | — (reply data) |
 | Update channel | — (`{enabled: false}` after every request-topic `SUBSCRIBE`; `channel` only when the owner changes it through the Cloud) | `system.set_update_policy` `{enabled: false, channel}` | — |
+| Printer health | — | — | `health.issues` and `system` in status checkpoints |
 | Available update | — | — | `software.available_version` in status checkpoints; `sw_new_ver` of the `orcasonar` module in `info.get_version` |
 | Device settings | — | `system.get_settings`, `system.set_settings` | — (reply data) |
 | Owner-started update | — | `upgrade.start` `{module: "orcasonar"}`, then `system.get_settings` until the check has finished | — (the update fields of the `get_settings` `local` block) |

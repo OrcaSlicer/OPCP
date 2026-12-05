@@ -712,7 +712,7 @@ A Printer sends `support_tool_select: true` only when it has two to fifteen tool
 
 ## Health and self-diagnosis
 
-Printer health diagnostics (socket, authentication and camera faults) are not part of the Slicer protocol, and the Slicer reads no health diagnostics. A Printer reports a job-affecting fault through `gcode_state: "FAILED"` and `print_error`. A Printer MAY expose richer diagnostics elsewhere.
+Printer health diagnostics (socket, authentication and camera faults) are not part of the LAN protocol, and the Slicer reads no health diagnostics. A Printer reports a job-affecting fault through `gcode_state: "FAILED"` and `print_error`. On the Cloud leg a Printer MAY report its health issues in its status checkpoints, as `status.health` ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). A Printer MAY expose richer diagnostics elsewhere.
 
 ## Implementation checklist
 
