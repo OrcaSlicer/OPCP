@@ -4,7 +4,8 @@
   lint_spec.py DIR [--also FILE ...] [--mermaid]
 
 DIR is the specification folder. Its Markdown files are checked for heading structure, JSON examples,
-links and anchors, banned wording and leftover secrets.
+links and anchors, banned wording, leftover secrets, and names of implementations, which belong in
+their own repositories.
 
 The folder stands alone, and the lint is not a Markdown parser. It therefore allows a small set of forms
 that it reads exactly as a renderer of CommonMark or of GitHub Flavored Markdown does, and reports
@@ -60,13 +61,32 @@ BANNED = [r"\bTODO\b", r"\bTBD\b", r"\bFIXME\b", r"\bcurrently\b", r"\bplanned\b
 # The address pattern must not start inside a longer dotted number: "01.10.00.00" is a firmware version.
 SECRET = [r"eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}", r"sb_publishable_[A-Za-z0-9_-]{10,}", r"oconn_[0-9a-f]{64}",
           r"(?<![\d.])(?:10|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}(?:\.\d{1,3})?\b", r"[A-Za-z0-9._%+-]+@(?!example\.)[A-Za-z0-9.-]+\.[a-z]{2,}"]
-# Text that the wording and secret checks accept in one named file, each with the reason.
+# The specification holds only the protocol: how one implementation behaves belongs in that implementation's
+# repository, so its name may appear in the specification folder only where a file allows it below. Case-sensitive, so wire values that
+# carry the name in lower case, such as the `orcasonar` module, are not reported.
+IMPLEMENTATIONS = [r"\bOrcaSonar\b", r"\bOrcaSlicer\b", r"\bOrcaCloud\b", r"\bReference implementation\b"]
+# Text that the wording, secret and implementation checks accept in one named file, each with the reason.
 ALLOW = {
-    "appendix-d-reference-implementation.md": {
-        "stun.cloudflare.com": "the public STUN host that the reference implementation uses by default",
-        "10.0.0.0/8": "a private address range, not an address",
-        "172.16.0.0/12": "a private address range, not an address",
-        "192.168.0.0/16": "a private address range, not an address",
+    "README.md": {
+        "OrcaSonar": "the README names the programs that implement the roles",
+        "OrcaSlicer": "the README names the programs that implement the roles",
+        "OrcaCloud": "the README names the programs that implement the roles",
+    },
+    "13-conformance.md": {
+        "OrcaSonar": "the test tool and the simulator ship with OrcaSonar",
+    },
+    "01-discovery.md": {
+        "OrcaSonar": "the literal token of an SSDP SERVER header that the Slicer's discovery filter matches",
+        "OrcaSlicer": "OrcaSlicer's printer profiles are the registry of model_id values both sides share",
+    },
+    "06-filament.md": {
+        "OrcaSlicer": "OrcaSlicer's filament presets are the registry of filament ids both sides share",
+    },
+    "glossary.md": {
+        "OrcaSlicer filament preset": "OrcaSlicer's filament presets are the registry of filament ids both sides share",
+    },
+    "implementation-guide.md": {
+        "OrcaSlicer system profile": "OrcaSlicer's printer profiles are the registry of model_id values both sides share",
     },
 }
 
@@ -353,6 +373,13 @@ def check(root, also=()):
             for pat in BANNED:
                 if re.search(pat, reviewed(line), re.I):
                     problems.append(f"{name}:{no}: wording to review ({pat}): {line.strip()[:110]}")
+            # Only the specification folder is held to the protocol; an implementation's own files that link
+            # into it (its requirements, its checklist) name it by design. A web address names a repository or
+            # host, not an implementation's behaviour.
+            without_urls = re.sub(r"https?://\S+", "", reviewed(line)) if in_folder else ""
+            for pat in IMPLEMENTATIONS:
+                if re.search(pat, without_urls):
+                    problems.append(f"{name}:{no}: names an implementation; the specification holds only the protocol: {line.strip()[:110]}")
             for hit in secrets(reviewed(line)):
                 problems.append(f"{name}:{no}: looks like a real secret, address or email: {hit[:24]}…")
             if no in html_lines:

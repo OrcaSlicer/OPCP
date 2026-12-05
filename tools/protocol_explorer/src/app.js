@@ -589,16 +589,6 @@
     const C = D.commands;
     $('#cmd-lede').textContent = C.lede;
     let q = '', group = 'all', level = 'all', open = null;
-    const mark = (v) => v === true || v === 'yes' ? h('span', { class: 'yes', title: 'yes', text: '●' })
-      : v === 'partial' ? h('span', { class: 'part', title: 'partly', text: '◐' }) : h('span', { class: 'no', title: 'no', text: '○' });
-    const SENDS = {
-      yes: ['Yes', 'kept', 'Sent to an Orca printer in normal use'],
-      gated: ['Gated', 'changed', 'Sent only when the printer\'s status or capabilities enable the control'],
-      other: ['Other agents', '', 'Sent only by OrcaSlicer\'s other printer agents, or behind status fields an Orca printer does not report'],
-      no: ['No', '', 'Never sent by OrcaSlicer; the Cloud or another client may send it'],
-      receives: ['Receives', 'added', 'The Printer sends it and OrcaSlicer consumes it'],
-    };
-    const sends = (c) => { const [text, cls, title] = SENDS[c.sends] || SENDS.no; return h('span', { class: 'tag ' + cls, title, text }); };
     function render() {
       const list = C.items.filter((c) => (group === 'all' || c.group === group) && (level === 'all' || (c.level || 'out') === level)
         && (!q || (c.name + ' ' + c.purpose + ' ' + (c.gate || '')).toLowerCase().includes(q)));
@@ -608,15 +598,14 @@
         const tr = h('tr', { class: 'clk', tabindex: 0, 'aria-expanded': String(open === c.name) },
           h('td', { class: 'name', text: c.name }), h('td', { text: c.purpose }),
           h('td', { class: 'c', title: c.levelName, text: c.level || '—' }),
-          h('td', {}, h('span', { class: 'tag', text: c.group })),
-          h('td', {}, sends(c)), h('td', { class: 'c' }, mark(c.ref)));
+          h('td', {}, h('span', { class: 'tag', text: c.group })));
         const toggle = () => { open = open === c.name ? null : c.name; render(); };
         tr.addEventListener('click', toggle);
         tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') toggle(); });
         tb.append(tr);
         if (open === c.name) {
           const req = payloadView(c.req), res = payloadView(c.res);
-          tb.append(h('tr', { class: 'exp' }, h('td', { colspan: 6 },
+          tb.append(h('tr', { class: 'exp' }, h('td', { colspan: 4 },
             h('dl', { class: 'kv' },
               h('dt', { text: 'Level' }), h('dd', { text: c.levelName }),
               c.gate ? h('dt', { text: 'Enabled by' }) : null, c.gate ? h('dd', { html: c.gate }) : null,
@@ -629,7 +618,7 @@
         }
       }
       $('#cmd-table').replaceChildren(
-        h('thead', {}, h('tr', {}, ['Command', 'Purpose', 'Level', 'Group', 'OrcaSlicer sends', 'Reference implements'].map((t) => h('th', { text: t })))), tb);
+        h('thead', {}, h('tr', {}, ['Command', 'Purpose', 'Level', 'Group'].map((t) => h('th', { text: t })))), tb);
     }
     const groups = [...new Set(C.items.map((c) => c.group))];
     segmented($('#cmd-level'), [['all', 'All levels'], ...['2', '3', '4', '5', '6', '7'].map((n) => [n, n]), ['out', 'Outside']], level, (v) => { level = v; render(); });
@@ -656,25 +645,6 @@
             h('span', { html: it.text }))))));
       }));
     }
-    render();
-  })();
-
-  /* ---------------- what the Slicer sends ---------------- */
-  D.slicer && (function slicerSends() {
-    const B = D.slicer;
-    $('#sends-lede').textContent = B.lede;
-    let kind = 'all';
-    // kind -> [label, tag colour class]
-    const KIND = { rewritten: ['Rewritten', 'changed'], passed: ['As built', 'kept'], outside: ['Outside', 'dropped'], refused: ['Not sent', 'added'] };
-    function render() {
-      const list = B.items.filter((r) => kind === 'all' || r.kind === kind);
-      $('#sends-table').replaceChildren(
-        h('thead', {}, h('tr', {}, ['Action', 'OrcaSlicer sends', 'The printer answers', ''].map((t) => h('th', { text: t })))),
-        h('tbody', {}, list.map((r) => h('tr', {},
-          h('td', { class: 'name', text: r.area }), h('td', { html: r.sends }), h('td', { html: r.answer }),
-          h('td', {}, h('span', { class: 'tag ' + KIND[r.kind][1], text: KIND[r.kind][0] }))))));
-    }
-    segmented($('#sends-filter'), [['all', 'All'], ...Object.entries(KIND).map(([k, [label]]) => [k, label])], kind, (v) => { kind = v; render(); });
     render();
   })();
 })();

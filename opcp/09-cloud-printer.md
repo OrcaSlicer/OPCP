@@ -24,7 +24,7 @@ The Cloud lets a Slicer reach a Printer that is not on its LAN. The Printer acce
 
 ## Overview
 
-All Printer calls go to the Cloud's API base URL, written `{api_url}` below (for example `https://api.example.com`). Every connector route lives under `{api_url}/api/v1/printer-connectors`. The production Cloud's API base URL is `https://api.orcaslicer.com`; OrcaSlicer and OrcaSonar use it by default, and a Printer SHOULD use it as its default `api_url` and let the owner change it. Version 1.1 names no test environment for vendors: pairing, verification, unpairing and self-deauth can be tested only against the production Cloud, within an account's limits of 100 printers and 20 live pairing codes ([Conformance and testing](13-conformance.md#validating-an-implementation)).
+All Printer calls go to the Cloud's API base URL, written `{api_url}` below (for example `https://api.example.com`). Every connector route lives under `{api_url}/api/v1/printer-connectors`. The production Cloud's API base URL is `https://api.orcaslicer.com`; a Printer SHOULD use it as its default `api_url` and let the owner change it.
 
 | Route | Method | Credential | Purpose | Printer support |
 |---|---|---|---|---|
@@ -42,6 +42,10 @@ Every route answers errors with the same JSON envelope. A validation failure may
 ```json
 { "error": { "code": "CONNECTOR_UNKNOWN", "message": "Printer connector no longer exists; re-pair to reconnect." } }
 ```
+
+A Printer is usable from a Cloud client once it implements `register`, the `/mqtt` session (subscribe, echo every command, ping, backoff, credential classification) and the command catalogue of the other chapters. The Cloud's printer list and events also need status checkpoints in `orca.printer_state.v1` with at least `job.state` ([Status checkpoints](#status-checkpoints)).
+
+The Cloud is a hosted service; its limits (rate budgets, deadlines, `Retry-After` ranges) are operational values that can change. A Printer SHOULD follow `Retry-After` and the close codes it receives rather than hard-code them, and keep its own cadences (ping, redial) well inside the documented deadlines.
 
 ## Connector lifecycle
 
@@ -73,19 +77,6 @@ stateDiagram-v2
     SelfDeauth --> Pairing: owner enters a pairing code
 ```
 
-## Connecting a printer that is not OrcaSonar
-
-The contract in this chapter is enough for any Printer to pair with and use the Cloud; nothing in it checks that the client is OrcaSonar. Points a third-party implementer needs to plan for:
-
-- **Code entry.** The Cloud's *Add Printer* dialog shows the code together with an OrcaSonar install command, or opens an OrcaSonar admin page with it ([L-CLOUD-07](appendix-c-known-limitations.md#l-cloud-07)). A Printer that does not run OrcaSonar needs its own way to accept the code (a touchscreen field, a local web page) and calls `register` itself ([Pairing](#pairing)).
-- **Naming.** The Cloud names the connector "OrcaSonar" unless `register` carries `connector_name`; there is no other field for vendor, firmware or connector type. Send `connector_name` ([Register request](#register-request)).
-- **Minimum to be usable from a Slicer:** `register`, the `/mqtt` session (subscribe, echo every command, ping, backoff, credential classification) and the command catalogue of the other chapters.
-- **Minimum for the Cloud dashboard:** status checkpoints in `orca.printer_state.v1` with at least `job.state` ([Status checkpoints](#status-checkpoints)).
-- **Commands shaped after OrcaSonar** (`system.set_update_policy`, `system.get_settings`, `system.set_settings`, `upgrade.start` with `module: "orcasonar"`, `timelapse.wake`): answer them with the unsupported-command fail echo unless implemented. `set_update_policy` arrives on every connect. The `files.*` commands are protocol commands, not OrcaSonar-specific: a level 4 Printer implements `files.list`, `files.metadata` and `files.delete` ([File browser](07-files-and-print-jobs.md#file-browser-the-files-namespace)), and the Cloud offers its file browser only when the capability map says `files: true`.
-- **Hibernation commands.** The Cloud passes on no client's `pushing.hibernate` or `pushing.awake`, so apply every one that arrives on the Cloud session, whatever band its `sequence_id` is in ([Hibernation](#hibernation)).
-- **Optional features** (camera, timelapse, file browser and downloads, cloud printing, console stream, hibernation) depend on the capability map and on [Camera](08-camera.md) and [Files and print jobs](07-files-and-print-jobs.md).
-- **Stability.** The Cloud is a hosted service; its limits (rate budgets, deadlines, `Retry-After` ranges) are operational values that can change. A Printer SHOULD follow `Retry-After` and the close codes it receives rather than hard-code them, and keep its own cadences (ping, redial) well inside the documented deadlines.
-
 ## Identities and credentials
 
 | Identifier | Format | Issued by | Used for |
@@ -102,21 +93,21 @@ The Cloud does not identify a Printer by hardware (serial number, MAC). A printe
 
 ## Pairing
 
-The owner starts pairing in the Cloud web app; the Printer finishes it with one unauthenticated HTTP call. The Slicer takes no part.
+The owner obtains a pairing code from a Cloud client ([Pairing a printer](10-cloud-client.md#pairing-a-printer)); the Printer finishes pairing with one unauthenticated HTTP call.
 
-1. The owner opens *Add Printer*. The web app mints a pairing code for the signed-in user without asking for a name or a model, since the Printer has its own. It shows the code together with an OrcaSonar install command that carries the code ([L-CLOUD-07](appendix-c-known-limitations.md#l-cloud-07)), or hands it to the admin page of a Printer that already runs OrcaSonar.
-2. The code reaches the Printer: the owner runs the install command on the printer host, opens the Printer's admin page with the code, or types the code into the Printer's own UI.
+1. A client mints a pairing code for the signed-in owner (`POST /api/v1/printers/pairing-codes`) and shows it.
+2. The owner enters the code on the Printer, through whatever the Printer offers (its own screen, a local web page).
 3. The Printer calls `register` with the code. The Cloud claims the code atomically, creates the printer record in the owner's account, creates a connector for it and returns the credentials.
-4. The web app polls the code's status until it reads `claimed`, then shows the new printer.
+4. The client polls the code's status until it reads `claimed`.
 
 ```mermaid
 sequenceDiagram
     participant User
     participant Cloud
     participant Printer
-    User->>Cloud: Add Printer (name, optional model)
+    User->>Cloud: request a pairing code (through a client)
     Cloud-->>User: pairing code A1B2-C3D4-E5F6-0718, expires_at
-    User->>Printer: enter the code (install command or printer UI)
+    User->>Printer: enter the code
     Printer->>Cloud: POST /api/v1/printer-connectors/register {pairing_code, ...}
     Cloud-->>Printer: 201 {printer, connector, connector_token}
     Printer->>Printer: persist api_url, connector_id, token, printer_id
@@ -129,7 +120,7 @@ sequenceDiagram
 
 ### Pairing codes
 
-A code is valid for 600 s by default (the web app may ask for 60 to 1800 s) and redeems into exactly one printer, even when several registrations race on it. A registration that is still in flight when the code expires is honoured. The Cloud enforces, per owner account: at most 100 printers, and at most 20 live (unclaimed, unexpired) codes. The Printer treats the code as an opaque string and sends it as typed.
+A code is valid for 600 s by default (a client may ask for 60 to 1800 s, [Pairing a printer](10-cloud-client.md#pairing-a-printer)) and redeems into exactly one printer, even when several registrations race on it. A registration that is still in flight when the code expires is honoured. The Cloud enforces, per owner account: at most 100 printers, and at most 20 live (unclaimed, unexpired) codes. The Printer treats the code as an opaque string and sends it as typed.
 
 ### Register request
 
@@ -143,6 +134,7 @@ Accept: application/json
   "pairing_code": "A1B2-C3D4-E5F6-0718",
   "device_name": "Voron 2.4",
   "model_id": "voron-24",
+  "connector_name": "Example Connector",
   "capabilities": { "status": true, "commands": true, "camera": false, "status_snapshot": true, "normalized_state_schema": "orca.printer_state.v1" }
 }
 ```
@@ -155,7 +147,7 @@ Accept: application/json
 | `capabilities` | object | no | Initial capability map (see [Capabilities](#capabilities)); no key is required. |
 | `previous_connector_id` | string (UUID) | no | On a forced re-pair: the connector id of the pairing being replaced. |
 | `previous_connector_token` | string | no | On a forced re-pair: that pairing's token (8 to 200 chars). |
-| `connector_name` | string | no | Name of the connector (1 to 120 chars), stored and returned as `connector.name` and shown in the owner's printer list. When absent the Cloud names the connector `OrcaSonar` ([L-CLOUD-07](appendix-c-known-limitations.md#l-cloud-07)), so a Printer that is not OrcaSonar SHOULD send the name of its own firmware or connector. It is the only field the Cloud shows that names the implementation. |
+| `connector_name` | string | no | Name of the connector (1 to 120 chars), stored and returned as `connector.name` and shown in the owner's printer list. When absent the Cloud gives the connector a default name of its own, so a Printer SHOULD send the name of its own firmware or connector. It is the only field the Cloud shows that names the implementation. |
 
 The body is limited to 16 KiB. Unknown keys are ignored.
 
@@ -177,7 +169,7 @@ The body is limited to 16 KiB. Unknown keys are ignored.
   "connector": {
     "id": "22222222-2222-4222-8222-222222222222",
     "printer_id": "11111111-1111-4111-8111-111111111111",
-    "name": "OrcaSonar",
+    "name": "Example Connector",
     "capabilities": { "status": true, "commands": true, "camera": false, "status_snapshot": true, "normalized_state_schema": "orca.printer_state.v1" },
     "last_seen_time": null,
     "revoked_time": null,
@@ -212,8 +204,6 @@ A registration can take tens of seconds on a slow backend, and giving up early c
 | 503 | `TEMPORARILY_UNAVAILABLE`, `MAINTENANCE_MODE` | Backend unreachable | Retry with the same code after `Retry-After` |
 
 Connector-route 503 answers carry `Retry-After` as a random whole number of seconds from 15 to 45. A 429 and a `MAINTENANCE_MODE` 503 are answered before the code is looked at, and `PRINTER_SHARD_UNAVAILABLE` always hands the code back. Because the claim is atomic, a retry can never create a second printer; after a `TEMPORARILY_UNAVAILABLE` 503 or a 500 the code may stay claimed, and the retry then answers `PAIRING_CODE_INVALID`.
-
-> **Reference implementation.** OrcaSonar makes at most 3 register attempts, waits the server's `Retry-After` (5 s when absent) between them, gives up when `Retry-After` exceeds 90 s, and bounds each attempt at 45 s.
 
 ### Re-pairing an already paired Printer
 
@@ -379,8 +369,6 @@ C->S  PUBLISH   QoS 1 packet id 2 "device/11111111-1111-4111-8111-111111111111/r
 S->C  PUBACK    packet id 2
 ```
 
-> **Reference implementation.** OrcaSonar uses the connector id as MQTT client id, keep alive 0, and pins protocol level 4. It bounds the WebSocket handshake at 15 s and the whole connect at 26 s, and closes an upgraded socket that got no CONNACK by then.
-
 ### Commands the Printer receives
 
 The request topic carries the same command frames as the LAN, relayed verbatim from Slicers and other Cloud clients (payload up to 32 KiB), plus commands the Cloud itself originates. The Cloud adds a Cloud-minted `sequence_id` only to a REST command that lacks one; a command published by an MQTT client is relayed as sent, except for the top-level `deadline_ms` the Cloud adds on a socket that sent the clock request ([Command deadline](10-cloud-client.md#command-deadline)), so a frame without `sequence_id` can arrive. The Printer drops it without a reply, as on the LAN ([Malformed requests](03-message-envelope.md#malformed-requests)). It handles every other command as defined in the [envelope](03-message-envelope.md) and [command](05-commands.md) chapters and MUST publish each echo on the report topic.
@@ -390,20 +378,20 @@ The request topic carries the same command frames as the LAN, relayed verbatim f
 | Any catalogue command (`print.pause`, `print.gcode_line`, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `system.get_access_code`, ...) | Slicers and Cloud clients, relayed verbatim | As on the LAN |
 | `pushing.hibernate`, `pushing.awake` | Cloud only, from viewer demand, to a Printer whose capability map sets `hibernate`; the Cloud refuses them from clients | Required with the `hibernate` capability: see [Hibernation](#hibernation) |
 | `system.set_update_policy` `{enabled: false, channel}` | Cloud: once per session after the request-topic SUBSCRIBE, without `channel`; with `channel` only when the owner changes the channel through the Cloud | Optional; else unsupported fail echo |
-| `system.get_settings`, `system.set_settings` | Cloud, from the owner's settings page | Optional; the settings shape is OrcaSonar's |
-| `upgrade.start` `{"module":"orcasonar"}` | Cloud, the owner's *Update now* | Optional; the Cloud relays `upgrade.start` only in exactly this shape |
+| `system.get_settings`, `system.set_settings` | Cloud, on the owner's request | Optional; see [`system.set_settings`](05-commands.md#systemset_settings) |
+| `upgrade.start` `{"module":"orcasonar"}` | Cloud, when the owner asks for an update | Optional; the Cloud relays `upgrade.start` only in exactly this shape |
 | `print.project_file` with a signed download `url` | Cloud print jobs | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
 | `files.list`, `files.metadata`, `files.thumbnails`, `files.delete`, `files.move`, `files.mkdir`, `files.rmdir`, `files.upload`, `files.upload_cancel` | Cloud file browser and downloads | [File browser](07-files-and-print-jobs.md#file-browser-the-files-namespace) |
 | `timelapse.wake` | Cloud timelapse viewer | [The timelapse socket](08-camera.md#the-timelapse-socket) |
-| `info.get_macros` | Cloud, for the macro list of its web dashboard | Required with the capability `macros`: [`info.get_macros`](05-commands.md#infoget_macros) |
+| `info.get_macros` | Cloud, to list the Printer's macros for its clients | Required with the capability `macros`: [`info.get_macros`](05-commands.md#infoget_macros) |
 
 The Cloud correlates an echo with the request by namespace and `sequence_id`, so an echo MUST carry the request's namespace and its `sequence_id` string unchanged. `pushing.pushall` is the exception: the Cloud accepts any full `print.push_status` (`msg` 0) as its answer. Cloud round-trips wait 8 s by default and never more than 20 s for the echo (the REST `/commands` route waits the full 20 s, [Commands over REST](10-cloud-client.md#commands-over-rest)); an echo to a command an MQTT client published is delivered to that client only if it arrives within 60 s. An echo over the packet limit closes the session instead (see [Report size](#report-size)).
 
 The Cloud classifies every report before fanning it out. A report that answers one of the Cloud's own pending round trips (same namespace and `sequence_id`) is consumed by it, unless it is a `print.push_status`. The Cloud MUST NOT take a `print.push_status` as the answer to a sequence-keyed request; a full `msg` 0 report may still answer `pushing.pushall`. A status report that answers a `pushall` still fans out. A report whose namespace body has a `result` field is a command echo; so is a report whose text contains `"result"` anywhere (as a key or a string value) and whose namespace body carries a `sequence_id` in the Cloud-minted band (2000000000–2899999999). An echo goes only to the client that sent that command and is never broadcast. Everything else is status and reaches every watching client. A Printer therefore MUST NOT put a `result` field in `push_status` reports and MUST NOT stamp them with a `sequence_id` from the Cloud-minted band.
 
-Commands reach the Printer with `sequence_id`s from the separate producer bands of [`sequence_id`](03-message-envelope.md#sequence_id): the Slicer's 20000 and up, the Cloud's own `pushing.hibernate`, `pushing.awake` and `pushing.pushall` and `timelapse.wake` in 90000–99999, the web dashboard's 1000000000–1899999999 and the Cloud-minted 2000000000–2899999999.
+Commands reach the Printer with `sequence_id`s from the separate producer bands of [`sequence_id`](03-message-envelope.md#sequence_id): the Slicer's 20000–29999, the Cloud's own `pushing.hibernate`, `pushing.awake` and `pushing.pushall` and `timelapse.wake` in 90000–99999, the web dashboard's 1000000000–1899999999 and the Cloud-minted 2000000000–2899999999.
 
-A Printer SHOULD number its own reports of state in the Printer band `30000`–`999999999` from one counter for both legs, leave `sequence_id` off its idle keep-alives, and MUST NOT use the Cloud-minted one ([`sequence_id`](03-message-envelope.md#sequence_id)). An idle keep-alive without a `sequence_id` matches no sequence-keyed pending request. Ids repeat within every band (`timelapse.wake` is always `90000`, the Cloud's other commands cycle through `90000`–`99999`, every Slicer restarts at `20000`), and all Cloud clients share the Printer's one session, so a Printer suppresses no repeated request on the Cloud leg ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
+A Printer SHOULD number its own reports of state in the Printer band `30000`–`999999999` from one counter for both legs, leave `sequence_id` off its idle keep-alives, and MUST NOT use the Cloud-minted one ([`sequence_id`](03-message-envelope.md#sequence_id)). An idle keep-alive without a `sequence_id` matches no sequence-keyed pending request. Ids repeat within every band (`timelapse.wake` is always `90000`, the Cloud's other commands cycle through `90000`–`99999`, a Slicer wraps within its band and may reuse ids on every connection), and all Cloud clients share the Printer's one session, so a Printer suppresses no repeated request on the Cloud leg ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 
 ### Hibernation
 
@@ -412,7 +400,7 @@ A Printer SHOULD number its own reports of state in the Printer band `30000`–`
 - MUST start every session awake;
 - MUST honour every `pushing.hibernate` and `pushing.awake` that arrives on the session, whatever band its `sequence_id` is in, answering each with a success echo;
 - MUST NOT publish a snapshot of its own on `pushing.awake`: it answers with the echo and goes on with its normal reports. Whoever needs a full frame sends `pushing.pushall`;
-- SHOULD, while awake, publish on the report topic at least every 10 s whether or not anything changed, as on the LAN ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)); when nothing else has gone out, a diff that carries only `command`, `msg` and, optionally, `t_utc`, with no `sequence_id`, is enough. Only what the Cloud passes to every watcher counts toward the 10 s: status reports and events. A command echo reaches only the client that sent the command, or the Cloud itself ([Commands the Printer receives](#commands-the-printer-receives)), so it does not. A Slicer that watches through the Cloud shows the printer as disconnected after 30 s without a message, as on the LAN;
+- SHOULD, while awake, publish on the report topic at least every 10 s whether or not anything changed, as on the LAN ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)); when nothing else has gone out, a diff that carries only `command`, `msg` and, optionally, `t_utc`, with no `sequence_id`, is enough. Only what the Cloud passes to every watcher counts toward the 10 s: status reports and events. A command echo reaches only the client that sent the command, or the Cloud itself ([Commands the Printer receives](#commands-the-printer-receives)), so it does not. A client treats a Printer as gone after 30 s without a message, on this leg as on the LAN;
 - MUST answer every `pushing.pushall` with a full `print.push_status`, awake or hibernating: a REST `pushall` waits up to 20 s for any full report ([Commands over REST](10-cloud-client.md#commands-over-rest));
 - SHOULD, while hibernating, publish no other `push_status` reports and no idle reports. A report the Printer was already publishing when `pushing.hibernate` arrived may follow its echo;
 - MUST always publish command echoes, awake or hibernating;
@@ -437,8 +425,6 @@ The Cloud sends its current state, `pushing.hibernate` or `pushing.awake`, right
 
 The two commands are the Cloud's. A client MUST NOT send `pushing.hibernate` or `pushing.awake`. The Cloud refuses them from clients and passes none on to the Printer: the REST command endpoint answers `400 VALIDATION_ERROR`, and a publish on a client's Cloud MQTT session is dropped and counts as a strike, as every refused publish does ([Status flow](10-cloud-client.md#status-flow)). That refusal is the only guard. The Printer checks only that the `sequence_id` is well formed, as for every command, and not which band it is in, because the band does not tell who sent a command: the Slicer's counter, for one, starts at 20000 and does not wrap, so a long session reaches the Cloud's band ([`sequence_id`](03-message-envelope.md#sequence_id)).
 
-> **Reference implementation.** OrcaSonar starts every Cloud session awake and advertises `hibernate: true` in its capability map. It switches on every `hibernate` and `awake` on its Cloud session and sends nothing but the echo for either. While it is awake, the session is up and its Klipper connection is up ([L-SONAR-30](appendix-c-known-limitations.md#l-sonar-30)), it publishes an empty diff at QoS 0 whenever no status report or event has gone out on the report topic for 2 s, and none while it hibernates.
-
 ### Console stream
 
 A `print.gcode_line` reply carries only the console lines of its own script, and only within the reply time ([`print.gcode_line`](05-commands.md#printgcode_line)). The optional console stream sends the Printer's whole firmware console to the Cloud while someone watches, as [`event.console.output`](05-commands.md#eventconsoleoutput) messages on the report topic. That section defines the message, its line objects and which lines it carries. A Printer that streams sets `console_stream` in its capability map ([Capabilities](#capabilities)) and in its manifest's `supported_features` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). It also sets `hibernate`, without which the Cloud never sends the `pushing.awake` that starts the stream.
@@ -451,7 +437,7 @@ The stream follows [hibernation](#hibernation), but starts only on an explicit c
 
 A `console.output` message carries no `sequence_id` and no `result`, so the Cloud treats it as status and relays it to every session subscribed to the report topic ([Commands the Printer receives](#commands-the-printer-receives)). At 8 KiB it stays far under the [report size](#report-size) limit, and at the rate above it costs at most 10 of the 600 units per 10 s of the session's inbound rate ([MQTT session rules](#mqtt-session-rules)).
 
-The Cloud keeps the most recent 200 lines of each Printer in memory, ordered by `n`, and serves them to REST clients ([Console stream](10-cloud-client.md#console-stream)). It SHOULD NOT write console lines to durable storage. It takes each message as follows:
+The Cloud holds the most recent 200 lines of each Printer, ordered by `n`, and serves them to REST clients ([Console stream](10-cloud-client.md#console-stream)). It SHOULD NOT write console lines to durable storage. It takes each message as follows:
 
 | Message or line | Cloud action |
 |---|---|
@@ -463,9 +449,7 @@ The Cloud also begins a new epoch when it loses the buffer itself, for example w
 
 ### Report size
 
-The Cloud closes the socket with `1002` on any packet whose MQTT remaining length (topic, packet id and payload) exceeds 64 KiB, which takes the Printer offline until it reconnects. A Printer MUST keep every report under that limit.
-
-> **Reference implementation.** OrcaSonar never publishes a payload over 60 KiB. An oversized command echo is replaced by a small fail echo for the same command and `sequence_id` (`"errno": -1`, `"reason": "reply too large"`); an oversized `push_status` is dropped.
+The Cloud closes the socket with `1002` on any packet whose MQTT remaining length (topic, packet id and payload) exceeds 64 KiB, which takes the Printer offline until it reconnects. A Printer MUST keep every report under that limit. [Size limits](03-message-envelope.md#size-limits) says what it sends instead of a reply that would not fit.
 
 ### Keepalive and liveness
 
@@ -477,8 +461,6 @@ A Printer MUST send something at least every 420 s and SHOULD send a ping every 
 | Pong | Text frame, exactly `{"type":"pong"}`, answered by the Cloud |
 | MQTT PINGREQ | Also answered (PINGRESP); either keeps the session alive |
 | Idle deadline | A `/mqtt` socket that sends nothing for 420 s is closed `4408` (checked every 30 s). Any inbound frame counts as activity. |
-
-> **Reference implementation.** OrcaSonar sends `{"type":"ping"}` every 120 s and reconnects when, at a ping tick, no pong has arrived for 360 s, or when no frame at all has arrived for 360 s.
 
 ### Close codes
 
@@ -535,8 +517,6 @@ sequenceDiagram
 
 A Printer whose only egress is an HTTP proxy SHOULD route both its HTTPS calls and its WebSocket dials through the proxy given by `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`. A Printer that routes only its HTTP calls pairs and posts status successfully but never connects its session.
 
-> **Reference implementation.** OrcaSonar's WebSocket dials honour `http://`, `socks5://` and `socks5h://` proxies and dial direct when the proxy is `https://`.
-
 ## Status checkpoints
 
 For a Printer that sets `hibernate`, the command session carries live status from the start of each session and then only while someone watches ([Hibernation](#hibernation)); for one that does not, whenever the session is up. The Cloud's durable view of the printer (printer list, event timeline, print history, notifications) comes from status checkpoints the Printer posts over HTTP.
@@ -588,14 +568,16 @@ Accept: application/json
 | `status.job.state` | string | yes, for events | `printing`, `paused`, `complete`, `cancelled`, `error` or `standby`. The Cloud derives job events from changes of this value. |
 | `status.job.file_name` | string | no | Current or last job file; carried into events and history. |
 | `status.job.progress` | number | no | 0.0 to 1.0. |
-| `status.job.elapsed_seconds` | integer | no | Print time so far; reported in completion and failure notifications. |
+| `status.job.elapsed_seconds` | integer | no | Print time so far. |
 | `status.job.remaining_seconds`, `status.job.total_seconds` | integer | no | Omit when unknown. |
 | `status.errors` | array of `{code, message}` | no | Printer-reported errors; each new non-empty set raises a `printer.error` event. The Cloud reads no `print_error` or `hms`, so a Printer derives the list from its own error state, for example one entry with `code` set to `print_error` while that is non-zero; the Cloud checks no element shape. |
 | `status.connection` | object `{state, message}` | no | `state`: `online`, `printing`, `paused` or `error` (a job-level state, not presence; see [Job and connection state](#job-and-connection-state)). `message`: short text for the owner. |
 | `status.temperatures` | object | no | `extruder` (tool 0), `heater_bed` and optionally `chamber`, each `{actual, target}` in °C. Version 1.1 defines no key for further tools; a Printer MAY add them as `extruder1`, `extruder2`, …, which the Cloud stores as sent. |
 | `status.camera` | object | no | The camera's orientation as the Printer reports it in `ipcam`: `flip_horizontal` (boolean), `flip_vertical` (boolean) and `rotation` (integer, `0`, `90`, `180` or `270`). A Printer with its camera enabled sends all three, the defaults included; a camera viewer applies them ([Camera orientation](08-camera.md#camera-orientation)). Other keys of the object are stored as sent. |
-| `status.software` | object `{version, available_version}` | no | The Printer service's own update state. `version`: the running version. `available_version`: a newer release the owner can install with [`upgrade.start`](05-commands.md#upgradestart), present only while one is offered. The Cloud shows an update notice while `available_version` is present. A Printer that cannot update itself leaves the object out. A change of it alone need not post a checkpoint; it travels with the next one. |
-| other keys | any | no | Stored and shown as sent (for example `fans`, `motion`, `system`, `health`, `topology_state`, `filament_state`). |
+| `status.software` | object `{version, available_version}` | no | The Printer service's own update state. `version`: the running version. `available_version`: a newer release the owner can install with [`upgrade.start`](05-commands.md#upgradestart), present only while one is offered. The Cloud passes it to clients in the printer's `status_snapshot` ([List printers](10-cloud-client.md#list-printers)). A Printer that cannot update itself leaves the object out. A change of it alone need not post a checkpoint; it travels with the next one. |
+| `status.health` | object `{issues}` | no | The Printer's own diagnostics. `issues` is an array of `{component, code, detail, hint, since}`: `component` (string, the part at fault), `code` (string, machine-readable), `detail` (string, a sentence for the owner), `hint` (string, optional, what the owner can do about it) and `since` (integer, Unix seconds when the issue began). It holds at most one issue per component, and `[]` when there is none. The Cloud shows each issue to the owner. |
+| `status.system` | object | no | Host readings, for display only: `host_temp_c` (number, °C), `host_load` (number, 1-minute load average) and `mcu_load` (number, percent). |
+| other keys | any | no | Stored and shown as sent (for example `fans`, `motion`, `topology_state`, `filament_state`). |
 | `recorded_at` | integer ≥ 0 | no | Unix seconds on the Printer's clock. Clamped by the Cloud to [now − 1 day, now + 5 min]; server time when absent. |
 
 The body is limited to 64 KiB (`413 PAYLOAD_TOO_LARGE`). `200 OK` answers `{"status_snapshot": {...}}`, the stored record; a Printer needs nothing from it. After a `503` the Printer MUST re-send the snapshot after `Retry-After`. A snapshot and the events derived from it are stored together or not at all, so a re-send never duplicates or loses an event, also when the first attempt was stored after all. A `400` or `413` is permanent for that body: re-sending it unchanged fails again. The Printer SHOULD drop that body and post its current state instead, without holding back the checkpoints queued behind it.
@@ -615,13 +597,11 @@ A Printer derives `job.state` and `connection.state` from its `push_status` stat
 
 `connection.state` is `error` whenever `print_error` is non-zero, whatever the `gcode_state`.
 
-A Printer SHOULD NOT bend `connection.state` to suit a client: presence is `relay.connector_online` ([List printers](10-cloud-client.md#list-printers), [L-SLICER-11](appendix-c-known-limitations.md#l-slicer-11)).
+A Printer SHOULD NOT bend `connection.state` to suit a client: presence is `relay.connector_online` ([List printers](10-cloud-client.md#list-printers)).
 
 ### Cadence and queueing
 
-A Printer SHOULD post a checkpoint at once on every change of `job.state`, of its health issues, of its filament inventory (`filament_state.revision_hash`) and of its camera orientation (`camera`), and otherwise at least every 15 min (clients treat a stored checkpoint as up to about 15 minutes old). It MUST post transitions in order and MUST NOT merge them ([Derived events](#derived-events)); routine snapshots MAY collapse to the newest. On failure it SHOULD back off exponentially rather than retry on every state update.
-
-> **Reference implementation.** OrcaSonar posts transitions immediately, and a routine snapshot once 15 min have passed since its previous post (it checks on every status change and once a minute). A change of the camera orientation also posts at once, as a routine snapshot: no event derives from it. A failed post backs off 10 s doubling to 5 min, half-jittered, with any `Retry-After` as a floor; success resets it, and after a credential failure it probes again after 150 to 300 s. A body answered `400` or `413` is dropped at once, and one answered 15 times with a `5xx` other than `503` (about 40 min) is dropped too; the queue goes on with the next snapshot. When none is queued, the next status update posts the current state: at once after the first such drop, then on the failure schedule while the current state is refused too. It adds `health.issues` (`[{component, code, detail, hint, since}]`) and host CPU readings to each snapshot.
+A Printer SHOULD post a checkpoint at once on every change of `job.state`, of its health issues (`health.issues`), of its filament inventory (`filament_state.revision_hash`) and of its camera orientation (`camera`), and otherwise at least every 15 min (clients treat a stored checkpoint as up to about 15 minutes old). It MUST post transitions in order and MUST NOT merge them ([Derived events](#derived-events)); routine snapshots MAY collapse to the newest. On failure it SHOULD back off exponentially rather than retry on every state update.
 
 ### Derived events
 
@@ -638,7 +618,7 @@ The Cloud compares each snapshot with the previous one (the first snapshot of a 
 | `printing` or `paused` | `error` | `job.failed` |
 | anything else | `error` | `printer.error` |
 
-`job.completed` and `job.failed` trigger owner notifications; `job.paused` raises an in-app notice. Merging two transitions into one snapshot therefore loses an event, and a cancelled print reported as `error` is recorded as a failure.
+Merging two transitions into one snapshot loses an event, and a cancelled print reported as `error` is recorded as a failure.
 
 ## Capabilities
 
@@ -671,19 +651,17 @@ Content-Type: application/json
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `capabilities` | object | yes | The whole map; it replaces the stored one. |
-| `capabilities.files` | boolean | no | The Cloud offers a file browser (`files.*` commands). |
-| `capabilities.file_download` | boolean | no | The Cloud offers downloading printer files (`files.upload`). |
-| `capabilities.file_thumbnails` | boolean | no | The Cloud requests thumbnails (`files.thumbnails`). |
-| `capabilities.timelapse` | boolean | no | The Cloud offers the timelapse tab. |
+| `capabilities.files` | boolean | no | The Printer answers the file-browser commands (`files.list`, `files.metadata`, `files.delete`, `files.move`, `files.mkdir`, `files.rmdir`) through the Cloud; a client offers file browsing only when it is `true`. |
+| `capabilities.file_download` | boolean | no | The Printer implements [`files.upload`](07-files-and-print-jobs.md#downloading-a-printer-file-through-the-cloud-filesupload-optional); the Cloud sends it only when it is `true`. |
+| `capabilities.file_thumbnails` | boolean | no | The Printer answers [`files.thumbnails`](07-files-and-print-jobs.md#filesthumbnails-cloud); the Cloud requests thumbnails only when it is `true`. |
+| `capabilities.timelapse` | boolean | no | The Printer serves timelapse transfers (`files.list` with root `timelapse`, `timelapse.wake`, the `/timelapse` socket; [Timelapse](07-files-and-print-jobs.md#timelapse)). |
 | `capabilities.camera` | boolean | no | With `camera` or `timelapse` true, the Cloud hands camera viewers TURN relay credentials for the WebRTC path. |
-| `capabilities.console_stream` | boolean | no | The Printer streams its console as [Console stream](#console-stream) defines, and sets `hibernate` too; the Cloud offers the console view and adds `console` to the status call ([Console stream](10-cloud-client.md#console-stream)). |
-| `capabilities.macros` | boolean | no | The Printer answers [`info.get_macros`](05-commands.md#infoget_macros); the Cloud offers the macro list of the printer's controls. |
+| `capabilities.console_stream` | boolean | no | The Printer streams its console as [Console stream](#console-stream) defines, and sets `hibernate` too; the Cloud adds `console` to the status call ([Console stream](10-cloud-client.md#console-stream)). |
+| `capabilities.macros` | boolean | no | The Printer answers [`info.get_macros`](05-commands.md#infoget_macros); the Cloud sends it only when it is `true`. |
 | `capabilities.hibernate` | boolean | no | The Printer implements [Hibernation](#hibernation). The Cloud sends `pushing.hibernate` and `pushing.awake` only to a Printer that sets it, and applies a map posted during a session to that session. |
 | other keys | any | no | Stored as sent and not read. `status`, `commands`, `status_snapshot`, `normalized_state_schema` and `camera_signaling_versions` in the examples are such keys. |
 
 No key is required. The Cloud checks only that `capabilities` is an object, and skips a post equal to the stored map. The body is limited to 16 KiB; `200 OK` answers `{"ok": true}`.
-
-> **Reference implementation.** OrcaSonar sends the map in `register` and, after each established session, posts it only when it differs from the last map accepted by the running process; a failed post is retried on the next session. It does not advertise `console_stream`. It always advertises `hibernate` and `macros`, and answers `info.get_macros` `-6020` while Klipper is away.
 
 ## Ending a pairing
 
@@ -743,11 +721,9 @@ sequenceDiagram
     Printer->>Printer: clear cloud credentials, stop dialing
 ```
 
-> **Reference implementation.** OrcaSonar counts rejections of the session upgrade only and caps each rejection's contribution at twice its 5 min credential retry.
-
 ### Unpair (factory reset)
 
-A Printer that erases its pairing on a factory reset SHOULD call `unpair` with the old credentials once the reset is safely persisted, so the owner sees "reset on printer" instead of a printer that stays offline forever. The call is best-effort: a failure SHOULD NOT undo the reset.
+A Printer that erases its pairing on a factory reset SHOULD call `unpair` with the old credentials once the reset is safely persisted, so the Cloud marks the printer as reset (`orphaned_reason: "reset"`) instead of leaving it offline forever. The call is best-effort: a failure SHOULD NOT undo the reset.
 
 ```http
 POST /api/v1/printer-connectors/22222222-2222-4222-8222-222222222222/unpair HTTP/1.1
@@ -786,8 +762,6 @@ sequenceDiagram
 | The model the Printer adopted from the register response (`printer.model`, `printer.model_id`), if it adopted one | kept | cleared |
 | LAN device id, LAN credentials | kept | device id kept; credentials are the reset's own concern |
 
-> **Reference implementation.** OrcaSonar keeps its own name and model and adopts neither `printer.name` nor `printer.model`; a printer with no name takes its host name when it pairs, else its model's name. Its factory reset clears its `device_name` and `model_id` whatever their origin. The reset also rotates the LAN access code and waits at most 5 s for `unpair`. Its [uninstall](appendix-d-reference-implementation.md#uninstall) calls `unpair` before it clears anything and waits at most 10 s; when the call fails it removes nothing unless the owner confirms again. It clears what self-deauth clears, and the removal that follows deletes the configuration file.
-
 ## What the Cloud derives from the Printer
 
 | Signal | Derived from | Visible to Cloud clients as |
@@ -797,9 +771,9 @@ sequenceDiagram
 | Durable state | Status checkpoints | The printer's status snapshot in lists and detail views |
 | Job and error events | Consecutive checkpoints | `job.*` and `printer.error` events, print history, notifications |
 | Live state | `push_status` frames while a client watches | A live overlay on the printer status (allow-listed fields, no camera URLs) |
-| Console | `event.console.output` messages while a client watches | The last 200 lines, held in memory, through the status call ([Console stream](10-cloud-client.md#console-stream)) |
+| Console | `event.console.output` messages while a client watches | The last 200 lines, through the status call ([Console stream](10-cloud-client.md#console-stream)) |
 | Command outcome | Echoes on the report topic | Command responses; `command.acknowledged` / `command.failed` events for Cloud print jobs |
-| Feature availability | The capability map | Which dashboard tabs and actions are offered |
+| Feature availability | The capability map | Which optional commands the Cloud sends and which features it offers its clients |
 | Orphaned | Re-pair handoff or `unpair` | `orphaned_reason`: `repaired` or `reset` |
 
 A REST client sending a command while no session has completed CONNECT gets `409 CONNECTOR_OFFLINE`; one sent while the Printer is connected but not subscribed, or that gets no echo in time, gets `504 CONNECTOR_TIMEOUT`. A command published by an MQTT client in those cases is dropped silently, and the client gets no echo.

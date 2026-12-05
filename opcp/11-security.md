@@ -23,7 +23,7 @@ This chapter states what OPCP protects, what it leaves open, and the duties a Pr
 
 | Channel | Authenticates the client with | Encrypted | Who can reach it |
 |---|---|---|---|
-| LAN session, `ws://{host}:8280/mqtt` | MQTT CONNECT: user name `orcasonar`, password = the Printer's access code | No. The Slicer's TLS path is not interoperable in 1.1 ([TLS](02-lan-connection.md#tls)) | Anyone on the LAN who knows the access code |
+| LAN session, `ws://{host}:8280/mqtt` | MQTT CONNECT: user name `orcasonar`, password = the Printer's access code | No. Version 1.1 defines no LAN TLS ([TLS](02-lan-connection.md#tls)) | Anyone on the LAN who knows the access code |
 | LAN identity endpoints (`GET /`, `GET /upnp/device.xml`) | Nothing | No | Anyone on the LAN |
 | LAN thumbnails (`GET /files/thumbnail`, on the session port) | Nothing | No (`http://`) unless the address is `https://` | Whoever the Printer serves without a credential |
 | Native LAN free-space check and G-code upload (`GET /files/space`, `POST /files/upload`, on the session port) | The nonempty access code as `X-Api-Key`, on both requests | No (`http://`) unless the session uses TLS | Anyone who knows the access code |
@@ -38,8 +38,6 @@ What the protocol does **not** provide on the LAN:
 - **No replay protection.** `sequence_id` is a correlation id, not a nonce. Sequence ids are not unique across clients or sessions.
 - **No private replies.** Every reply is published on the report topic and reaches every subscribed client.
 - **Legacy HTTP exposure.** Older clients use a free-space request without credentials. A Printer retaining that endpoint serves at least its `gcodes` listing to whoever it accepts without a credential. Native file requests require the access code but expose it without TLS.
-
-> **Reference implementation.** OrcaSonar also accepts the MQTT session as plain TCP on port 2026, with the same credentials and topic permissions, and implements no TLS on any LAN listener. Its native file endpoints require the access code. Beside OPCP it serves a Moonraker-compatible HTTP API that, by default, needs no credential from loopback, private and link-local addresses and gives those clients full control of files, G-code and prints ([L-SONAR-15](appendix-c-known-limitations.md#l-sonar-15)).
 
 ## LAN credentials
 
@@ -59,23 +57,17 @@ The **access code** is the only LAN secret the Slicer knows. The Slicer sends it
 {"system":{"command":"get_access_code","sequence_id":"2000004710","access_code":"<access-code>","result":"success","errno":0,"reason":""}}
 ```
 
-> **Reference implementation.** OrcaSonar generates a 12-character access code on first run from the 32-symbol alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (60 bits of entropy); its simulator uses a fixed, published code. It answers a wrong access code, a wrong user name and a CONNECT without credentials with return code `5`, and a CONNECT that sets the password flag with an empty password with `130`, which is not an MQTT 3.1.1 return code (the Slicer never sends such a CONNECT, because it omits the password when it has no access code). After three failed CONNECTs in a row from one client address, it refuses any attempt from that address that comes less than 0.9 s after its previous one, with return code `5` and without comparing the code; a budget shared by all addresses allows 20 failures at once and then 2 a second, and while it is empty every CONNECT is refused the same way. Wrong codes on the native file endpoints and on its admin UI's writes count in the same limits, which answer them `429` ([LAN authentication and the access code](02-lan-connection.md#lan-authentication-and-the-access-code)).
-
 ## Topic and endpoint permissions
 
 | Resource | Clients may | Why |
 |---|---|---|
 | `device/{device_id}/request` | publish only | Commands enter here |
 | `device/{device_id}/report` | subscribe only | Only the Printer publishes reports. A client that could publish here could forge status, or forge a `system.get_access_code` reply, which the Slicer stores as the printer's access code |
-| `device/{device_id}/capability` | subscribe only | Retained capability manifest, if the Printer publishes one. Not part of the protocol: OrcaSonar publishes it and no client reads it |
+| `device/{device_id}/capability` | subscribe only | Retained capability manifest, if the Printer publishes one. Not part of the protocol; no client reads it |
 
 A Printer SHOULD enforce this table in its broker.
 
-> **Reference implementation.** OrcaSonar's broker enforces the table for the `orcasonar` user and also lets clients read `$SYS/#`. It refuses a subscription to the request topic itself (`0x80`) but grants wildcard filters such as `#` and `device/+/request` (`0`), through which it delivers only report, capability and `$SYS` messages.
-
 The `/mqtt` WebSocket endpoint is reachable from web browsers, and a cross-origin WebSocket upgrade is not subject to CORS, so a web page a LAN user visits can open a socket to the Printer and guess access codes. The Slicer sends no `Origin` header. A Printer SHOULD therefore refuse (`403`) an upgrade that carries an `Origin` header unless the origin is same-origin with a `Host` the Printer answers to, or is explicitly allowed by the owner. A Printer SHOULD accept only `Host` values it recognises (IP literals, `localhost`, its `*.local` name, its device id) on any HTTP endpoint that changes state or returns private data, which defeats DNS rebinding.
-
-> **Reference implementation.** OrcaSonar refuses a `/mqtt` upgrade with `403` when its `Origin` is neither same-origin with a recognised `Host` nor allowed by the owner. It applies the `Host` rule to every request only on `/files/thumbnail` (`403`) and its admin pages; on `/mqtt` and its Moonraker-compatible API it checks `Host` only inside the same-origin test, so a request without an `Origin` header is served whatever its `Host`. Browsers send no `Origin` on a same-origin `GET`, which leaves that API's read endpoints, `GET /access/api_key` included, open to DNS rebinding from a browser in the trusted ranges.
 
 ## Transport security (TLS)
 
@@ -83,20 +75,18 @@ Plain `ws://` is the interoperable LAN transport: a Printer MUST offer it. A Pri
 
 | Leg | TLS | Verification |
 |---|---|---|
-| Slicer → Printer session | Not interoperable in 1.1. The Slicer dials `wss://{host}:8280/mqtt` only when the stored address begins with `https://`, which almost no configuration keeps ([TLS](02-lan-connection.md#tls), [L-SLICER-08](appendix-c-known-limitations.md#l-slicer-08)) | When used: certificate chain plus host name, or IP address SAN when `{host}` is an IP literal. Trust anchors: the CA file set in the printer preset, if any, otherwise the system store; platform roots are added in both cases. A self-signed certificate works only through that CA file |
-| Slicer → Printer HTTP (thumbnails, free-space check, upload) | Follows the same `https://` flag | Same trust anchors |
+| Slicer → Printer session | Not defined in 1.1 ([TLS](02-lan-connection.md#tls)) | When used: certificate chain plus host name, or IP address SAN when `{host}` is an IP literal |
+| Slicer → Printer HTTP (thumbnails, free-space check, upload) | As the session | As the session |
 | Printer → Cloud | HTTPS and `wss://` | A Printer MUST verify the Cloud's certificate and host name: the connector token is a long-lived bearer credential |
 | Slicer → Cloud | Always HTTPS and `wss://` | Always verified |
-
-> **Reference implementation.** OrcaSonar uses the operating system's root store for the Cloud and never disables verification. It also accepts an `http://` Cloud URL, which sends the connector token in clear; that form exists for local development only.
 
 ## Cloud credentials
 
 | Credential | Holder | Shape | Lifetime | Rules |
 |---|---|---|---|---|
 | Connector token | Printer | `oconn_` followed by 64 lowercase hex characters | No expiry, no refresh; valid until the pairing ends | Returned once at registration and cannot be recovered. A Printer MUST store it durably, readable only by the service that uses it, and MUST NOT log it |
-| User access token | Slicer | Opaque bearer token | Expires; the Slicer refreshes it before opening the Cloud session | Never reaches the Printer |
-| User refresh token | Slicer | Opaque | Long-lived | The Slicer keeps it in the operating system's secret store, or in an encrypted file when the user selects that option |
+| User access token | Client | JWT ([Session object](10-cloud-client.md#session-object)) | Expires at its `exp`; the client refreshes it ([Refresh](10-cloud-client.md#refresh)) | Never reaches the Printer |
+| User refresh token | Client | Opaque | Single use; rotated by every refresh ([Refresh](10-cloud-client.md#refresh)) | Never reaches the Printer |
 | Print download token | Printer, per job | `token` query parameter of a Cloud download URL | 15 minutes; valid only for that printer and job | A Printer SHOULD send it as `Authorization: Bearer` instead of in the query string, and MUST NOT log the URL with the token |
 
 A Printer MUST fail closed when the Cloud rejects its token: it runs no Cloud commands while rejected, and it clears its pairing only under the definitive-rejection rules of [Self-deauth](09-cloud-printer.md#self-deauth).
@@ -131,25 +121,18 @@ A Printer MUST NOT write any of the following to a log, a report, a trace or a d
 
 A Printer MUST NOT publish a URL that embeds credentials, and MUST NOT publish one with the credential masked: a client cannot use a masked URL and fails silently. It omits the URL instead. A URL whose host is a loopback or unspecified address points a remote client at its own machine: the Printer rewrites that host to its LAN address, and omits the URL while it knows none. [`stream_mode` entries](08-camera.md#stream_mode-entries) applies this rule to `ipcam.stream_mode`.
 
-Treat every `push_status` as visible to every connected client and every Cloud viewer, and every reply as visible to every LAN client: OrcaSlicer writes each report and reply it receives, `system.get_access_code` replies included, to its application log. OrcaSlicer's protocol capture log redacts values by key and header name, but records the `X-Api-Key` header, which carries the access code on an upload, in clear ([Redaction](appendix-b-capturing-traffic.md#redaction)).
-
-> **Reference implementation.** OrcaSonar masks secrets in its logs by keeping the first two and last two characters (`AB****YZ`; one at each end for five or six characters; four characters or fewer become `****`) and strips user-info and credential-shaped query parameters from URLs. The mask leaves part of a secret readable ([L-SONAR-23](appendix-c-known-limitations.md#l-sonar-23)).
+Treat every `push_status` as visible to every connected client and every Cloud viewer, and every reply as visible to every LAN client: a client may also write every report and reply it receives, `system.get_access_code` replies included, to its logs.
 
 ## Rate limiting and storm protection
 
 | Party | Limit | On excess |
 |---|---|---|
-| Slicer, LAN reconnect | Waits 1, 2, 4, 8, 16 s, then 30 s between attempts, without jitter, and starts over at 1 s after a session that reached the CONNACK ([Reconnection and backoff](02-lan-connection.md#reconnection-and-backoff)). Stops on return code 4 or 5 | — |
-| Slicer, `pushing.pushall` | At most one every 3 s, except the requests sent at connect ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) | Request not sent |
-| Slicer, `info.get_version` | Re-sent after each reply with incomplete module data, at most 11 times ([Version reporting](04-status-reporting.md#version-reporting-infoget_version)) | — |
-| Printer, LAN commands | A Printer SHOULD bound the commands it queues per client and the commands it executes per second | Implementation-defined. The Slicer cannot tell a dropped command from a lost one: it simply gets no reply |
+| Printer, LAN commands | A Printer SHOULD bound the commands it queues per client and the commands it executes per second. An emergency stop (`print.gcode_line` containing `M112`) SHOULD bypass any queue and any command rate limit; a Printer MAY bound emergency stops separately | Implementation-defined. The Slicer cannot tell a dropped command from a lost one: it simply gets no reply |
 | Printer → Cloud reconnect | MUST back off exponentially with jitter between failed attempts: 1, 2, 4 … 32 s, then 32 s ([Reconnection](09-cloud-printer.md#reconnection)). MUST NOT redial sooner than a `Retry-After` the Cloud sent. SHOULD retry a token rejection only every few minutes | — |
 | Cloud, connector session | 600 inbound units per 10 s, where each WebSocket frame, pings included, costs one unit and each further MQTT packet or SUBSCRIBE or UNSUBSCRIBE filter in the same frame one more ([MQTT session rules](09-cloud-printer.md#mqtt-session-rules)) | Socket closed with code `4429` |
 | Cloud, connector upgrades | 30 per minute per connector and socket type | `429` with `{"error":{"code":"RATE_LIMITED",...}}` and `Retry-After: 60` |
 | Cloud, any MQTT packet | 64 KiB per packet; 64 packets per WebSocket message | Connection closed (`1002` protocol error) |
-| Cloud, Slicer session | 600 + 20 × (printers covered) inbound units per 10 s; 8 refused publishes within 60 s | `4429`; `4403` after the eighth refused publish |
-
-> **Reference implementation.** OrcaSonar accepts at most 20 LAN commands per one-second window across all LAN clients together and queues at most 64 waiting commands per client; commands over either limit are dropped without a reply. Its Cloud reconnect uses the waits of [Reconnection](09-cloud-printer.md#reconnection).
+| Cloud, client relay session | 600 + 20 × (printers covered) inbound units per 10 s; 8 refused publishes within 60 s | `4429`; `4403` after the eighth refused publish |
 
 ## Input validation and path confinement
 
@@ -157,20 +140,18 @@ A Printer receives commands from every authenticated client and, through the Clo
 
 - **Envelope.** Drop a message without exactly one known namespace, a `command` or a `sequence_id`; answer a `sequence_id` that is not a digit string, and a command the Printer does not implement, with an error reply. Never accept `print.push_status` as an inbound command ([Malformed requests](03-message-envelope.md#malformed-requests)).
 - **Paths.** Interpret every file path received on the wire relative to a fixed root, and never let it leave that root: ignore a leading `/`, and reject a path whose `..` segments would leave the root or clamp it inside the root ([The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root)). Reject NUL, CR and LF. Resolve the path without following a symbolic link out of the root.
-- **G-code composition.** Never interpolate a string from the wire into a firmware command line. Reject control characters and any character the firmware treats as a separator or comment, then quote and escape. A file name that contains a newline is a G-code injection.
-- **Sizes.** Cap every upload and download. The Slicer refuses to upload a file larger than 1 GiB. Keep every reply and report under 64 KiB when the Printer uses the Cloud.
+- **G-code composition.** Never interpolate a string from the wire into a firmware command line. Reject control characters and any character the firmware treats as a separator or comment (`;` and `#` on Klipper-style firmware), then quote and escape. A file name that contains a newline is a G-code injection.
+- **Sizes.** Cap every upload and download. Keep every reply and report under 64 KiB when the Printer uses the Cloud.
 - **State and capability.** Refuse a command the hardware cannot execute in its present state or configuration. A command that did not run SHOULD get an error reply, not `success` ([Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the case of a command with nothing to act on).
-
-> **Reference implementation.** For a print start OrcaSonar strips a leading `/`, rejects `..`, control characters and file names that begin with `.`, and rejects `;`, `#` and `*` in the name it passes to Klipper. It caps a staged print file at 512 MiB, and drops a streamed `push_status` that fails its own schema check ([L-SONAR-11](appendix-c-known-limitations.md#l-sonar-11)).
 
 ## Residual risks on an untrusted LAN
 
 A Printer that implements everything above still exposes the following on a LAN its owner does not control:
 
 - A passive observer of a `ws://` session or an `http://` upload learns the access code, and with it full control of the Printer, including arbitrary G-code and heater targets.
-- Whatever the Printer serves over HTTP without a credential is open to every host in the address ranges it trusts. Read endpoints that skip the `Host` check are also open, through DNS rebinding, to web pages that those hosts' browsers load. On the reference implementation a trusted host has full control without the access code.
+- Whatever the Printer serves over HTTP without a credential is open to every host in the address ranges it trusts. Read endpoints that skip the `Host` check are also open, through DNS rebinding, to web pages that those hosts' browsers load.
 - An active attacker can answer discovery for a printer that is not theirs or intercept a `ws://` session ([Discovery](01-discovery.md)).
 - Any client holding the access code sees every reply and every report from every other client.
 - An attacker can try access codes as fast as the Printer accepts CONNECT attempts. A short or predictable code, such as a fixed default, falls quickly; a long random code does not.
 
-LAN TLS is not interoperable in 1.1 ([TLS](02-lan-connection.md#tls)). Owners who need more protection keep printers on a network segment of their own, and use the Cloud relay instead of exposing the Printer's ports beyond the LAN.
+Version 1.1 defines no LAN TLS ([TLS](02-lan-connection.md#tls)). Owners who need more protection keep printers on a network segment of their own, and use the Cloud relay instead of exposing the Printer's ports beyond the LAN.

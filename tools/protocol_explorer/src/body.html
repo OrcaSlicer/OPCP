@@ -10,7 +10,7 @@
     <div class="wrap">
       <div>
         <p class="eyebrow">Orca Printing Communication Protocol</p>
-        <h1>How OrcaSlicer finds a printer, connects to it and keeps talking</h1>
+        <h1>How a Slicer finds a printer, connects to it and keeps talking</h1>
         <p class="lede" id="lede"></p>
       </div>
       <dl class="facts" id="facts"></dl>
@@ -134,22 +134,12 @@
     <div class="wrap">
       <div class="panel-head">
         <h2>What a printer has to implement</h2>
-        <p>The protocol is layered so a printer can start small. The first two levels make the printer appear in OrcaSlicer and show live status. The specification's implementation guide lists, level by level, every endpoint, message, status field and manifest entry behind these items. Ticks are kept in this browser only.</p>
+        <p>The protocol is layered so a printer can start small. The first two levels let a Slicer find the printer and show its live status. The specification's implementation guide lists, level by level, every endpoint, message, status field and manifest entry behind these items. Ticks are kept in this browser only.</p>
       </div>
       <div class="levels" id="levels"></div>
     </div>
   </section>
 
-  <section class="panel" id="slicer" data-nav="Slicer">
-    <div class="wrap">
-      <div class="panel-head">
-        <h2>What OrcaSlicer sends</h2>
-        <p id="sends-lede"></p>
-      </div>
-      <div class="tools"><div class="seg" id="sends-filter" role="group" aria-label="Show"></div></div>
-      <div class="card tbl-wrap tall"><table class="grid" id="sends-table"></table></div>
-    </div>
-  </section>
 </main>
 
 <footer>
