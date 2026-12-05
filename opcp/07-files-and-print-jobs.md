@@ -744,7 +744,7 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 | Interaction | Wire | Notes |
 |---|---|---|
 | Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`. The Printer replies `success` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
-| List videos (Cloud) | `files.list` with `root: "timelapse"` | Videos are files in a `timelapse` root. Cloud clients read this root through `files.list`. |
+| List videos (Cloud) | `files.list` with `root: "timelapse"` | Videos are files in a `timelapse` root. Cloud clients read this root through `files.list`. A video there SHOULD be an MP4 file with H.264 video: Cloud clients play a fetched video as `video/mp4`. |
 | Fetch a video (Cloud) | `{"timelapse":{"command":"wake","sequence_id":"90000"}}`, then WebRTC | Advertised by the connector capability `timelapse` |
 
 `timelapse.wake` asks the Printer to open its Cloud timelapse signaling socket for a browser that is waiting. The Printer replies `success`. A Printer that does not implement the command answers `-19` `"unsupported command"`; one that implements it but cannot serve a transfer answers `-1` ([Error model](03-message-envelope.md#error-model)). Signaling runs on the Printer's `/timelapse` socket ([The timelapse socket](08-camera.md#the-timelapse-socket)). The file then travels over a reliable, ordered data channel labelled `timelapse`:
