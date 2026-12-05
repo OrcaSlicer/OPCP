@@ -62,15 +62,15 @@ BANNED = [r"\bTODO\b", r"\bTBD\b", r"\bFIXME\b", r"\bcurrently\b", r"\bplanned\b
 SECRET = [r"eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}", r"sb_publishable_[A-Za-z0-9_-]{10,}", r"oconn_[0-9a-f]{64}",
           r"(?<![\d.])(?:10|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}(?:\.\d{1,3})?\b", r"[A-Za-z0-9._%+-]+@(?!example\.)[A-Za-z0-9.-]+\.[a-z]{2,}"]
 # The specification holds only the protocol: how one implementation behaves belongs in that implementation's
-# repository, so its name may appear only where a file allows it below. Case-sensitive, so wire values that
+# repository, so its name may appear in the specification folder only where a file allows it below. Case-sensitive, so wire values that
 # carry the name in lower case, such as the `orcasonar` module, are not reported.
 IMPLEMENTATIONS = [r"\bOrcaSonar\b", r"\bOrcaSlicer\b", r"\bOrcaCloud\b", r"\bReference implementation\b"]
 # Text that the wording, secret and implementation checks accept in one named file, each with the reason.
 ALLOW = {
     "README.md": {
-        "OrcaSonar": "the folder and repository READMEs name the implementations and the repositories that include this one",
-        "OrcaSlicer": "the folder and repository READMEs name the implementations and the repositories that include this one",
-        "OrcaCloud": "the folder and repository READMEs name the implementations and the repositories that include this one",
+        "OrcaSonar": "the README names the programs that implement the roles",
+        "OrcaSlicer": "the README names the programs that implement the roles",
+        "OrcaCloud": "the README names the programs that implement the roles",
     },
     "13-conformance.md": {
         "OrcaSonar": "the test tool and the simulator ship with OrcaSonar",
@@ -373,8 +373,10 @@ def check(root, also=()):
             for pat in BANNED:
                 if re.search(pat, reviewed(line), re.I):
                     problems.append(f"{name}:{no}: wording to review ({pat}): {line.strip()[:110]}")
-            # A web address names a repository or host, not an implementation's behaviour.
-            without_urls = re.sub(r"https?://\S+", "", reviewed(line))
+            # Only the specification folder is held to the protocol; an implementation's own files that link
+            # into it (its requirements, its checklist) name it by design. A web address names a repository or
+            # host, not an implementation's behaviour.
+            without_urls = re.sub(r"https?://\S+", "", reviewed(line)) if in_folder else ""
             for pat in IMPLEMENTATIONS:
                 if re.search(pat, without_urls):
                     problems.append(f"{name}:{no}: names an implementation; the specification holds only the protocol: {line.strip()[:110]}")

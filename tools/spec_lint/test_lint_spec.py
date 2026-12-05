@@ -476,6 +476,11 @@ class Implementations(LintCase):
         self.write("spec/01-one.md", "# One\n\n## First rule\n\nThe schemas live at https://github.com/OrcaSlicer/OPCP.\n")
         self.assertEqual(self.problems(), [])
 
+    def test_a_file_outside_the_folder_may_name_an_implementation(self):
+        self.write("requirements.md", "# Requirements\n\nOrcaSonar stages every print ([First rule](spec/01-one.md#first-rule)).\n")
+        self.write("spec/01-one.md", "# One\n\n## First rule\n\nText.\n")
+        self.assertEqual(self.problems(also=["requirements.md"]), [])
+
     def test_the_readme_may_name_the_implementations(self):
         self.write("spec/README.md", "# Spec\n\n## Implementations\n\nOrcaSonar implements the Printer role.\n")
         self.assertEqual(self.problems(), [])
