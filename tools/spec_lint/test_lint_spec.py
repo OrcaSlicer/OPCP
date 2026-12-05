@@ -5,6 +5,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lint_spec  # noqa: E402
@@ -445,14 +446,39 @@ class Addresses(LintCase):
 
 class Allowlist(LintCase):
     NOTICE = "Its default STUN server is `stun:stun.cloudflare.com:3478`; trusted ranges are `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`.\n"
+    ENTRY = {"02-two.md": {"stun.cloudflare.com": "an example", "10.0.0.0/8": "a range", "172.16.0.0/12": "a range", "192.168.0.0/16": "a range"}}
 
-    def test_the_known_notices_of_appendix_d_are_accepted(self):
-        self.write("spec/appendix-d-reference-implementation.md", "# Appendix D\n\n" + self.NOTICE)
-        self.assertEqual(self.problems(), [])
+    def test_the_text_a_file_allows_is_accepted_in_that_file(self):
+        self.write("spec/02-two.md", "# Two\n\n## First rule\n\n" + self.NOTICE)
+        with mock.patch.dict(lint_spec.ALLOW, self.ENTRY):
+            self.assertEqual(self.problems(), [])
 
     def test_the_same_text_in_another_file_is_reported(self):
         self.write("spec/01-one.md", "# One\n\n## First rule\n\n" + self.NOTICE)
-        self.assertEqual(len(self.problems()), 4, self.problems())
+        with mock.patch.dict(lint_spec.ALLOW, self.ENTRY):
+            self.assertEqual(len(self.problems()), 4, self.problems())
+
+
+class Implementations(LintCase):
+    def test_a_chapter_that_names_an_implementation_is_reported(self):
+        self.write("spec/01-one.md", "# One\n\n## First rule\n\nOrcaSonar answers within 2 s.\n")
+        self.assert_one_problem(self.problems(), "names an implementation")
+
+    def test_a_reference_implementation_note_is_reported(self):
+        self.write("spec/01-one.md", "# One\n\n## First rule\n\n> **Reference implementation.** It answers within 2 s.\n")
+        self.assert_one_problem(self.problems(), "names an implementation")
+
+    def test_a_wire_value_in_lower_case_is_accepted(self):
+        self.write("spec/01-one.md", '# One\n\n## First rule\n\nThe module is `{"name": "orcasonar"}`.\n')
+        self.assertEqual(self.problems(), [])
+
+    def test_a_web_address_that_carries_the_name_is_accepted(self):
+        self.write("spec/01-one.md", "# One\n\n## First rule\n\nThe schemas live at https://github.com/OrcaSlicer/OPCP.\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_the_readme_may_name_the_implementations(self):
+        self.write("spec/README.md", "# Spec\n\n## Implementations\n\nOrcaSonar implements the Printer role.\n")
+        self.assertEqual(self.problems(), [])
 
 
 class CommandLine(LintCase):
