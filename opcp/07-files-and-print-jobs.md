@@ -12,7 +12,7 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 4. MUST answer the native free-space check with available bytes in `free_bytes` ([Native LAN upload](#native-lan-upload)).
 5. MUST store each native upload atomically under the name it arrives with, replacing an existing file, and answer `201`, `verify_job.gcode` included ([Native LAN upload](#native-lan-upload), [Connectivity check upload](#connectivity-check-upload)).
 6. MUST, on `print.gcode_file`, start the named stored file (plate 1 of a `.gcode.3mf`, with any `filament_mapping` applied), then reply ([Starting a print](#starting-a-print-printgcode_file)).
-7. MUST reflect the started job in `print.push_status` promptly, through to `FINISH` or `FAILED` ([Job status](#job-status-in-printpush_status)).
+7. MUST reflect the started job in `print.push_status` promptly, through to `FINISH` or `FAILED`, and SHOULD give in `gcode_file` the path of the file the job started from ([Job status](#job-status-in-printpush_status)).
 8. MUST pause, resume and stop the job, and MUST change nothing when a command has nothing to act on ([Job control](#job-control-pause-resume-stop)).
 9. MUST answer `files.list`, `files.metadata` and `files.delete`, and SHOULD answer within 10 s, after which the Slicer gives up ([File browser](#file-browser-the-files-namespace)).
 10. SHOULD serve thumbnails over HTTP on port 8280 ([Thumbnails over HTTP](#thumbnails-over-http-lan)).
@@ -305,6 +305,8 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 | `layer_num`, `total_layer_num` | integer | Current and total layer |
 | `print_error` | integer | Non-zero on a print fault |
 | `gcode_file_prepare_percent` | string | Optional download/prepare progress. The Slicer reads it only as a string (`"42"`); a JSON number makes it throw while parsing the report, so it MUST NOT be sent as a number. Read while `gcode_state` is `PREPARE`. |
+
+`gcode_file` SHOULD be the path, relative to the `gcodes` root, of the file the job was started from, not a private staging copy, and MUST resolve in [`files.thumbnails`](#filesthumbnails-cloud) and [`files.metadata`](#filesmetadata) while the job is loaded: a client fetches the job's thumbnail by it. `subtask_name` SHOULD be that file's name.
 
 | Event | `gcode_state` sequence |
 |---|---|
@@ -761,7 +763,7 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 - [ ] Accept a multipart upload with `root=gcodes`, `print=false` and a `file` part. Store it atomically under the part's file name, replacing an existing file, accept at least 1 GiB, and answer `201` (or `200`).
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
 - [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `errno -19` for a missing file, refuse while printing or paused, print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
-- [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end.
+- [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `errno -19` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Implement `files.list` (one level, string `sequence_id`, `entries` under 56 KiB, `truncated`), `files.metadata` and `files.delete` on the `gcodes` root, with path-free error reasons.
 - [ ] Serve `GET /files/thumbnail?root=gcodes&path=…` on the MQTT session's host and port: `200` image, `204` none, `404` missing.

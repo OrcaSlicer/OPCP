@@ -250,6 +250,7 @@ A Slicer uploads jobs over the LAN and starts them, and lists, previews, prints 
 | `sdcard`, in every full snapshot and in a diff when it changes | boolean | MUST | [Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status) |
 | `support_send_to_sd` `true`, in status or in the manifest flags | boolean | MUST | [Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status) |
 | The started job, promptly, through to `FINISH` or `FAILED`: `gcode_state`, `subtask_name`, `gcode_file`, `mc_percent`, `mc_remaining_time` | string, integer | MUST | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
+| `gcode_file` as the path, relative to the `gcodes` root, of the file the job started from, which `files.thumbnails` and `files.metadata` resolve while the job is loaded (MUST); `subtask_name` as that file's name | string | SHOULD | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
 | `layer_num`, `total_layer_num` | integer | optional | [Job and progress](04-status-reporting.md#job-and-progress) |
 | `gcode_file_prepare_percent`, with `PREPARE` | string, never a number (MUST NOT) | optional | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
 | `thumbnail_url`, without credentials (MUST NOT carry them) | string | optional | [Job and progress](04-status-reporting.md#job-and-progress) |
