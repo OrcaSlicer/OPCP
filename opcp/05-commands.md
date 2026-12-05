@@ -855,6 +855,8 @@ Slicer or Cloud → Printer · Level 7 (Cloud form only)
 
 **Reply:** plain ack, which confirms acceptance. The update of a firmware module reports its progress in status (`upgrade_state`); for `module: "orcasonar"` the update fields of [`system.get_settings`](#systemget_settings) report what the check found.
 
+**Errors:** `-19` when the Printer cannot start its own update now, because an update or a print is running, or because its build cannot update itself; `-1` when its update manager failed; `-19` `"unsupported command"` for a `module` the Printer does not update. `reason` gives the cause, and the Cloud shows it to the owner. A check or an install that fails after the ack shows only in the update fields of [`system.get_settings`](#systemget_settings).
+
 Through the Cloud only `{"command":"start","module":"orcasonar"}` (plus `sequence_id`) is relayed; it means "update the Printer service to the owner's update channel". A Printer that cannot update its own service answers it `-19` `"unsupported command"`.
 
 The Cloud form, and the reply of a Printer that does not implement it:
