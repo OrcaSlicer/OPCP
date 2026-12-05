@@ -20,7 +20,7 @@ Every OPCP command, reply, status report and event is one JSON object carried as
 12. MUST execute every request, repeated `sequence_id`s included; MAY suppress an exact repeat only as [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) allows, and MUST NOT suppress anything on the Cloud leg.
 13. MUST encode values as [Value conventions](#value-conventions) lists them.
 14. SHOULD accept numeric strings for integers and `0`/`1` for booleans ([Value conventions](#value-conventions)).
-15. MUST keep every reply and status report under 64 KiB if the Printer also serves the Cloud ([Size limits](#size-limits)).
+15. MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB on the LAN, and MUST keep every reply and status report under 64 KiB if the Printer also serves the Cloud ([Size limits](#size-limits)).
 16. MUST leave out a field that has no value and MUST NOT send `null` for it, unless the field's definition allows `null` ([Value conventions](#value-conventions)).
 17. MUST answer a `print.pause`, `print.resume`, `print.stop` or `print.gcode_line` that the firmware has not finished within the reply time with an ack carrying `"running": true` and a `reason`, and MUST NOT answer it as a failure while it keeps running ([Ordering and timeouts](#ordering-and-timeouts)).
 
@@ -285,6 +285,7 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 
 | Limit | Value | Where enforced |
 |---|---|---|
+| Any MQTT packet or WebSocket message on the LAN | at most 16 MiB | Slicer drops the connection on a larger one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)) |
 | Request body through the Cloud | 32 KiB | Cloud drops larger requests |
 | Any MQTT packet on the Printer's Cloud connection | Remaining length (topic, packet id and payload) at most 64 KiB | Cloud closes the Printer's connection on a larger packet ([Report size](09-cloud-printer.md#report-size)) |
 | `command` length through the Cloud | 80 characters | Cloud |
@@ -293,7 +294,7 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 | `info.get_macros` reply | within 48 KiB serialized | Printer ([`info.get_macros`](05-commands.md#infoget_macros)) |
 | `event.console.output` | 1–50 lines, at most 8 KiB serialized, each `text` at most 512 characters | Printer ([`event.console.output`](05-commands.md#eventconsoleoutput)) |
 
-No limit is enforced on the LAN. A Printer that also serves the Cloud MUST keep every reply and status report under 64 KiB. A Printer whose reply would exceed that limit SHOULD send instead a `fail` reply for the same namespace, `command` and `sequence_id`, with `errno` `-1` and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published.
+On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB: a Slicer drops a connection that carries one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)). A Printer that also serves the Cloud MUST keep every reply and status report under 64 KiB. A Printer whose reply would exceed that limit SHOULD send instead a `fail` reply for the same namespace, `command` and `sequence_id`, with `errno` `-1` and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published.
 
 The Cloud relays only well-formed requests for the commands on its allow-list and drops the rest silently: an unlisted command, a body with more than one top-level key, a `sequence_id` that is not 1–16 digits, a body over 32 KiB, or a command the client's role does not permit. Eight such drops within 60 s close the client's Cloud session. [Publishing commands](10-cloud-client.md#publishing-commands) gives the full policy.
 
@@ -311,4 +312,4 @@ The Cloud relays only well-formed requests for the commands on its allow-list an
 - [ ] Acknowledge a `pause`, `resume`, `stop` or `gcode_line` that the firmware has not finished within 10 s with `"running": true` and a `reason`, never with a failure.
 - [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version` or `info.get_capabilities` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s), never on the Cloud leg.
 - [ ] If you send `t_utc` (milliseconds), put it inside `print` on status reports.
-- [ ] Keep every message under 64 KiB if the Printer uses the Cloud. Send a reply that would not fit as a `fail` reply with `errno` `-1` instead, and drop a status report that would not fit.
+- [ ] Never send an MQTT packet or a WebSocket message over 16 MiB on the LAN. Keep every message under 64 KiB if the Printer uses the Cloud. Send a reply that would not fit as a `fail` reply with `errno` `-1` instead, and drop a status report that would not fit.
