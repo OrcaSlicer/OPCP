@@ -17,7 +17,7 @@ The payloads themselves are defined in [Message envelope](03-message-envelope.md
 7. MUST NOT send `pushing.hibernate` or `pushing.awake`, which are the Cloud's own, and SHOULD use `pushing.pushall` to obtain a full state ([Status flow](#status-flow)).
 8. SHOULD reconnect after any close and after the printer list changes, and MUST then CONNECT and SUBSCRIBE again ([Close codes](#close-codes)).
 9. MUST start a Cloud print with the print-job routes: get an upload URL, PUT the G-code, call `/start`, or use the single-request upload ([Printing through the Cloud](#printing-through-the-cloud)).
-10. MUST, to watch a camera, mint a live token, open the signaling socket and exchange WebRTC signaling frames with the Printer through it, and MUST trickle each of its ICE candidates as an RTCIceCandidateInit object; SHOULD show the frames turned upright with the checkpoint's `camera` orientation ([Camera through the Cloud](#camera-through-the-cloud), [Signaling frames](#signaling-frames)).
+10. MUST, to watch a camera, mint a live token, open the signaling socket and exchange WebRTC signaling frames with the Printer through it, and MUST trickle each of its ICE candidates as an RTCIceCandidateInit object; SHOULD use STUN servers of its own when the live token's answer carries no `ice_servers` ([Live token](#live-token)); SHOULD show the frames turned upright with the checkpoint's `camera` orientation ([Camera through the Cloud](#camera-through-the-cloud), [Signaling frames](#signaling-frames)).
 11. SHOULD, on REST errors, refresh once after a 401 and wait `Retry-After` when present, and MUST NOT sign out on a 503 ([Limits and errors](#limits-and-errors)).
 12. SHOULD, after a `504 CONNECTOR_TIMEOUT`, read the Printer's status before repeating the command: it may have run ([Command deadline](#command-deadline)).
 13. SHOULD, to show a Printer's console over REST, pass back the last `console.cursor` as `console_after`, and SHOULD show a gap marker when `console.gap` is `true` ([Console stream](#console-stream)).
@@ -754,6 +754,8 @@ Cache-Control: no-store
 {"token":"<live-token>","expires_at":1763074800,"ice_servers":[{"urls":["stun:stun.example.com:3478","turn:turn.example.com:3478?transport=udp","turns:turn.example.com:443?transport=tcp"],"username":"<turn-username>","credential":"<turn-credential>"}],"ice_servers_ttl_seconds":600}
 ```
 
+`ice_servers` may be absent. A viewer SHOULD have STUN servers of its own and use them when the answer carries none: the Printer gathers its candidates with its own STUN servers, and without a relay a session connects only where the two peers can reach each other directly.
+
 Errors use the body `{"error":{"code","message"}}`. They are: `400` (invalid `purpose`), `401` (not signed in), `404 NOT_FOUND` (no access to the printer, so its existence is not revealed), `429 RATE_LIMITED` (per user, with `Retry-After: 60`) and `500 PRINTER_LIVE_TOKEN_CONFIG_ERROR`.
 
 ### Signaling socket
@@ -877,7 +879,7 @@ For a client:
 - [ ] Do not send `pushing.hibernate` or `pushing.awake`: they are the Cloud's own. Use `pushing.pushall` for a full state.
 - [ ] Read presence from `relay.connector_online`; reconnect after any close and after the printer list changes.
 - [ ] Start cloud prints with the print-job routes.
-- [ ] Watch a camera with a live token and the signaling socket, trickling candidates as RTCIceCandidateInit objects; the Cloud closes a socket that sends nothing for 180 s.
+- [ ] Watch a camera with a live token and the signaling socket, trickling candidates as RTCIceCandidateInit objects; the Cloud closes a socket that sends nothing for 180 s. Bring STUN servers of your own for an answer without `ice_servers`.
 - [ ] Turn the camera's frames upright, on screen and in saved images, with `status_snapshot.status.camera` (`flip_horizontal`, `flip_vertical`, `rotation`).
 - [ ] On REST errors, refresh once after a 401, wait `Retry-After` when present, and never sign out on a 503; after a 504, read the status before retrying.
 - [ ] To show a console, poll `?watch=1&console=1`, pass the last cursor back as `console_after`, and mark a gap when `gap` is `true` or `n` jumps.
