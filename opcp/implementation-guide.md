@@ -118,7 +118,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `supported_features.lan`, `.cloud`, `.diff_updates` | booleans; `diff_updates` `true` | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `bridge_requirements` | Six booleans, all `true` | MUST, for `bridge_adapter` at `Core` | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `capabilities.flags` | `null` or no key for an unknown flag, never `false` (MUST NOT); the same values as in `push_status` | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| `capabilities.flags.support_mqtt_alive` | `true` when the Printer publishes at least every 10 s, on the LAN and on the Cloud leg while awake | optional | [Capability flags](04-status-reporting.md#capability-flags) |
+| `capabilities.flags.support_mqtt_alive` | `true` when the Printer publishes at least every 10 s, on the LAN and on the Cloud leg while awake | SHOULD | [Capability flags](04-status-reporting.md#capability-flags) |
 | `capabilities.topology` with `tools[].nozzle.diameter_mm` and `structure_hash` | object | optional | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | The whole manifest validates against the manifest schema | — | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 

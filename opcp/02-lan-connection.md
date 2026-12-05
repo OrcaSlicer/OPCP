@@ -16,7 +16,7 @@ The LAN transport carries every OPCP message between the Slicer and a Printer on
 8. MUST accept QoS 0 commands on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after the SUBACK ([Handshake](#handshake)).
 9. MUST answer `pushing.pushall` with a full `push_status`, and answer `info.get_version` and `info.get_capabilities` ([Handshake](#handshake)).
 10. SHOULD send that full `push_status` within a few seconds ([Handshake](#handshake)).
-11. SHOULD publish on the report topic at least every 10 s whether or not anything changed, an empty diff with no `sequence_id` when nothing else went out ([Keep-alive and liveness](#keep-alive-and-liveness)).
+11. SHOULD publish on the report topic at least every 10 s whether or not anything changed, an empty diff with no `sequence_id` when nothing else went out, and SHOULD report `support_mqtt_alive: true` when it keeps that cadence on the Cloud leg too while awake ([Keep-alive and liveness](#keep-alive-and-liveness)).
 12. MUST answer PINGREQ, and SHOULD close a session that has sent nothing for 90 s ([Keep-alive and liveness](#keep-alive-and-liveness)).
 13. SHOULD publish `client.disconnected` before an orderly shutdown ([Keep-alive and liveness](#keep-alive-and-liveness)).
 14. MUST treat an abrupt close as a normal end of session, and MUST NOT assume that anything survives into the next session ([Disconnect](#disconnect), [Reconnection and backoff](#reconnection-and-backoff)).
@@ -247,6 +247,8 @@ On the LAN session a Printer SHOULD publish on the report topic at least every 1
 {"print":{"command":"push_status","msg":1}}
 ```
 
+A Printer that publishes at least every 10 s, on the LAN and on the Cloud leg while awake, SHOULD report `support_mqtt_alive: true` in its manifest ([Capability flags](04-status-reporting.md#capability-flags)). A client that reads the flag relies on that cadence for liveness and sends no silence probe of its own; through the Cloud such a probe is a command the Cloud drops and counts against the client's session ([Publishing commands](10-cloud-client.md#publishing-commands)).
+
 Application liveness is separate from the MQTT link. A Slicer treats a Printer that has published nothing on the report topic for 30 s as disconnected until its next message, even while the session stays open; it keeps the session and re-sends nothing. Every message on the report topic counts, command replies and events included, except a `files.*` reply to the Slicer's own file request.
 
 On the MQTT link:
@@ -351,7 +353,7 @@ Version 1.1 defines no LAN TLS: a Printer MUST serve plain `ws://` on `/mqtt` at
 - [ ] Use a device id without `/`, `+` or `#`, at most 82 bytes, identical to the id advertised in discovery.
 - [ ] Accept QoS 0 PUBLISH on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after SUBACK.
 - [ ] Answer `pushing.pushall` with a full `push_status` (`msg: 0`) within a few seconds. Answer `info.get_version` and `info.get_capabilities` echoing `sequence_id`. Answer a command you do not implement, the Slicer's `pushing.start` probe included, with `-19`.
-- [ ] On the LAN, publish on the report topic at least every 10 s (an empty diff will do); after 30 s of silence a Slicer treats the printer as disconnected.
+- [ ] On the LAN, publish on the report topic at least every 10 s (an empty diff will do); after 30 s of silence a Slicer treats the printer as disconnected. When you keep that cadence on the Cloud leg too while awake, report `support_mqtt_alive: true` in the manifest.
 - [ ] Answer PINGREQ, and close sessions that stay silent for 90 s.
 - [ ] Publish `{"event":{"event":"client.disconnected"}}` before an orderly shutdown.
 - [ ] Treat an abrupt TCP close as a normal disconnect. Do not depend on UNSUBSCRIBE.
