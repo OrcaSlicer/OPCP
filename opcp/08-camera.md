@@ -30,7 +30,7 @@ Through the Cloud (level 7, optional):
 10. MUST implement the `/camera` socket, also when it sends `camera.hello`, keep it alive with exactly `{"type":"ping"}` at least every 30 s, and send nothing on it but camera frames ([Dedicated `/camera` socket](#dedicated-camera-socket-fallback)).
 11. MUST run the camera source while `viewer_count` > 0 or any peer is open, report it with `camera.started` and `camera.error`, and keep peers when signaling is lost ([Demand](#demand)).
 12. MUST answer every `webrtc.offer` with `webrtc.answer` and trickled candidates or refuse it with `webrtc.unavailable` ([Printer side: frames](#printer-side-frames)).
-13. MUST add each remote candidate, an RTCIceCandidateInit object, to that viewer's peer ([Printer side: frames](#printer-side-frames)).
+13. MUST handle a viewer's signaling frames in the order it receives them, with the peer for a `webrtc.offer` created before the next frame, and MUST add each remote candidate, an RTCIceCandidateInit object, to that viewer's peer ([Printer side: frames](#printer-side-frames)).
 14. MUST accept only the `camera` DataChannel and send whole JPEG frames in both the `orca-jpeg` and the chunked framing ([WebRTC session](#webrtc-session)).
 15. MUST skip frames under congestion, cap concurrent peers, reap peers whose channel never opens, and close a peer on `webrtc.closed` ([WebRTC session](#webrtc-session), [Security considerations](#security-considerations)).
 16. MAY serve timelapse downloads; a Printer that does MUST dial the `/timelapse` socket on `timelapse.wake` ([The timelapse socket](#the-timelapse-socket)).
@@ -325,7 +325,7 @@ Then it sends, in order, any owed `webrtc.closed` frames and the current demand 
 
 - The Printer MUST ignore an ack whose `version` is not 1.
 - With no ack within 10 s, the Printer MUST use the `/camera` socket. A Cloud that does not support in-band signaling, or declines it, simply does not answer.
-- A late ack still switches the session in-band, and the Printer closes `/camera`.
+- A late ack still switches the session in-band. The Printer handles every frame it has already read from `/camera`, then closes it.
 - Every new MQTT session starts un-negotiated and sends `camera.hello` again.
 - Camera frames are at most 32768 UTF-8 bytes in either direction: the Printer MUST NOT send a larger one and MUST drop a larger inbound one. Text frames other than `ping`/`pong` and camera frames MUST be ignored.
 - The Cloud charges in-band camera frames to a separate budget of 200 per 10 s and drops the excess. The MQTT session is never closed for it.
@@ -409,6 +409,8 @@ The `/timelapse` socket carries the signaling of a timelapse file transfer ([Tim
 | `ping` | — | Keepalive (`/camera` socket, and `/mqtt` per [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness)) |
 
 The Printer never sends `webrtc.closed` and ignores unknown types.
+
+A Printer MUST handle a viewer's signaling frames in the order it receives them, and MUST have created the peer for a `webrtc.offer` before it handles the next frame. The candidates a viewer trickles right behind its offer then reach that peer, instead of being ignored as candidates for an unknown peer.
 
 `candidate` is an RTCIceCandidateInit object in both directions:
 
@@ -570,12 +572,12 @@ The viewer's limits (socket idle limit, frame rate, live token and TURN credenti
 
 **Cloud**
 
-- [ ] For Cloud viewing: send `camera.hello` after the SUBACK, switch in-band on `camera.hello_ack` version 1, and fall back to `/camera` after 10 s. Renegotiate on every MQTT session.
+- [ ] For Cloud viewing: send `camera.hello` after the SUBACK, switch in-band on `camera.hello_ack` version 1, and fall back to `/camera` after 10 s. On a late ack, handle every frame already read from `/camera` before closing it. Renegotiate on every MQTT session.
 - [ ] Implement `/camera` even when you implement in-band signaling. On it, send exactly `{"type":"ping"}` every 30 s or less, send no text other than camera frames, and never send binary frames.
 - [ ] Keep camera frames at 32768 bytes or less, and ignore unknown types and oversized frames.
 - [ ] Track `viewer_count` from `camera.start`/`camera.stop`. Run the source while demand > 0 or peers exist, and reset demand (not peers) when signaling is lost.
 - [ ] Answer every `webrtc.offer` (replacing a peer with the same `viewer_id`) or reply `webrtc.unavailable` `busy`/`disabled`/`error`. Trickle candidates as RTCIceCandidateInit objects.
-- [ ] Add each remote candidate, an RTCIceCandidateInit object, to its peer, and ignore a `candidate` that is not an object. Close peers on `webrtc.closed`.
+- [ ] Handle a viewer's frames in the order received, and create the peer for an offer before handling the next frame. Add each remote candidate, an RTCIceCandidateInit object, to its peer, and ignore a `candidate` that is not an object. Close peers on `webrtc.closed`.
 - [ ] Accept only the `camera` DataChannel. Support both `orca-jpeg` (one whole, valid JPEG per binary message) and chunked or empty-protocol framing (10-byte header, monotonic frame id).
 - [ ] Drop frames under congestion and frames above the peer's `max-message-size`. Reap peers whose channel does not open within 30 s, and cap concurrent peers.
 - [ ] Send `camera.started` when the source starts and `camera.error` when it fails, and retry while demand persists.

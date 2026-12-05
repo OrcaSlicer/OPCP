@@ -438,11 +438,11 @@ The Printer only dials out at this level.
 | `files.thumbnails`, `files.move`, `files.mkdir`, `files.rmdir`, `files.upload`, `files.upload_cancel`, `timelapse.wake`, `system.set_update_policy`, `system.get_settings`, `system.set_settings`, `upgrade.start` `{module: "orcasonar"}` | As each entry defines | MAY | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Files](05-commands.md#files) |
 | The same, not implemented | `-19` `"unsupported command"`; `timelapse.wake` implemented but unable to serve a transfer `-1` | MUST | [Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility), [Timelapse](07-files-and-print-jobs.md#timelapse) |
 | `camera.start`, `camera.stop` `{viewer_count}` | The camera source running while `viewer_count` > 0 or any peer is open; `camera.started` or `camera.error`; peers kept when signaling is lost | MUST | [Demand](08-camera.md#demand) |
-| `webrtc.offer` `{viewer_id, sdp}` | `webrtc.answer` and trickled `webrtc.ice`, or `webrtc.unavailable` | MUST | [Printer side: frames](08-camera.md#printer-side-frames) |
+| `webrtc.offer` `{viewer_id, sdp}` | The peer created before the next signaling frame is handled; `webrtc.answer` and trickled `webrtc.ice`, or `webrtc.unavailable` | MUST | [Printer side: frames](08-camera.md#printer-side-frames) |
 | `webrtc.ice` `{viewer_id, candidate}`, `candidate` an RTCIceCandidateInit object | The candidate added to that viewer's peer; one for an unknown peer, or one that is not an object, ignored | MUST | [Printer side: frames](08-camera.md#printer-side-frames) |
 | `webrtc.closed` | The peer closed | MUST | [WebRTC session](08-camera.md#webrtc-session) |
 | A DataChannel opened by a viewer | Only `camera` accepted; whole JPEG frames in both the `orca-jpeg` and the chunked framing; frames skipped under congestion; concurrent peers capped; peers whose channel never opens reaped | MUST | [WebRTC session](08-camera.md#webrtc-session) |
-| `camera.hello_ack` `{version: 1}`, after the Printer's `camera.hello` | Camera signaling switched in-band; without an ack within 10 s, the `/camera` socket | MUST | [In-band on the MQTT socket](08-camera.md#in-band-on-the-mqtt-socket-preferred) |
+| `camera.hello_ack` `{version: 1}`, after the Printer's `camera.hello` | Camera signaling switched in-band, after a late ack once the frames already read from `/camera` are handled; without an ack within 10 s, the `/camera` socket | MUST | [In-band on the MQTT socket](08-camera.md#in-band-on-the-mqtt-socket-preferred) |
 
 **Report**
 
