@@ -6,7 +6,7 @@ Discovery is how a Slicer finds out that a Printer is on the local network, what
 
 ## What a Printer must do
 
-1. MUST generate a `device_id` once, never change it, and use the same value in the device description, the SSDP `USN`, the identity page and the MQTT topics ([Device identity](#device-identity)).
+1. MUST generate a `device_id` of at most 82 bytes once, never change it, and use the same value in the device description, the SSDP `USN`, the identity page and the MQTT topics ([Device identity](#device-identity)).
 2. MUST listen on UDP port 1900, joined to `239.255.255.250` on the LAN interface, and answer an `M-SEARCH` with `ST: urn:schemas-upnp-org:device:Basic:1` with a unicast `HTTP/1.1 200 OK` sent to the requester's address and port ([SSDP search](#ssdp-search)).
 3. SHOULD send that response within 2 s, the request's `MX` ([Search response](#search-response-printer--slicer)).
 4. MUST send that response from an address on which the Printer's HTTP endpoint is reachable, because the Slicer ignores the `LOCATION` host ([Network scope](#network-scope)).
@@ -59,7 +59,9 @@ Rules for `device_id`:
 
 - It MUST be unique per printer and stable across reboots, address changes and firmware updates. A changed id shows up as a new printer: the stored access code is lost and the old MQTT topic namespace is orphaned.
 - It MUST be identical in the device description, the SSDP `USN`, the identity page and the MQTT topics.
-- It MUST be usable as a single MQTT topic level, so it MUST NOT contain `/`, `+` or `#`. It SHOULD be a lowercase DNS label: 1–63 characters from `[a-z0-9-]`, with no leading or trailing `-`.
+- It MUST be usable as a single MQTT topic level, so it MUST NOT contain `/`, `+` or `#`.
+- It MUST be at most 82 bytes: a Slicer does not subscribe to a report topic longer than 96 bytes ([Topics and QoS](02-lan-connection.md#topics-and-qos)).
+- It SHOULD be a lowercase DNS label: 1–63 characters from `[a-z0-9-]`, with no leading or trailing `-`.
 
 Rules for `model_id`:
 
@@ -250,7 +252,7 @@ A Slicer does not use mDNS for OPCP discovery. A Printer MAY advertise DNS-SD se
 
 ## Implementation checklist
 
-- [ ] Generate a unique `device_id` once, persist it, and never change it. Use the same value in `UDN`, `USN`, the identity page and the MQTT topics, as a lowercase DNS label with no `/`, `+` or `#`.
+- [ ] Generate a unique `device_id` once, persist it, and never change it. Use the same value in `UDN`, `USN`, the identity page and the MQTT topics, as a lowercase DNS label with no `/`, `+` or `#`, and at most 82 bytes.
 - [ ] Serve HTTP on TCP 8280: the device description, `GET /`, and `/mqtt`.
 - [ ] Join `239.255.255.250:1900` (IPv4) and answer `M-SEARCH` for `urn:schemas-upnp-org:device:Basic:1` by unicast within 2 s.
 - [ ] Send `USN: uuid:<device_id>::urn:schemas-upnp-org:device:Basic:1`, a `LOCATION` with an explicit port, and no `SERVER` header.

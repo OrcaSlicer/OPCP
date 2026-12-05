@@ -6,7 +6,7 @@
   "items": [
    {
     "id": "visible-1",
-    "text": "Generate a <code>device_id</code> once and use it unchanged in <code>UDN</code>, <code>USN</code>, the identity page and the MQTT topics."
+    "text": "Generate a <code>device_id</code> of at most 82 bytes once and use it unchanged in <code>UDN</code>, <code>USN</code>, the identity page and the MQTT topics."
    },
    {
     "id": "visible-2",
