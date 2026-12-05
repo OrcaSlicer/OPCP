@@ -57,8 +57,6 @@ Within protocol major version 1, the protocol only grows:
 - A request in a namespace the Printer does not know is dropped without a reply ([Malformed requests](03-message-envelope.md#malformed-requests)), so a client cannot tell it from a lost message.
 - Capability flags follow a tristate contract: `true`, `false`, an integer or an object is authoritative; `null` or an absent key means unknown. A Printer MUST NOT send `false` to mean "unknown".
 
-The native LAN file endpoints are an addition to the Level 4 baseline. A Printer conforming to this revision serves them as well as the legacy endpoints. A legacy-only Printer needs an upgrade to accept uploads from a native-only client; native clients do not silently fall back after a failure. Existing clients continue to use the legacy endpoints.
-
 A breaking change requires protocol major version 2. Version 1 has no in-band way to negotiate a major version, so a Printer cannot offer two major versions on the same topics.
 
 ## Feature negotiation

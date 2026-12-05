@@ -37,7 +37,7 @@
         text: 'Plain HTTP beside the control channel. It serves the device description read during discovery, the identity page used when a printer is added by address, G-code upload and file thumbnails.',
         rows: [
           ['Identity', '<code>GET /upnp/device.xml</code>, <code>GET /</code> on port 8280'],
-          ['Upload', '<code>GET /files/space</code>, then <code>POST /files/upload</code> (multipart), on the session port 8280. Older Slicers use <code>/server/files/directory</code> and <code>/server/files/upload</code> on port 80'],
+          ['Upload', '<code>GET /files/space</code>, then <code>POST /files/upload</code> (multipart), on the session port 8280'],
           ['Thumbnails', '<code>GET /files/thumbnail?root=gcodes&amp;path=…</code>'],
           ['Auth', 'none for identity and thumbnails; the space check and the upload need the access code in <code>X-Api-Key</code>'],
         ] },

@@ -21,7 +21,7 @@ The LAN transport carries every OPCP message between the Slicer and a Printer on
 13. SHOULD publish `client.disconnected` before an orderly shutdown ([Keep-alive and liveness](#keep-alive-and-liveness)).
 14. MUST treat an abrupt close as a normal end of session, and MUST NOT assume that anything survives into the next session ([Disconnect](#disconnect), [Reconnection and backoff](#reconnection-and-backoff)).
 15. MUST execute every request, and expect every reply to reach every subscriber ([Multiple clients and flow control](#multiple-clients-and-flow-control)).
-16. MUST, to accept uploads from the Slicer, serve `/files/space` and `/files/upload` on the LAN session port, and retain the legacy upload endpoints on port 80 for older clients. It SHOULD serve `/files/thumbnail` on the session port ([LAN HTTP surface](#lan-http-surface)).
+16. MUST, to accept uploads from the Slicer, serve `/files/space` and `/files/upload` on the LAN session port. It SHOULD serve `/files/thumbnail` on the session port ([LAN HTTP surface](#lan-http-surface)).
 
 ## Transport stack
 
@@ -307,7 +307,7 @@ The Slicer's limits:
 
 ## LAN HTTP surface
 
-Besides `/mqtt`, the Slicer uses HTTP endpoints on the Printer. Native uploads use the session's host and port, and both the space check and upload require the access code. Older Slicers use legacy endpoints on the default HTTP(S) port; retain those endpoints directly or through a proxy for compatibility.
+Besides `/mqtt`, the Slicer uses HTTP endpoints on the Printer. Native uploads use the session's host and port, and both the space check and upload require the access code.
 
 | Method and path | Port | Used by a Slicer | Purpose |
 |---|---|---|---|
@@ -317,8 +317,6 @@ Besides `/mqtt`, the Slicer uses HTTP endpoints on the Printer. Native uploads u
 | `GET /files/thumbnail?root=gcodes&path={path}` | 8280 | yes, file listing | widest embedded thumbnail: `200` with `image/png` or `image/jpeg`, `204` when the file has none, `404` when unknown |
 | `GET /files/space` | session port | yes, before native upload | available bytes, authenticated with access code ([Native LAN upload](07-files-and-print-jobs.md#native-lan-upload)) |
 | `POST /files/upload` | session port | yes, native G-code upload | multipart `file`; authenticated with access code ([Native LAN upload](07-files-and-print-jobs.md#native-lan-upload)) |
-| `GET /server/files/directory?path=gcodes` | 80 (443 with TLS) | older Slicers | legacy free-space check ([Free-space check](07-files-and-print-jobs.md#free-space-check)) |
-| `POST /server/files/upload` | 80 (443 with TLS) | older Slicers | legacy multipart upload ([Upload](07-files-and-print-jobs.md#upload)) |
 
 A thumbnail request and its answer:
 
@@ -358,5 +356,5 @@ Version 1.1 defines no LAN TLS: a Printer MUST serve plain `ws://` on `/mqtt` at
 - [ ] Publish `{"event":{"event":"client.disconnected"}}` before an orderly shutdown.
 - [ ] Treat an abrupt TCP close as a normal disconnect. Do not depend on UNSUBSCRIBE.
 - [ ] Expect every reply to reach every subscriber. Execute every request; suppress repeats only as [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency) allows.
-- [ ] Serve `/files/thumbnail` on the session port. For Slicer uploads, serve `/files/space` and `/files/upload` on that port and retain the legacy endpoints on port 80 for older clients.
+- [ ] Serve `/files/thumbnail` on the session port. For Slicer uploads, serve `/files/space` and `/files/upload` on that port.
 - [ ] Serve plain `ws://` on 8280; LAN TLS is not defined in 1.1.
