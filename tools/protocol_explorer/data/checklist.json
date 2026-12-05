@@ -108,7 +108,7 @@
    },
    {
     "id": "controllable-6",
-    "text": "Expect fan changes as <code>gcode_line</code> <code>M106 P1|P2|P3 S0-255</code>: part, auxiliary and chamber fan."
+    "text": "Expect fan changes as <code>gcode_line</code> <code>M106 P1|P2|P3 S0-255</code>: part, auxiliary and chamber fan; with the bit-field status form, as <code>print.set_fan</code> <code>fan_index</code> 1 to 3 with <code>speed</code> 0–100."
    },
    {
     "id": "controllable-7",

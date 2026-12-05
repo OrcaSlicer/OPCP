@@ -7,7 +7,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 ## What a Printer must do
 
 1. MUST, for level 2, answer `pushing.pushall` with a full status frame, answer `info.get_version` and `info.get_capabilities`, and publish `print.push_status` ([Session and synchronisation](#session-and-synchronisation)).
-2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), and every gated level-3 command, such as a [`print.print_option`](#printprint_option) field or an [update confirm](#upgradeupgrade_confirm--upgradeconsistency_confirm), whose gate signal you report ([Summary](#summary)).
+2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), and every gated level-3 command other than `print.set_fan` (item 13), such as a [`print.print_option`](#printprint_option) field or an [update confirm](#upgradeupgrade_confirm--upgradeconsistency_confirm), whose gate signal you report ([Summary](#summary)).
 3. MUST, for level 4, implement [`print.gcode_file`](#printgcode_file) and `files.list`, `files.metadata` and `files.delete` ([Files](#files)).
 4. MUST, for level 5, implement `print.ams_filament_setting` when you advertise `filament_slots`, the feeder commands you list when you advertise `fms`, and `filament_mapping` on `print.gcode_file` when you advertise `filament_mapping` ([Filament](#filament)).
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
@@ -18,7 +18,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 10. MUST answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` and `system.get_settings` from current state, never from a duplicate cache ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 11. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the commands OPCP does not define, with `errno -19`, and leave it out of `supported_commands` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
 12. SHOULD treat a `print.gcode_line` script that contains `M112` as an emergency stop that bypasses queued work ([`print.gcode_line`](#printgcode_line)).
-13. SHOULD interpret fan changes sent as `M106 P<1|2|3>` lines in `print.gcode_line`, unless your status frames use the bit-field status form ([`print.gcode_line`](#printgcode_line)).
+13. SHOULD interpret fan changes sent as `M106 P<1|2|3>` lines in `print.gcode_line`, unless your status frames use the bit-field status form ([`print.gcode_line`](#printgcode_line)); SHOULD, when they use it, implement `print.set_fan` for `fan_index` `1` to `3` ([`print.set_fan`](#printset_fan)).
 14. SHOULD use `errno -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 15. MUST, when you set `hibernate` in the connector capability map, honour `pushing.hibernate` and `pushing.awake` on the Cloud channel, whatever band their `sequence_id` is in, and answer them `-19` on the LAN ([`pushing.hibernate` / `pushing.awake`](#pushinghibernate--pushingawake)).
 16. MUST, when you advertise `console_stream`, also set `hibernate`, send console lines on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, and keep to the size and rate limits of [`event.console.output`](#eventconsoleoutput).
@@ -53,6 +53,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.gcode_line`](#printgcode_line) | 3 | S→P | Yes | — |
 | [`print.print_speed`](#printprint_speed) | 3 | S→P | Yes | — |
 | [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field (manifest or status): `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup`; the other fields have no OPCP signal ([`print.print_option`](#printprint_option)) |
+| [`print.set_fan`](#printset_fan) | 3 | S→P | — | the bit-field status form: status carries `cfg`, `fun`, `aux` and `stat` ([Multi-tool Printers](04-status-reporting.md#temperatures)) |
 | [`system.ledctrl`](#systemledctrl) | 3 | S→P | Yes | — |
 | [`print.calibration`](#printcalibration) | 3 | S→P | Yes | — (each `option` bit has its own flag, [`print.calibration`](#printcalibration)) |
 | [`print.extrusion_cali_set`](#printextrusion_cali_set) | 3 | S→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
@@ -483,7 +484,7 @@ Slicer → Printer · Level 3
 Runs raw G-code.\
 Slicer → Printer · Level 3
 
-A Slicer also sends fan changes through it to a Printer whose status frames do not use the bit-field status form: `"M106 P<fan> S<speed> \n"`, where `P1` is the part fan, `P2` the auxiliary fan and `P3` the chamber fan, and `<speed>` is `0` to `255`.
+A Slicer also sends fan changes through it to a Printer whose status frames do not use the bit-field status form: `"M106 P<fan> S<speed> \n"`, where `P1` is the part fan, `P2` the auxiliary fan and `P3` the chamber fan, and `<speed>` is `0` to `255`. To a Printer that uses that form it sends them as [`print.set_fan`](#printset_fan).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -593,6 +594,28 @@ No OPCP status field reports these option states.
 
 ```json
 {"print":{"command":"print_option","sequence_id":"20045","result":"success","errno":0}}
+```
+
+### `print.set_fan`
+
+Sets the speed of one fan.\
+Slicer → Printer · Level 3, gated
+
+A Slicer sends fan changes as this command, instead of `M106` lines in [`print.gcode_line`](#printgcode_line), to a Printer whose status frames use the bit-field status form: `cfg`, `fun`, `aux` and `stat` together ([Multi-tool Printers](04-status-reporting.md#temperatures)). Without `device.airduct` in that status it numbers the fans as its `M106` lines do. A Printer that sends the bit-field status form SHOULD implement `print.set_fan` for these fans. With `device.airduct`, `fan_index` is a part id from that block, which OPCP does not define.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `fan_index` | integer | Yes | `1` the part-cooling fan, `2` the auxiliary fan, `3` the chamber fan. |
+| `speed` | integer | Yes | Percent, `0` to `100` in steps of 10. |
+
+**Reply:** plain ack. **Errors:** `-19` for a fan the Printer does not report or cannot set, or a `speed` out of range.
+
+```json
+{"print":{"command":"set_fan","sequence_id":"20049","fan_index":2,"speed":60}}
+```
+
+```json
+{"print":{"command":"set_fan","sequence_id":"20049","result":"success","errno":0}}
 ```
 
 ### `system.ledctrl`
@@ -1471,6 +1494,7 @@ A Slicer may send commands that OPCP does not define, for example to a Printer w
 - [ ] Report a gate signal (a `support_*` flag, `cali_version`, `upgrade_state`) only for a command you implement; [Capability flags](04-status-reporting.md#capability-flags) gives each flag's meaning.
 - [ ] Treat any `gcode_line` containing `M112` as an emergency stop that bypasses queued work.
 - [ ] Expect fan changes as `gcode_line` `M106 P<1|2|3> S<0-255>`, and interpret `P` yourself (`P2` auxiliary, `P3` chamber), unless your status frames use the bit-field status form. Set the fan a one-line fan script names, answer `-19` for a fan you do not report, and never hand such a line to a firmware `M106` that ignores `P`.
+- [ ] If your status frames use the bit-field status form: implement `print.set_fan` for `fan_index` `1` part cooling, `2` auxiliary and `3` chamber, with `speed` in percent, and answer `-19` for a fan you do not report.
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
 - [ ] Use `set_ctt` / `ams_change_filament` `errno -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 - [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `errno -19`.

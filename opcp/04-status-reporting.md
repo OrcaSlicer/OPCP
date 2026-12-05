@@ -440,7 +440,7 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 
 **Multi-tool Printers.** OPCP 1.1 defines no multi-tool status of its own. Until it does, a multi-tool Printer SHOULD report as a single tool: tool 0 in `nozzle_temper` and `nozzle_target_temper`, no `cfg`, `fun`, `aux`, `stat` or `device`, and one `vir_slot` entry per tool. Its other tools are then not shown, and the OPCP commands keep working.
 
-A Printer that sends `cfg`, `fun`, `aux` and `stat` together uses another vendor's status form, in which a client reads per-tool state from `device.extruder` and controls the Printer with commands OPCP does not define, such as `print.set_fan` and `print.set_extrusion_length` ([Commands outside the protocol](05-commands.md#commands-outside-the-protocol)).
+A Printer that sends `cfg`, `fun`, `aux` and `stat` together uses another vendor's status form, the bit-field status form, in which a client reads per-tool state from `device.extruder`, sets fans with [`print.set_fan`](05-commands.md#printset_fan) instead of `M106` lines in `print.gcode_line`, and controls the Printer with commands OPCP does not define ([Commands outside the protocol](05-commands.md#commands-outside-the-protocol)).
 
 ### Fans, speed and lights
 
@@ -466,7 +466,7 @@ A Printer leaves out the string field of a fan it does not have or does not show
 | `support_bed_leveling` | integer | no | 0 none, 1 on/off, 2 automatic; non-zero: `print.calibration` bit 1 levels the bed ([Capability flags](#capability-flags)) |
 | `support_mqtt_alive` | boolean | no | `true`: the Printer publishes at least every 10 s, so a client needs no silence probe ([Capability flags](#capability-flags)) |
 | Other `support_*` | boolean | no | The flags of [Capability flags](#capability-flags) |
-| `cfg`, `fun`, `fun2`, `aux`, `stat` | string (hex) | no | Bit fields of another vendor's status form. `cfg`, `fun`, `aux` and `stat` sent together make a client use commands OPCP does not define ([Multi-tool Printers](#temperatures)). A Printer SHOULD omit them |
+| `cfg`, `fun`, `fun2`, `aux`, `stat` | string (hex) | no | Bit fields of another vendor's status form. `cfg`, `fun`, `aux` and `stat` sent together make a client set fans with `print.set_fan` and use commands OPCP does not define ([Multi-tool Printers](#temperatures)). A Printer SHOULD omit them |
 | `home_flag`, `flag3` | integer | no | Bitfields. SHOULD be omitted |
 
 ### Errors

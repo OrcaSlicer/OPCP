@@ -588,7 +588,7 @@
      "errno": 0
     }
    },
-   "notes": "Fan changes arrive as <code>M106 P&lt;1|2|3&gt; S&lt;0-255&gt;</code> unless the status frames use the bit-field status form. A script that is one fan line sets that fan, or is -19 for a fan the Printer does not report. Treat a script with <code>M112</code> as an emergency stop that skips the queue.",
+   "notes": "Fan changes arrive as <code>M106 P&lt;1|2|3&gt; S&lt;0-255&gt;</code> unless the status frames use the bit-field status form, which gets <code>print.set_fan</code> instead. A script that is one fan line sets that fan, or is -19 for a fan the Printer does not report. Treat a script with <code>M112</code> as an emergency stop that skips the queue.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -647,6 +647,34 @@
    "levelName": "3 · Controllable",
    "gate": "one flag per field (manifest or status): <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code>; the other fields have no OPCP signal (<code>print.print_option</code>)",
    "anchor": "05-commands.md#printprint_option",
+   "gateNote": ""
+  },
+  {
+   "name": "print.set_fan",
+   "group": "Fans and lights",
+   "dir": "Slicer → Printer",
+   "purpose": "Sets the speed of one fan, for a Printer that uses the bit-field status form",
+   "req": {
+    "print": {
+     "command": "set_fan",
+     "sequence_id": "20049",
+     "fan_index": 2,
+     "speed": 60
+    }
+   },
+   "res": {
+    "print": {
+     "command": "set_fan",
+     "sequence_id": "20049",
+     "result": "success",
+     "errno": 0
+    }
+   },
+   "notes": "Without <code>device.airduct</code>, <code>fan_index</code> <code>1</code> is the part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage in steps of 10. Answer -19 for a fan the Printer does not report.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "the bit-field status form: status carries <code>cfg</code>, <code>fun</code>, <code>aux</code> and <code>stat</code> (Multi-tool Printers)",
+   "anchor": "05-commands.md#printset_fan",
    "gateNote": ""
   },
   {
