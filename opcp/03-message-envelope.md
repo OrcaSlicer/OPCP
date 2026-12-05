@@ -293,7 +293,7 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 | `info.get_macros` reply | within 48 KiB serialized | Printer ([`info.get_macros`](05-commands.md#infoget_macros)) |
 | `event.console.output` | 1–50 lines, at most 8 KiB serialized, each `text` at most 512 characters | Printer ([`event.console.output`](05-commands.md#eventconsoleoutput)) |
 
-No limit is enforced on the LAN. A Printer that also serves the Cloud MUST keep every reply and status report under 64 KiB.
+No limit is enforced on the LAN. A Printer that also serves the Cloud MUST keep every reply and status report under 64 KiB. A Printer whose reply would exceed that limit SHOULD send instead a `fail` reply for the same namespace, `command` and `sequence_id`, with `errno` `-1` and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published.
 
 The Cloud relays only well-formed requests for the commands on its allow-list and drops the rest silently: an unlisted command, a body with more than one top-level key, a `sequence_id` that is not 1–16 digits, a body over 32 KiB, or a command the client's role does not permit. Eight such drops within 60 s close the client's Cloud session. [Publishing commands](10-cloud-client.md#publishing-commands) gives the full policy.
 
@@ -311,4 +311,4 @@ The Cloud relays only well-formed requests for the commands on its allow-list an
 - [ ] Acknowledge a `pause`, `resume`, `stop` or `gcode_line` that the firmware has not finished within 10 s with `"running": true` and a `reason`, never with a failure.
 - [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version` or `info.get_capabilities` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s), never on the Cloud leg.
 - [ ] If you send `t_utc` (milliseconds), put it inside `print` on status reports.
-- [ ] Keep every message under 64 KiB if the Printer uses the Cloud.
+- [ ] Keep every message under 64 KiB if the Printer uses the Cloud. Send a reply that would not fit as a `fail` reply with `errno` `-1` instead, and drop a status report that would not fit.

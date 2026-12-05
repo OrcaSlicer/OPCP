@@ -449,7 +449,7 @@ The Cloud also begins a new epoch when it loses the buffer itself, for example w
 
 ### Report size
 
-The Cloud closes the socket with `1002` on any packet whose MQTT remaining length (topic, packet id and payload) exceeds 64 KiB, which takes the Printer offline until it reconnects. A Printer MUST keep every report under that limit.
+The Cloud closes the socket with `1002` on any packet whose MQTT remaining length (topic, packet id and payload) exceeds 64 KiB, which takes the Printer offline until it reconnects. A Printer MUST keep every report under that limit. [Size limits](03-message-envelope.md#size-limits) says what it sends instead of a reply that would not fit.
 
 ### Keepalive and liveness
 
