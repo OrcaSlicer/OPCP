@@ -20,7 +20,7 @@ A Slicer on the LAN finds the Printer by discovery and can add it by address.
 
 | Message | What the Printer sends back | Keyword | Specified in |
 |---|---|---|---|
-| `M-SEARCH` with `ST: urn:schemas-upnp-org:device:Basic:1` | One unicast `HTTP/1.1 200 OK` to the request's source address and port, from an address that serves the HTTP endpoints, with `USN: uuid:<device_id>::urn:schemas-upnp-org:device:Basic:1` and `LOCATION` | MUST | [Search response](01-discovery.md#search-response-printer--slicer), [Network scope](01-discovery.md#network-scope) |
+| `M-SEARCH` with `ST: urn:schemas-upnp-org:device:Basic:1` | One unicast `HTTP/1.1 200 OK` to the request's source address and port, from an address that serves the HTTP endpoints, with `USN: uuid:<device_id>::urn:schemas-upnp-org:device:Basic:1` and `LOCATION`, at most 4096 bytes | MUST | [Search response](01-discovery.md#search-response-printer--slicer), [Network scope](01-discovery.md#network-scope) |
 | The same | Sent within 2 s (`MX`); `LOCATION` with an explicit port; no `SERVER` header | SHOULD | [Search response](01-discovery.md#search-response-printer--slicer) |
 | `GET /upnp/device.xml` (the `LOCATION` path), unauthenticated | `200` with a UPnP description whose un-prefixed `root/device/UDN` is `uuid:<device_id>` | MUST | [Device description](01-discovery.md#device-description-slicer--printer-http) |
 | The same | `friendlyName` and `modelNumber`; the answer within a few hundred milliseconds | SHOULD | [Device description](01-discovery.md#device-description-slicer--printer-http) |

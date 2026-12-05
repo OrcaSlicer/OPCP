@@ -10,7 +10,7 @@ Discovery is how a Slicer finds out that a Printer is on the local network, what
 2. MUST listen on UDP port 1900, joined to `239.255.255.250` on the LAN interface, and answer an `M-SEARCH` with `ST: urn:schemas-upnp-org:device:Basic:1` with a unicast `HTTP/1.1 200 OK` sent to the requester's address and port ([SSDP search](#ssdp-search)).
 3. SHOULD send that response within 2 s, the request's `MX` ([Search response](#search-response-printer--slicer)).
 4. MUST send that response from an address on which the Printer's HTTP endpoint is reachable, because the Slicer ignores the `LOCATION` host ([Network scope](#network-scope)).
-5. MUST put `USN: uuid:<device_id>::urn:schemas-upnp-org:device:Basic:1` and a `LOCATION` in the response ([Search response](#search-response-printer--slicer)).
+5. MUST put `USN: uuid:<device_id>::urn:schemas-upnp-org:device:Basic:1` and a `LOCATION` in the response, and MUST keep it within 4096 bytes ([Search response](#search-response-printer--slicer)).
 6. SHOULD give `LOCATION` an explicit port (`http://<ip>:8280/<path>`), and SHOULD send no `SERVER` header: a non-empty one that lacks the token `OrcaSonar` makes the Slicer ignore the response ([Search response](#search-response-printer--slicer)).
 7. MUST answer an unauthenticated `GET <path>` on that port with `200` and a UPnP description, `<root><device><UDN>uuid:<device_id></UDN>` ([Device description](#device-description-slicer--printer-http)).
 8. SHOULD put `friendlyName` and `modelNumber` (an OrcaSlicer profile `model_id`) in that description ([Device identity](#device-identity)).
@@ -94,7 +94,7 @@ ST: urn:schemas-upnp-org:device:Basic:1
 
 ### Search response (Printer → Slicer)
 
-The Printer answers with one unicast datagram sent to the request's source address and source port. The Slicer never reads from port 1900. The response SHOULD arrive within `MX` (2 s). A Slicer stops collecting responses shortly after `MX`, 3 s after its request, so a later response is lost. It reads at most 4096 bytes of a datagram, so a larger response is truncated.
+The Printer answers with one unicast datagram sent to the request's source address and source port. The Slicer never reads from port 1900. The response SHOULD arrive within `MX` (2 s). A Slicer stops collecting responses shortly after `MX`, 3 s after its request, so a later response is lost. The response MUST fit in 4096 bytes: a Slicer reads no more of a datagram, so a larger response is truncated.
 
 A search response without a `SERVER` header:
 
@@ -254,7 +254,7 @@ A Slicer does not use mDNS for OPCP discovery. A Printer MAY advertise DNS-SD se
 
 - [ ] Generate a unique `device_id` once, persist it, and never change it. Use the same value in `UDN`, `USN`, the identity page and the MQTT topics, as a lowercase DNS label with no `/`, `+` or `#`, and at most 82 bytes.
 - [ ] Serve HTTP on TCP 8280: the device description, `GET /`, and `/mqtt`.
-- [ ] Join `239.255.255.250:1900` (IPv4) and answer `M-SEARCH` for `urn:schemas-upnp-org:device:Basic:1` by unicast within 2 s.
+- [ ] Join `239.255.255.250:1900` (IPv4) and answer `M-SEARCH` for `urn:schemas-upnp-org:device:Basic:1` by unicast within 2 s, in one datagram of at most 4096 bytes.
 - [ ] Send `USN: uuid:<device_id>::urn:schemas-upnp-org:device:Basic:1`, a `LOCATION` with an explicit port, and no `SERVER` header.
 - [ ] Send each response from the address that serves HTTP. Do not rely on the `LOCATION` host.
 - [ ] Return the UPnP description with an un-prefixed `root/device/UDN` of `uuid:<device_id>`, plus `friendlyName` and `modelNumber`, within a few hundred milliseconds and without authentication.

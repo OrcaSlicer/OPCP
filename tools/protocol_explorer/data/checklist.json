@@ -10,7 +10,7 @@
    },
    {
     "id": "visible-2",
-    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>Basic:1</code> by unicast within 2 s."
+    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>Basic:1</code> by unicast within 2 s, in at most 4096 bytes."
    },
    {
     "id": "visible-3",
