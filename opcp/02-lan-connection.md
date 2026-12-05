@@ -7,7 +7,7 @@ The LAN transport carries every OPCP message between the Slicer and a Printer on
 ## What a Printer must do
 
 1. MUST accept plain `ws://` WebSocket upgrades at `/mqtt` on TCP port 8280, answering `101` with `Sec-WebSocket-Protocol: mqtt` exactly ([Addressing](#addressing), [WebSocket upgrade](#websocket-upgrade)).
-2. MUST send the CONNACK as the first four bytes of the first WebSocket message ([WebSocket upgrade](#websocket-upgrade)).
+2. MUST send the CONNACK as the first four bytes of the first WebSocket message, within 10 s of the client opening the TCP connection ([WebSocket upgrade](#websocket-upgrade), [CONNACK](#connack)).
 3. MUST accept an MQTT 3.1.1 CONNECT with a clean session, a keep-alive of 60 s, no Will and a client id of up to 106 characters, and let a new CONNECT take over a session with the same client id ([MQTT CONNECT](#mqtt-connect)).
 4. MUST authenticate the user name `orcasonar` with an access code of 8 to 12 ASCII letters and digits as the password, and refuse a wrong code at CONNECT ([LAN authentication and the access code](#lan-authentication-and-the-access-code)).
 5. SHOULD refuse every authentication failure with return code `5` ([CONNACK](#connack)).
@@ -92,7 +92,7 @@ The connect-flags byte is `0xC2` with a password and `0x82` without one.
 
 ## CONNACK
 
-The Printer answers `20 02 00 {rc}`.
+The Printer answers `20 02 00 {rc}`. It MUST send the CONNACK within 10 s of the client opening the TCP connection: a Slicer abandons an attempt that has not reached the CONNACK by then.
 
 A Printer SHOULD refuse a wrong access code, a wrong user name and a missing password alike with return code `5`, which a Slicer takes to mean that its access code is wrong. It SHOULD NOT send `4`: a Slicer stops retrying on `4` as on `5`, but does not take it as a wrong access code.
 
@@ -343,7 +343,7 @@ Version 1.1 defines no LAN TLS: a Printer MUST serve plain `ws://` on `/mqtt` at
 ## Implementation checklist
 
 - [ ] Listen on TCP port 8280 and accept WebSocket upgrades at `/mqtt`, answering `101` with `Sec-WebSocket-Protocol: mqtt`.
-- [ ] Speak MQTT 3.1.1 (level 4) over binary WebSocket messages. Accept one packet per client message, and put the CONNACK at the start of the first message you send.
+- [ ] Speak MQTT 3.1.1 (level 4) over binary WebSocket messages. Accept one packet per client message, and put the CONNACK at the start of the first message you send, within 10 s of the TCP connect.
 - [ ] Accept clean sessions, a keep-alive of 60 s, no Will and client ids of up to 106 characters, and let a new CONNECT replace an existing session with the same client id.
 - [ ] Authenticate CONNECT with user name `orcasonar` and password equal to the access code. Refuse a wrong code with return code 5.
 - [ ] Use an access code of 8 to 12 ASCII letters and digits.
