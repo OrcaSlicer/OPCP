@@ -8,7 +8,7 @@ The payloads themselves are defined in [Message envelope](03-message-envelope.md
 
 ## What a client must do
 
-1. MUST sign in at the auth host with the PKCE authorization-code flow, and MUST send `apikey` to the auth host and `Authorization: Bearer <access-token>` to the API host ([Authentication](#authentication)).
+1. MUST sign in at the auth host with the PKCE authorization-code flow and reject a sign-in callback whose `state` differs from its own, and MUST send `apikey` to the auth host and `Authorization: Bearer <access-token>` to the API host ([Authentication](#authentication)).
 2. MUST take the token expiry from `exp` and store each rotated refresh token before using it, SHOULD refresh before the expiry, and SHOULD sign out only when a refresh is rejected with 400, 401 or 403 ([Refresh](#refresh)).
 3. MUST address each printer by its Cloud printer id from `GET /api/v1/printers`, and SHOULD read presence from `relay.connector_online` ([List printers](#list-printers)).
 4. MUST open the relay session at `wss://{api}/api/v1/printers/mqtt` with an MQTT 3.1.1 CONNECT with clean session and no will, and SHOULD offer the subprotocol `mqtt` ([The relay session](#the-relay-session)).
@@ -107,7 +107,20 @@ There is one global set of hosts. An account's home region does not change any U
 
 ### Sign-in
 
-A client signs in with the OAuth 2.0 authorization-code flow with PKCE and a loopback redirect: the user signs in at the auth host in the system browser, and the auth host redirects to the client's loopback listener with an authorization code (the authorize request and the redirect are in the collapsed block below). It MUST reject the callback when the `state` it put in the redirect URI differs from the value it generated. It then exchanges the code for a session; `grant_type` travels in the query string:
+A client signs in with the OAuth 2.0 authorization-code flow with PKCE and a loopback redirect. It generates a random code verifier and opens the authorize URL at the auth host in the system browser:
+
+```text
+https://auth.example.com/auth/v1/authorize?provider=google&code_challenge=<code-challenge>&code_challenge_method=S256&redirect_to=<redirect-uri>
+```
+
+`<code-challenge>` is the base64url encoding, without padding, of the SHA-256 of the code verifier. `<redirect-uri>`, URL-encoded, is an allow-listed loopback URI ([Access for other client applications](#access-for-other-client-applications)) that carries a `state` value of the client's own in its query, for example `http://localhost:41172/callback?client_state=<state>`. After the user signs in, the auth host redirects the browser to that URI with `code=<auth-code>` added, and the client's loopback listener receives:
+
+```http
+GET /callback?client_state=<state>&code=<auth-code> HTTP/1.1
+Host: localhost:41172
+```
+
+The client MUST reject the callback when the `state` it put in the redirect URI differs from the value it generated. It then exchanges the code for a session; `grant_type` travels in the query string:
 
 ```http
 POST /auth/v1/token?grant_type=pkce HTTP/1.1
@@ -117,24 +130,6 @@ Content-Type: application/json
 
 {"auth_code":"<auth-code>","code_verifier":"<code-verifier>"}
 ```
-
-<details>
-<summary>The authorize request and the redirect</summary>
-
-The authorize URL the browser opens:
-
-```text
-https://auth.example.com/auth/v1/authorize?provider=google&code_challenge=<code-challenge>&code_challenge_method=S256&redirect_to=http%3A%2F%2Flocalhost%3A41172%2Fcallback%3Forca_state%3D<state>
-```
-
-The redirect the Slicer's loopback listener receives:
-
-```http
-GET /callback?orca_state=<state>&code=<auth-code> HTTP/1.1
-Host: localhost:41172
-```
-
-</details>
 
 ### Session object
 
@@ -873,7 +868,7 @@ Limits are counted over 60 s windows per account (per account and printer for co
 
 For a client:
 
-- [ ] Sign in with PKCE through the auth host; send `apikey` there and `Authorization: Bearer` on the API host.
+- [ ] Sign in with PKCE (S256) through the auth host, with an allow-listed loopback redirect URI that carries your own `state`, and reject a callback whose `state` differs; send `apikey` there and `Authorization: Bearer` on the API host.
 - [ ] Refresh before `exp`; store the rotated refresh token before using it; sign out only when a refresh is rejected with 400, 401 or 403.
 - [ ] Take printer ids from `GET /api/v1/printers` and ignore unknown response fields.
 - [ ] Open `wss://` + API host + `/api/v1/printers/mqtt` with subprotocol `mqtt`; send CONNECT with clean session and no will.
