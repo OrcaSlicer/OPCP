@@ -28,7 +28,6 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Demand | What the Cloud tells a Printer about who is watching: its own `pushing.hibernate` and `pushing.awake` for status ([Hibernation](09-cloud-printer.md#hibernation)), and `viewer_count` in `camera.start` and `camera.stop` for the camera ([Demand](08-camera.md#demand)). |
 | Device description | The UPnP XML document at the SSDP `LOCATION` URL from which discovery reads the device id, name and model ([Device description](01-discovery.md#device-description-slicer--printer-http)). |
 | Device id | The Printer's stable identifier on the LAN, `device_id`. It appears in discovery and in the LAN topic names ([Device identity](01-discovery.md#device-identity)). |
-| Device page | The Slicer's page for the selected printer: live status, controls, filament slots, camera and the printer's files ([A LAN session in twelve steps](README.md#a-lan-session-in-twelve-steps)). |
 | Diff | A `print.push_status` report with `msg` 1 that carries only changed fields ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)). |
 | Diff base | The full snapshot a Printer's later diffs build on. Each new full snapshot replaces it ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)). |
 | Download token | The 15-minute token in the download URL of a `print.project_file`, valid only for that printer and job ([`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer)). |

@@ -310,7 +310,7 @@ Nothing beyond levels 2 and 4.
 | Empty, unknown and unconfigured slots in the defined forms; the `tray_exist_bits` bit of a configured slot kept set | — | SHOULD | [Empty, unknown and unconfigured slots](06-filament.md#empty-unknown-and-unconfigured-slots) |
 | `ams.tray_now` together with `ams.tray_tar`, both kept current | string | MUST, when `tray_tar` is reported | [Active slot](06-filament.md#active-slot) |
 | The new `ams` or `vir_slot` promptly after any slot change | — | SHOULD | [Delivery rules](06-filament.md#delivery-rules) |
-| `filament_state` | object | optional | [Vendor-neutral views](06-filament.md#vendor-neutral-views-optional) |
+| `filament_state`, in `push_status` and in status checkpoints, by a Printer that pairs with a Cloud | object | SHOULD | [Vendor-neutral views](06-filament.md#vendor-neutral-views-optional) |
 
 **Declare**
 

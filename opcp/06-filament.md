@@ -22,6 +22,7 @@ Filament state travels in the `ams` and `vir_slot` objects of `print.push_status
 12. MUST, if you load filament, accept `print.ams_change_filament` as the Slicer sends it and keep the active-slot fields current ([Loading, unloading and box control](#loading-unloading-and-box-control), [Active slot](#active-slot)).
 13. MUST refuse with `errno` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
 14. MUST set `project_file_mapping` to `true` when you honour `filament_mapping` on `print.project_file`, and leave it out or `false` otherwise ([Capability advertisement](#capability-advertisement)).
+15. SHOULD, when you pair with a Cloud, report `filament_state` in `push_status` and in your status checkpoints ([Vendor-neutral views](#vendor-neutral-views-optional)).
 
 ## Slot identity
 
@@ -763,7 +764,7 @@ Pressure-advance and flow calibration commands (`print.extrusion_cali`, `print.e
 
 ## Vendor-neutral views (optional)
 
-Two further representations exist for consumers other than the Slicer's device page. The Slicer does not read them for filament purposes; a Printer MAY omit both and remain fully compatible with the Slicer.
+The Slicer does not read these two representations for filament purposes, and a Printer that leaves both out stays fully compatible with it. Cloud clients read a Printer's spools from `filament_state`, not from `ams` and `vir_slot`: a Printer that implements level 5 and pairs with a Cloud SHOULD report `filament_state` in `push_status` and in its status checkpoints ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). Without it, Cloud clients show no spools and cannot map a Cloud print to its slots.
 
 ### `filament_state` — spool inventory
 
@@ -832,3 +833,4 @@ The Slicer reads only `capabilities.topology.tools[].nozzle.diameter_mm` (the fi
 - [ ] If you advertise `filament_mapping`: validate every entry, refuse while printing, apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped — on `print.project_file` from the Cloud as well as on `print.gcode_file`.
 - [ ] If you implement loading: accept `print.ams_change_filament` as the Slicer sends it (`slot_id` 255 = unload; `ams_id` 255 + `slot_id` 0 = external spool) and keep `tray_now`/`tray_tar` current (a multi-tool Printer reports as a single tool, [Multi-tool Printers](04-status-reporting.md#temperatures)).
 - [ ] Refuse with `errno` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise.
+- [ ] If the Printer pairs with a Cloud: report `filament_state` in `push_status` and in the status checkpoints.
