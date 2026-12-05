@@ -16,24 +16,25 @@ The two paths are independent. A Printer MAY implement only the LAN path, which 
 On the LAN (level 6):
 
 1. MUST advertise your streams in `ipcam.stream_mode`, best first with a playable entry at the top, in every full snapshot while a stream is available, and withdraw them with `"stream_mode": []` in a diff ([`stream_mode` entries](#stream_mode-entries), [How the Slicer reads it](#how-the-slicer-reads-it)).
-2. MUST NOT advertise a URL that carries credentials, points at a loopback or unspecified host, or is relative ([`stream_mode` entries](#stream_mode-entries)).
-3. SHOULD probe a URL you only inferred before advertising it ([`stream_mode` entries](#stream_mode-entries)).
-4. MUST serve every advertised stream without authentication: MJPEG at least 320 px wide with no stall over 5 s, and snapshots as one fresh image per request ([LAN playback](#lan-playback)).
-5. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
-6. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
-7. SHOULD report the camera's orientation in `ipcam`, and send the frames as the camera captures them ([Camera orientation](#camera-orientation)).
-8. MUST, with AI detection, implement `xcam.xcam_control_set` and report the module states under their canonical names in `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
+2. MUST send every `ipcam` and `xcam` field you report with exactly the JSON type its table gives ([Advertising the camera in status](#advertising-the-camera-in-status), [Camera AI modules](#camera-ai-modules-xcam)).
+3. MUST NOT advertise a URL that carries credentials, points at a loopback or unspecified host, or is relative ([`stream_mode` entries](#stream_mode-entries)).
+4. SHOULD probe a URL you only inferred before advertising it ([`stream_mode` entries](#stream_mode-entries)).
+5. MUST serve every advertised stream without authentication: MJPEG at least 320 px wide with no stall over 5 s, and snapshots as one fresh image per request ([LAN playback](#lan-playback)).
+6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
+7. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
+8. SHOULD report the camera's orientation in `ipcam`, and send the frames as the camera captures them ([Camera orientation](#camera-orientation)).
+9. MUST, with AI detection, implement `xcam.xcam_control_set` and report the module states under their canonical names in `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
 
 Through the Cloud (level 7, optional):
 
-9. MAY send `camera.hello` after the SUBACK of every Cloud MQTT session; a Printer that sends it MUST switch to in-band signaling on a version 1 ack and MUST otherwise use the `/camera` socket after 10 s ([Printer side: signaling transports](#printer-side-signaling-transports)).
-10. MUST implement the `/camera` socket, also when it sends `camera.hello`, keep it alive with exactly `{"type":"ping"}` at least every 30 s, and send nothing on it but camera frames ([Dedicated `/camera` socket](#dedicated-camera-socket-fallback)).
-11. MUST run the camera source while `viewer_count` > 0 or any peer is open, report it with `camera.started` and `camera.error`, and keep peers when signaling is lost ([Demand](#demand)).
-12. MUST answer every `webrtc.offer` with `webrtc.answer` and trickled candidates or refuse it with `webrtc.unavailable` ([Printer side: frames](#printer-side-frames)).
-13. MUST handle a viewer's signaling frames in the order it receives them, with the peer for a `webrtc.offer` created before the next frame, and MUST add each remote candidate, an RTCIceCandidateInit object, to that viewer's peer ([Printer side: frames](#printer-side-frames)).
-14. MUST accept only the `camera` DataChannel and send whole JPEG frames in both the `orca-jpeg` and the chunked framing ([WebRTC session](#webrtc-session)).
-15. MUST skip frames under congestion, cap concurrent peers, reap peers whose channel never opens, and close a peer on `webrtc.closed` ([WebRTC session](#webrtc-session), [Security considerations](#security-considerations)).
-16. MAY serve timelapse downloads; a Printer that does MUST dial the `/timelapse` socket on `timelapse.wake` ([The timelapse socket](#the-timelapse-socket)).
+10. MAY send `camera.hello` after the SUBACK of every Cloud MQTT session; a Printer that sends it MUST switch to in-band signaling on a version 1 ack and MUST otherwise use the `/camera` socket after 10 s ([Printer side: signaling transports](#printer-side-signaling-transports)).
+11. MUST implement the `/camera` socket, also when it sends `camera.hello`, keep it alive with exactly `{"type":"ping"}` at least every 30 s, and send nothing on it but camera frames ([Dedicated `/camera` socket](#dedicated-camera-socket-fallback)).
+12. MUST run the camera source while `viewer_count` > 0 or any peer is open, report it with `camera.started` and `camera.error`, and keep peers when signaling is lost ([Demand](#demand)).
+13. MUST answer every `webrtc.offer` with `webrtc.answer` and trickled candidates or refuse it with `webrtc.unavailable` ([Printer side: frames](#printer-side-frames)).
+14. MUST handle a viewer's signaling frames in the order it receives them, with the peer for a `webrtc.offer` created before the next frame, and MUST add each remote candidate, an RTCIceCandidateInit object, to that viewer's peer ([Printer side: frames](#printer-side-frames)).
+15. MUST accept only the `camera` DataChannel and send whole JPEG frames in both the `orca-jpeg` and the chunked framing ([WebRTC session](#webrtc-session)).
+16. MUST skip frames under congestion, cap concurrent peers, reap peers whose channel never opens, and close a peer on `webrtc.closed` ([WebRTC session](#webrtc-session), [Security considerations](#security-considerations)).
+17. MAY serve timelapse downloads; a Printer that does MUST dial the `/timelapse` socket on `timelapse.wake` ([The timelapse socket](#the-timelapse-socket)).
 
 ## Advertising the camera in status
 
@@ -52,7 +53,7 @@ The Printer describes its camera in the `ipcam` object of the `print` body of `p
 | `flip_vertical` | boolean | Optional | Mirror the picture top to bottom ([Camera orientation](#camera-orientation)). |
 | `rotation` | integer | Optional | Turn the picture clockwise by `0`, `90`, `180` or `270` degrees ([Camera orientation](#camera-orientation)). |
 
-A Slicer stops reading these fields at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) hides the fields after it; `stream_mode` is read separately.
+A Printer MUST send each of these fields it reports with exactly the JSON type the table gives. A Slicer stops reading these fields at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) hides the fields after it; `stream_mode` is read separately.
 
 ### `stream_mode` entries
 
@@ -286,7 +287,7 @@ The Printer reports the module states in the `xcam` object of `push_status`. All
 | `buildplate_marker_detector` | boolean | No | Build-plate marker detection on or off. Its presence also tells the Slicer the Printer has this detector |
 | `cfg` | integer | No | A bit field of detector states. A Slicer that finds it decodes it instead of the fields above, so a Printer SHOULD omit it |
 
-A field of the wrong JSON type stops a Slicer from reading the rest of the object.
+A Printer MUST send each of these fields it reports with exactly the JSON type the table gives: a field of the wrong JSON type stops a Slicer from reading the rest of the object.
 
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31008","xcam":{"printing_monitor":true,"halt_print_sensitivity":"medium","first_layer_inspector":false}}}
@@ -568,6 +569,7 @@ The viewer's limits (socket idle limit, frame rate, live token and TURN credenti
 - [ ] Serve snapshots as one fresh image per request, tolerating an extra `_orca_frame` query parameter, at up to 5 requests per second.
 - [ ] Implement `camera.ipcam_record_set`, `camera.ipcam_timelapse` and `camera.ipcam_resolution_set` with standard acks and errors, and reflect the values in `ipcam`. Publish `ipcam.resolution_supported` if resolution can change.
 - [ ] Accept `xcam.xcam_control_set` aliases and report canonical module names.
+- [ ] Send every `ipcam` and `xcam` field with exactly the JSON type its table gives, for example `ipcam_dev` as the string `"1"`, never the number.
 - [ ] Report the camera's orientation as `ipcam.flip_horizontal`, `ipcam.flip_vertical` and `ipcam.rotation`, defaults included, in every report that carries `ipcam` while the camera is enabled, and send the frames unturned.
 
 **Cloud**

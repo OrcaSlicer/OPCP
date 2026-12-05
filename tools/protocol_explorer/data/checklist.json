@@ -238,6 +238,10 @@
    {
     "id": "camera-6",
     "text": "With AI detection, implement <code>xcam.xcam_control_set</code>, accept aliases and report canonical module names in <code>xcam</code>."
+   },
+   {
+    "id": "camera-7",
+    "text": "Send every <code>ipcam</code> and <code>xcam</code> field with exactly the JSON type its table gives, for example <code>ipcam_dev</code> as the string <code>\"1\"</code>."
    }
   ]
  },
