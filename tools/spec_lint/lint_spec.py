@@ -82,9 +82,6 @@ ALLOW = {
     "06-filament.md": {
         "OrcaSlicer": "OrcaSlicer's filament presets are the registry of filament ids both sides share",
     },
-    "07-files-and-print-jobs.md": {
-        "`User-Agent` starts with `OrcaSlicer`": "the User-Agent value the Slicer sends on the wire",
-    },
     "glossary.md": {
         "OrcaSlicer filament preset": "OrcaSlicer's filament presets are the registry of filament ids both sides share",
     },

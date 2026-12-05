@@ -41,7 +41,7 @@ Level 1 has no capability manifest; the Printer declares its identity in discove
 | Entry | Value | Keyword | Specified in |
 |---|---|---|---|
 | `device_id`, in `UDN`, `USN`, `device_id=` and the MQTT topics | Generated once, never changed, identical everywhere; no `/`, `+` or `#`; at most 82 bytes | MUST | [Device identity](01-discovery.md#device-identity) |
-| The same | A lowercase DNS label, 1–63 characters of `[a-z0-9-]`; beginning with a letter | SHOULD | [Device identity](01-discovery.md#device-identity), [Errors](04-status-reporting.md#errors) |
+| The same | A lowercase DNS label, 1–63 characters of `[a-z0-9-]`; not beginning with another vendor's serial-number prefix (beginning with a letter avoids it) | SHOULD | [Device identity](01-discovery.md#device-identity), [Errors](04-status-reporting.md#errors) |
 | `model_id`, in `modelNumber` and `model_id=` | The `model_id` of the printer's OrcaSlicer system profile | SHOULD; MUST for prints to be sent from that profile (level 4) | [Device identity](01-discovery.md#device-identity) |
 | `device_name`, in `friendlyName` and `device_name=` | The owner's name for the printer | optional | [Device identity](01-discovery.md#device-identity) |
 

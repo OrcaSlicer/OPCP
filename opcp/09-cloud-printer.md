@@ -437,7 +437,7 @@ The stream follows [hibernation](#hibernation), but starts only on an explicit c
 
 A `console.output` message carries no `sequence_id` and no `result`, so the Cloud treats it as status and relays it to every session subscribed to the report topic ([Commands the Printer receives](#commands-the-printer-receives)). At 8 KiB it stays far under the [report size](#report-size) limit, and at the rate above it costs at most 10 of the 600 units per 10 s of the session's inbound rate ([MQTT session rules](#mqtt-session-rules)).
 
-The Cloud holds the most recent 200 lines of each Printer, ordered by `n`, and serves them to REST clients ([Console stream](10-cloud-client.md#console-stream)). It takes each message as follows:
+The Cloud holds the most recent 200 lines of each Printer, ordered by `n`, and serves them to REST clients ([Console stream](10-cloud-client.md#console-stream)). It SHOULD NOT write console lines to durable storage. It takes each message as follows:
 
 | Message or line | Cloud action |
 |---|---|

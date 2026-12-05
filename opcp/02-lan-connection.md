@@ -127,11 +127,11 @@ Each printer has one shared secret, the **access code**. It is the MQTT password
 | `device/{device_id}/request` | Slicer → Printer | Slicer publishes at QoS 0 | no | commands |
 | `device/{device_id}/report` | Printer → Slicer | Slicer subscribes requesting QoS 1 | no | status reports, command replies, events |
 
-A Printer MAY publish on other topics under `device/{device_id}/`; neither the Slicer nor the Cloud subscribes to them.
+Neither the Slicer nor the Cloud subscribes to any other topic under `device/{device_id}/`.
 
 - `{device_id}` is the id the printer advertises in discovery, byte for byte. It MUST NOT contain `/`, `+` or `#`. A Slicer does not subscribe to a report topic longer than 96 bytes.
 - A Slicer subscribes to the report topic right after the CONNACK, one topic per SUBSCRIBE, and sends no request before its SUBACK, so no reply goes out before the Slicer can receive it.
-- A Slicer cannot use a session whose report subscription is refused, so the Printer MUST grant it with `0x00` or `0x01`. A Printer MAY refuse a SUBSCRIBE to any topic other than its own report topic.
+- A Slicer cannot use a session whose report subscription is refused, so the Printer MUST grant it with `0x00` or `0x01`. A Printer MAY refuse a SUBSCRIBE to another device's report topic.
 - A Slicer accepts QoS 0 and QoS 1 deliveries and may leave QoS 1 ones unacknowledged, so a Printer SHOULD deliver to the Slicer at QoS 0, either by granting QoS 0 in the SUBACK or by publishing at QoS 0. A Printer that delivers at QoS 1 MUST keep delivering to the session although no PUBACK ever arrives: it MUST NOT retransmit without end, disconnect the Slicer, or stop delivery once some number of messages is unacknowledged.
 
 ## Handshake

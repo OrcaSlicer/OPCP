@@ -978,7 +978,7 @@ The Cloud sends it with its own download URL. [`print.project_file`](07-files-an
 | [`print.ams_control`](06-filament.md#box-control-and-maintenance-commands) | `param` (or `action`): `resume`, `reset`, `pause`, `done`, `abort` | Control a filament change in progress. |
 | [`print.ams_user_setting`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` | Feeder detection options; the Slicer sends `ams_id: -1` for all units. |
 | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | `ams_id`, `slot_id`, `tray_id`, `tray_type`, `tray_info_idx`, `tray_color`, `nozzle_temp_min`, `nozzle_temp_max` | Record the filament in a slot. |
-| [`print.ams_get_rfid`](06-filament.md#box-control-and-maintenance-commands) | `tray_id`: the flat index `4 × ams_id + slot_id`, or, from a Printer that uses the bit-field status form, the slot index within its box | Re-read a spool tag. |
+| [`print.ams_get_rfid`](06-filament.md#box-control-and-maintenance-commands) | `tray_id`: the flat index `4 × ams_id + slot_id`, or, to a Printer that uses the bit-field status form, possibly the slot index within its box | Re-read a spool tag. |
 | [`print.auto_stop_ams_dry`](06-filament.md#box-control-and-maintenance-commands) | — | Stop drying. |
 
 ```json

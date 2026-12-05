@@ -739,7 +739,7 @@ All are gated by `fms` and the command listing, and are acknowledged with the pl
 |---|---|---|
 | `print.ams_control` | `param`: `"resume"`, `"reset"`, `"pause"`, `"done"` or `"abort"` (string) | Continue, retry or abort a stalled filament change. |
 | `print.ams_user_setting` | `ams_id`: `-1` (integer, meaning all boxes); `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` (booleans) | Box behaviour settings: read RFID at power-on, read RFID on insertion, estimate remaining filament. The Printer reports the current values back as `ams.power_on_flag`, `ams.insert_flag` and `ams.calibrate_remain_flag`. |
-| `print.ams_get_rfid` | `tray_id` (integer): the flat index `4 × ams_id + slot_id` | Re-read the RFID tag of a slot. |
+| `print.ams_get_rfid` | `tray_id` (integer): the flat index `4 × ams_id + slot_id` | Re-read the RFID tag of a slot. A client may send a Printer that uses the bit-field status form the slot index within its box instead, with no `ams_id`, which is ambiguous with several boxes; such a Printer SHOULD refuse an ambiguous request with `errno` −19. |
 | `print.auto_stop_ams_dry` | none | Stop box drying. |
 
 ```json

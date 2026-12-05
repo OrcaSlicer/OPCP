@@ -167,7 +167,7 @@ Content-Type: application/json
 
 A `2xx` response MUST carry a JSON body; an empty or non-JSON body fails the job. Any status of 400 or above fails it too. The request carries no credentials.
 
-**Cap the reported value.** A Printer SHOULD report `min(free, 2147483647)`: older Slicers hold `free` in a signed 32-bit integer, where a larger value can wrap, and never upload more than 1 GiB, so the cap loses nothing. A Printer that also serves other Moonraker clients MAY apply the cap only to requests whose `User-Agent` starts with `OrcaSlicer`, in any case, so that their storage gauges show the true value.
+**Cap the reported value.** A Printer SHOULD report `min(free, 2147483647)`: older Slicers hold `free` in a signed 32-bit integer, where a larger value can wrap, and never upload more than 1 GiB, so the cap loses nothing.
 
 ### Upload
 
