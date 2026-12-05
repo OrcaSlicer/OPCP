@@ -21,20 +21,14 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 
 ## Endpoints and ports
 
-Native uploads use the same host, port and transport security as the LAN session, normally port 8280. Existing clients use the legacy endpoints on port 80 (443 with TLS); Printers retain those endpoints for compatibility.
+Native uploads use the same host, port and transport security as the LAN session, normally port 8280.
 
 | Endpoint | Port | Used for | Required |
 |---|---|---|---|
 | `GET /files/space` | LAN session port | Native free-space check | MUST |
 | `POST /files/upload` | LAN session port | Native G-code upload | MUST |
-| `GET /server/files/directory?path=gcodes` | 80 (443 with TLS) | Legacy free-space check | MUST for compatibility |
-| `POST /server/files/upload` | 80 (443 with TLS) | Legacy G-code upload | MUST for compatibility |
 | `GET /files/thumbnail?root=gcodes&path=…` | 8280 (the MQTT session port) | File browser thumbnails | SHOULD |
 | MQTT `print.*`, `files.*` | 8280 (the MQTT session) | Print start, job control, file browser | MUST |
-
-A Printer whose own web server listens elsewhere MUST make the two legacy paths reachable on port 80 (or 443) itself or through a reverse proxy; it MAY serve them on the session port as well. The legacy routes remain available for older clients and other integrations. If deprecated, they remain accepted for at least two minor protocol versions after their replacement is published ([Deprecation](12-versioning.md#deprecation)).
-
-Older Slicers address the legacy upload endpoints to the Printer's host on the default port of the scheme (`http://192.0.2.10/…`), not the LAN session port. New clients use the native endpoints instead.
 
 ## A LAN print job
 
@@ -120,13 +114,13 @@ The Slicer refuses to print or send over the LAN unless the Printer reports usab
 | `support_send_to_sd` | boolean | print | `true` when the Printer accepts files sent to its storage. It is also read from the `flags` of the `info.get_capabilities` reply; the last value seen wins. |
 | `home_flag` | integer | no | A bit field. If present, bits 8–9 override `sdcard`: `0` no storage, `1` normal, `2` abnormal, `3` read-only. A Printer that does not implement this bit field SHOULD omit it. |
 
-There is no MQTT command for disk usage. Free space is read over HTTP, as part of the upload ([Free-space check](#free-space-check)).
+There is no MQTT command for disk usage. Free space is read over HTTP, as part of the upload ([Native LAN upload](#native-lan-upload)).
 
 ## Native LAN upload
 
 The native file endpoints are independent of any Moonraker-compatible API. They use the same host and port as the intended Printer's LAN session: `http` for `ws`, `https` for `wss`. Before a session exists, the Slicer uses the address being verified, not another Printer's active connection.
 
-Both requests MUST carry `X-Api-Key` containing the Printer's nonempty LAN access code. The Printer MUST reject a missing, empty or incorrect code, including from trusted networks. The Printer MUST NOT redirect either request; the client MUST NOT follow redirects with the credential. HTTP without TLS exposes the access code and file to the network; use TLS or a trusted network. Native request failures MUST NOT trigger a fallback to a legacy endpoint. A Printer without native endpoints must be upgraded for a native-only client.
+Both requests MUST carry `X-Api-Key` containing the Printer's nonempty LAN access code. The Printer MUST reject a missing, empty or incorrect code, including from trusted networks. The Printer MUST NOT redirect either request; the client MUST NOT follow redirects with the credential. HTTP without TLS exposes the access code and file to the network; use TLS or a trusted network.
 
 `GET /files/space` returns `200` and JSON `{"free_bytes": <integer>}` with the nonnegative number of bytes available to the service in the `gcodes` root, representable as an unsigned 64-bit integer. The value is advisory and MUST NOT be truncated to 32 bits. The Printer MUST fail the request if it cannot determine available space. The Slicer MUST fail closed if the request fails, the response is malformed, or the available space is smaller than the file.
 
@@ -135,97 +129,6 @@ Both requests MUST carry `X-Api-Key` containing the Printer's nonempty LAN acces
 A connection loss after commit leaves the outcome unknown. The Slicer MUST NOT automatically replay an upload or start a print after an ambiguous failure.
 
 The Printer answers `401` for an incorrect or missing access code, `403` for a disallowed host or origin, `400` for malformed multipart data or an invalid filename, and `413` when a request exceeds the upload limit. It MAY answer `429` when limiting failed authentication attempts. It MUST NOT answer `201` before the file has been committed. The body of a `201` response is not required.
-
-## LAN upload over HTTP
-
-Older Slicers upload with two HTTP requests to port 80 ([Endpoints and ports](#endpoints-and-ports)): a free-space check, then the upload itself. This section describes that legacy interface for compatibility.
-
-### Free-space check
-
-Before every upload the Slicer asks for the `gcodes` directory and reads `result.disk_usage.free`.
-
-```http
-GET /server/files/directory?path=gcodes HTTP/1.1
-Host: 192.0.2.10
-User-Agent: OrcaSlicer/<version>
-Accept: */*
-```
-
-```http
-HTTP/1.1 200 OK
-Content-Type: application/json
-
-{"result":{"dirs":[],"files":[{"filename":"Cube.gcode","modified":1763012345,"size":1834512,"permissions":"rw"}],"disk_usage":{"total":15728640000,"used":9437184000,"free":1048576000},"root_info":{"name":"gcodes","permissions":"rw"}}}
-```
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `result` | object | yes | Moonraker-style result wrapper. |
-| `result.disk_usage.free` | integer | yes | Free bytes in the `gcodes` root. If it is missing, or smaller than the file, the Slicer does not upload. |
-| `result.disk_usage.total`, `result.disk_usage.used` | integer | no | Bytes. Not read by the Slicer. |
-| `result.dirs`, `result.files`, `result.root_info` | array, array, object | no | Moonraker `get_directory` shape. Not read by the Slicer. |
-
-A `2xx` response MUST carry a JSON body; an empty or non-JSON body fails the job. Any status of 400 or above fails it too. The request carries no credentials.
-
-**Cap the reported value.** A Printer SHOULD report `min(free, 2147483647)`: older Slicers hold `free` in a signed 32-bit integer, where a larger value can wrap, and never upload more than 1 GiB, so the cap loses nothing.
-
-### Upload
-
-The Printer MUST write the uploaded file atomically, through a temporary file and a rename, MUST replace an existing file of the same name, and answers `200` or `201`.
-
-```http
-POST /server/files/upload HTTP/1.1
-Host: 192.0.2.10
-User-Agent: OrcaSlicer/<version>
-X-Api-Key: <access-code>
-Content-Type: multipart/form-data; boundary=------------------------7d1c0f3a9b2e4c55
-
---------------------------7d1c0f3a9b2e4c55
-Content-Disposition: form-data; name="root"
-
-gcodes
---------------------------7d1c0f3a9b2e4c55
-Content-Disposition: form-data; name="print"
-
-false
---------------------------7d1c0f3a9b2e4c55
-Content-Disposition: form-data; name="file"; filename="Cube.gcode"
-Content-Type: application/octet-stream
-
-; generated by OrcaSlicer
-G28
-…
---------------------------7d1c0f3a9b2e4c55--
-```
-
-| Form field | Type | Required | Description |
-|---|---|---|---|
-| `root` | string | yes | Always `gcodes`. |
-| `print` | string | yes | Always `"false"`: the Slicer starts the print separately with `print.gcode_file`. A Printer MAY honour `"true"` for other Moonraker clients. |
-| `file` | file part | yes | The G-code. The part's `filename` is the name to store, a bare name with no directory. Content type `application/octet-stream`. |
-| `path` | string | no | Moonraker subdirectory field. Never sent by the Slicer. |
-
-The Slicer sends the fields in the order `root`, `print`, `file`. A Printer SHOULD still accept fields after the file part, because other Moonraker clients send them that way.
-
-| Header | Required | Description |
-|---|---|---|
-| `X-Api-Key` | no | The Slicer sends the printer's LAN access code here when it has one. A Printer MAY require this key to equal its access code on the upload. The free-space check and the thumbnail requests carry no key at all, so a Printer MUST serve those to its local network without a key. |
-
-```http
-HTTP/1.1 201 Created
-Content-Type: application/json
-Location: /server/files/gcodes/Cube.gcode
-
-{"item":{"path":"Cube.gcode","root":"gcodes","size":1834512,"modified":1763012345,"permissions":"rw"},"print_started":false,"print_queued":false,"action":"create_file"}
-```
-
-The Slicer only checks the status: `200` or `201` is success, and anything else, including a failed connection, fails the job with an upload error. The response body is the Moonraker shape and SHOULD be sent for other clients.
-
-| Limit | Value | Notes |
-|---|---|---|
-| File size | 1 GiB | The Slicer refuses larger files before connecting. A Printer accepts at least 1 GiB. |
-| Progress | client-side only | The Printer reports nothing during an upload. |
-| Cancel | connection close | The Printer MUST discard a partial upload. |
 
 ## Starting a print: `print.gcode_file`
 
@@ -478,7 +381,7 @@ Writes are allowed in `gcodes` only. Any other `root` answers `errno -19`, `reas
 
 ### Thumbnails over HTTP (LAN)
 
-The Printer returns the widest thumbnail embedded in the file. For G-code these are the comment blocks that open with `; thumbnail begin WxH len` (PNG), `; thumbnail_JPG begin WxH len` (JPEG) or `; thumbnail_QOI begin WxH len` (QOI) and close with the matching `; thumbnail end`, `; thumbnail_JPG end` or `; thumbnail_QOI end`, with the base64 image on the comment lines between. PNG and JPEG are served as they are. The Slicer cannot decode QOI, so a QOI thumbnail MUST be converted to PNG. For a `.3mf` they are the archive's plate images, or the inline blocks of its plate G-code. The Slicer sends no credentials.
+The Printer returns the widest thumbnail embedded in the file. For G-code these are the comment blocks that open with `; thumbnail begin WxH len` (PNG), `; thumbnail_JPG begin WxH len` (JPEG) or `; thumbnail_QOI begin WxH len` (QOI) and close with the matching `; thumbnail end`, `; thumbnail_JPG end` or `; thumbnail_QOI end`, with the base64 image on the comment lines between. PNG and JPEG are served as they are. The Slicer cannot decode QOI, so a QOI thumbnail MUST be converted to PNG. For a `.3mf` they are the archive's plate images, or the inline blocks of its plate G-code. The Slicer sends no credentials, so a Printer MUST serve thumbnails to its local network without a key.
 
 ```http
 GET /files/thumbnail?root=gcodes&path=Cube.gcode HTTP/1.1
@@ -757,10 +660,10 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 
 ## Implementation checklist
 
-- [ ] Serve authenticated `GET /files/space` and `POST /files/upload` on the LAN session port. Retain the legacy port-80 endpoints for older clients; require no key on their directory request.
+- [ ] Serve authenticated `GET /files/space` and `POST /files/upload` on the LAN session port.
 - [ ] Report `sdcard: true` in every full `print.push_status` snapshot (and in a diff when it changes) while storage is usable, and `support_send_to_sd: true` in `push_status` or the capability flags; omit `home_flag` unless its bits 8–9 are correct.
-- [ ] Return `free_bytes` as a nonnegative integer from the native space endpoint. For legacy clients, return `result.disk_usage.free` capped at 2147483647 from the directory endpoint.
-- [ ] Accept a multipart upload with `root=gcodes`, `print=false` and a `file` part. Store it atomically under the part's file name, replacing an existing file, accept at least 1 GiB, and answer `201` (or `200`).
+- [ ] Return `free_bytes` as a nonnegative integer from the native space endpoint.
+- [ ] Accept a multipart upload with one `file` part. Store it atomically under the part's file name, replacing an existing file, accept at least 1 GiB, and answer `201` after the commit.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
 - [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `errno -19` for a missing file, refuse while printing or paused, print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.

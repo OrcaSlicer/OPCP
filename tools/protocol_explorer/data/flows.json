@@ -173,7 +173,7 @@
     },
     "lan-print": {
       "title": "Print over LAN",
-      "summary": "The Slicer checks the LAN path with a test upload, checks free space and uploads the G-code over HTTP on the LAN session port 8280 with the access code, then starts it with print.gcode_file on the MQTT session. Older Slicers send the space check and the upload to the legacy endpoints on port 80 instead.",
+      "summary": "The Slicer checks the LAN path with a test upload, checks free space and uploads the G-code over HTTP on the LAN session port 8280 with the access code, then starts it with print.gcode_file on the MQTT session.",
       "steps": [
         {"from": "user", "to": "slicer", "channel": "UI", "label": "Print on a LAN printer", "detail": "The Slicer uploads plain G-code under a .gcode name."},
         {"from": "slicer", "to": "printer", "channel": "HTTP", "label": "GET /files/space (port 8280)", "detail": "Connectivity check, part 1: the native free-space request on the LAN session's host and port, with the access code in X-Api-Key.", "payload": "GET /files/space HTTP/1.1\r\nHost: 192.0.2.10:8280\r\nUser-Agent: <client>/<version>\r\nX-Api-Key: <access-code>\r\n\r\n"},

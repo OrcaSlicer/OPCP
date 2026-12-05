@@ -28,7 +28,7 @@ Items 2 and 4 to 7 are the minimum for a Slicer to find the Printer, item 9 to a
 | Device description at the response's `LOCATION` | HTTP `GET` | Yes: identity, discovery path | REQUIRED for automatic discovery |
 | Identity page `GET /` | HTTP `GET` | Yes: identity, add-by-address path | REQUIRED for add-by-IP |
 | SSDP `ssdp:alive` / `ssdp:byebye` announcements | UDP multicast | No | OPTIONAL |
-| mDNS / DNS-SD (`_mqtt._tcp`, `_http._tcp`, `_octoprint._tcp`) | UDP `224.0.0.251:5353` | No | OPTIONAL |
+| mDNS / DNS-SD | UDP `224.0.0.251:5353` | No | OPTIONAL |
 
 The SSDP search and the device description follow the shape of UPnP; the device type, the filters and the way identity is mapped are this protocol's own.
 
@@ -261,4 +261,4 @@ A Slicer does not use mDNS for OPCP discovery. A Printer MAY advertise DNS-SD se
 - [ ] Set `modelNumber` and `model_id=` to the printer's OrcaSlicer profile `model_id`. Set `friendlyName` and `device_name=` to a human name.
 - [ ] Return `text/plain` from `GET /` with single-line `device_id=`, `device_name=` and `model_id=` entries, with no other key ending in those names placed before them.
 - [ ] Generate an access code of 8 to 12 ASCII letters and digits (the codes a Slicer accepts), show it to the user, and accept it as the LAN MQTT password.
-- [ ] Optionally send `ssdp:alive` announcements and register `_http._tcp`, `_mqtt._tcp` and `_octoprint._tcp` (TXT `device_id`, `path=/`, `version`) for other clients. A Slicer uses neither.
+- [ ] Optionally send `ssdp:alive` announcements and advertise DNS-SD services for other tools. A Slicer uses neither.

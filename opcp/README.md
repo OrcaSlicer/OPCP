@@ -48,7 +48,7 @@ A Printer can implement the LAN path alone. The Cloud path is an addition on top
 
 ## Ports and endpoints at a glance
 
-Everything a Printer listens on or dials. Native file uploads use the LAN session port, normally TCP 8280. Older Slicers use the legacy upload endpoints on TCP 80. The device description and identity page follow the port the Printer advertises or the user types, and the camera streams the URLs the Printer advertises.
+Everything a Printer listens on or dials. File uploads use the LAN session port, normally TCP 8280. The device description and identity page follow the port the Printer advertises or the user types, and the camera streams the URLs the Printer advertises.
 
 | Endpoint | Transport and port | Direction | Needed for | Defined in |
 |---|---|---|---|---|
@@ -59,7 +59,6 @@ Everything a Printer listens on or dials. Native file uploads use the LAN sessio
 | LAN session `GET /mqtt`: WebSocket, MQTT 3.1.1 | Plain `ws://`, TCP 8280 (MUST) | Printer listens | Level 2 | [Addressing](02-lan-connection.md#addressing) |
 | Thumbnails `GET /files/thumbnail` | HTTP, TCP 8280 | Printer listens | Level 4 | [Thumbnails over HTTP](07-files-and-print-jobs.md#thumbnails-over-http-lan) |
 | Native free-space check `GET /files/space` and upload `POST /files/upload` | HTTP(S), LAN session port | Printer listens | Level 4, prints and uploads from the Slicer | [Native LAN upload](07-files-and-print-jobs.md#native-lan-upload) |
-| Legacy free-space check `GET /server/files/directory` and upload `POST /server/files/upload` | HTTP, TCP 80 (443 with TLS) | Printer listens | Compatibility with older Slicers | [LAN upload over HTTP](07-files-and-print-jobs.md#lan-upload-over-http) |
 | Camera streams advertised in `ipcam.stream_mode` | HTTP MJPEG or snapshots, or RTSP, on any port, without credentials | Printer listens | Level 6 | [LAN playback](08-camera.md#lan-playback) |
 | Cloud REST: register, status checkpoints, capabilities, verify, unpair, print-job downloads, file exports | HTTPS to `{api_url}` (production `https://api.orcaslicer.com`), TCP 443 | Printer dials | Level 7 | [Overview](09-cloud-printer.md#overview) |
 | Cloud command session `…/printer-connectors/{connector_id}/mqtt`, and the `/camera` and `/timelapse` signaling sockets | WSS to `{api_url}`, TCP 443 | Printer dials | Level 7 | [The command session](09-cloud-printer.md#the-command-session), [Printer side: signaling transports](08-camera.md#printer-side-signaling-transports) |

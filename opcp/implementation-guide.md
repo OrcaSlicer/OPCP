@@ -224,7 +224,6 @@ A Slicer uploads jobs over the LAN and starts them, and lists, previews, prints 
 | Endpoint | Transport and port | Keyword | Specified in |
 |---|---|---|---|
 | Native free-space check `GET /files/space` and upload `POST /files/upload` | HTTP(S), LAN session port | MUST | [Native LAN upload](07-files-and-print-jobs.md#native-lan-upload) |
-| Legacy free-space check and upload | HTTP, TCP 80 (443 with TLS), directly or through a reverse proxy | MUST for compatibility | [Endpoints and ports](07-files-and-print-jobs.md#endpoints-and-ports) |
 | Thumbnails `GET /files/thumbnail` | HTTP, TCP 8280 | SHOULD | [Thumbnails over HTTP](07-files-and-print-jobs.md#thumbnails-over-http-lan) |
 
 **Answer**
@@ -233,7 +232,6 @@ A Slicer uploads jobs over the LAN and starts them, and lists, previews, prints 
 |---|---|---|---|
 | `GET /files/space`, with access code | `200` with a JSON body carrying `free_bytes` | MUST | [Native LAN upload](07-files-and-print-jobs.md#native-lan-upload) |
 | `POST /files/upload`, one multipart `file`, with access code | The file stored atomically under the part's name, replacing an existing one; `201` after commit; a partial upload discarded | MUST | [Native LAN upload](07-files-and-print-jobs.md#native-lan-upload) |
-| Legacy directory and upload requests | Keep the previous unauthenticated space check and legacy upload for older clients | MUST | [LAN upload over HTTP](07-files-and-print-jobs.md#lan-upload-over-http) |
 | The upload of `verify_job.gcode` before a print or send | Accepted like any upload | MUST | [Connectivity check upload](07-files-and-print-jobs.md#connectivity-check-upload) |
 | `print.gcode_file` `{param}` | The named file in `gcodes` started (plate 1 of a `.gcode.3mf`), then the reply; refused with `-19` while `PREPARE`, `RUNNING`, `PAUSE` or `SLICING`, or for a missing or unsafe file; `-4` when the outcome is ambiguous | MUST | [Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file) |
 | Every client path | Confined to the `gcodes` root; names the firmware cannot quote safely refused | MUST | [The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root) |
@@ -272,7 +270,7 @@ A Slicer uploads jobs over the LAN and starts them, and lists, previews, prints 
 
 **Check it**
 
-1. `curl -s 'http://192.0.2.10/server/files/directory?path=gcodes'` returns JSON whose `free` is at most `2147483647`.
+1. `curl -s -H 'X-Api-Key: <access-code>' 'http://192.0.2.10:8280/files/space'` returns `{"free_bytes": …}`, and the same request without the header returns `401`.
 2. `curl -i 'http://192.0.2.10:8280/files/thumbnail?root=gcodes&path=Cube.gcode'` returns `200` with `image/png`, and `204` for a file without a thumbnail.
 3. Publish `print.gcode_file` for a missing file, and again while a print runs: both replies are `-19` and nothing starts.
 4. Capture a print with pause, resume and stop and compare it with `golden/02_print_lifecycle_pause_resume_cancel` ([step 2](13-conformance.md#step-2-capture-real-traffic)).

@@ -135,11 +135,11 @@
   "items": [
    {
     "id": "printable-1",
-    "text": "Serve authenticated <code>GET /files/space</code> and <code>POST /files/upload</code> on the LAN session port. Retain the legacy port-80 endpoints for older clients; require no key on their directory request."
+    "text": "Serve authenticated <code>GET /files/space</code> and <code>POST /files/upload</code> on the LAN session port."
    },
    {
     "id": "printable-2",
-    "text": "Return <code>free_bytes</code> as a nonnegative integer from the native space endpoint. For legacy clients, return <code>result.disk_usage.free</code> capped at 2147483647 from the directory endpoint."
+    "text": "Return <code>free_bytes</code> as a nonnegative integer from the native space endpoint."
    },
    {
     "id": "printable-3",

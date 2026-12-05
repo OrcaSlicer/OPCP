@@ -12,8 +12,8 @@
     "filament_schema": { "const": "orca.filament.v1" },
     "revision_hash": {
       "type": "string",
-      "pattern": "^sha256:[0-9a-f]{16}$",
-      "description": "sha256 (truncated hex) over the canonical JSON of this block without revision_hash — a content hash of layout + all records, stable across restarts (no persisted counter). Consumers (and the connector's own checkpoint gate) treat a change as a transition-class event."
+      "minLength": 1,
+      "description": "Changes whenever the layout or any record changes, and only then. Its form is the Printer's choice: a client compares it only for equality, and treats a change as a transition-class event."
     },
     "layout": {
       "type": "object",
