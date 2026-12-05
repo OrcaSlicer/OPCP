@@ -237,7 +237,7 @@ A Slicer uploads jobs over the LAN and starts them, and lists, previews, prints 
 | The upload of `verify_job.gcode` before a print or send | Accepted like any upload | MUST | [Connectivity check upload](07-files-and-print-jobs.md#connectivity-check-upload) |
 | `print.gcode_file` `{param}` | The named file in `gcodes` started (plate 1 of a `.gcode.3mf`), then the reply; refused with `-19` while `PREPARE`, `RUNNING`, `PAUSE` or `SLICING`, or for a missing or unsafe file; `-4` when the outcome is ambiguous | MUST | [Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file) |
 | Every client path | Confined to the `gcodes` root; names the firmware cannot quote safely refused | MUST | [The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root) |
-| A `sequence_id` of 19 digits on `print.gcode_file` and `files.*` | Read and echoed like any other | MUST | [`sequence_id`](03-message-envelope.md#sequence_id) |
+| A `sequence_id` of any number of digits on the LAN | Read and echoed like any other | MUST | [`sequence_id`](03-message-envelope.md#sequence_id) |
 | `files.list` `{root, path}` | One level of `entries`, under 56 KiB, and `truncated`; within 10 s (SHOULD) | MUST | [`files.list`](07-files-and-print-jobs.md#fileslist) |
 | `files.metadata` `{path}` | `path`, `size`, `modified`, and `estimated_time`, `filament_weight_total` when known | MUST | [`files.metadata`](07-files-and-print-jobs.md#filesmetadata) |
 | `files.delete` `{path}` | One regular file in `gcodes` deleted | MUST | [`files.delete`, `files.move`, `files.mkdir`](07-files-and-print-jobs.md#filesdelete-filesmove-filesmkdir-filesrmdir) |

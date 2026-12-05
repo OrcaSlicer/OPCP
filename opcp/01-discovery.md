@@ -210,7 +210,7 @@ model_id=Qidi-Q1Pro
 
 The body has one `key=value` per line, and the Slicer does not check `Content-Type`. For each key, the Slicer finds the **first occurrence of the key text anywhere in the body** and takes the value up to the end of that line, trimmed. A Printer MUST NOT place another key that ends in the same text, such as `cloud_device_id=`, before the real one, and MUST keep each value on one line.
 
-The Slicer then connects to the LAN session on port 8280, whatever port was typed ([Ports and the LAN connection](#ports-and-the-lan-connection)).
+The Slicer then opens the LAN session ([Ports and the LAN connection](#ports-and-the-lan-connection)).
 
 ```mermaid
 sequenceDiagram
@@ -225,7 +225,7 @@ sequenceDiagram
 
 ## Ports and the LAN connection
 
-A Printer MUST serve `/mqtt` on TCP 8280, because **the connection always uses port 8280**. A Slicer reads the device description from the port in `LOCATION` (and probes the identity page on the port the user typed) but opens the LAN connection on 8280 whatever port discovery reported or the user typed. A Printer SHOULD serve the device description and the identity page on the same port and name 8280 in `LOCATION`: the Slicer probes the identity page on 8280 when the user types no port.
+A Printer MUST serve `/mqtt` on TCP 8280. A Slicer reads the device description from the port in `LOCATION`, probes the identity page on the port the user typed (8280 when none is typed), and may open the LAN connection either on 8280 or on the port of the address it reached the Printer through. A Printer SHOULD therefore serve the device description and the identity page on 8280 as well and name 8280 in `LOCATION`, so that every Slicer reaches `/mqtt`.
 
 The LAN connection is MQTT over WebSocket at `ws://<host>:8280/mqtt`, with user name `orcasonar` and the access code as the password ([Addressing](02-lan-connection.md#addressing), [LAN connection and handshake](02-lan-connection.md)).
 

@@ -38,13 +38,13 @@ A Slicer connects only with MQTT over WebSocket at `/mqtt`; plain TCP MQTT and M
 
 ## Addressing
 
-A Printer MUST serve `/mqtt` on TCP port 8280. The Slicer builds the session URL from the printer's host and that fixed port:
+A Printer MUST serve `/mqtt` on TCP port 8280, so the session URL is:
 
 ```text
 ws://{host}:8280/mqtt
 ```
 
-`{host}` is the address the printer answered discovery from, or the address the user typed when adding the printer by IP. A port in the discovery `LOCATION` URL, or in a typed `host:port`, is used only to fetch the printer's identity (see [LAN HTTP surface](#lan-http-surface)), never for the MQTT session.
+`{host}` is the address the printer answered discovery from, or the address the user typed when adding the printer by IP. A Slicer may also use the port of the discovery `LOCATION` URL or of a typed `host:port` for the session, which is why a Printer serves its identity on 8280 too ([Ports and the LAN connection](01-discovery.md#ports-and-the-lan-connection)).
 
 ## WebSocket upgrade
 
@@ -132,7 +132,7 @@ A Printer MAY publish on other topics under `device/{device_id}/`; neither the S
 - `{device_id}` is the id the printer advertises in discovery, byte for byte. It MUST NOT contain `/`, `+` or `#`. A Slicer does not subscribe to a report topic longer than 96 bytes.
 - A Slicer subscribes to the report topic right after the CONNACK, one topic per SUBSCRIBE, and sends no request before its SUBACK, so no reply goes out before the Slicer can receive it.
 - A Slicer cannot use a session whose report subscription is refused, so the Printer MUST grant it with `0x00` or `0x01`. A Printer MAY refuse a SUBSCRIBE to any topic other than its own report topic.
-- A Slicer accepts QoS 0 and QoS 1 deliveries and does not acknowledge QoS 1 ones, so a Printer SHOULD deliver to the Slicer at QoS 0, either by granting QoS 0 in the SUBACK or by publishing at QoS 0. A Printer that delivers at QoS 1 MUST keep delivering to the session although no PUBACK ever arrives: it MUST NOT retransmit without end, disconnect the Slicer, or stop delivery once some number of messages is unacknowledged.
+- A Slicer accepts QoS 0 and QoS 1 deliveries and may leave QoS 1 ones unacknowledged, so a Printer SHOULD deliver to the Slicer at QoS 0, either by granting QoS 0 in the SUBACK or by publishing at QoS 0. A Printer that delivers at QoS 1 MUST keep delivering to the session although no PUBACK ever arrives: it MUST NOT retransmit without end, disconnect the Slicer, or stop delivery once some number of messages is unacknowledged.
 
 ## Handshake
 
@@ -349,7 +349,7 @@ Version 1.1 defines no LAN TLS: a Printer MUST serve plain `ws://` on `/mqtt` at
 - [ ] Accept clean sessions, a keep-alive of 60 s, no Will and client ids of up to 106 characters, and let a new CONNECT replace an existing session with the same client id.
 - [ ] Authenticate CONNECT with user name `orcasonar` and password equal to the access code. Refuse a wrong code with return code 5.
 - [ ] Use an access code of 8 to 12 ASCII letters and digits.
-- [ ] Grant SUBSCRIBE `device/{device_id}/report` with return code `0x00` or `0x01`. Deliver reports to the Slicer never retained and preferably at QoS 0; at QoS 1, keep delivering although PUBACKs never arrive.
+- [ ] Grant SUBSCRIBE `device/{device_id}/report` with return code `0x00` or `0x01`. Deliver reports to the Slicer never retained and preferably at QoS 0; at QoS 1, keep delivering when PUBACKs do not arrive.
 - [ ] Use a device id without `/`, `+` or `#`, at most 82 bytes, identical to the id advertised in discovery.
 - [ ] Accept QoS 0 PUBLISH on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after SUBACK.
 - [ ] Answer `pushing.pushall` with a full `push_status` (`msg: 0`) within a few seconds. Answer `info.get_version` and `info.get_capabilities` echoing `sequence_id`. Answer a command you do not implement, the Slicer's `pushing.start` probe included, with `-19`.
