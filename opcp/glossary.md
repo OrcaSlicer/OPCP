@@ -50,7 +50,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | In-band signaling | Camera signaling carried as text frames on the Printer's Cloud `/mqtt` WebSocket instead of the `/camera` socket, once the Cloud acknowledges the Printer's `camera.hello` ([In-band on the MQTT socket](08-camera.md#in-band-on-the-mqtt-socket-preferred)). |
 | Live token | A token, valid for 12 h, that a client mints from its user session for one printer; it opens a signaling socket or a printer session ([Live token](10-cloud-client.md#live-token)). |
 | Merged document | A client's copy of a Printer's state: the last full snapshot with every later diff merged in. Every report is read from it ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)). |
-| Moonraker | Klipper's web API server. The LAN free-space check and upload use its HTTP shapes ([LAN upload over HTTP](07-files-and-print-jobs.md#lan-upload-over-http)). |
+| Moonraker | Klipper's web API server. The camera orientation fields carry the names and meaning of its webcam settings ([Camera orientation](08-camera.md#camera-orientation)). |
 | Namespace | The single top-level key of a message (`print`, `pushing`, `info`, `system`, `files`, …) that groups related commands ([Envelope](03-message-envelope.md#envelope)). |
 | Negative trace | A published JSON Lines file that shows a malformed or refused exchange and the required outcome ([What each trace covers](13-conformance.md#what-each-trace-covers)). |
 | `orca.printer_state.v1` | The schema of the status checkpoint a paired Printer posts to the Cloud ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). |

@@ -27,7 +27,6 @@ This chapter states what OPCP protects, what it leaves open, and the duties a Pr
 | LAN identity endpoints (`GET /`, `GET /upnp/device.xml`) | Nothing | No | Anyone on the LAN |
 | LAN thumbnails (`GET /files/thumbnail`, on the session port) | Nothing | No (`http://`) unless the address is `https://` | Whoever the Printer serves without a credential |
 | Native LAN free-space check and G-code upload (`GET /files/space`, `POST /files/upload`, on the session port) | The nonempty access code as `X-Api-Key`, on both requests | No (`http://`) unless the session uses TLS | Anyone who knows the access code |
-| Legacy LAN free-space check and G-code upload (`GET /server/files/directory`, `POST /server/files/upload`, on port 80, or 443 with `https://`) | Free-space check: nothing. Upload: optionally the access code as `X-Api-Key` | No (`http://`) unless the address is `https://` | Whoever the Printer serves; retained for older clients |
 | Printer → Cloud (HTTPS calls, `wss://` session) | `Authorization: Bearer <connector-token>` | TLS | The Cloud |
 | Slicer → Cloud (`wss://{api}/api/v1/printers/mqtt`) | `Authorization: Bearer <access-token>` of the signed-in user | TLS, certificate and host name verified | The Cloud |
 
@@ -37,7 +36,7 @@ What the protocol does **not** provide on the LAN:
 - **One shared credential, no per-user identity.** Every holder of the access code has full control of the Printer. There is no per-command authorisation: `print.gcode_line` runs arbitrary G-code, and `system.get_access_code` returns the credential itself.
 - **No replay protection.** `sequence_id` is a correlation id, not a nonce. Sequence ids are not unique across clients or sessions.
 - **No private replies.** Every reply is published on the report topic and reaches every subscribed client.
-- **Legacy HTTP exposure.** Older clients use a free-space request without credentials. A Printer retaining that endpoint serves at least its `gcodes` listing to whoever it accepts without a credential. Native file requests require the access code but expose it without TLS.
+- **File requests in clear.** The native file requests carry the access code, which crosses the network without TLS.
 
 ## LAN credentials
 

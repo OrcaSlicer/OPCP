@@ -773,7 +773,7 @@ The Slicer does not read these two representations for filament purposes, and a 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `filament_schema` | string | yes | `"orca.filament.v1"`. |
-| `revision_hash` | string | yes | `"sha256:"` + 16 lowercase hex digits: a content hash of the block without this field. Changes whenever the layout or any record changes, and only then. |
+| `revision_hash` | string | yes | Changes whenever the layout or any record changes, and only then. Its form is the Printer's choice: a client compares it only for equality. |
 | `layout.tools` | integer | yes | Number of tools; each owns one external slot. |
 | `layout.boxes[]` | array | yes | `{ "id": ams_id, "tool": tool, "slots": count }` per box. |
 | `slots[]` | array | yes | Every configured slot in lane order: box slots by ascending `ams_id`, then one external slot per tool. |
