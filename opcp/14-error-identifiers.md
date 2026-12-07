@@ -10,7 +10,7 @@ This chapter defines the error layout and catalogue.
 It keeps the existing `print_error`, command-reply `err_code`, and `hms`
 channels and uses a shared OPCP catalogue. Command replies also use catalogue
 codes in `errno`, while retaining their existing `reason` field. Status can
-carry external software text beside a module `88` error. Clients look up
+carry supplemental text beside any error code. Clients look up
 catalogued codes and display their corresponding text. The tables are a
 human-readable reference, not a drop-in
 `hms_en_opcp.json` or action file.
@@ -44,7 +44,7 @@ described below.
 
 | Module | Allocation |
 |---|---|
-| `00`–`7F` | Not allocated |
+| `00`–`7F` | Reserved for Bambu-compatible and legacy codes; not allocated to new OPCP functions |
 | `80` | Service and protocol |
 | `81`–`83` | Unallocated |
 | `84` | Print job and files |
@@ -93,20 +93,21 @@ corresponding `00` code.
 
 For a catalogued OPCP condition, the code identifies the condition. A status
 report MAY include a sibling `message` for `print_error`, and an HMS item MAY
-include its own `message`. For module `88` these can carry the external
-software's error text; for catalogued OPCP conditions they are empty or
-omitted. Do not parse external text to assign a specific OPCP condition.
-Neither `message` replaces its numeric code.
+include its own `message`. These fields MAY provide supplemental detail for
+any code, including vendor codes. For module `88` they can carry external
+software's error text. A message supplements and never replaces its numeric
+code. Do not parse external text to assign a specific OPCP condition.
 
-This exception applies to errors originating in external software,
-whether firmware or a separate service. An OPCP service's own identified
-failure uses its appropriate catalogued code, even if external software was
-involved. Command names, sequence IDs and operation outcomes remain operation
-metadata. The status `message` replaces `klipper_message`; it is a general
-extension for external software, not a Klipper-specific field. Command replies
-retain `result`, `errno` and `reason`. The examples use decimal JSON integers.
+Module `88` is for errors originating in software outside the OPCP service's
+control, whether firmware or a separate service. An OPCP service's own
+identified failure uses its appropriate catalogued code, even if external
+software was involved. Command names, sequence IDs and operation outcomes
+remain operation metadata. The status `message` replaces `klipper_message`;
+it is a general extension for external software, not a Klipper-specific
+field. Command replies retain `result`, `errno` and `reason`. The examples
+use decimal JSON integers.
 
-An external status or HMS `message` MUST be valid UTF-8 and at most 1,024
+A status or HMS `message` MUST be valid UTF-8 and at most 1,024
 UTF-8 bytes. Truncate only at a UTF-8 character boundary. If the text is
 unavailable or unusable, omit the field or send `""`; the client can display
 a generic external-error message. Before sending external text in status,
@@ -197,8 +198,8 @@ For catalogued errors the client looks up the exact key and displays its fixed
 message or a translation. If the code is unknown or the catalogue is
 unavailable, it MUST display a generic message and the complete code rather
 than treating the nonzero code as success or silently discarding the item. For
-module `88`, the client can display external text as diagnostic detail,
-with a generic fallback when it is absent or empty.
+any code, the client can display supplemental text as diagnostic detail.
+For module `88`, use a generic fallback when external text is absent or empty.
 
 Status reports describe current state, not occurrence history. A repeated full
 snapshot carrying the same error does not necessarily report a new failure.
@@ -303,6 +304,8 @@ and an external failure may be related without being the same error.
 | `8000400C` | This operation is not permitted. |
 | `8000400D` | The requested resource was not found. |
 | `8000400E` | The request is too large. |
+| `8000400F` | The command arrived after its deadline and was not run. |
+| `80004010` | The printer service could not determine the printer's current state. |
 
 Validation, state refusals and timeouts here are the service's own
 determinations. A rejection or timeout reported by firmware uses module `88`
@@ -544,15 +547,15 @@ must not assume the code identifies a unique external incident.
 - Do not automatically retry a print start after `84004005` or `87004007`
   until the printer's actual state has been checked. Do not start another
   print after `84004006` until the possible filament-map state is checked.
-- An optional status `message` may carry external software error text for
-  `print_error`; omit it or leave it empty for catalogued OPCP errors.
+- An optional status `message` may carry supplemental detail for any
+  `print_error`, including external software text or vendor-specific details.
 - Allocations and meanings in this draft are provisional. Before release,
   review and freeze them so that a code is not reused for a different meaning.
 
 ## Compatibility
 
 This error model retains the main legacy channels but changes the values sent
-and reserves status diagnostic text for module `88`. Clients must accept the
+and permits supplemental diagnostic text for any code. Clients must accept the
 full wire range, preserve the code bits, use zero/nonzero error checks and
 select the OPCP catalogue. A client translating another printer protocol
 must translate its error values at that protocol's boundary rather than

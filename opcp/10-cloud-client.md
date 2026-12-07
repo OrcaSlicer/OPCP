@@ -608,7 +608,7 @@ The Cloud's own hibernation state (`pushing.hibernate`, `pushing.awake`) and the
 A Printer that sends the clock request:
 
 - MUST keep an estimate of the Cloud's time that never runs ahead of the Cloud's clock, taken from the clock replies and a monotonic local clock, never from its wall clock. Before its first reply it has no estimate and checks no deadline.
-- MUST NOT run a command whose `deadline_ms` is earlier than its estimate when the command arrives, whatever the command, `print.project_file`, `print.gcode_file`, `files.upload` and `pushing.*` included. It answers it with the command's failure reply: `result` `"fail"`, `errno` `2147500032` (`0x80004000`, its deadline had passed, [Error identifiers](14-error-identifiers.md#catalogue)) and `reason` `"command expired: received <N> ms after its deadline"`. The Cloud has usually stopped routing that answer by then.
+- MUST NOT run a command whose `deadline_ms` is earlier than its estimate when the command arrives, whatever the command, `print.project_file`, `print.gcode_file`, `files.upload` and `pushing.*` included. It answers it with the command's failure reply: `result` `"fail"`, `errno` `2147500047` (`0x8000400F`, its deadline had passed, [Error identifiers](14-error-identifiers.md#catalogue)) and `reason` `"command expired: received <N> ms after its deadline"`. The Cloud has usually stopped routing that answer by then.
 - MUST NOT check `deadline_ms` on the LAN, and MUST NOT pass a Cloud command's `deadline_ms` on to another device.
 
 One estimate that meets this: take each clock reply as a sample, `server_ms` minus the monotonic clock at receipt, and estimate the Cloud's time as the monotonic clock plus the largest sample, each sample lowered by a drift allowance (for example 500 ppm of the time since it was taken). Samples stay valid across reconnects while the monotonic clock runs.
@@ -889,7 +889,7 @@ For a client:
 For a Printer that is reached through the Cloud (each item is specified in [Cloud relay: printer side](09-cloud-printer.md) or in the chapter it links to):
 
 - [ ] Accept commands from the Cloud with exactly the payloads a LAN Slicer sends; do not depend on any field the Cloud could add, because it adds none except a minted `sequence_id` on a REST command that had none and, for a Printer that sends the clock request, a top-level `deadline_ms`.
-- [ ] If you send the clock request, refuse a command that arrives after its `deadline_ms` by an estimate of the Cloud's time that never runs ahead of it, with `errno` `2147500032` (`0x80004000`), and never check `deadline_ms` on the LAN ([Command deadline](#command-deadline)).
+- [ ] If you send the clock request, refuse a command that arrives after its `deadline_ms` by an estimate of the Cloud's time that never runs ahead of it, with `errno` `2147500047` (`0x8000400F`), and never check `deadline_ms` on the LAN ([Command deadline](#command-deadline)).
 - [ ] Put `result` and the request's `sequence_id` in the namespace body of every command answer, and never `result` in telemetry, so the Cloud routes answers to the requester and fans telemetry out.
 - [ ] Answer `pushing.pushall` with a full `print.push_status` (`msg` 0) and no `result`.
 - [ ] With the `hibernate` capability, honour every `pushing.hibernate` / `pushing.awake` on the Cloud session, whatever band its `sequence_id` is in, and send no snapshot on `awake` ([Hibernation](09-cloud-printer.md#hibernation)).

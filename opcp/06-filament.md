@@ -629,10 +629,11 @@ What the Slicer sends:
 | An address does not resolve to a configured slot | `errno` 2231386114, no start |
 | Mapping requested but not available on this Printer | `errno` 2231386116 (`"filament mapping is not configured"`), no start |
 | A print is already running or paused | `errno` 2147500037, no start, map unchanged |
-| The Printer cannot determine whether it is idle, or cannot verify that mapping is available | `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), no start, map unchanged |
-| The map could not be applied | `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), no start |
+| The Printer cannot determine whether it is idle | `errno` 2147500048, no start, map unchanged |
+| The Printer cannot verify that mapping is available | `errno` 2231386117, no start, map unchanged |
+| The map could not be applied | `errno` 2281717760 when the firmware reports the failure; otherwise an existing suitable catalogue code selected by condition, no start |
 | An unmapped start arrives while a map of an earlier job may still be in force, and the Printer cannot clear it or cannot verify that it is cleared | `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), no start |
-| The start was sent to the firmware but its outcome is unknown | `errno` 2214608901; the Printer resolves the outcome itself. Until it has, it refuses with an `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue) every further mapped start, and every unmapped start while a map may still be in force |
+| The start was sent to the firmware but its outcome is unknown | `errno` 2214608901; the Printer resolves the outcome itself. Until it has, every further mapped start, and every unmapped start while a map may still be in force, is refused with `errno` 2214608901 while the outcome is unknown. A failure to clear the map is a cleanup failure, not an unknown start outcome; it selects an existing suitable catalogue code when it is the service's own, or `2281717760` when the firmware reports it |
 
 ```json
 { "print": { "command": "gcode_file", "sequence_id": "1763012345678901234", "result": "success", "errno": 0 } }

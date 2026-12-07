@@ -476,8 +476,8 @@ A Printer leaves out the string field of a fan it does not have or does not show
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `print_error` | unsigned 32-bit integer | **yes** | Current error requiring attention; `0` means none. Bits 12–15 give the level: `0x4` error, `0x8` warning, `0xC` info |
-| `message` | string | no | Optional external-software text for the current module `88` `print_error`; see [Error identifiers](14-error-identifiers.md) |
-| `hms` | array of object | full snapshot | Complete current health list, with `{"attr": uint32, "code": uint32}` and optional external `message` per item. A present list replaces the stored list; `[]` clears it |
+| `message` | string | no | Optional supplemental text for the current `print_error`, including external-software or vendor detail; see [Error identifiers](14-error-identifiers.md) |
+| `hms` | array of object | full snapshot | Complete current health list, with `{"attr": uint32, "code": uint32}` and optional supplemental `message` per item. A present list replaces the stored list; `[]` clears it |
 
 The [OPCP error catalogue](14-error-identifiers.md) specifies codes and
 message handling. Printer agents translate printer-specific error semantics.
