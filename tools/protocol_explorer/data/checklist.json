@@ -30,7 +30,7 @@
    },
    {
     "id": "visible-7",
-    "text": "Answer <code>GET /</code> on 8280 with <code>text/plain</code> lines <code>device_id=</code>, <code>device_name=</code> and <code>model_id=</code>."
+    "text": "Answer <code>GET /</code> on 8280 with <code>text/plain</code> lines <code>device_id=</code>, <code>device_name=</code> and <code>model_id=</code>. A web page there goes only to a request whose <code>Accept</code> names <code>text/html</code>."
    },
    {
     "id": "visible-8",

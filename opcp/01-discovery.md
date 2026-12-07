@@ -14,7 +14,7 @@ Discovery is how a Slicer finds out that a Printer is on the local network, what
 6. SHOULD give `LOCATION` an explicit port (`http://<ip>:8280/<path>`), and SHOULD send no `SERVER` header: a non-empty one that lacks the token `OrcaSonar` makes the Slicer ignore the response ([Search response](#search-response-printer--slicer)).
 7. MUST answer an unauthenticated `GET <path>` on that port with `200` and a UPnP description, `<root><device><UDN>uuid:<device_id></UDN>` ([Device description](#device-description-slicer--printer-http)).
 8. SHOULD put `friendlyName` and `modelNumber` (an OrcaSlicer profile `model_id`) in that description ([Device identity](#device-identity)).
-9. MUST, to be added by address, answer an unauthenticated `GET /` with `text/plain` that carries a `device_id=<device_id>` line, and SHOULD add `device_name=` and `model_id=` lines that give the added printer its name and model ([Manual add by IP address](#manual-add-by-ip-address)).
+9. MUST, to be added by address, answer an unauthenticated `GET /` whose `Accept` does not name `text/html` with `text/plain` that carries a `device_id=<device_id>` line, and SHOULD add `device_name=` and `model_id=` lines that give the added printer its name and model. It MAY answer a `GET /` whose `Accept` names `text/html` with a web page for people ([Manual add by IP address](#manual-add-by-ip-address)).
 10. MUST serve the LAN MQTT-over-WebSocket endpoint at `/mqtt` on TCP 8280, accepting user name `orcasonar` and the access code as the password ([Ports and the LAN connection](#ports-and-the-lan-connection)).
 11. MUST generate an access code of 8 to 12 ASCII letters and digits, and SHOULD show it to the user ([LAN authentication and the access code](02-lan-connection.md#lan-authentication-and-the-access-code)).
 
@@ -210,6 +210,8 @@ model_id=Qidi-Q1Pro
 
 The body has one `key=value` per line, and the Slicer does not check `Content-Type`. For each key, the Slicer finds the **first occurrence of the key text anywhere in the body** and takes the value up to the end of that line, trimmed. A Printer MUST NOT place another key that ends in the same text, such as `cloud_device_id=`, before the real one, and MUST keep each value on one line.
 
+A Printer MAY also serve a web page for people at this address, and tells the two kinds of request apart by their `Accept` header. A request whose `Accept` names the media type `text/html` itself, as a browser's does, MAY get the web page. Every other request MUST get the identity page, including one with no `Accept` and one whose `Accept` holds only wildcards such as `*/*` or `text/*`. A Printer that serves both SHOULD send `Vary: Accept` with each answer. A Slicer MUST NOT name `text/html` in the `Accept` of its probe.
+
 The Slicer then opens the LAN session ([Ports and the LAN connection](#ports-and-the-lan-connection)).
 
 ```mermaid
@@ -259,6 +261,6 @@ A Slicer does not use mDNS for OPCP discovery. A Printer MAY advertise DNS-SD se
 - [ ] Send each response from the address that serves HTTP. Do not rely on the `LOCATION` host.
 - [ ] Return the UPnP description with an un-prefixed `root/device/UDN` of `uuid:<device_id>`, plus `friendlyName` and `modelNumber`, within a few hundred milliseconds and without authentication.
 - [ ] Set `modelNumber` and `model_id=` to the printer's OrcaSlicer profile `model_id`. Set `friendlyName` and `device_name=` to a human name.
-- [ ] Return `text/plain` from `GET /` with single-line `device_id=`, `device_name=` and `model_id=` entries, with no other key ending in those names placed before them.
+- [ ] Return `text/plain` from `GET /` with single-line `device_id=`, `device_name=` and `model_id=` entries, with no other key ending in those names placed before them. If you serve a web page there too, serve it only to a request whose `Accept` names `text/html`.
 - [ ] Generate an access code of 8 to 12 ASCII letters and digits (the codes a Slicer accepts), show it to the user, and accept it as the LAN MQTT password.
 - [ ] Optionally send `ssdp:alive` announcements and advertise DNS-SD services for other tools. A Slicer uses neither.

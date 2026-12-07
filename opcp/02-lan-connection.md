@@ -313,7 +313,7 @@ Besides `/mqtt`, the Slicer uses HTTP endpoints on the Printer. Native uploads u
 |---|---|---|---|
 | `GET /mqtt` | 8280 | yes | MQTT over WebSocket (this chapter) |
 | `GET /upnp/device.xml` | port of the SSDP `LOCATION` (8280 recommended) | yes, discovery | UPnP device description: identity ([Device description](01-discovery.md#device-description-slicer--printer-http)) |
-| `GET /` | port typed by the user (default 8280) | yes, add by IP | `text/plain` identity page with `device_id=`, `device_name=`, `model_id=` lines ([Manual add by IP address](01-discovery.md#manual-add-by-ip-address)) |
+| `GET /` | port typed by the user (default 8280) | yes, add by IP | `text/plain` identity page with `device_id=`, `device_name=`, `model_id=` lines, or a web page for a request whose `Accept` names `text/html` ([Manual add by IP address](01-discovery.md#manual-add-by-ip-address)) |
 | `GET /files/thumbnail?root=gcodes&path={path}` | 8280 | yes, file listing | widest embedded thumbnail: `200` with `image/png` or `image/jpeg`, `204` when the file has none, `404` when unknown |
 | `GET /files/space` | session port | yes, before native upload | available bytes, authenticated with access code ([Native LAN upload](07-files-and-print-jobs.md#native-lan-upload)) |
 | `POST /files/upload` | session port | yes, native G-code upload | multipart `file`; authenticated with access code ([Native LAN upload](07-files-and-print-jobs.md#native-lan-upload)) |
