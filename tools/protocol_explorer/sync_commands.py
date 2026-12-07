@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy level, sender and gate of every command from the spec's command summary into data/commands.json.
+"""Copy level and gate of every command from the spec's command summary into data/commands.json.
 
 The summary table of 05-commands.md is the authority; this keeps the explorer's catalogue in step with it.
 Usage: sync_commands.py <spec-dir>
@@ -11,10 +11,9 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
-ROW = re.compile(r"\| \[`([^`]+)`\]\(#([^)]+)\) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| (.*) \|\s*$")
+ROW = re.compile(r"\| \[`([^`]+)`\]\(#([^)]+)\) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| (.*) \|\s*$")
 LEVELS = {"2": "2 · Connected", "3": "3 · Controllable", "4": "4 · Printable",
           "5": "5 · Multi-material", "6": "6 · Camera", "7": "7 · Cloud"}
-SENDS = {"Yes": "yes", "Gated": "gated", "Other": "other", "No": "no", "consumes": "receives"}
 
 
 def to_html(cell: str) -> str:
@@ -40,8 +39,8 @@ def main() -> None:
     for line in (spec / "05-commands.md").read_text(encoding="utf-8").splitlines():
         m = ROW.match(line)
         if m:
-            name, anchor, level, direction, slicer, schema, gate = (g.strip() for g in m.groups())
-            rows[name] = (anchor, level, slicer, gate)
+            name, anchor, level, direction, schema, gate = (g.strip() for g in m.groups())
+            rows[name] = (anchor, level, gate)
     path = ROOT / "data" / "commands.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     missing = [c["name"] for c in data["items"] if c["name"] not in rows]
@@ -49,11 +48,10 @@ def main() -> None:
     if missing or extra:
         raise SystemExit(f"catalogue and summary differ: not in summary {missing}, not in catalogue {extra}")
     for c in data["items"]:
-        anchor, level, slicer, gate = rows[c["name"]]
+        anchor, level, gate = rows[c["name"]]
         num = level[0] if level[0].isdigit() else ""
         c["level"] = num
         c["levelName"] = LEVELS.get(num, "Outside the levels") + (" (optional)" if "optional" in level else "")
-        c["sends"] = SENDS[slicer]
         note = ""
         if gate.startswith("—"):                                   # "— (remark)": not gated, with a remark
             note, gate = gate[1:].strip(), ""

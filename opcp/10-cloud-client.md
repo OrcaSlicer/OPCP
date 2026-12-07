@@ -4,11 +4,11 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 
 This chapter is for authors of client software, such as a Slicer or a web dashboard, that reaches a Printer through the Cloud. A client signs in, lists the account's printers, opens one MQTT-over-WebSocket session to the Cloud, and exchanges on it the same request and report payloads it would exchange with the Printer on the LAN; print jobs and the camera add a few REST calls. **A printer engineer can skip this chapter.** Everything a Printer does on the Cloud leg is in [Cloud relay: printer side](09-cloud-printer.md), except the [Command deadline](#command-deadline) defined here, and the few client-side facts a Printer relies on are listed at the end of the [Implementation checklist](#implementation-checklist).
 
-The payloads themselves are defined in [Message envelope](03-message-envelope.md), [Status reporting](04-status-reporting.md), [Files and print jobs](07-files-and-print-jobs.md) and [Camera](08-camera.md). [Cloud flows and OrcaSlicer](#cloud-flows-and-orcaslicer) says which of the flows in this chapter today's OrcaSlicer performs.
+The payloads themselves are defined in [Message envelope](03-message-envelope.md), [Status reporting](04-status-reporting.md), [Files and print jobs](07-files-and-print-jobs.md) and [Camera](08-camera.md).
 
 ## What a client must do
 
-1. MUST sign in at the auth host with the PKCE authorization-code flow, and MUST send `apikey` to the auth host and `Authorization: Bearer <access-token>` to the API host ([Authentication](#authentication)).
+1. MUST sign in at the auth host with the PKCE authorization-code flow and reject a sign-in callback whose `state` differs from its own, and MUST send `apikey` to the auth host and `Authorization: Bearer <access-token>` to the API host ([Authentication](#authentication)).
 2. MUST take the token expiry from `exp` and store each rotated refresh token before using it, SHOULD refresh before the expiry, and SHOULD sign out only when a refresh is rejected with 400, 401 or 403 ([Refresh](#refresh)).
 3. MUST address each printer by its Cloud printer id from `GET /api/v1/printers`, and SHOULD read presence from `relay.connector_online` ([List printers](#list-printers)).
 4. MUST open the relay session at `wss://{api}/api/v1/printers/mqtt` with an MQTT 3.1.1 CONNECT with clean session and no will, and SHOULD offer the subprotocol `mqtt` ([The relay session](#the-relay-session)).
@@ -17,7 +17,7 @@ The payloads themselves are defined in [Message envelope](03-message-envelope.md
 7. MUST NOT send `pushing.hibernate` or `pushing.awake`, which are the Cloud's own, and SHOULD use `pushing.pushall` to obtain a full state ([Status flow](#status-flow)).
 8. SHOULD reconnect after any close and after the printer list changes, and MUST then CONNECT and SUBSCRIBE again ([Close codes](#close-codes)).
 9. MUST start a Cloud print with the print-job routes: get an upload URL, PUT the G-code, call `/start`, or use the single-request upload ([Printing through the Cloud](#printing-through-the-cloud)).
-10. MUST, to watch a camera, mint a live token, open the signaling socket and exchange WebRTC signaling frames with the Printer through it, and MUST trickle each of its ICE candidates as an RTCIceCandidateInit object; SHOULD show the frames turned upright with the checkpoint's `camera` orientation ([Camera through the Cloud](#camera-through-the-cloud), [Signaling frames](#signaling-frames)).
+10. MUST, to watch a camera, mint a live token, open the signaling socket and exchange WebRTC signaling frames with the Printer through it, and MUST trickle each of its ICE candidates as an RTCIceCandidateInit object; SHOULD use STUN servers of its own when the live token's answer carries no `ice_servers` ([Live token](#live-token)); SHOULD show the frames turned upright with the checkpoint's `camera` orientation ([Camera through the Cloud](#camera-through-the-cloud), [Signaling frames](#signaling-frames)).
 11. SHOULD, on REST errors, refresh once after a 401 and wait `Retry-After` when present, and MUST NOT sign out on a 503 ([Limits and errors](#limits-and-errors)).
 12. SHOULD, after a `504 CONNECTOR_TIMEOUT`, read the Printer's status before repeating the command: it may have run ([Command deadline](#command-deadline)).
 13. SHOULD, to show a Printer's console over REST, pass back the last `console.cursor` as `console_after`, and SHOULD show a gap marker when `console.gap` is `true` ([Console stream](#console-stream)).
@@ -27,45 +27,45 @@ The payloads themselves are defined in [Message envelope](03-message-envelope.md
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Slicer
+    participant Client
     participant Cloud
     participant Printer
-    Note over Slicer,Cloud: Sign in (PKCE, loopback redirect)
-    Slicer->>Cloud: POST /auth/v1/token?grant_type=pkce {auth_code, code_verifier}
-    Cloud-->>Slicer: 200 {access_token, refresh_token, expires_in, user}
-    Slicer->>Cloud: GET /api/v1/health
-    Cloud-->>Slicer: 200 {"ok":true}
-    Slicer->>Cloud: GET /api/v1/printers (Bearer)
-    Cloud-->>Slicer: 200 {"data":[{id, name, model, access_role, relay, ...}]}
-    Note over Slicer: User selects a cloud printer
-    Slicer->>Cloud: GET /api/v1/printers/mqtt (Upgrade: websocket, Sec-WebSocket-Protocol: mqtt, Bearer)
-    Cloud-->>Slicer: 101 Switching Protocols (Sec-WebSocket-Protocol: mqtt)
-    Slicer->>Cloud: CONNECT (MQTT 3.1.1, clean session, no credentials)
-    Cloud-->>Slicer: CONNACK rc=0
-    Slicer->>Cloud: SUBSCRIBE device/{printer_id}/report
-    Cloud-->>Slicer: SUBACK [0x00]
+    Note over Client,Cloud: Sign in (PKCE, loopback redirect)
+    Client->>Cloud: POST /auth/v1/token?grant_type=pkce {auth_code, code_verifier}
+    Cloud-->>Client: 200 {access_token, refresh_token, expires_in, user}
+    Client->>Cloud: GET /api/v1/health
+    Cloud-->>Client: 200 {"ok":true}
+    Client->>Cloud: GET /api/v1/printers (Bearer)
+    Cloud-->>Client: 200 {"data":[{id, name, model, access_role, relay, ...}]}
+    Note over Client: user selects a Cloud printer
+    Client->>Cloud: GET /api/v1/printers/mqtt (Upgrade: websocket, Sec-WebSocket-Protocol: mqtt, Bearer)
+    Cloud-->>Client: 101 Switching Protocols (Sec-WebSocket-Protocol: mqtt)
+    Client->>Cloud: CONNECT (MQTT 3.1.1, clean session, no credentials)
+    Cloud-->>Client: CONNACK rc=0
+    Client->>Cloud: SUBSCRIBE device/{printer_id}/report
+    Cloud-->>Client: SUBACK [0x00]
     Cloud->>Printer: PUBLISH device/{printer_id}/request {"pushing":{"command":"awake",...}} (first watcher)
     Printer-->>Cloud: pushing.awake ack (consumed by the Cloud)
     Cloud->>Printer: PUBLISH device/{printer_id}/request {"pushing":{"command":"pushall",...}} (a full frame for its live view)
     Printer-->>Cloud: full print.push_status (msg 0)
-    Cloud-->>Slicer: PUBLISH report: print.push_status (msg 0)
-    Slicer->>Cloud: PUBLISH device/{printer_id}/request pushing.pushall, info.get_version, info.get_capabilities
+    Cloud-->>Client: PUBLISH report: print.push_status (msg 0)
+    Client->>Cloud: PUBLISH device/{printer_id}/request pushing.pushall, info.get_version, info.get_capabilities
     Cloud->>Printer: forwards each request verbatim
     Printer-->>Cloud: acks (with result) + full push_status
-    Cloud-->>Slicer: acks (to this session only) + push_status (to every subscriber)
-    Slicer->>Cloud: PUBLISH request {"print":{"command":"pause","sequence_id":"20017",...}}
+    Cloud-->>Client: acks (to this session only) + push_status (to every subscriber)
+    Client->>Cloud: PUBLISH request {"print":{"command":"pause","sequence_id":"20017",...}}
     Cloud->>Printer: forwarded
     Printer-->>Cloud: {"print":{"command":"pause","sequence_id":"20017","result":"success","errno":0}}
-    Cloud-->>Slicer: echo (this session only)
+    Cloud-->>Client: echo (this session only)
     loop While the report topic is subscribed
         Printer-->>Cloud: print.push_status (msg 1, changed fields)
-        Cloud-->>Slicer: forwarded byte-for-byte
+        Cloud-->>Client: forwarded byte-for-byte
     end
-    Slicer->>Cloud: PINGREQ (every 150 s)
-    Cloud-->>Slicer: PINGRESP
+    Client->>Cloud: PINGREQ (within its keep alive)
+    Cloud-->>Client: PINGRESP
 ```
 
-The Cloud is a relay, not a general MQTT broker. It authenticates the WebSocket upgrade, terminates the Slicer's MQTT session, checks every command against a policy, forwards accepted commands to the Printer's own session, and forwards the Printer's reports back. Payload bytes are not rewritten in either direction.
+The Cloud is a relay, not a general MQTT broker. It authenticates the WebSocket upgrade, terminates the client's MQTT session, checks every command against a policy, forwards accepted commands to the Printer's own session, and forwards the Printer's reports back. Payload bytes are not rewritten in either direction.
 
 ### Differences from the LAN
 
@@ -91,11 +91,9 @@ The Cloud is a relay, not a general MQTT broker. It authenticates the WebSocket 
 |---|---|---|---|
 | Auth host | `{auth}` | `https://auth.example.com` | Token grants and sign-out under `/auth/v1/` |
 | API host | `{api}` | `https://api.example.com` | REST under `/api/v1/` and the relay WebSockets |
-| Web host | `{web}` | `https://cloud.example.com` | The sign-in page (`/orcaslicer-login`), pairing and account pages |
+| Web host | `{web}` | `https://cloud.example.com` | The Cloud's web pages (sign-in, pairing, account) |
 
 There is one global set of hosts. An account's home region does not change any URL. All traffic is HTTPS or WSS on port 443. Examples in this chapter use the `example.com` hosts above; the production API host is given in [Cloud relay: printer side](09-cloud-printer.md#overview).
-
-> **OrcaSlicer.** OrcaSlicer has the production hosts and its publishable key built in, and reads `orca_api_url`, `orca_auth_url`, `orca_cloud_url` and `orca_pub_key` from its application config, so a test deployment can be used without rebuilding. Each URL value is a full origin including the scheme (`https://…`).
 
 ## Authentication
 
@@ -103,13 +101,26 @@ There is one global set of hosts. An account's home region does not change any U
 
 | Header | Where | Value |
 |---|---|---|
-| `apikey` | Auth host: REQUIRED on every request | The client application's publishable key (not a secret; OrcaSlicer ships one). The API host ignores it; OrcaSlicer sends it there too. |
+| `apikey` | Auth host: REQUIRED on every request | The client application's publishable key (not a secret). The API host ignores it. |
 | `Authorization` | API host: REQUIRED on every `/api/v1/` route except `GET /api/v1/health`, including WebSocket upgrades (the printer session, `/info` and `/commands` also accept a live token as `?token=` instead). Auth host: sign-out only. | `Bearer <access-token>` |
 | `Content-Type` | Requests with a body | `application/json` |
 
 ### Sign-in
 
-The Slicer signs in with the OAuth 2.0 authorization-code flow with PKCE and a loopback redirect: the user signs in at the auth host in the system browser, and the auth host redirects to the Slicer's loopback listener with an authorization code (parameters, redirect URI and sequence in the collapsed block below). The Slicer MUST reject the callback when `orca_state` (or `state`) differs from the value it generated. It then exchanges the code for a session; `grant_type` travels in the query string:
+A client signs in with the OAuth 2.0 authorization-code flow with PKCE and a loopback redirect. It generates a random code verifier and opens the authorize URL at the auth host in the system browser:
+
+```text
+https://auth.example.com/auth/v1/authorize?provider=google&code_challenge=<code-challenge>&code_challenge_method=S256&redirect_to=<redirect-uri>
+```
+
+`<code-challenge>` is the base64url encoding, without padding, of the SHA-256 of the code verifier. `<redirect-uri>`, URL-encoded, is an allow-listed loopback URI ([Access for other client applications](#access-for-other-client-applications)) that carries a `state` value of the client's own in its query, for example `http://localhost:41172/callback?client_state=<state>`. After the user signs in, the auth host redirects the browser to that URI with `code=<auth-code>` added, and the client's loopback listener receives:
+
+```http
+GET /callback?client_state=<state>&code=<auth-code> HTTP/1.1
+Host: localhost:41172
+```
+
+The client MUST reject the callback when the `state` it put in the redirect URI differs from the value it generated. It then exchanges the code for a session; `grant_type` travels in the query string:
 
 ```http
 POST /auth/v1/token?grant_type=pkce HTTP/1.1
@@ -120,56 +131,6 @@ Content-Type: application/json
 {"auth_code":"<auth-code>","code_verifier":"<code-verifier>"}
 ```
 
-Email-and-password sign-in happens inside the sign-in page: the page itself calls `POST {auth}/auth/v1/token?grant_type=password` with the `apikey` header and hands the resulting session to the Slicer, together with `state`, which the Slicer checks the same way.
-
-<details>
-<summary>The PKCE flow as OrcaSlicer runs it: parameters, sequence, URLs and web-view messages</summary>
-
-| Item | Value |
-|---|---|
-| `code_verifier` | base64url (no padding) of 32 random bytes |
-| `code_challenge` | base64url (no padding) of SHA-256 of the verifier; method `S256` |
-| `state` | 32 lowercase hex characters (16 random bytes) |
-| Redirect URI | `http://localhost:41172/callback` |
-| Sign-in page | `{web}/orcaslicer-login?lang=<language>` (for example `lang=en-US`) |
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant Slicer
-    participant Browser as System browser
-    participant Cloud
-    Slicer->>Slicer: generate verifier, challenge and state, listen on localhost:41172
-    Slicer->>Cloud: open {web}/orcaslicer-login in an embedded web view
-    User->>Slicer: choose a social sign-in provider
-    Slicer->>Browser: open {auth}/auth/v1/authorize?provider=...&code_challenge=...&code_challenge_method=S256&redirect_to=http://localhost:41172/callback?orca_state={state}
-    Browser->>Cloud: sign in with the provider
-    Cloud-->>Browser: 302 http://localhost:41172/callback?orca_state={state}&code={auth_code}
-    Browser->>Slicer: GET /callback?orca_state=...&code=...
-    Slicer->>Slicer: check orca_state == state
-    Slicer->>Cloud: POST {auth}/auth/v1/token?grant_type=pkce
-    Cloud-->>Slicer: 200 session
-    Slicer-->>Browser: 200 "Authentication complete" page
-```
-
-The authorize URL the browser opens:
-
-```text
-https://auth.example.com/auth/v1/authorize?provider=google&code_challenge=<code-challenge>&code_challenge_method=S256&redirect_to=http%3A%2F%2Flocalhost%3A41172%2Fcallback%3Forca_state%3D<state>
-```
-
-The redirect the Slicer's loopback listener receives:
-
-```http
-GET /callback?orca_state=<state>&code=<auth-code> HTTP/1.1
-Host: localhost:41172
-```
-
-> **OrcaSlicer.** The page and OrcaSlicer talk through the embedded web view: the page asks for `get_login_cmd`, OrcaSlicer answers `{"action":"login_config","backend_url":"<auth host>","apikey":"…","pkce":{"code_challenge","code_challenge_method":"S256","state","redirect_uri","code_verifier","loopback_port"}}`; the page answers with `user_login` (password sign-in, flat token fields) or `thirdparty_login` (a URL for the system browser). When port 41172 is busy OrcaSlicer tries 41173 and 41174.
-
-</details>
-
 ### Session object
 
 The token endpoint answers every grant with the same object.
@@ -178,13 +139,13 @@ The token endpoint answers every grant with the same object.
 |---|---|---|---|
 | `access_token` | string | yes | JWT. Send as `Authorization: Bearer`. Its `exp` claim is the expiry. |
 | `token_type` | string | yes | `bearer` |
-| `expires_in` | integer | yes | Seconds until expiry (86400 in production responses) |
+| `expires_in` | integer | yes | Seconds until expiry |
 | `expires_at` | integer | yes | Expiry, Unix seconds |
 | `refresh_token` | string | yes | Opaque, single use |
 | `user.id` | string (UUID) | yes | The account id |
 | `user.email` | string | no | |
 | `user.user_metadata.username` | string | no | Unique handle |
-| `user.user_metadata.display_name` | string | no | Display name; OrcaSlicer falls back to `nickname`, `full_name`, `name`, then `username` |
+| `user.user_metadata.display_name` | string | no | Display name |
 | `user.user_metadata.avatar_url` | string | no | |
 
 ```json
@@ -229,8 +190,6 @@ The answer is a new session object with a new `refresh_token`. Refresh tokens ro
 
 REST routes check the access token on every request. On the relay channel the Cloud checks it only at the WebSocket upgrade: an open relay session stays open after the token expires or the session is signed out, and the next upgrade needs a valid token.
 
-> **OrcaSlicer.** OrcaSlicer refreshes when 15 minutes or less remain, and once after any 401 from the API host before retrying that request (one more attempt after 500–750 ms on a transient failure). It serialises refreshes across OrcaSlicer processes on one machine, and stores only the refresh token, user id and names (OS keychain or an encrypted file), never the access token.
-
 ### Sign-out
 
 ```http
@@ -255,7 +214,7 @@ The printer routes accept only a first-party user session from the auth host (an
 | External-app token from device-flow pairing (`oc_ext_…`) | Rejected with 401: its scopes (`external_app:connect`, `sync:read`, `sync:write`) cover profile sync only |
 | Token issued to a user-registered OAuth application | Rejected with `403 OAUTH_CLIENT_API_ACCESS_DENIED` |
 
-The Cloud accepts sign-in redirects only to allow-listed URLs; the OrcaSlicer loopback callback `http://localhost:41172/callback` is on that list.
+The Cloud accepts sign-in redirects only to allow-listed URLs. `http://localhost:41172/callback` is on that list, so a desktop client that signs in with a loopback redirect listens on port 41172 and uses that URI.
 
 ## The printer list
 
@@ -289,7 +248,7 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
           "id": "22222222-2222-4222-8222-222222222222",
           "printer_id": "11111111-1111-4111-8111-111111111111",
           "user_id": "<user-id>",
-          "name": "OrcaSonar",
+          "name": "Example Connector",
           "capabilities": { "camera": true, "file_thumbnails": true },
           "last_seen_time": 1793999000,
           "revoked_time": null,
@@ -334,7 +293,7 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
 | `orphaned_time` | integer or null | no | Set when the device re-paired elsewhere or was reset; it will not reconnect |
 | `created_time`, `updated_time` | integer | yes | Unix seconds |
 | `connectors` | array | yes | Connector registrations: `id`, `name`, `capabilities` (object), `last_seen_time`, `revoked_time` |
-| `status_snapshot` | object or null | yes | Last stored checkpoint; `status` follows `orca.printer_state.v1`. Up to about 15 minutes old. `status.software.available_version`, when present, names a newer release of the Printer service that the owner can install with *Update now*. `status.camera`, when present, carries the camera's orientation ([Status checkpoints](09-cloud-printer.md#status-checkpoints)) |
+| `status_snapshot` | object or null | yes | Last stored checkpoint; `status` follows `orca.printer_state.v1`. Up to about 15 minutes old. `status.software.available_version`, when present, names a newer release of the Printer service that the owner can install with [`upgrade.start`](05-commands.md#upgradestart). `status.camera`, when present, carries the camera's orientation ([Status checkpoints](09-cloud-printer.md#status-checkpoints)) |
 | `access_role` | string | yes | `owner`, `operator` or `viewer` |
 | `shared_by` | string or null | yes | Owner's username for a shared printer |
 | `relay` | object or null | yes | Live presence; `null` means unknown (not offline) |
@@ -342,13 +301,11 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
 
 `status_snapshot.status.connection.state` is a job-level state (`online`, `printing`, `paused`, `error`), not presence. Clients SHOULD read presence from `relay.connector_online`.
 
-> **OrcaSlicer.** OrcaSlicer fetches the list at sign-in and whenever one of its printer pickers or print dialogs opens, drops printers whose `access_role` is `viewer` or missing, and maps each entry to `dev_id` = `id`, `dev_name` = `name`, `dev_model_name` = `model`, `task_status` = `status_snapshot.status.job.state` and `dev_online` = (`status_snapshot.status.connection.state` == `"online"`). It does not read `relay`, so it lists a Printer whose last checkpoint says `printing`, `paused` or `error` as offline, and a disconnected Printer whose last checkpoint said `online` as online ([L-SLICER-11](appendix-c-known-limitations.md#l-slicer-11)). A Printer reports `connection.state` as [Status checkpoints](09-cloud-printer.md#status-checkpoints) defines it and does not work around this.
-
 ### One printer
 
 `GET /api/v1/printers/{printer_id}/status` returns one list entry. With `?watch=1` the call also keeps the Printer's live status flowing for about 20 s and adds `live`, a merged view of the latest `push_status` frames (`null` until one full frame arrived). A printer the caller cannot access answers `404 NOT_FOUND`.
 
-`GET /api/v1/printers/{printer_id}/info` returns identity, firmware modules and the capability manifest. `identity.access_code` (the Printer's LAN credential) is present only for `owner` and `operator` sessions. OrcaSlicer does not call it.
+`GET /api/v1/printers/{printer_id}/info` returns identity, firmware modules and the capability manifest. `identity.access_code` (the Printer's LAN credential) is present only for `owner` and `operator` sessions.
 
 ### Console stream
 
@@ -389,15 +346,6 @@ A client keeps polling as it does for `live`; each `?watch=1` call renews the wa
 
 A Cloud printer UUID never equals a LAN device id, so a paired Printer that a client also reaches on the LAN has two ids. The Cloud list carries no LAN access code; `GET /printers/{id}/info` returns it to owners and operators.
 
-> **OrcaSlicer.** OrcaSlicer keeps two lists and shows them together in one printer picker, keyed by id:
->
-> | List | Source | Key | Tag |
-> |---|---|---|---|
-> | Cloud printers | `GET /api/v1/printers` | Cloud printer UUID | `cloud` |
-> | LAN printers | Discovery or a typed IP address, once the user has entered the access code | The Printer's LAN device id (OrcaSonar: `orcasonar-` + 10 hex digits) | `lan` |
->
-> Selecting a `lan` entry opens the LAN connection ([LAN connection and handshake](02-lan-connection.md)); selecting a `cloud` entry selects it on the relay channel. A LAN entry is hidden only when a Cloud entry has the same key, which does not happen. A paired Printer seen on both paths therefore appears twice, under two ids, and OrcaSlicer does not fall back from one path to the other.
-
 ### Pairing a printer
 
 Pairing ties a Printer to the account. The client mints a short-lived code, the user enters it on the Printer, the Printer registers with it, and the client polls the code.
@@ -406,26 +354,25 @@ Pairing ties a Printer to the account. The client mints a short-lived code, the 
 sequenceDiagram
     autonumber
     actor User
-    participant Slicer
+    participant Client
     participant Cloud
     participant Printer
-    Slicer->>Cloud: POST /api/v1/printers/pairing-codes {printer_name, model_name, model_id}
-    Cloud-->>Slicer: 201 {code, expires_at}
-    Slicer->>User: show code
+    Client->>Cloud: POST /api/v1/printers/pairing-codes {printer_name, model_name, model_id}
+    Cloud-->>Client: 201 {code, expires_at}
+    Client->>User: show code
     User->>Printer: enter code
     Printer->>Cloud: POST /api/v1/printer-connectors/register {pairing_code, ...}
     Cloud-->>Printer: 201 {printer, connector, connector_token}
     loop until claimed or expired
-        Slicer->>Cloud: POST /api/v1/printers/pairing-codes/status {code}
-        Cloud-->>Slicer: 200 {status: pending|claimed|expired, printer_id}
+        Client->>Cloud: POST /api/v1/printers/pairing-codes/status {code}
+        Cloud-->>Client: 200 {status: pending|claimed|expired, printer_id}
     end
-    Slicer->>Cloud: GET /api/v1/printers
+    Client->>Cloud: GET /api/v1/printers
 ```
 
 | Request | Body | Success |
 |---|---|---|
-| `POST /api/v1/printers/pairing-codes` | `printer_name` (string, 1–120, required); `model_name`, `model_id` (strings, 1–120, both or neither); `expires_in_seconds` (integer 60–1800, default 600); `replaces_code` (string, optional: a previous unclaimed code to delete) | `201 {"code","expires_at"}` |
-| `PATCH /api/v1/printers/pairing-codes` | `code`, `printer_name`, optional `model_name` + `model_id` | `200 {"code","expires_at"}` (expiry unchanged) |
+| `POST /api/v1/printers/pairing-codes` | `printer_name` (string, 1–120, optional); `model_name`, `model_id` (strings, 1–120, both or neither); `expires_in_seconds` (integer 60–1800, default 600); `replaces_code` (string, optional: a previous unclaimed code to delete) | `201 {"code","expires_at"}` |
 | `POST /api/v1/printers/pairing-codes/status` | `code` | `200 {"status","printer_id","expires_at","device_model_name","device_model_id"}` |
 
 ```json
@@ -446,21 +393,18 @@ sequenceDiagram
 }
 ```
 
-Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `409 PRINTER_LIMIT_REACHED` (100 printers per owner), `429 PAIRING_CODE_LIMIT_REACHED` (20 live codes), `404 PAIRING_CODE_NOT_FOUND` (PATCH on a claimed or expired code), `404 NOT_FOUND` (status of an unknown code).
+Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `409 PRINTER_LIMIT_REACHED` (100 printers per owner), `429 PAIRING_CODE_LIMIT_REACHED` (20 live codes), `404 NOT_FOUND` (status of an unknown code).
 
-### Rename, remove, share
+### Remove and share
 
 | Request | Who | Body | Success | Effect |
 |---|---|---|---|---|
-| `PATCH /api/v1/printers/{printer_id}` | owner | `name` (1–120) and/or `model` + `model_id` (both strings, or both `null`) | `200 {"printer":{…}}` | Cloud record only; nothing is sent to the Printer |
 | `DELETE /api/v1/printers/{printer_id}` | owner | none | `200 {"ok":true}` | Removes the printer and its pairing; closes the Printer's and clients' relay sessions for it |
 | `POST /api/v1/printers/{printer_id}/members` | owner | `username`, `role` (`viewer` or `operator`) | `201 {"member":{…}}` | Shares the printer (12 members at most) |
 | `GET /api/v1/printers/{printer_id}/members` | owner | none | `200 {"members":[…]}` | |
 | `DELETE /api/v1/printers/{printer_id}/members/{user_id}` | owner, or the member | none | `200 {"ok":true}` | Closes the member's open sessions for that printer |
 
-Member routes are not enabled on the production Cloud (they answer 404, [L-CLOUD-04](appendix-c-known-limitations.md#l-cloud-04)). `viewer` may read state and send read commands; `operator` may also control the printer and start prints.
-
-> **OrcaSlicer.** OrcaSlicer does not call the pairing, rename, remove or member routes; its rename and unbind actions change only local state.
+`viewer` may read state and send read commands; `operator` may also control the printer and start prints.
 
 ## The relay session
 
@@ -473,8 +417,6 @@ Member routes are not enabled on the production Cloud (they answer 404, [L-CLOUD
 
 A live token comes from `POST /api/v1/printers/{printer_id}/live-token` (`200 {"token","expires_at"}`, plus `ice_servers` for the camera; valid 12 h; viewer-class whatever the caller's role; [Live token](#live-token) gives the full call). It exists for clients, such as browsers, that cannot set headers on a WebSocket upgrade.
 
-> **OrcaSlicer.** OrcaSlicer uses the account session, one per signed-in account. It opens it when the user first selects a cloud printer and keeps it open across later selections. It builds the URL from its configured API base URL with the scheme removed, always as `wss://` over TLS, whatever that scheme was: the built-in base URL `https://api.orcaslicer.com` gives `wss://api.orcaslicer.com/api/v1/printers/mqtt`.
-
 ### Upgrade
 
 ```http
@@ -486,7 +428,7 @@ Sec-WebSocket-Version: 13
 Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
 Sec-WebSocket-Protocol: mqtt
 Authorization: Bearer <access-token>
-User-Agent: OrcaSlicer
+User-Agent: <client-name>
 ```
 
 ```http
@@ -497,7 +439,7 @@ Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
 Sec-WebSocket-Protocol: mqtt
 ```
 
-The client SHOULD offer the `mqtt` subprotocol; the Cloud echoes it when offered and upgrades without the header when it is not (OrcaSlicer rejects a `101` that does not echo `mqtt`). MQTT packets travel in binary WebSocket frames; a text frame closes the session with 1002. A packet may span frames and a frame may hold several packets, so both sides reassemble the byte stream; a frame that completes more than 64 packets closes the session with 1002. Answers before the upgrade: `426 WEBSOCKET_REQUIRED`, `401`, `403` (`MFA_REQUIRED`, `OAUTH_CLIENT_API_ACCESS_DENIED`), `404` (printer session, printer not accessible), `429` (`RATE_LIMITED`; on the printer session also `VIEWER_LIMIT` or `PRINTER_VIEWER_LIMIT`), `503` with `Retry-After`.
+The client SHOULD offer the `mqtt` subprotocol; the Cloud echoes it when it is offered and upgrades without the header when it is not. MQTT packets travel in binary WebSocket frames; a text frame closes the session with 1002. A packet may span frames and a frame may hold several packets, so both sides reassemble the byte stream; a frame that completes more than 64 packets closes the session with 1002. Answers before the upgrade: `426 WEBSOCKET_REQUIRED`, `401`, `403` (`MFA_REQUIRED`, `OAUTH_CLIENT_API_ACCESS_DENIED`), `404` (printer session, printer not accessible), `429` (`RATE_LIMITED`; on the printer session also `VIEWER_LIMIT` or `PRINTER_VIEWER_LIMIT`), `503` with `Retry-After`.
 
 ### MQTT session rules
 
@@ -518,10 +460,10 @@ The client SHOULD offer the `mqtt` subprotocol; the Cloud echoes it when offered
 | Inbound budget | Account session: 600 + 20 × covered printers (at most 512 counted) packets per 10 s. Printer session: 620 packets per 10 s. Above it the session closes with 4429 |
 | Concurrent connections | Watching connections (relay sessions and camera signaling sockets) are limited to 16 per account and 32 per printer. Past either limit a printer-session upgrade answers `429` (`VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT`), and an account session closes with 1011 at its first SUBSCRIBE or PUBLISH |
 
-CONNECT as OrcaSlicer sends it (clean session, keepalive 300 s, client id `OrcaSlicer`, no credentials):
+An example CONNECT (clean session, keepalive 300 s, client id `ExampleApp`, no credentials):
 
 ```text
-10 16 00 04 4D 51 54 54 04 02 01 2C 00 0A 4F 72 63 61 53 6C 69 63 65 72
+10 16 00 04 4D 51 54 54 04 02 01 2C 00 0A 45 78 61 6D 70 6C 65 41 70 70
 ```
 
 ### Topics
@@ -555,8 +497,6 @@ C->S PUBLISH    qos=0  topic=device/11111111-1111-4111-8111-111111111111/request
 
 Clients reconnect after any close. Nothing survives a session: reconnect, CONNECT, SUBSCRIBE again. The set of covered printers is fixed when the session is upgraded, so a printer paired later needs a new session.
 
-> **OrcaSlicer.** OrcaSlicer gives each attempt 10 s from the TCP connect to the CONNACK. It waits 1 s before its first retry and doubles the wait after every attempt that does not reach CONNACK, up to 30 s; after a session that reached CONNACK it starts over at 1 s. It stops retrying on CONNACK 4 or 5. Its keepalive is 300 s with a PINGREQ every 150 s, and it closes and reopens a session whose PINGREQ goes 150 s without a PINGRESP. It probes `GET /api/v1/health` every 5 s while a printer is selected and the user is signed in, and treats the Cloud as reachable on any answer below 400.
-
 ## Status and commands
 
 ### Publishing commands
@@ -573,7 +513,7 @@ The Cloud runs every PUBLISH on a request topic through the same policy as [`POS
 | Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; all others need `operator` or `owner` |
 | `print.project_file` | `url` must be the Cloud's own print-job download URL for this printer, in canonical form (`{api}/api/v1/printers/{printer_id}/print-jobs/{job_id}/download`, optional `?token=`) |
 | `upgrade.start` | Only `{"command":"start","module":"orcasonar"}` plus an optional `sequence_id` |
-| `files.*` roots | `list`, `metadata`: `gcodes` or `timelapse`; `delete`, `move`, `mkdir`: `gcodes`; an absent or empty root means `gcodes` |
+| `files.*` roots | `list`, `metadata`: `gcodes` or `timelapse`; `delete`, `move`, `mkdir`, `rmdir`: `gcodes`; an absent or empty root means `gcodes` |
 | `files.thumbnails` | Root `gcodes`; `paths` 1–40 strings of at most 512 characters (16 KiB in total); `max_width` integer 16–512; `max_bytes` integer 1–40960; about 2 requests per second per printer (burst 4), the excess dropped without a strike |
 
 | Namespace | Commands on the catalogue |
@@ -582,18 +522,16 @@ The Cloud runs every PUBLISH on a request topic through the same policy as [`POS
 | `info` | `get_version`, `get_capabilities` |
 | `print` | `pause`, `resume`, `stop`, `gcode_line`, `gcode_file`, `set_bed_temp`, `set_nozzle_temp`, `select_extruder`, `set_ctt`, `xyz_ctrl`, `back_to_center`, `skip_objects`, `print_speed`, `print_option`, `set_extrusion_length`, `ams_change_filament`, `ams_control`, `ams_user_setting`, `ams_filament_setting`, `ams_get_rfid`, `auto_stop_ams_dry`, `extrusion_cali`, `extrusion_cali_set`, `extrusion_cali_del`, `extrusion_cali_get`, `extrusion_cali_get_result`, `flowrate_cali`, `flowrate_get_result`, `calibration`, `clean_print_error`, `idle_ignore`, `ignore`, `refresh_nozzle`, `buzzer_ctrl`, `project_prepare`, `project_file` |
 | `system` | `get_access_code`, `ledctrl`, `set_door_stat`, `print_cache_set`, `uiop`, `set_update_policy` |
-| `files` | `list`, `metadata`, `thumbnails`, `delete`, `move`, `mkdir` |
+| `files` | `list`, `metadata`, `thumbnails`, `delete`, `move`, `mkdir`, `rmdir` |
 | `camera` | `ipcam_record_set`, `ipcam_timelapse`, `ipcam_resolution_set` |
 | `xcam` | `xcam_control_set` |
 | `upgrade` | `consistency_confirm`, `start`, `upgrade_confirm` |
 
 `pushing.hibernate` and `pushing.awake` are not on the catalogue: they are the Cloud's own ([Status flow](#status-flow)).
 
-A PUBLISH that fails a check is dropped (a QoS 1 PUBLISH is still acknowledged) and counts as a strike; 8 strikes within 60 s close the session with 4403. A PUBLISH for a printer that the account could access when the session was upgraded, but that the session does not cover, is dropped without a strike; one for a printer paired or shared later fails the topic check and counts as a strike. Accepted commands are forwarded at QoS 0, unchanged except for the `deadline_ms` that the Cloud adds for a Printer that asked for it ([Command deadline](#command-deadline)). There is no negative acknowledgement: a command for a Printer without a session is dropped silently, and the client learns of it only from the missing answer. Commands for one printer from one session keep their order. A client SHOULD put a `sequence_id` on every command: without one the answer cannot be routed back to it (see [Receiving reports](#receiving-reports)), and the reference Printer ignores a command that has none.
+A PUBLISH that fails a check is dropped (a QoS 1 PUBLISH is still acknowledged) and counts as a strike; 8 strikes within 60 s close the session with 4403. A PUBLISH for a printer that the account could access when the session was upgraded, but that the session does not cover, is dropped without a strike; one for a printer paired or shared later fails the topic check and counts as a strike. Accepted commands are forwarded at QoS 0, unchanged except for the `deadline_ms` that the Cloud adds for a Printer that asked for it ([Command deadline](#command-deadline)). There is no negative acknowledgement: a command for a Printer without a session is dropped silently, and the client learns of it only from the missing answer. Commands for one printer from one session keep their order. A client SHOULD put a `sequence_id` on every command: without one the answer cannot be routed back to it (see [Receiving reports](#receiving-reports)), and a Printer drops a command that has none ([Malformed requests](03-message-envelope.md#malformed-requests)).
 
 Producers keep their `sequence_id` values in separate bands, so a Printer can tell the Cloud's own commands from relayed ones; a client takes its ids from its own band ([`sequence_id`](03-message-envelope.md#sequence_id)).
-
-> **OrcaSlicer.** OrcaSlicer's `print.gcode_file` and file-browser commands (`files.*`) carry a 19-digit clock-derived `sequence_id`, which the Cloud drops as invalid, so on the relay the file list of a cloud printer never loads ([L-SLICER-05](appendix-c-known-limitations.md#l-slicer-05)). The Cloud counts each dropped publish as a policy strike, and eight in a minute close the whole account session with 4403, which OrcaSlicer reopens a second later. Its other commands carry 5-digit ids, the connect requests their fixed ones and the rest, pause, resume, stop and temperatures among them, ids from its device-layer counter. They pass, except its silence probe's `pushing.start`, which the Cloud refuses from clients ([L-SLICER-23](appendix-c-known-limitations.md#l-slicer-23)). For cloud printers OrcaSlicer requests thumbnails one path at a time with `max_width` 64 and `max_bytes` 40960, and gives up on any `files.*` answer after 10 s.
 
 ### Receiving reports
 
@@ -620,13 +558,9 @@ A Printer whose capability map sets `hibernate` sends live telemetry to the Clou
 
 `pushing.hibernate` and `pushing.awake` are the Cloud's own. A client MUST NOT send either of them, and SHOULD use `pushing.pushall` to obtain a full state: subscribing to the report topic is what starts a client's watch, and unsubscribing or closing the session is what ends it. The Cloud refuses both commands from clients and passes none on to the Printer. [`POST /commands`](#commands-over-rest) answers `400 VALIDATION_ERROR`, as for any command that is not on the catalogue, and a PUBLISH on a relay session is dropped and counts as a strike, as every refused publish does ([Publishing commands](#publishing-commands)). The refusal is the only guard: a Printer applies every `pushing.hibernate` and `pushing.awake` that reaches it on its Cloud session, whatever band the `sequence_id` is in ([Hibernation](09-cloud-printer.md#hibernation)).
 
-> **OrcaSlicer.** When a printer is selected (and after each reconnect) OrcaSlicer subscribes its report topic and, once the SUBACK arrives, publishes the three connect requests of [Handshake](02-lan-connection.md#handshake) with the same fixed `sequence_id`s as on the LAN. On deselect it UNSUBSCRIBEs and publishes nothing. While a printer is selected and the user is signed in, it also sends the keep-alive `pushing.pushall` of [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness), numbered from its device-layer counter. Its silence probe runs through the Cloud too: to a Printer that has not reported `support_mqtt_alive: true` it publishes `pushing.start`, which the Cloud drops ([L-SLICER-23](appendix-c-known-limitations.md#l-slicer-23)). It subscribes only the selected printer.
-
 ### Presence
 
 The Cloud itself publishes no online or offline messages on the relay channel; clients read presence from `relay.connector_online` (REST). A Printer may register an MQTT last will on its own Cloud session ([MQTT session rules](09-cloud-printer.md#mqtt-session-rules)). When that session ends abnormally, the Cloud delivers the will message to the sessions subscribed to the will's topic, so only a will on `device/{printer_id}/report` reaches account sessions. A Printer without a will simply stops reporting when it disconnects. When a watched Printer reconnects, the Cloud sends it its state and a `pushing.pushall`, so a full `push_status` follows ([Hibernation](09-cloud-printer.md#hibernation)).
-
-> **Reference implementation.** OrcaSonar registers no last will on its Cloud session.
 
 ### Commands over REST
 
@@ -674,12 +608,12 @@ The Cloud's own hibernation state (`pushing.hibernate`, `pushing.awake`) and the
 A Printer that sends the clock request:
 
 - MUST keep an estimate of the Cloud's time that never runs ahead of the Cloud's clock, taken from the clock replies and a monotonic local clock, never from its wall clock. Before its first reply it has no estimate and checks no deadline.
-- MUST NOT run a command whose `deadline_ms` is earlier than its estimate when the command arrives, whatever the command, `print.project_file`, `print.gcode_file`, `files.upload` and `pushing.*` included. It answers it with the command's failure reply: `result` `"fail"`, `errno` `-19` (rejected without acting, [Error model](03-message-envelope.md#error-model)) and `reason` `"command expired: received <N> ms after its deadline"`. The Cloud has usually stopped routing that answer by then.
+- MUST NOT run a command whose `deadline_ms` is earlier than its estimate when the command arrives, whatever the command, `print.project_file`, `print.gcode_file`, `files.upload` and `pushing.*` included. It answers it with the command's failure reply: `result` `"fail"`, `errno` `2147500032` (`0x80004000`, its deadline had passed, [Error identifiers](14-error-identifiers.md#catalogue)) and `reason` `"command expired: received <N> ms after its deadline"`. The Cloud has usually stopped routing that answer by then.
 - MUST NOT check `deadline_ms` on the LAN, and MUST NOT pass a Cloud command's `deadline_ms` on to another device.
 
-An error in the estimate makes a command look younger than it is, so it can let a late command run but never refuses a timely one. For a client this means: after a `504 CONNECTOR_TIMEOUT` the command did not start after its deadline, but if the Printer received it in time it may still have run, so the client reads the status before it retries.
+One estimate that meets this: take each clock reply as a sample, `server_ms` minus the monotonic clock at receipt, and estimate the Cloud's time as the monotonic clock plus the largest sample, each sample lowered by a drift allowance (for example 500 ppm of the time since it was taken). Samples stay valid across reconnects while the monotonic clock runs.
 
-> **Reference implementation.** OrcaSonar takes each reply as a sample `server_ms` minus its monotonic clock at receipt, and estimates the Cloud's time as its monotonic clock plus the largest sample, each sample lowered by 500 ppm of the time since it was taken. It keeps the samples across reconnects of one process. It logs a refused command as `cloud command expired`, with the namespace, command, `sequence_id` and how late it arrived.
+An error in the estimate makes a command look younger than it is, so it can let a late command run but never refuses a timely one. For a client this means: after a `504 CONNECTOR_TIMEOUT` the command did not start after its deadline, but if the Printer received it in time it may still have run, so the client reads the status before it retries.
 
 ## Printing through the Cloud
 
@@ -688,19 +622,19 @@ The Printer never accepts an upload from the client through the Cloud. The clien
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Slicer
+    participant Client
     participant Cloud
     participant Printer
-    Slicer->>Cloud: POST /api/v1/printers/{id}/print-jobs/uploads
-    Cloud-->>Slicer: 200 {job_id, upload_url, expires_at, max_bytes}
-    Slicer->>Cloud: PUT {upload_url} (raw G-code, no Authorization)
-    Cloud-->>Slicer: 200
-    Slicer->>Cloud: POST /api/v1/printers/{id}/print-jobs/{job_id}/start {filename, start: true}
+    Client->>Cloud: POST /api/v1/printers/{id}/print-jobs/uploads
+    Cloud-->>Client: 200 {job_id, upload_url, expires_at, max_bytes}
+    Client->>Cloud: PUT {upload_url} (raw G-code, no Authorization)
+    Cloud-->>Client: 200
+    Client->>Cloud: POST /api/v1/printers/{id}/print-jobs/{job_id}/start {filename, start: true}
     Cloud->>Printer: {"print":{"command":"project_file","url":".../download?token=...","start":true,...}}
-    Cloud-->>Slicer: 200 {accepted: true, job_id, sequence_id, filename, size, audit}
+    Cloud-->>Client: 200 {accepted: true, job_id, sequence_id, filename, size, audit}
     Printer->>Cloud: GET .../print-jobs/{job_id}/download
     Printer-->>Cloud: project_file answer (result success or fail)
-    Slicer->>Cloud: GET /api/v1/printers/{id}/events (command.acknowledged / command.failed with command_id = sequence_id)
+    Client->>Cloud: GET /api/v1/printers/{id}/events (command.acknowledged / command.failed with command_id = sequence_id)
 ```
 
 | Step | Request | Answer |
@@ -734,12 +668,10 @@ Host: uploads.example.com
 Content-Type: text/x.gcode
 Content-Length: 1834512
 
-; generated by OrcaSlicer
+; generated by a slicer
 G28
 …
 ```
-
-> **OrcaSlicer.** OrcaSlicer PUTs to the upload URL without the Cloud bearer token, with `Content-Type: text/x.gcode`, a 5 s connect timeout and a 300 s total timeout, and treats any `2xx` as success. It reports upload percent from bytes sent.
 
 After a step 2 upload the Cloud MAY already send the Printer `print.project_file` with `start:false` and the file name `orca-cloud-{first 8 characters of job_id}.gcode`; step 3 then starts it ([Automatic staging](07-files-and-print-jobs.md#automatic-staging)).
 
@@ -785,16 +717,7 @@ Error bodies are `{"error":{"code":"…","message":"…"}}`.
 
 ### Single-request upload
 
-The Cloud also accepts a single request, `POST /api/v1/printers/{printer_id}/print-jobs?filename=…&start=true|false&stage=true|false`, with the raw G-code as the body (a non-zero `Content-Length` of at most 200 MiB; both query flags default to `true`). It does steps 1–3 in one request: it stores the file, sends the same `print.project_file` immediately, always auditing in `warn` mode, and answers like step 3. With `stage=false` it only stores the file and answers `{"job_id","filename","size","audit"}`, and a later `/start` dispatches it. The route refuses bodies over 209715200 bytes with `413 PAYLOAD_TOO_LARGE`, and a body over 100 MiB can be refused with `413` before it reaches the route, so larger files use the three steps ([L-CLOUD-06](appendix-c-known-limitations.md#l-cloud-06)).
-
-> **OrcaSlicer.** OrcaSlicer's cloud *Print* performs steps 1 and 2 (with `Content-Type: text/x.gcode`) and then, instead of calling `/start`, publishes `print.gcode_file` with `param` set to its upload name (for example `Cube.gcode`) on its account session ([L-SLICER-10](appendix-c-known-limitations.md#l-slicer-10)). Four things follow:
->
-> - The Cloud drops the command because its 19-digit `sequence_id` is outside the 1–16 digits it accepts, so the command does not reach the Printer ([L-SLICER-05](appendix-c-known-limitations.md#l-slicer-05)).
-> - Where automatic staging is active, the Printer receives the upload as `orca-cloud-<first 8 characters of job_id>.gcode` with `start: false`; nothing starts it.
-> - If the `print.gcode_file` did reach a Printer, its `param` would name a file the Cloud never delivered under that name: the Printer would answer `errno -19`, or print an older file of the same name if one is in storage.
-> - The Slicer reports success as soon as the command is published.
->
-> A Printer implementer needs no special handling: implement `print.project_file`, and answer `print.gcode_file` for a missing file with an error.
+The Cloud also accepts a single request, `POST /api/v1/printers/{printer_id}/print-jobs?filename=…&start=true|false&stage=true|false`, with the raw G-code as the body (a non-zero `Content-Length` of at most 200 MiB; both query flags default to `true`). It does steps 1–3 in one request: it stores the file, sends the same `print.project_file` immediately, always auditing in `warn` mode, and answers like step 3. With `stage=false` it only stores the file and answers `{"job_id","filename","size","audit"}`, and a later `/start` dispatches it. The route refuses bodies over 209715200 bytes with `413 PAYLOAD_TOO_LARGE`, and a body over 100 MiB can be refused with `413` before it reaches the route, so larger files use the three steps.
 
 ## Camera through the Cloud
 
@@ -822,7 +745,7 @@ An optional query `purpose=camera|timelapse` defaults to `camera`.
 |---|---|---|---|
 | `token` | string | Yes | Live token for the signaling socket, valid for 12 h |
 | `expires_at` | integer | Yes | Expiry, Unix seconds |
-| `ice_servers` | array of object | No | `{urls: array of string, username?: string, credential?: string}`, with only `stun:`, `stuns:`, `turn:` and `turns:` URLs. Present only when the Cloud minted TURN credentials, and only for printers whose connector advertises `camera` or `timelapse`, or that hold a live camera signaling path. The production Cloud mints none ([L-CLOUD-08](appendix-c-known-limitations.md#l-cloud-08)). |
+| `ice_servers` | array of object | No | `{urls: array of string, username?: string, credential?: string}`, with only `stun:`, `stuns:`, `turn:` and `turns:` URLs. Present only when the Cloud minted TURN credentials, and only for printers whose connector advertises `camera` or `timelapse`, or that hold a live camera signaling path. |
 | `ice_servers_ttl_seconds` | integer | With `ice_servers` | Credential lifetime: 600 s for `camera`, clamped to 300–86400 s and to the token's remaining life. Renew before it lapses. |
 
 ```http
@@ -832,6 +755,8 @@ Cache-Control: no-store
 
 {"token":"<live-token>","expires_at":1763074800,"ice_servers":[{"urls":["stun:stun.example.com:3478","turn:turn.example.com:3478?transport=udp","turns:turn.example.com:443?transport=tcp"],"username":"<turn-username>","credential":"<turn-credential>"}],"ice_servers_ttl_seconds":600}
 ```
+
+`ice_servers` may be absent. A viewer SHOULD have STUN servers of its own and use them when the answer carries none: the Printer gathers its candidates with its own STUN servers, and without a relay a session connects only where the two peers can reach each other directly.
 
 Errors use the body `{"error":{"code","message"}}`. They are: `400` (invalid `purpose`), `401` (not signed in), `404 NOT_FOUND` (no access to the printer, so its existence is not revealed), `429 RATE_LIMITED` (per user, with `Retry-After: 60`) and `500 PRINTER_LIVE_TOKEN_CONFIG_ERROR`.
 
@@ -864,13 +789,13 @@ All frames are JSON text of at most 32768 characters. Larger frames and unknown 
 
 | Viewer → Cloud | Fields | Purpose |
 |---|---|---|
-| `ping` | — | Keepalive: exactly the text `{"type":"ping"}`, answered `{"type":"pong"}`. Browsers send it every 30 s. |
+| `ping` | — | Keepalive: exactly the text `{"type":"ping"}`, answered `{"type":"pong"}`. |
 | `camera.mode` | `transport`: string `webrtc` \| `relay`; `viewer_id`: string, optional | Declares the viewer's transport (a new socket starts as `relay`). When a socket in `webrtc` mode closes, the Cloud leaves its peer running. When any other socket closes, the Cloud sends `webrtc.closed` for it. On a reconnected socket, `viewer_id` names that user's existing peer so the Cloud ties it to the new socket. Each change of mode makes the Cloud resend the current demand to the Printer. `relay` only names a viewer that has not declared WebRTC: the Cloud relays no video, drains binary frames a Printer sends, and always reports `relay_viewer_count` 0, so a Printer implements nothing for it. |
 | `webrtc.offer` | `sdp`: string | SDP offer, forwarded to the Printer with this socket's `viewer_id` |
 | `webrtc.ice` | `candidate`: object (RTCIceCandidateInit) | Trickled viewer candidate, the object a browser's `RTCIceCandidate.toJSON()` returns. Only `candidate` is forwarded, unchanged, whatever its JSON type, and the Printer ignores one that is not an object ([Printer side: frames](08-camera.md#printer-side-frames)). |
 | `webrtc.closed` | — | The viewer ended its peer. If this socket's offer reached the Printer, the Cloud forwards `webrtc.closed` to the Printer. |
 
-A `webrtc.offer` frame as OrcaSlicer sends it:
+An example `webrtc.offer` frame:
 
 ```json
 {"type":"webrtc.offer","sdp":"v=0\r\no=rtc 2915320453 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=msid-semantic:WMS *\r\na=ice-options:ice2,trickle\r\na=fingerprint:sha-256 4A:1F:9C:22:7B:3E:D0:85:6C:11:AF:93:5D:E2:08:B7:31:C4:6E:9A:F0:2D:17:58:BB:46:0C:E9:73:A5:12:DF\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\na=mid:0\r\na=sendrecv\r\na=sctp-port:5000\r\na=max-message-size:1048576\r\na=setup:actpass\r\na=ice-ufrag:pX3k\r\na=ice-pwd:Vt9QeL0Ww5yFhR2nC8sJm1aZ\r\n"}
@@ -893,13 +818,6 @@ A `webrtc.offer` frame as OrcaSlicer sends it:
 | Viewer rate limit | 200 frames per 10 s (`4429` close) |
 | Live token lifetime | 12 h |
 | TURN credential lifetime | 600 s for camera (300 s to 86400 s range) |
-| Slicer first-frame deadline | ~16 s from starting, then the attempt fails |
-
-> **OrcaSlicer.** For a cloud printer OrcaSlicer's camera is always WebRTC through the Cloud. It builds the token and socket URLs from its API base URL, with `wss://` for an `https://` base and `ws://` for an `http://` one. It mints the token without `purpose` and opens the socket before it creates its PeerConnection, with the `ice_servers` it received or, when they are absent, the public STUN servers the Cloud's web client uses. Right after the upgrade it sends its offer, and it trickles candidates as `{"type":"webrtc.ice","candidate":{"candidate":"candidate:…","sdpMid":"0"}}`. The Slicer holds Printer candidates that arrive before the answer, and accepts them as objects or strings. It sends `{"type":"ping"}` every 30 s and ignores `camera.started`, `camera.error` and `pong`.
->
-> When its DataChannel opens, the Slicer sends `{"type":"camera.mode","transport":"webrtc"}`, so from then on the Cloud leaves its peer running when the socket closes. If the socket closes after that, the view keeps playing and the Slicer opens a new socket with a new token, first after 2 s, then after twice the previous wait up to 30 s, until one opens; the wait starts over after a socket that stayed open 30 s. When the Cloud refuses the new token with 401, the Slicer refreshes its session, as after any 401 from the API host, and tries again after the next wait; a 404, or a refresh the auth host rejects, is a failure as described below. Its first frame on the new socket is `camera.mode` with `transport` `webrtc` and the `viewer_id` of the Printer's answer, which ties the socket to the running peer. When the user stops the view, the Slicer sends `{"type":"webrtc.closed"}` if it sent an offer, then closes the socket.
->
-> OrcaSlicer treats a socket close before its DataChannel opens, `webrtc.unavailable`, an answer it cannot apply, ICE failure or disconnection, or a binary message that is not a decodable JPEG as a failure, and it gives up when no frame arrives within about 16 s of starting. A failure tears down both the peer and the socket. The Slicer then starts the view again by itself, with a new token, socket and offer, 5 s after the first failure and 5 s later after each further one, unless the reason was `busy` or `disabled`.
 
 ## Limits and errors
 
@@ -928,7 +846,7 @@ Two body shapes exist:
 | 400 | `VALIDATION_ERROR` (optional `details[]` of `{field, issue}`) | Fix the request |
 | 401 | `missing_authorization`, `invalid_token`, `invalid_token_claims`, `invalid_token_stale`, `invalid_token_revoked`, `user_banned` (string form); `UNAUTHORIZED` (structured) | Refresh once and retry; sign out only if the refresh is rejected |
 | 403 | `FORBIDDEN` (role too low), `MFA_REQUIRED` (step up; do not sign out), `OAUTH_CLIENT_API_ACCESS_DENIED` | |
-| 404 | `NOT_FOUND` (also for a printer the caller cannot see), `PAIRING_CODE_NOT_FOUND`, `USER_NOT_FOUND` | |
+| 404 | `NOT_FOUND` (also for a printer the caller cannot see), `USER_NOT_FOUND` | |
 | 409 | `CONNECTOR_OFFLINE`, `PRINTER_BUSY`, `PRINTER_LIMIT_REACHED`, `MEMBER_LIMIT_REACHED`, `AUDIT_WARNINGS` | |
 | 413 | `PAYLOAD_TOO_LARGE` | |
 | 426 | `WEBSOCKET_REQUIRED` (a relay route called without `Upgrade: websocket`) | |
@@ -947,31 +865,14 @@ Limits are counted over 60 s windows per account (per account and printer for co
 | `POST /printers/{id}/commands` | 120 per printer |
 | `POST /printers/{id}/live-token` | 60 |
 | `POST /printers/pairing-codes` | 20 |
-| `POST /printers/pairing-codes/status`, `PATCH /printers/pairing-codes` | 120 |
+| `POST /printers/pairing-codes/status` | 120 |
 | Print-job uploads; print-job starts | 120 each |
-| `GET /printers/overview` | 60 |
-
-## Cloud flows and OrcaSlicer
-
-Every chapter describes what the protocol defines, and a Printer implements that. The table says, per Cloud flow, whether today's OrcaSlicer performs it. A Printer needs no workaround for any "no": it implements the protocol column and is then ready for a client that does.
-
-| Flow | Defined by the protocol | Performed by today's OrcaSlicer |
-|---|---|---|
-| Printer list and presence | Yes: [List printers](#list-printers) | Yes, but presence is taken from the last checkpoint instead of `relay.connector_online` ([L-SLICER-11](appendix-c-known-limitations.md#l-slicer-11)) |
-| Live status | Yes: [Status flow](#status-flow), [Hibernation](09-cloud-printer.md#hibernation) | Yes, on its account session. Its dropped file-browser and print requests and its silence probe's `pushing.start` count as strikes, and eight within 60 s close the session, which the Slicer reopens a second later ([L-SLICER-05](appendix-c-known-limitations.md#l-slicer-05), [L-SLICER-23](appendix-c-known-limitations.md#l-slicer-23)) |
-| Control (pause, resume, stop, temperatures, other commands) | Yes: [Publishing commands](#publishing-commands) | Yes, on its account session, with the same interruption ([Publishing commands](#publishing-commands)) |
-| Print | Yes: [Printing through the Cloud](#printing-through-the-cloud), [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) | No: it uploads but never calls `/start`, and its `print.gcode_file` is dropped by the Cloud ([L-SLICER-10](appendix-c-known-limitations.md#l-slicer-10), [L-SLICER-05](appendix-c-known-limitations.md#l-slicer-05)) |
-| File browser (`files.list`, `files.metadata`, `files.delete`) | Yes: [File browser](07-files-and-print-jobs.md#file-browser-the-files-namespace) | No: the Cloud drops its requests, whose `sequence_id`s have 19 digits ([L-SLICER-05](appendix-c-known-limitations.md#l-slicer-05)) |
-| Thumbnails (`files.thumbnails`) | Yes: [`files.thumbnails`](07-files-and-print-jobs.md#filesthumbnails-cloud) | No, for the same reason ([L-SLICER-05](appendix-c-known-limitations.md#l-slicer-05)) |
-| Camera (WebRTC) | Yes: [Camera through the Cloud](#camera-through-the-cloud), [Cloud camera](08-camera.md#cloud-camera-webrtc) | Yes: [Camera through the Cloud](#camera-through-the-cloud) |
-
-The Cloud's web dashboard drives every flow in the table, through the Cloud's REST routes; from the Printer's side the commands are the same, so it is the client a Printer can test its Cloud leg against.
 
 ## Implementation checklist
 
 For a client:
 
-- [ ] Sign in with PKCE through the auth host; send `apikey` there and `Authorization: Bearer` on the API host.
+- [ ] Sign in with PKCE (S256) through the auth host, with an allow-listed loopback redirect URI that carries your own `state`, and reject a callback whose `state` differs; send `apikey` there and `Authorization: Bearer` on the API host.
 - [ ] Refresh before `exp`; store the rotated refresh token before using it; sign out only when a refresh is rejected with 400, 401 or 403.
 - [ ] Take printer ids from `GET /api/v1/printers` and ignore unknown response fields.
 - [ ] Open `wss://` + API host + `/api/v1/printers/mqtt` with subprotocol `mqtt`; send CONNECT with clean session and no will.
@@ -980,7 +881,7 @@ For a client:
 - [ ] Do not send `pushing.hibernate` or `pushing.awake`: they are the Cloud's own. Use `pushing.pushall` for a full state.
 - [ ] Read presence from `relay.connector_online`; reconnect after any close and after the printer list changes.
 - [ ] Start cloud prints with the print-job routes.
-- [ ] Watch a camera with a live token and the signaling socket, trickling candidates as RTCIceCandidateInit objects; the Cloud closes a socket that sends nothing for 180 s.
+- [ ] Watch a camera with a live token and the signaling socket, trickling candidates as RTCIceCandidateInit objects; the Cloud closes a socket that sends nothing for 180 s. Bring STUN servers of your own for an answer without `ice_servers`.
 - [ ] Turn the camera's frames upright, on screen and in saved images, with `status_snapshot.status.camera` (`flip_horizontal`, `flip_vertical`, `rotation`).
 - [ ] On REST errors, refresh once after a 401, wait `Retry-After` when present, and never sign out on a 503; after a 504, read the status before retrying.
 - [ ] To show a console, poll `?watch=1&console=1`, pass the last cursor back as `console_after`, and mark a gap when `gap` is `true` or `n` jumps.
@@ -988,12 +889,12 @@ For a client:
 For a Printer that is reached through the Cloud (each item is specified in [Cloud relay: printer side](09-cloud-printer.md) or in the chapter it links to):
 
 - [ ] Accept commands from the Cloud with exactly the payloads a LAN Slicer sends; do not depend on any field the Cloud could add, because it adds none except a minted `sequence_id` on a REST command that had none and, for a Printer that sends the clock request, a top-level `deadline_ms`.
-- [ ] If you send the clock request, refuse a command that arrives after its `deadline_ms` by an estimate of the Cloud's time that never runs ahead of it, with `errno` `-19`, and never check `deadline_ms` on the LAN ([Command deadline](#command-deadline)).
+- [ ] If you send the clock request, refuse a command that arrives after its `deadline_ms` by an estimate of the Cloud's time that never runs ahead of it, with `errno` `2147500032` (`0x80004000`), and never check `deadline_ms` on the LAN ([Command deadline](#command-deadline)).
 - [ ] Put `result` and the request's `sequence_id` in the namespace body of every command answer, and never `result` in telemetry, so the Cloud routes answers to the requester and fans telemetry out.
 - [ ] Answer `pushing.pushall` with a full `print.push_status` (`msg` 0) and no `result`.
 - [ ] With the `hibernate` capability, honour every `pushing.hibernate` / `pushing.awake` on the Cloud session, whatever band its `sequence_id` is in, and send no snapshot on `awake` ([Hibernation](09-cloud-printer.md#hibernation)).
 - [ ] Accept `sequence_id` strings of up to 16 digits, and suppress no repeated request on the Cloud leg ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
-- [ ] Keep every report small enough that its MQTT packet (topic, packet id and payload) stays within 64 KiB (OrcaSonar caps report payloads at 60 KiB); keep the image data of a `files.thumbnails` answer within `max_bytes` (at most 40960) and the whole answer under 56 KiB.
+- [ ] Keep every report small enough that its MQTT packet (topic, packet id and payload) stays within 64 KiB; keep the image data of a `files.thumbnails` answer within `max_bytes` (at most 40960) and the whole answer under 56 KiB.
 - [ ] Download and start `print.project_file` from the Cloud URL; a print started through the Cloud arrives this way, not as an upload followed by `print.gcode_file`.
-- [ ] Use the Cloud printer UUID in Cloud topics and the LAN device id on the LAN; expect a Slicer to list the two separately.
+- [ ] Use the Cloud printer UUID in Cloud topics and the LAN device id on the LAN; a client cannot match the two by id.
 - [ ] Do not rely on clients seeing any online or offline message on the relay channel; keep the Cloud session alive so `relay.connector_online` stays accurate.

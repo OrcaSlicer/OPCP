@@ -17,9 +17,9 @@
     mapCaption: 'The Slicer reaches a Printer directly on the LAN or through the Cloud relay. Both paths carry the same JSON messages on the same two topics.',
     actors: {
       user: { name: 'User', sub: '' },
-      slicer: { name: 'Slicer', sub: 'OrcaSlicer · Orca agent' },
-      cloud: { name: 'Cloud', sub: 'OrcaCloud relay' },
-      printer: { name: 'Printer', sub: 'OrcaSonar or your firmware' },
+      slicer: { name: 'Slicer', sub: 'LAN and Cloud client' },
+      cloud: { name: 'Cloud', sub: 'relay and HTTPS API' },
+      printer: { name: 'Printer', sub: 'service on the printer' },
       firmware: { name: 'Firmware', sub: '' },
     },
 
@@ -30,14 +30,14 @@
           ['Transport', 'UDP, IPv4 multicast <code>239.255.255.250:1900</code>'],
           ['Search target', '<code>urn:schemas-upnp-org:device:Basic:1</code>'],
           ['Answer', '<code>USN: uuid:{device_id}::urn:…:Basic:1</code> and <code>LOCATION</code>'],
-          ['Cadence', 'one search about every 8 s while printers answer'],
+          ['Cadence', 'repeated while the Slicer looks for printers'],
           ['Auth', 'none'],
         ] },
       { id: 'http', mode: 'lan', ch: 'HTTP', label: 'HTTP · identity, upload, thumbnails', title: 'LAN HTTP', flow: 'lan-print',
         text: 'Plain HTTP beside the control channel. It serves the device description read during discovery, the identity page used when a printer is added by address, G-code upload and file thumbnails.',
         rows: [
           ['Identity', '<code>GET /upnp/device.xml</code>, <code>GET /</code> on port 8280'],
-          ['Upload', '<code>GET /files/space</code>, then <code>POST /files/upload</code> (multipart), on the session port 8280. Older Slicers use <code>/server/files/directory</code> and <code>/server/files/upload</code> on port 80'],
+          ['Upload', '<code>GET /files/space</code>, then <code>POST /files/upload</code> (multipart), on the session port 8280'],
           ['Thumbnails', '<code>GET /files/thumbnail?root=gcodes&amp;path=…</code>'],
           ['Auth', 'none for identity and thumbnails; the space check and the upload need the access code in <code>X-Api-Key</code>'],
         ] },
@@ -49,7 +49,7 @@
           ['Auth', 'user name <code>orcasonar</code>, password = access code'],
           ['Request', '<code>device/{device_id}/request</code>, QoS 0'],
           ['Report', '<code>device/{device_id}/report</code>; deliver at QoS 0, the Slicer sends no PUBACK'],
-          ['Liveness', 'publish at least every 10 s; silent for 30 s shows as disconnected'],
+          ['Liveness', 'publish at least every 10 s; silent for 30 s counts as disconnected'],
         ] },
       { id: 'rest', mode: 'cloud', ch: 'HTTP', label: 'HTTPS · sign-in, printers, jobs', title: 'Cloud API (client side)', flow: 'cloud-client',
         text: 'The Slicer signs the user in and uses the Cloud’s HTTPS API to list the printers bound to the account and to submit print jobs.',
@@ -62,7 +62,7 @@
           ['Topics', '<code>device/{printer_id}/request</code> and <code>/report</code>'],
         ] },
       { id: 'connector', mode: 'cloud', ch: 'MQTT', label: 'outbound WSS · MQTT', title: 'Cloud connector (printer side)', flow: 'cloud-connect',
-        text: 'A paired Printer keeps one outbound WebSocket to the Cloud. Binary frames carry MQTT 3.1.1; text frames carry keep-alive pings and camera signaling. Status for the dashboard is posted separately over HTTPS. The Printer opens the /timelapse signaling socket only when the Cloud wakes it.',
+        text: 'A paired Printer keeps one outbound WebSocket to the Cloud. Binary frames carry MQTT 3.1.1; text frames carry keep-alive pings and camera signaling. Status checkpoints are posted separately over HTTPS. The Printer opens the /timelapse signaling socket only when the Cloud wakes it.',
         rows: [
           ['URL', '<code>wss://{api}/api/v1/printer-connectors/{connector_id}/mqtt</code>'],
           ['Auth', '<code>Authorization: Bearer &lt;connector-token&gt;</code> from pairing'],
@@ -79,8 +79,8 @@
           ['On the LAN instead', 'stream URLs in <code>ipcam.stream_mode</code>, pulled by the Slicer'],
         ] },
       { id: 'klipper', mode: 'both', ch: 'internal', label: 'firmware API', title: 'Printer to firmware',
-        text: 'Outside the protocol. A Printer implementation translates commands into firmware calls and firmware state into status reports. OrcaSonar does this for Klipper.',
-        rows: [['Reference', 'OrcaSonar talks to Klipper’s API socket'], ['Your printer', 'any firmware; only the wire behaviour matters']] },
+        text: 'Outside the protocol. A Printer implementation translates commands into firmware calls and firmware state into status reports.',
+        rows: [['Firmware', 'any, such as Klipper or Marlin'], ['Contract', 'only the wire behaviour matters']] },
     ],
 
     flowGroups: (G.flows && G.flows.groups) || [],
@@ -99,7 +99,7 @@
       paths: {
         lan: { name: 'LAN', layers: [
           { id: 'tcp', ch: 'TCP', title: 'TCP', meta: '192.0.2.10:8280',
-            text: 'A plain TCP connection to the Printer’s HTTP port. The same port serves the device description, the identity page and the WebSocket endpoint. TLS (<code>wss://</code>) is used only when the stored printer address starts with <code>https://</code>.' },
+            text: 'A plain TCP connection to the Printer’s HTTP port. The same port serves the device description, the identity page and the WebSocket endpoint. Version 1.1 defines no TLS on the LAN.' },
           { id: 'ws', ch: 'WebSocket', title: 'WebSocket', meta: 'GET /mqtt · subprotocol mqtt · binary frames',
             text: 'An HTTP/1.1 Upgrade at <code>/mqtt</code>. The Printer must answer with <code>Sec-WebSocket-Protocol: mqtt</code>. The Slicer sends each MQTT packet as one binary message. The Printer may split a packet across messages or pack several into one; the Slicer reassembles the byte stream.' },
           { id: 'mqtt', ch: 'MQTT', title: 'MQTT 3.1.1 PUBLISH', meta: '{topic} · QoS 0 · {bytes} bytes',
@@ -160,19 +160,19 @@
       caption: 'Print job states reported in gcode_state. A new job can also start straight from FINISH or FAILED.',
       width: 860, height: 372, initial: 'IDLE',
       nodes: [
-        { id: 'IDLE', x: 90, y: 96, note: 'No job. The Slicer clears the job panel.' },
-        { id: 'PREPARE', x: 300, y: 96, note: 'The job is accepted and the file is being fetched or prepared. The Slicer treats the printer as busy and shows a download percentage. Pause and stop are disabled.' },
-        { id: 'RUNNING', x: 520, y: 96, note: 'Printing. The Slicer shows progress, remaining time and layers, and enables Pause.' },
-        { id: 'FINISH', x: 760, y: 96, note: 'The job completed. The finished job stays on screen and the printer accepts a new job.' },
-        { id: 'PAUSE', x: 520, y: 252, note: 'Paused by the user or by the printer, for example on filament runout. The Slicer enables Resume.' },
-        { id: 'FAILED', x: 300, y: 252, note: 'The job ended early. A user stop reports print_error 0; a fault reports a non-zero print_error, which opens the error dialog.' },
+        { id: 'IDLE', x: 90, y: 96, note: 'No job.' },
+        { id: 'PREPARE', x: 300, y: 96, note: 'The job is accepted and the file is being fetched or prepared, with progress in gcode_file_prepare_percent. A job is in progress, so the Printer refuses another start.' },
+        { id: 'RUNNING', x: 520, y: 96, note: 'Printing. Progress, remaining time and layers follow in status.' },
+        { id: 'FINISH', x: 760, y: 96, note: 'The job completed. The printer accepts a new job.' },
+        { id: 'PAUSE', x: 520, y: 252, note: 'Paused by the user or by the printer, for example on filament runout. print.resume continues the job.' },
+        { id: 'FAILED', x: 300, y: 252, note: 'The job ended early. A user stop reports print_error 0, a fault a nonzero print_error.' },
       ],
       edges: [
         { from: 'IDLE', to: 'PREPARE', label: 'accepted', action: 'Start a print (file must be prepared)',
           how: 'The Printer accepted print.gcode_file or print.project_file and is fetching or preparing the file.',
           payload: { print: { command: 'gcode_file', sequence_id: '1763012345678901234', param: 'Cube.gcode' } } },
         { from: 'IDLE', to: 'RUNNING', label: 'starts at once', bend: -92, action: 'Start a print (no prepare phase)',
-          how: 'A Printer with no prepare phase goes straight to RUNNING. The reference implementation does this on stock Klipper.',
+          how: 'A Printer with no prepare phase goes straight to RUNNING.',
           payload: { print: { command: 'push_status', msg: 1, sequence_id: '31003', gcode_state: 'RUNNING', mc_percent: 0, gcode_file: 'Cube.gcode', subtask_name: 'Cube.gcode' } } },
         { from: 'PREPARE', to: 'RUNNING', label: 'first move', action: 'File ready, printing starts',
           how: 'The Printer reports the change in its next status diff.',
@@ -206,6 +206,5 @@
 
     commands: G.commands,
     checklist: G.checklist,
-    slicer: G.slicer,
   };
 })();

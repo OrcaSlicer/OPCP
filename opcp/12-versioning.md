@@ -26,32 +26,28 @@ Individual messages carry no version. Version information exists in the places b
 
 | Identifier | Where | Value | Read by |
 |---|---|---|---|
-| `protocol_version` | Capability manifest (top level of the `info.get_capabilities` reply) | `"1.1.0"` | The Cloud, which returns it in its printer information as the connector's protocol version. Not read by the Slicer |
+| `protocol_version` | Capability manifest (top level of the `info.get_capabilities` reply) | `"1.1.0"` | Returned by the Cloud with the printer's information (`GET /info`) as the connector's protocol version; no client changes its behaviour on it |
 | `schema_version` | Capability manifest | `"1.1.0"` | Not read by any client |
-| `conformance_level` | Capability manifest | e.g. `"Core"` | The Cloud, which returns it in its printer information. Not read by the Slicer |
+| `conformance_level` | Capability manifest | e.g. `"Core"` | Returned by the Cloud with the printer's information (`GET /info`); no client changes its behaviour on it |
 | `profile` | Capability manifest | e.g. `"bridge_adapter"` | Not read by any client |
 | `flags_schema` | `capabilities.flags_schema` in the manifest | `"orca.capabilities.v1"` | Identifies the flag tristate contract |
 | `topology_schema` | `capabilities.topology` in the manifest; `topology_state` in reports | `"orca.topology.v1"` | Consumers of the topology model |
 | `filament_schema` | `filament_state` in `push_status` | `"orca.filament.v1"` | Consumers of the spool inventory |
-| `schema` | Cloud status checkpoint body | `"orca.printer_state.v1"` | The Cloud. The reference manifest also names it in `supported_features.cloud_status_snapshot_schema`, which no client reads |
+| `schema` | Cloud status checkpoint body | `"orca.printer_state.v1"` | The Cloud |
 | `versions` / `version` | `camera.hello` / `camera.hello_ack` text frames on the Cloud session | `[1]` / `1` | Printer and Cloud ([Versioned session handshakes](#versioned-session-handshakes)) |
 | `version` | `pushing.pushall` request | `1` | Sent by the Slicer; Printers do not need to read it |
-| Firmware version | `info.get_version`, `module[]` entry named `ota`, field `sw_ver` | Free-form string | Shown by the Slicer; read by the Cloud |
-| Client version | WebSocket `User-Agent: OrcaSlicer`; HTTP `User-Agent: OrcaSlicer/{version}` | — | Informational |
+| Firmware version | `info.get_version`, `module[]` entry named `ota`, field `sw_ver` | Free-form string | Read by clients and the Cloud |
+| Client version | The client's WebSocket and HTTP `User-Agent` | — | Informational |
 
 The `vN` suffix of the dotted schema identifiers (`orca.topology.v1` and the others) is a major version. The schemas pin each identifier to its exact value, so a block with another suffix does not validate, and a consumer SHOULD treat it as unknown rather than parse it.
 
-The manifest's optional `agent_id` names the implementation (`"orcasonar"` for the reference); no client reads it. Beyond that, the protocol carries a Printer's software version only in `sw_ver` and the Slicer's only in `User-Agent`.
+The manifest's optional `agent_id` names the implementation (for example `"example-firmware"`); no client reads it. Beyond that, the protocol carries a Printer's software version only in `sw_ver` and a client's only in `User-Agent`.
 
-> **Reference implementation.** OrcaSonar reports the Klipper host's software version as `ota.sw_ver` and adds one module per micro-controller, without `sn`, carrying that controller's version ([L-SONAR-05](appendix-c-known-limitations.md#l-sonar-05)). Its own build version travels outside OPCP, and its SSDP `SERVER` header is the constant `OrcaSonar/1.1 UPnP/1.1`.
-
-The message schema also defines optional top-level metadata (`protocol_version`, `schema_version`, `sent_at_utc_ms`, `source`) next to the namespace object. Neither the Slicer nor the reference Printer sends it. A receiver MUST ignore top-level keys it does not recognise; OrcaSonar does. A client MUST NOT add them to a command it sends through the Cloud, which drops any command object with more than one key ([Envelope](03-message-envelope.md#envelope)).
+The message schema also defines optional top-level metadata (`protocol_version`, `schema_version`, `sent_at_utc_ms`, `source`) next to the namespace object. A receiver MUST ignore top-level keys it does not recognise. A client MUST NOT add them to a command it sends through the Cloud, which drops any command object with more than one key ([Envelope](03-message-envelope.md#envelope)).
 
 ## Compatibility within 1.x
 
 Within protocol major version 1, the protocol only grows:
-
-The native LAN file endpoints are an addition to the Level 4 baseline. A Printer conforming to this revision serves them as well as the legacy endpoints. A legacy-only Printer needs an upgrade to accept uploads from a native-only client; native clients do not silently fall back after a failure. Existing clients continue to use the legacy endpoints.
 
 - New commands, fields, namespaces, manifest keys and Cloud frames MAY be added. The `files` namespace, per-print `filament_mapping`, the `camera.hello` handshake and the [console stream](09-cloud-printer.md#console-stream) are such additions, and they share `protocol_version` `"1.1.0"` with the base set: the value marks the major and minor level, not a revision. Clients MUST NOT require an exact match on it.
 - Existing command names, field names, field types and meanings MUST NOT change or disappear. The Slicer reads most known fields without type checks: a known field with an unexpected JSON type can stop it from processing the rest of that message.
@@ -69,7 +65,7 @@ A breaking change requires protocol major version 2. Version 1 has no in-band wa
 
 ## Feature negotiation
 
-The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities). The Slicer requests it only when it connects and keeps it per device until the connection ends. It uses the manifest to decide whether to send the filament commands, and sends every other command whether or not it is listed; [How the Slicer uses the manifest](04-status-reporting.md#how-the-slicer-uses-the-manifest) gives the full table and the rules for when the Slicer forgets or replaces a manifest. The protocol defines no notice of a manifest change, so a Printer cannot count on a change reaching a live session before the next connection.
+The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when the manifest advertises them. A client requests it when it connects and may keep it until the connection ends. The protocol defines no notice of a manifest change, so a Printer cannot count on a change reaching a live session before the next connection.
 
 ```mermaid
 sequenceDiagram
@@ -77,20 +73,18 @@ sequenceDiagram
     participant Printer
     Slicer->>Printer: info.get_capabilities (sequence_id 20004)
     Printer-->>Slicer: manifest (protocol_version, features, supported_commands, flags)
-    Note over Slicer: cache per device, gate AMS commands
+    Note over Slicer: client may keep the manifest for the session
     alt feature advertised
         Slicer->>Printer: print.ams_change_filament
         Printer-->>Slicer: reply with result success
     else not advertised
-        Note over Slicer: refused locally, nothing sent
+        Note over Slicer: a client may withhold a command the manifest does not list
     end
     Slicer->>Printer: command the Printer does not implement
     Printer-->>Slicer: result fail, errno 2147500034, unsupported command
 ```
 
-The manifest carries features and commands in two places: at the top level (`supported_features`, `supported_commands`) and under `capabilities.protocol` (`features`, `supported_commands`). The Slicer reads both: it takes the union of the command lists, and a boolean feature present in both places takes the `capabilities.protocol` value. A Printer SHOULD send identical values in both places.
-
-> **Reference implementation.** OrcaSonar's top-level `supported_features` carries two keys that `capabilities.protocol.features` lacks: `cloud_status_snapshot` and `cloud_status_snapshot_schema`.
+The manifest carries features and commands in two places: at the top level (`supported_features`, `supported_commands`) and under `capabilities.protocol` (`features`, `supported_commands`). Clients may read either place, so a Printer SHOULD send identical values in both.
 
 ### Versioned session handshakes
 
@@ -113,7 +107,7 @@ sequenceDiagram
 
 ## Deprecation
 
-A replaced field, command or route MUST stay accepted for at least two minor protocol versions after its replacement is published, and the replacement MUST be documented together with the deprecation. During that window both forms work: the Slicer reads both manifest locations, and the dedicated camera socket remains available to Printers whose Cloud does not acknowledge `camera.hello`. A Printer SHOULD emit the new form as soon as it implements it, and MAY keep emitting the old form until the window ends.
+A replaced field, command or route MUST stay accepted for at least two minor protocol versions after its replacement is published, and the replacement MUST be documented together with the deprecation. During that window both forms work: clients read both manifest locations, and the dedicated camera socket remains available to Printers whose Cloud does not acknowledge `camera.hello`. A Printer SHOULD emit the new form as soon as it implements it, and MAY keep emitting the old form until the window ends.
 
 ## Vendor extensions
 

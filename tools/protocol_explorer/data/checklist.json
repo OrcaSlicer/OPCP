@@ -2,15 +2,15 @@
  {
   "id": "visible",
   "title": "1 · Visible",
-  "blurb": "The printer appears in OrcaSlicer's device list and can be added by its address.",
+  "blurb": "A Slicer finds the printer on the LAN, or adds it by its address.",
   "items": [
    {
     "id": "visible-1",
-    "text": "Generate a <code>device_id</code> once and use it unchanged in <code>UDN</code>, <code>USN</code>, the identity page and the MQTT topics."
+    "text": "Generate a <code>device_id</code> of at most 82 bytes once and use it unchanged in <code>UDN</code>, <code>USN</code>, the identity page and the MQTT topics."
    },
    {
     "id": "visible-2",
-    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>Basic:1</code> by unicast within 2 s."
+    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>Basic:1</code> by unicast within 2 s, in at most 4096 bytes."
    },
    {
     "id": "visible-3",
@@ -41,7 +41,7 @@
  {
   "id": "connected",
   "title": "2 · Connected",
-  "blurb": "The device page shows live state, temperatures and progress.",
+  "blurb": "A Slicer connects and receives live state, temperatures and progress.",
   "items": [
    {
     "id": "connected-1",
@@ -49,7 +49,7 @@
    },
    {
     "id": "connected-2",
-    "text": "Send the CONNACK as the first four bytes of the first WebSocket message, and accept client ids of up to 106 characters."
+    "text": "Send the CONNACK as the first four bytes of the first WebSocket message, within 10 s of the TCP connect, and accept client ids of up to 106 characters."
    },
    {
     "id": "connected-3",
@@ -61,7 +61,7 @@
    },
    {
     "id": "connected-5",
-    "text": "Accept the burst after the SUBACK: <code>pushing.pushall</code>, <code>info.get_version</code>, <code>info.get_capabilities</code>, ids 20002–20004, and the device layer's own pair."
+    "text": "Answer each request of the burst after the SUBACK, repeats included: <code>pushing.pushall</code>, <code>info.get_version</code> and <code>info.get_capabilities</code>."
    },
    {
     "id": "connected-6",
@@ -77,14 +77,14 @@
    },
    {
     "id": "connected-9",
-    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s."
+    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s, declaring <code>support_mqtt_alive: true</code> when you keep that cadence on the Cloud leg too."
    }
   ]
  },
  {
   "id": "controllable",
   "title": "3 · Controllable",
-  "blurb": "Pause, resume, stop and the manual controls of the device page work.",
+  "blurb": "A client can pause, resume and stop a job, and drive the manual controls.",
   "items": [
    {
     "id": "controllable-1",
@@ -92,7 +92,7 @@
    },
    {
     "id": "controllable-2",
-    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> -19."
+    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> 2147500037."
    },
    {
     "id": "controllable-3",
@@ -104,23 +104,23 @@
    },
    {
     "id": "controllable-5",
-    "text": "Run <code>print.gcode_line</code> scripts, and treat any <code>M112</code> line as an emergency stop that bypasses queued work."
+    "text": "Run <code>print.gcode_line</code> scripts, and treat any <code>M112</code> line as an emergency stop that bypasses queued work and any command rate limit."
    },
    {
     "id": "controllable-6",
-    "text": "Expect fan changes as <code>gcode_line</code> <code>M106 P1|P2|P3 S0-255</code>: part, auxiliary and chamber fan."
+    "text": "Expect fan changes as <code>gcode_line</code> <code>M106 P1|P2|P3 S0-255</code>: part, auxiliary and chamber fan; with the bit-field status form, as <code>print.set_fan</code> <code>fan_index</code> 1 to 3 with <code>speed</code> 0–100."
    },
    {
     "id": "controllable-7",
-    "text": "Implement <code>print.print_speed</code> with string levels <code>\"1\"</code>–<code>\"4\"</code>, <code>system.ledctrl</code> and the error-dialog commands."
+    "text": "Implement <code>print.print_speed</code> with string levels <code>\"1\"</code>–<code>\"4\"</code>, <code>system.ledctrl</code> and the error-handling commands."
    },
    {
     "id": "controllable-8",
-    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with -19 and leave it out of <code>supported_commands</code>."
+    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with 2147500034 and leave it out of <code>supported_commands</code>."
    },
    {
     "id": "controllable-9",
-    "text": "Fail with <code>errno</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
+    "text": "Fail with a nonzero OPCP catalogue code: 2147500034 for an unsupported command, 2147500036 for an invalid value, 2147500037 for a state refusal, 2147500033 when the printer control interface is unreachable, 2147500041 when a needed feature is unavailable, and 2281717760 (<code>0x88004000</code>) for a firmware-originated failure."
    },
    {
     "id": "controllable-10",
@@ -131,15 +131,15 @@
  {
   "id": "printable",
   "title": "4 · Printable",
-  "blurb": "Print and Send work from the Slicer, and its Storage tab browses the printer's files.",
+  "blurb": "A Slicer uploads and starts a job, and browses the printer's stored files.",
   "items": [
    {
     "id": "printable-1",
-    "text": "Serve authenticated <code>GET /files/space</code> and <code>POST /files/upload</code> on the LAN session port. Retain the legacy port-80 endpoints for older clients; require no key on their directory request."
+    "text": "Serve authenticated <code>GET /files/space</code> and <code>POST /files/upload</code> on the LAN session port."
    },
    {
     "id": "printable-2",
-    "text": "Return <code>free_bytes</code> as a nonnegative integer from the native space endpoint. For legacy clients, return <code>result.disk_usage.free</code> capped at 2147483647 from the directory endpoint."
+    "text": "Return <code>free_bytes</code> as a nonnegative integer from the native space endpoint."
    },
    {
     "id": "printable-3",
@@ -170,7 +170,7 @@
  {
   "id": "multi-material",
   "title": "5 · Multi-material",
-  "blurb": "Filament sync and slot mapping in the print dialog work.",
+  "blurb": "A Slicer reads the printer's filaments and maps a print onto its slots.",
   "items": [
    {
     "id": "multi-material-1",
@@ -233,18 +233,22 @@
    },
    {
     "id": "camera-5",
-    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code> and <code>ipcam_resolution_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer -19 for the rest."
+    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code> and <code>ipcam_resolution_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer 2147500034 for the rest."
    },
    {
     "id": "camera-6",
     "text": "With AI detection, implement <code>xcam.xcam_control_set</code>, accept aliases and report canonical module names in <code>xcam</code>."
+   },
+   {
+    "id": "camera-7",
+    "text": "Send every <code>ipcam</code> and <code>xcam</code> field with exactly the JSON type its table gives, for example <code>ipcam_dev</code> as the string <code>\"1\"</code>."
    }
   ]
  },
  {
   "id": "cloud",
   "title": "7 · Cloud",
-  "blurb": "The printer can be reached remotely through OrcaCloud.",
+  "blurb": "The printer can be reached remotely through the Cloud.",
   "items": [
    {
     "id": "cloud-1",

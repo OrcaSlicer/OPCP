@@ -3,9 +3,8 @@
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
 This chapter defines OPCP error representation and takes precedence over
-conflicting error fields or values in other chapters. Descriptions of existing
-implementations document their current behavior, not the new error model.
-Catalogue allocations and English messages below are provisional.
+conflicting error fields or values in other chapters. Catalogue allocations
+and English messages below are provisional.
 
 This chapter defines the error layout and catalogue.
 It keeps the existing `print_error`, command-reply `err_code`, and `hms`
@@ -28,7 +27,7 @@ error with `!= 0`, not signed comparisons such as `> 0` or `>= 0`.
 Parsing, catalogue lookup, display and any subsequent serialization MUST
 preserve the original 32-bit pattern. When a signed internal value is sent
 back on the wire, convert it to its unsigned 32-bit value before encoding JSON.
-Existing OrcaSlicer versions are not required to support these codes.
+Older clients are not required to support these codes.
 
 | Bits | Field | OPCP use |
 |---|---|---|
@@ -99,8 +98,7 @@ software's error text; for catalogued OPCP conditions they are empty or
 omitted. Do not parse external text to assign a specific OPCP condition.
 Neither `message` replaces its numeric code.
 
-This exception applies to errors originating in software outside OrcaSonar's
-control, including Klipper, Marlin, RepRapFirmware, Crowsnest and FFmpeg,
+This exception applies to errors originating in external software,
 whether firmware or a separate service. An OPCP service's own identified
 failure uses its appropriate catalogued code, even if external software was
 involved. Command names, sequence IDs and operation outcomes remain operation
@@ -142,8 +140,8 @@ cached list stale, requests a full status and replaces the list from it.
 The sender decides whether to report a condition in either channel or both,
 according to the meaning of each channel.
 Multiple active items MAY have identical `attr` and `code`, including module
-`88` items with different messages. The list contains the items currently
-reported; neither their text nor their position is a stable identity. Clients
+`88` items with different messages. The list contains the items active when
+sent; neither their text nor their position is a stable identity. Clients
 MUST NOT discard an item merely because another has the same numeric fields.
 This proposal does not add an item identifier.
 
@@ -353,7 +351,7 @@ firmware uses module `88` with the available firmware message.
 
 These entries describe the service's own filament records, validation and
 mapping checks. Runout detection comes from external printer software, not
-OrcaSonar's slot database; an error reported by that software uses module
+the printer service's slot database; an error reported by that software uses module
 `88`. A runout state or pause is not necessarily an error report.
 
 ### Camera - module `86`
@@ -402,11 +400,10 @@ These entries describe OPCP service, Cloud and transfer conditions, not
 errors forwarded from external printer software. Specific Cloud error
 envelopes and mappings use the rules above.
 
-#### Provisional mappings from existing implementations
+#### Provisional mappings for file exports and Cloud errors
 
 These mappings describe the source condition, not a rule to parse arbitrary
-message text. They are migration guidance for OrcaSonar and OrcaCloud; the
-existing implementations do not yet emit these codes.
+message text.
 
 | Existing condition | Proposed code |
 |---|---|
@@ -509,8 +506,7 @@ clarity; transmit them as unsigned JSON integers.
 | `0x86000000` | `0x00030001` | `8600000000030001` | 3 - common | The printer service could not reach the configured camera source. |
 | `0x87000000` | `0x00030001` | `8700000000030001` | 3 - common | Cloud authentication failed. |
 
-These are proposed HMS allocations for conditions OrcaSonar already detects,
-not a claim that it currently sends HMS. The common-level entries are
+These are proposed HMS allocations. The common-level entries are
 non-interrupting warning candidates; rollback is an informational candidate.
 They describe the service's own health, not error text forwarded from
 external software. The existing error-level dialog entries remain separate:
@@ -526,28 +522,8 @@ loss and is not an HMS condition in this proposal. Update rollback is likewise
 a retained notice, not an ongoing rollback operation; whether it belongs in
 HMS remains open.
 
-#### OrcaSonar health mapping
-
-The following is a proposed mapping of OrcaSonar's existing health records,
-not a requirement to use its detection or clearing rules. OrcaSonar does not
-currently publish these as HMS items.
-
-| OrcaSonar health component and code | Proposed HMS key |
-|---|---|
-| `klipper`: `socket_missing`, `permission_denied`, `connection_refused`, `connect_failed` | `8000000000030004` |
-| `moonraker_compat`: `listen_failed` | `8000000000030005` |
-| `state_db`: `unavailable` | `8000000000030001` |
-| `filament_mapping`: `macros_missing` | `8500000000030001` |
-| `camera`: `source_unreachable` | `8600000000030001` |
-| `cloud`, `cloud_command`, `cloud_camera`: `auth_invalid` | `8700000000030001` |
-| `update`: `update_failed` | `8000000000030003` |
-| `update`: `update_rolled_back` | `8000000000040001`, subject to the notice decision above |
-| `state_db_reset`: `reset` | Not an active HMS condition |
-
-Several Cloud components map to the same key. If OrcaSonar reports the
-combined condition, it must account for all of them rather than clearing it
-just because one recovered. This is an implementation mapping, not a
-requirement on how a printer detects its own conditions.
+When several components contribute to the same reported condition, the sender
+must account for all of them rather than clearing it just because one recovered.
 
 The entries and their level assignments are provisional. An active HMS item
 disappears when it is omitted from the next replacement list.
@@ -576,33 +552,20 @@ must not assume the code identifies a unique external incident.
 ## Compatibility
 
 This error model retains the main legacy channels but changes the values sent
-and permits diagnostic text only for module `88`. Updated OrcaSlicer code must
-accept the full wire range, preserve the code bits, use zero/nonzero error
-checks and select the OPCP catalogue.
-OrcaSlicer's printer agents translate printer-specific messages to and from
-OPCP; Bambu-specific interpretation belongs in the Bambu agent rather than
-being inferred from OPCP code values. The Bambu agent translates legacy
-negative error values into OPCP codes before they reach OrcaSlicer's common
-logic. OrcaSlicer should represent OPCP error codes as unsigned 32-bit
-values throughout parsing, storage, lookup and serialization; other signed
-fields are unaffected. Other clients and OrcaCloud error handling also need
-changes. The catalogue's distribution and
-storage are the client's choice. Existing OrcaSlicer versions are not required
-to handle these codes. Existing implementations and conformance tooling do not
-yet implement this error model. No action buttons,
-pictures, firmware-pattern rules or translations are allocated here.
+and reserves status diagnostic text for module `88`. Clients must accept the
+full wire range, preserve the code bits, use zero/nonzero error checks and
+select the OPCP catalogue. A client translating another printer protocol
+must translate its error values at that protocol's boundary rather than
+interpreting OPCP codes as vendor codes. The catalogue's distribution and
+storage are the client's choice. Older clients are not required to handle
+these codes. No action buttons, pictures, firmware-pattern rules or
+translations are allocated here.
 
 ## Follow-up
 
-- Reconcile the protocol chapters, schemas and examples with this proposal.
-- Expand and review the catalogue as OrcaSonar and other implementations
-  need conditions. The sender decides which of its detected conditions to
+- Expand and review the catalogue as implementations need conditions.
+  The sender decides which of its detected conditions to
   report on the applicable channels; the protocol defines the meaning of
   each channel, not the sender's detection or clearing policy.
 - Define future vendor allocations and action-file registration when needed.
   Clients choose how to obtain catalogue data.
-- Define Bambu-to-OPCP translations in OrcaSlicer or the implementation PR,
-  not in the protocol.
-- Discuss Slicer and Cloud implementation limitations in the PR, including
-  the 256-byte transfer status and missed repeated `print_error` notification
-  when a client does not observe an intervening clear.

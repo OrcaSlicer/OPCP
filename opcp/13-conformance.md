@@ -2,18 +2,17 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-The schema includes the numeric error field shapes in [Error identifiers](14-error-identifiers.md), but existing traces and test tools may still use legacy error values and cannot establish conformance to the new error model.
+The schema includes the numeric error field shapes in [Error identifiers](14-error-identifiers.md), but implementations and conformance tooling may still use legacy error values and cannot establish conformance to the new error model.
 
-This part defines what a Printer has to do to claim OPCP conformance and the smallest set of behaviours that makes OrcaSlicer's device view work. It says where the published artifacts are (schemas, traces, the test tool, the simulator) and how to test an implementation with them, step by step. Use it to plan an implementation and to check it before release.
+This part defines what a Printer has to do to claim OPCP conformance and the smallest set of behaviours with which a Slicer connects to a Printer and shows its live status. It says where the published artifacts are (schemas, traces, the conformance checklist) and how to test an implementation with them, step by step. Use it to plan an implementation and to check it before release.
 
 ## In brief
 
 - Pick the levels you implement. The [Implementation guide](implementation-guide.md) lists everything each level needs; [Profiles and levels](#profiles-and-levels) maps the levels onto the manifest.
 - In the capability manifest, declare `profile` by how the Printer is built and `conformance_level` `Core` once the manifest meets that profile's Core minimum ([The manifest's `profile` and `conformance_level`](#the-manifests-profile-and-conformance_level)).
-- Meet every row of the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table first: it is what makes OrcaSlicer's device view work.
-- Fetch the schemas, golden and negative traces and conformance checklist from this specification's repository, and the test tool under `tools/opcp_protocol_test/`, the simulator under `sim/` and the fake Cloud gateway under `cmd/fleet-sim/fakegw/` from the OrcaSonar repository ([Conformance artifacts](#conformance-artifacts)).
-- Test in the order of [Validating an implementation](#validating-an-implementation): the schemas, your captured traffic, the `/mqtt` probe script, `opcp-test` (TCP MQTT only), the simulator, the Cloud leg, OrcaSlicer itself, and finally the conformance checklist.
-- When something goes wrong in OrcaSlicer, look the symptom up in [Troubleshooting](#troubleshooting).
+- Meet every row of the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table first: it is what a Slicer needs to connect and show live status.
+- Fetch the schemas, golden and negative traces and conformance checklist from this specification's repository ([Conformance artifacts](#conformance-artifacts)).
+- Test in the order of [Validating an implementation](#validating-an-implementation): the schemas, your captured traffic, the `/mqtt` probe script, and finally the conformance checklist.
 - The [Implementation checklist](#implementation-checklist) also holds the checklist items of [Security](11-security.md) and [Versioning and extensions](12-versioning.md).
 
 ## Profiles and levels
@@ -24,12 +23,12 @@ A Printer that claims a level implements that level and the levels below it. Lev
 
 ### The manifest's `profile` and `conformance_level`
 
-The capability manifest carries two further values, defined by the manifest schema and the reference implementation. No client changes its behaviour on either; the Cloud shows `conformance_level` in its printer information.
+The capability manifest carries two further values, defined by the manifest schema. No client changes its behaviour on either; the Cloud returns `conformance_level` with the printer's information (`GET /info`).
 
 | Field | Values | Meaning |
 |---|---|---|
 | `profile` | `vendor_backend` | The printer firmware, or software on the printer's own controller, implements OPCP itself |
-| | `bridge_adapter` | A separate service translates OPCP to a firmware that speaks another protocol; OrcaSonar for Klipper is one |
+| | `bridge_adapter` | A separate service translates OPCP to a firmware that speaks another protocol, for example a service that runs beside Klipper |
 | `conformance_level` | `Core` | The manifest meets the Core minimum of its profile (below), which the schema checks |
 | | `Extended`, `Optional` | Declarations without machine-checked content: the schema checks nothing for them, not even the Core minimum |
 
@@ -44,24 +43,22 @@ The `vendor_backend` minimum is a subset of levels 2 to 4 plus `system.get_acces
 
 For every manifest, whatever its profile and level, the schema also requires `protocol_version` and `schema_version` as three dotted numbers, `profile`, `conformance_level`, `supported_commands`, `required_status_fields` and `supported_features` with at least `lan`, `cloud` and `diff_updates`.
 
-> **Reference implementation.** OrcaSonar declares `profile` `bridge_adapter` and `conformance_level` `Core`, with `protocol_version` and `schema_version` `"1.1.0"`, while implementing levels 1 to 7; its manifest validates against the manifest schema.
-
 ## Minimal conforming Printer: requirements
 
-The table lists what the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) must do for OrcaSlicer's device view to be usable: the printer connects and shows live status. It is levels 1 and 2 of the [Implementation guide](implementation-guide.md) as the Slicer experiences them, and each row is required for that. Chapter 4 gives the Printer's three connect-time answers in full; its manifest also lists the level 3 and 4 commands of a complete single-tool printer.
+The table lists what the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) must do for a Slicer to connect and show live status. It is levels 1 and 2 of the [Implementation guide](implementation-guide.md) as a Slicer sees them on the wire, and each row is required for that. Chapter 4 gives the Printer's three connect-time answers in full; its manifest also lists the level 3 and 4 commands of a complete single-tool printer.
 
-| Behaviour | What the Slicer does without it | Defined in |
+| Behaviour | What happens without it | Defined in |
 |---|---|---|
-| Be found by discovery, or answer the identity page when added by IP | The printer never appears | [Discovery](01-discovery.md) |
-| Accept the WebSocket upgrade at `/mqtt` on port 8280 with subprotocol `mqtt`, and MQTT 3.1.1 CONNECT with user `orcasonar` and the access code | Connection never completes | [LAN connection](02-lan-connection.md) |
+| Be found by discovery, or answer the identity page when added by IP | The Slicer never learns of the Printer | [Discovery](01-discovery.md) |
+| Accept the WebSocket upgrade at `/mqtt` on port 8280 with subprotocol `mqtt`, and MQTT 3.1.1 CONNECT with user `orcasonar` and the access code | No session | [LAN connection](02-lan-connection.md) |
 | Grant the subscription to `device/{device_id}/report` | Requests are held and never sent | [Topics and QoS](02-lan-connection.md#topics-and-qos) |
-| Answer `pushing.pushall` with a full `push_status` (`msg` `0`) | The status panel stays empty and its controls stay disabled | [`pushing.pushall`](04-status-reporting.md#pushingpushall) |
-| Answer `info.get_version` with at least one module, the main firmware named `ota`, a non-empty `sw_ver` on every module and an `sn` on every module other than `ota` and `xm` | Without modules the status panel stays empty; with incomplete modules the Slicer re-sends `info.get_version` every 2 s, up to 11 times | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
-| Publish on the report topic at least every 10 s, whether or not anything changed (a minimal diff will do) | After 30 s of silence the printer is shown as disconnected until its next message | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
+| Answer `pushing.pushall` with a full `push_status` (`msg` `0`) | The Slicer has no full state | [`pushing.pushall`](04-status-reporting.md#pushingpushall) |
+| Answer `info.get_version` with at least one module, the main firmware named `ota`, a non-empty `sw_ver` on every module and an `sn` on every module other than `ota` and `xm` | Without modules the Slicer has no firmware list; with incomplete modules it re-sends `info.get_version` every 2 s, up to 11 times | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
+| Publish on the report topic at least every 10 s, whether or not anything changed (a minimal diff will do) | A client treats the Printer as gone after 30 s without a message | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 | Report the status fields the registry marks **yes**, with the documented JSON types | Values missing or the rest of a report ignored | [Field registry](04-status-reporting.md#field-registry) |
 | Reply to every command, echoing `command` and `sequence_id`, with `result` and `errno` | Clients cannot learn a command's outcome; through the Cloud, a reply without `result` is broadcast to every viewer | [Reply fields](03-message-envelope.md#reply-fields) |
 
-The device view also works without an `info.get_capabilities` answer, but level 2 includes it: without it the filament features stay refused and the nozzle diameter stays unknown. Levels 3 to 7 add controls, printing, filament, camera and the Cloud; each level's section of the [Implementation guide](implementation-guide.md) ends with the checks that prove it.
+A Slicer connects without an `info.get_capabilities` answer, but level 2 includes it: without it the Slicer sends no filament commands and does not learn the nozzle diameter ([Command gating](04-status-reporting.md#command-gating)). Levels 3 to 7 add controls, printing, filament, camera and the Cloud; each level's section of the [Implementation guide](implementation-guide.md) ends with the checks that prove it.
 
 ```mermaid
 sequenceDiagram
@@ -72,18 +69,16 @@ sequenceDiagram
     Slicer->>Printer: pushing.pushall, info.get_version, info.get_capabilities
     Printer-->>Slicer: push_status msg 0 (full snapshot)
     Printer-->>Slicer: get_version reply with ota module
-    Note over Slicer: full snapshot plus modules, so the status panel is enabled
+    Note over Slicer: full snapshot plus modules, so the Slicer has a complete state
     loop at least every 10 s
         Printer-->>Slicer: push_status msg 1 (changes only)
     end
-    Note over Slicer: 30 s without any message, so the printer is shown disconnected
+    Note over Slicer: 30 s without any message, so the Slicer treats the Printer as gone
 ```
-
-> **Reference implementation.** OrcaSonar misses one row: its `info.get_version` modules carry no `sn` ([L-SONAR-05](appendix-c-known-limitations.md#l-sonar-05)).
 
 ## Conformance artifacts
 
-The schemas, traces and checklist are published in this specification's repository, `https://github.com/OrcaSlicer/OPCP`. The test tool, simulator and fake Cloud gateway are part of OrcaSonar, `https://github.com/OrcaSlicer/OrcaSonar`. Each path below is relative to the root of the repository that holds the artifact.
+The schemas, traces and checklist are published in this specification's repository, `https://github.com/OrcaSlicer/OPCP`. Each path below is relative to the root of that repository.
 
 | Artifact | Path | Kind | Content |
 |---|---|---|---|
@@ -93,10 +88,7 @@ The schemas, traces and checklist are published in this specification's reposito
 | Filament schema | `orca_filament_v1.schema.json` | JSON Schema 2020-12 | `orca.filament.v1` spool inventory carried in `filament_state` |
 | Golden traces (8 files) | `golden/` | JSON Lines | Expected-valid flows |
 | Negative traces (7 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
-| Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 8](#step-8-fill-in-the-conformance-checklist)) |
-| Protocol test tool | `tools/opcp_protocol_test/` | Python | `opcp-test` ([step 4](#step-4-run-the-live-protocol-test)) |
-| Simulator | `sim/` | Docker | The reference Printer on simulated Klipper ([step 5](#step-5-compare-with-the-reference-simulator)) |
-| Fake Cloud gateway | `cmd/fleet-sim/fakegw/` | Go | A stand-in for the Cloud's connector routes ([step 6](#step-6-test-the-cloud-leg)) |
+| Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 4](#step-4-fill-in-the-conformance-checklist)) |
 
 ### What each trace covers
 
@@ -110,12 +102,12 @@ The schemas, traces and checklist are published in this specification's reposito
 | `golden/06_filament_slots` | `ams_filament_setting` | One virtual tray per tool; box trays; `filament_state` |
 | `golden/07_filament_mapping` | Mapped and unmapped `gcode_file` | Mapping committed before start; never echoed in status |
 | `golden/08_console_stream` | [Console stream](09-cloud-printer.md#console-stream) from the Cloud's `pushing.awake` to its `pushing.hibernate` | The backlog right after the `awake` echo, then new lines with consecutive `n`; the Cloud's `pushing.pushall` answered with a full report; nothing after the Cloud's `hibernate` |
-| `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `errno` `-19` |
-| `negative/02_unsupported_command` | Unknown command | Reply `errno` `-19`, `"unsupported command"`, not retried |
+| `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `errno` `2147500036` |
+| `negative/02_unsupported_command` | Unknown command | Reply `errno` `2147500034`, `"unsupported command"`, not retried |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |
 | `negative/04_auth_failure` | Cloud connector rejections | Classification of each answer; pairing cleared only after the definitive window |
-| `negative/05_reconnect_storm` | Lost connection | Exponential backoff capped at 32 s, as on the Cloud leg ([Reconnection](09-cloud-printer.md#reconnection)); the Slicer's own LAN retries cap at 30 s ([Reconnection and backoff](02-lan-connection.md#reconnection-and-backoff)) |
-| `negative/06_filament_mapping_errors` | Mapping refusals and ambiguous starts | No start on refusal; retryable vs non-retryable errors |
+| `negative/05_reconnect_storm` | Lost connection | Exponential backoff capped at 32 s, as on the Cloud leg ([Reconnection](09-cloud-printer.md#reconnection)) |
+| `negative/06_filament_mapping_errors` | Mapping refusals and ambiguous starts | Refusals start nothing; refusal and ambiguous start outcomes, and map cleanup, are checked; an unknown start outcome answers `2214608901` and is reconciled before another start |
 | `negative/07_console_stream` | Bad and irregular [`event.console.output`](05-commands.md#eventconsoleoutput) | Schema rejects over 50 lines, over 512 characters, a line break and an unknown `level`; a gap in `n` is shown, not an error; a new `run` starts a new epoch; a message without `run` is rejected; a schema-valid batch sent after the Cloud's `pushing.hibernate` breaks the Printer's rule; the Cloud still relays it as telemetry |
 
 ### Trace record format
@@ -145,11 +137,11 @@ Reading the example: step 5 is the Slicer's request as published on `device/{dev
 
 - The traces are examples of correct and incorrect exchanges. They are not scripts that drive a Printer: no published tool replays them against an implementation and checks the answers.
 - The message schema describes requests. Replies are validated only partly: a reply to a command whose request has required fields (for example the `print.gcode_file` reply, which has no `param`) does not validate. Check replies for `command`, `sequence_id`, `result`, `errno` and `reason` only.
-- The message schema has no definition for `info.get_capabilities`, the `files.*` commands, `timelapse.wake`, `system.get_settings`, `system.set_settings` or `system.set_update_policy` (the Schema column of the [command summary](05-commands.md#summary)), so it rejects the Slicer's own `info.get_capabilities` request and the reference Printer's replies to these commands. Validate the manifest with the manifest schema, and validate the other messages by hand against their chapters.
+- The message schema has no definition for `info.get_capabilities`, the `files.*` commands, `timelapse.wake`, `system.get_settings`, `system.set_settings` or `system.set_update_policy` (the Schema column of the [command summary](05-commands.md#summary)), so it rejects the Slicer's own `info.get_capabilities` request and a Printer's replies to these commands. Validate the manifest with the manifest schema, and validate the other messages by hand against their chapters.
 
 ## Validating an implementation
 
-The steps go from offline checks to the real Slicer.
+The steps go from offline checks to a live session with the Printer, and end with the conformance checklist.
 
 ### Step 1: Validate the manifest and your messages
 
@@ -176,7 +168,7 @@ for n, line in enumerate(open(sys.argv[1]), 1):
         print(f"line {n}:", err.json_path, err.message)
 ```
 
-Every `push_status` you emit, your manifest, and every canonical request you accept that the schema defines SHOULD validate. The schemas are a machine-readable aid published with the reference implementation; this specification is normative, and where a schema and the text differ, the text wins.
+Every `push_status` you emit, your manifest, and every canonical request you accept that the schema defines SHOULD validate. The schemas are a machine-readable aid published with this specification; the text is normative, and where a schema and the text differ, the text wins.
 
 ### Step 2: Capture real traffic
 
@@ -229,125 +221,17 @@ print("longest silence on the report topic: %.1f s" % max(b - a for a, b in zip(
 python3 opcp_ws_check.py 192.0.2.10 8280 printer-0a1b2c3d4e <access-code>
 ```
 
-Unlike the Slicer, the script uses its own client id and subscribes at QoS 0, so it does not show how the Printer treats a QoS 1 subscription that is never acknowledged ([Topics and QoS](02-lan-connection.md#topics-and-qos)). Against the reference simulator it prints one `ok` line for each of the three answers and a longest silence of about 2 s, the interval at which an idle OrcaSonar printer publishes an empty diff.
+Unlike the Slicer, the script uses its own client id and subscribes at QoS 0, so it does not show how the Printer treats a QoS 1 subscription that is never acknowledged ([Topics and QoS](02-lan-connection.md#topics-and-qos)). Against a conforming Printer it prints one `ok` line for each of the three answers and a longest silence of at most 10 s.
 
-### Step 4: Run the live protocol test
+### Test tools outside this specification
 
-The OPCP protocol test tool (`opcp-test`, in `tools/opcp_protocol_test`) connects as an MQTT client, sends commands and checks the answers. It speaks only plain TCP MQTT:
+A protocol test tool, a simulator of a complete Printer and a stand-in for the Cloud's connector routes are part of OrcaSonar, `https://github.com/OrcaSlicer/OrcaSonar`. Their READMEs say how to use them against a Printer of your own.
 
-- `--target orcasonar`: plain MQTT, default port 2026, user `orcasonar`.
-- By default the tool expects MQTT over TLS on port 8883, which an OPCP Printer does not serve, so every run passes `--target orcasonar`.
+### Step 4: Fill in the conformance checklist
 
-It has no WebSocket mode, so it can test only a Printer that also exposes a plain TCP MQTT listener, with the same user name, access code and topics as `/mqtt` ([L-SONAR-16](appendix-c-known-limitations.md#l-sonar-16)). For a Printer that serves only `/mqtt`, [step 3](#step-3-probe-the-websocket-endpoint) is the live check.
-
-The tool needs Python 3.9 or later and either uv or pip. From the tool's directory:
-
-```sh
-uv sync     # or: python3 -m venv .venv && .venv/bin/pip install -e .   (then run .venv/bin/opcp-test)
-uv run opcp-test --target orcasonar --ip 192.0.2.10 --port 2026 --code <access-code> --serial {device_id} connect
-uv run opcp-test --target orcasonar --ip 192.0.2.10 --port 2026 --code <access-code> --serial {device_id} status
-uv run opcp-test --target orcasonar --ip 192.0.2.10 --port 2026 --code <access-code> --serial {device_id} cmd version --json
-uv run opcp-test --target orcasonar --ip 192.0.2.10 --code <access-code> --serial {device_id} test
-uv run opcp-test conformance
-```
-
-Install with `pip install -e .`, not from `requirements.txt`, which lacks Pillow and leaves the tool unable to start. On a Python newer than 3.14, `uv sync` builds `rpds-py` from source and needs a Rust toolchain; `uv sync --python 3.14` avoids that.
-
-| Command | Checks |
-|---|---|
-| `connect` | CONNECT with user `orcasonar` and the code, and the report subscription |
-| `status` | Live display of parsed `push_status` reports; sends `pushing.pushall` |
-| `cmd NAME` | One command and its reply. `NAME` is one of `pushall`, `version` (or `get_version`), `light_on`, `light_off`, `home`, `center`, `stop_buzzer`, `get_access_code`, `calibration`, `idle_ignore`, `ignore_error`, `consistency_confirm`. Several of these change the printer's state |
-| `test` | Connection; subscription; a report within 5 s of `pushall`; a `get_version` reply with an `ota` module; an answer to `print.extrusion_cali_get` (a `fail` with a `reason` passes); `sequence_id` echo; parsing of status, temperatures, filament, camera and `xcam` fields; schema validity of the tool's own requests; the offline trace checks of `conformance`. It always connects to port 2026 for `--target orcasonar` and ignores `--port`. Exits non-zero on any failure, which with the published traces includes the `golden/07_filament_mapping` failure described for `conformance`, so judge a run by its individual results |
-| `conformance` | Offline: validates the published traces with the schema. It checks the artifacts and your toolchain, not your Printer. It reports `golden/07_filament_mapping` as failed, because it validates that trace's `client_internal` steps as messages, and exits `1` |
-
-Pass `--serial` with your device id. Without it the tool subscribes to every topic (`#`) and learns the id from the first message, which a broker that enforces topic permissions may refuse; OrcaSonar's broker grants it.
-
-The option `--envelope`, placed before the command name, adds the top-level keys `_protocol_version` and `_schema_version` to every request that `status`, `interactive` and `cmd` send. Use it to check that your Printer ignores unknown top-level keys.
-
-### Step 5: Compare with the reference simulator
-
-The simulator runs real Klipper on a simulated micro-controller with OrcaSonar attached, in Docker, so you can watch the reference Printer answer the same requests. From the root of the OrcaSonar source tree:
-
-```sh
-./sim/build_orca_sim.sh --run          # build the image and start the container
-./sim/build_orca_sim.sh --smoke        # build, start and run the acceptance suite
-./sim/build_orca_sim.sh --logs         # follow the container logs
-./sim/build_orca_sim.sh --stop         # remove the container and its data volume
-docker compose -f sim/docker-compose.yml up -d --build   # the same image with Compose
-```
-
-| Host port | Service |
-|---|---|
-| 2026 | MQTT over TCP (use with `opcp-test`) |
-| 8280 | HTTP: `/mqtt` for the Slicer, identity pages, `/healthz`, `/files/thumbnail`, the Moonraker-compatible API |
-| 7125 | Moonraker-compatible API |
-| 80 | Mainsail, with `/server/` proxied to port 7125: this is where the Slicer's free-space check and upload arrive. Published by the build script, not by Compose |
-
-These are the default image's host ports. Other image variants publish them with an offset. Under OrbStack the build script publishes no ports; the container's ports are reached at `orca-klipper-sim.orb.local` instead, so use that name wherever the commands here say `localhost` or `127.0.0.1`. The access code is fixed and documented in the simulator's README; the user name is `orcasonar`. Read the device id from the identity page:
-
-```sh
-curl -s http://localhost:8280/
-```
-
-```text
-OrcaSonar running
-device_id=orcasonar-0a1b2c3d4e
-mqtt=127.0.0.1:2026
-```
-
-Run the same `opcp-test` commands against the simulator (`--ip 127.0.0.1 --port 2026`) and against your Printer, and compare the replies and reports. Multicast discovery does not reach a Docker container, so add the simulator to OrcaSlicer by address (`127.0.0.1`).
-
-### Step 6: Test the Cloud leg
-
-OrcaSonar's sources include a stand-in for the Cloud's connector routes. Building it needs a Go toolchain, and the binaries carry the `fleetsim` build tag:
-
-```sh
-make fleet-sim
-bin/fleet-sim-fakegw --addr 127.0.0.1:18787
-```
-
-- It serves the MQTT session, status and capability routes and the camera socket, and accepts any well-formed connector token.
-- It injects failures (error codes with `Retry-After`, latency, dropped connections) through `POST /_fakegw/faults` and `POST /_fakegw/drop`.
-- It does not implement registration, verification or unpairing.
-
-Version 1.1 names no test Cloud for vendors, so registration, verification, unpairing and self-deauth can be tested only against the production Cloud with an account of your own, within its limits of 100 printers and 20 live pairing codes. The Cloud's web dashboard drives every Cloud flow a Printer serves ([Cloud flows and OrcaSlicer](10-cloud-client.md#cloud-flows-and-orcaslicer)).
-
-### Step 7: Connect OrcaSlicer
-
-Add the Printer by IP (Windows and Linux) or let discovery find it, select it on the device page, and walk through the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table: status shown, controls enabled, no disconnects while idle, pause, resume and stop working on a print. Test with and without signing in to the Cloud in OrcaSlicer: only a signed-in Slicer probes a silent printer ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)). Through the Cloud, today's OrcaSlicer shows status, sends commands and plays the camera, but it cannot print or browse files ([Cloud flows and OrcaSlicer](10-cloud-client.md#cloud-flows-and-orcaslicer)).
-
-### Step 8: Fill in the conformance checklist
-
-The checklist is a template with one row per part of this specification. A row names the sections it covers, what to check, and the schemas, traces and reference tests that exercise it. Mark each row of a level you implement as pass or fail and note your evidence: a capture, a test run, or the output of one of the steps above. A row of a level you do not implement is not applicable. The checklist's second table applies to the reference implementation only.
+The checklist is a template with one row per part of this specification. A row names the sections it covers, what to check, and the artifacts that exercise it: the schemas and traces, or the implementation's own tests where no published artifact covers the row. Mark each row of a level you implement as pass or fail and note your evidence: a capture, a test run, or the output of one of the steps above. A row of a level you do not implement is not applicable.
 
 The checklist records the outcome. What to build is in the implementation checklist that closes each chapter.
-
-## Troubleshooting
-
-| Symptom in OrcaSlicer | Likely cause |
-|---|---|
-| "Incorrect password", and the stored access code is cleared | CONNACK return code `5`: the code does not match |
-| "Connect … failed! [SN:…, code=4]" | CONNACK return code `4` |
-| The printer stays "connecting" and never comes up | The upgrade response lacks `Sec-WebSocket-Protocol: mqtt`, no CONNACK arrives within 10 s, or the CONNACK is not at the start of the first WebSocket message |
-| Connected, but the status panel stays empty and its controls disabled | No full `push_status` (`msg` `0`) after `pushing.pushall`, or no module list in the `info.get_version` reply |
-| The Printer receives `info.get_version` every 2 s, up to 11 times in a row | A module has an empty `sw_ver`, or a module other than `ota` and `xm` has no `sn` |
-| The *Device* tab shows "Please set up your printer connection to view the device." | The preset's vendor is not one that OrcaSlicer assigns to another agent, and the preference *Use printer agents instead of print hosts* is off ([L-SLICER-20](appendix-c-known-limitations.md#l-slicer-20)) |
-| *Send* is disabled: "The selected printer (…) is incompatible with the print file configuration" | The Printer's `model_id` is absent or differs from the active printer preset's ([L-SLICER-19](appendix-c-known-limitations.md#l-slicer-19)) |
-| *Send* is disabled: "Not all filaments used in slicing are mapped to the printer." | Every filament slot the Printer reports is empty, so the sliced filament has no slot to map to; set a slot's filament first ([Filament system](06-filament.md)) |
-| The printer flips to disconnected roughly every 30 s while idle | No message on the report topic for 30 s; publish at least every 10 s |
-| Some values never update, or stop updating after one report | A known field sent with the wrong JSON type, or a diff the Slicer cannot merge (it then requests `pushall`, at most once every 3 s) |
-| Filament actions refused as "not supported" | No `info.get_capabilities` reply, or the manifest lacks `fms`, `filament_slots` or the command |
-| A command does nothing and no reply arrives | The Printer dropped it (a queue or rate limit) or failed to echo `sequence_id` |
-| Native upload fails before data is sent | Check that `/files/space` is reachable on the session port and accepts the Printer's access code. Native requests do not use the separate Moonraker API key or a trusted-network bypass. |
-| A legacy upload fails before any data is sent | Nothing answers `GET /server/files/directory?path=gcodes` on port 80 (443 with `https://`) of the printer's host, or the Printer requires a credential there: the legacy Slicer sends none on that request. |
-| A legacy upload is refused as out of storage although space is free | `disk_usage.free` is read as a 32-bit integer; report `min(free, 2147483647)` ([Free-space check](07-files-and-print-jobs.md#free-space-check)). Native clients use `free_bytes`. |
-| Native upload response is lost | The file may already be stored. Check the printer's file list; do not automatically repeat the upload or start a print. |
-| `wss://` connection fails | LAN TLS is not interoperable in 1.1 ([TLS](02-lan-connection.md#tls)); where it is reached, the certificate does not match the address, or its CA is not in the printer preset's CA file |
-| Commands through the Cloud are dropped silently | The command carries an extra top-level key, is not on the Cloud's allowlist, has a malformed `sequence_id`, exceeds 32 KiB, needs a role the user does not have, or fails one of the Cloud's argument checks ([Reply confidentiality on the Cloud](11-security.md#reply-confidentiality-on-the-cloud)) |
-| The Printer's Cloud session closes with `4429` | More than 600 inbound units in 10 s: one per WebSocket frame, pings included, plus one per further MQTT packet or SUBSCRIBE or UNSUBSCRIBE filter in the same frame ([MQTT session rules](09-cloud-printer.md#mqtt-session-rules)) |
-| The Cloud closes the Printer's session on a large reply | An MQTT packet over 64 KiB |
-| Printing and the file list work on the LAN but not through the Cloud from OrcaSlicer | Today's OrcaSlicer performs neither through the Cloud ([Cloud flows and OrcaSlicer](10-cloud-client.md#cloud-flows-and-orcaslicer)); test them with the Cloud's web dashboard |
 
 ## Implementation checklist
 
@@ -367,7 +251,7 @@ The checklist records the outcome. What to build is in the implementation checkl
 **Versioning and extensions** ([Versioning and extensions](12-versioning.md))
 
 - [ ] Send `protocol_version` `"1.1.0"`, `schema_version`, `profile` and `conformance_level` in the manifest only; add no top-level keys to messages.
-- [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `errno` `-19`, `"unsupported command"`.
+- [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `errno` `2147500034`, `"unsupported command"`.
 - [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
 - [ ] If you send `capabilities.protocol`, give it the same commands and features as the top level.
 - [ ] Put vendor fields under `ext.{vendor}`, name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}`.
@@ -378,5 +262,5 @@ The checklist records the outcome. What to build is in the implementation checkl
 - [ ] Meet every row of the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table.
 - [ ] Validate your manifest, reports and accepted requests with the schemas.
 - [ ] Capture your traffic for the golden flows and compare it with the traces.
-- [ ] Probe `/mqtt` with the [step 3](#step-3-probe-the-websocket-endpoint) script; run `opcp-test ... test` as well if your Printer exposes TCP MQTT, read its individual results, and compare with the reference simulator.
-- [ ] Check the full flow in OrcaSlicer and record the evidence in the conformance checklist.
+- [ ] Probe `/mqtt` with the [step 3](#step-3-probe-the-websocket-endpoint) script.
+- [ ] Check the full flow with a Slicer and record the evidence in the conformance checklist.
