@@ -36,6 +36,13 @@ jobs:
                           print(f"{path}:{n}: {e}"); bad += 1
           sys.exit(1 if bad else 0)
           PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reply schema checks
+        run: |
+          python3 -m pip install 'jsonschema>=4,<5'
+          python3 -m unittest discover -s tools/schema_tests -p 'test_*.py'
       - name: Protocol Explorer matches its sources
         run: |
           python3 tools/protocol_explorer/build.py opcp

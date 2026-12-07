@@ -9,7 +9,7 @@ and English messages below are provisional.
 This chapter defines the error layout and catalogue.
 It keeps the existing `print_error`, command-reply `err_code`, and `hms`
 channels and uses a shared OPCP catalogue. Command replies also use catalogue
-codes in `errno`, while retaining their existing `reason` field. Status can
+codes in `errno`, with an optional `reason` field. Status can
 carry supplemental text beside any error code. Clients look up
 catalogued codes and display their corresponding text. The tables are a
 human-readable reference, not a drop-in
@@ -32,7 +32,7 @@ Older clients are not required to support these codes.
 | Bits | Field | OPCP use |
 |---|---|---|
 | 31–24 | Module | Function or vendor |
-| 23–16 | Unit | Component instance; reserved for future allocation |
+| 23–16 | Reserved | Set to zero |
 | 15–12 | Level | `4` error, `8` warning, `C` info |
 | 11–0 | Condition | Condition within the module |
 
@@ -58,11 +58,12 @@ described below.
 
 ### Constructing a dialog code
 
-Place the module, unit, level and condition in their fields:
+Place the module, level and condition in their fields; set the reserved bits
+to zero:
 
 ```text
 bits 31–24  module     80    service and protocol
-bits 23–16  unit       00    unspecified instance
+bits 23–16  reserved   00
 bits 15–12  level       4    error
 bits 11–0   condition 002    unsupported command
 
@@ -72,22 +73,17 @@ dialog code: 0x80004002
 Equivalently:
 
 ```text
-code = (module << 24) | (unit << 16) | (level << 12) | condition
+code = (module << 24) | (level << 12) | condition
 ```
 
 This example is `2147500034` as a JSON integer, displayed as `8000-4002`,
 and looked up as the exact key `80004002`.
 
-**Unit allocation:** Bits 23–16 are reserved for identifying an instance
-within a module. Senders MUST set the unit to `00` in both
-dialog codes and HMS `attr`. `00` means the instance is unspecified; it does
-not identify the first device. Values `01`–`FF` are reserved for future
-allocation and MUST NOT be sent until defined.
-
-Future allocations may identify individual components, such as cameras or
-filament systems. Clients MUST preserve the unit field and MUST NOT assume
-that a code with a nonzero unit has the same catalogue entry as the
-corresponding `00` code.
+**Reserved bits:** Senders MUST set bits 23–16 to `00` in both dialog codes
+and HMS `attr`. Values `01`–`FF` are reserved and MUST NOT be sent until
+defined. Clients MUST preserve these bits and MUST NOT assume that a code
+with nonzero reserved bits has the same catalogue entry as the corresponding
+code with those bits set to zero.
 
 ## What travels on the wire
 
@@ -98,14 +94,23 @@ any code, including vendor codes. For module `88` they can carry external
 software's error text. A message supplements and never replaces its numeric
 code. Do not parse external text to assign a specific OPCP condition.
 
+Error-related string fields accompanying a code, including `message`, `reason`
+and fixed-value reason tokens, are OPTIONAL on every error surface. A receiver
+MUST accept their absence and use the numeric code and other required fields
+to determine the outcome. When a reason token is present, it retains the
+meaning and allowed values defined for that surface. When it is absent,
+receivers MUST NOT infer a more specific cause or retry safety than the code
+and other available fields establish. This does not make unrelated non-error
+fields optional.
+
 Module `88` is for errors originating in software outside the OPCP service's
 control, whether firmware or a separate service. An OPCP service's own
 identified failure uses its appropriate catalogued code, even if external
 software was involved. Command names, sequence IDs and operation outcomes
 remain operation metadata. The status `message` replaces `klipper_message`;
 it is a general extension for external software, not a Klipper-specific
-field. Command replies retain `result`, `errno` and `reason`. The examples
-use decimal JSON integers.
+field. Command replies retain `result` and `errno`; `reason` is optional.
+The examples use decimal JSON integers.
 
 A status or HMS `message` MUST be valid UTF-8 and at most 1,024
 UTF-8 bytes. Truncate only at a UTF-8 character boundary. If the text is
@@ -149,7 +154,7 @@ This proposal does not add an item identifier.
 **Failed command reply:**
 
 ```json
-{"print":{"command":"not_a_command","sequence_id":"20041","result":"fail","errno":2147500034,"reason":""}}
+{"print":{"command":"not_a_command","sequence_id":"20041","result":"fail","errno":2147500034}}
 ```
 
 Here `errno` is `0x80004002`, an unsupported command. A failed
@@ -160,7 +165,7 @@ Every command reply MUST carry a valid `errno`:
 value makes the reply malformed, not successful or failed. `result` MUST be
 `"success"` when `errno` is zero and `"fail"` when it is nonzero; a
 contradiction is malformed. `running: true` with `errno: 0` means accepted but
-not finished. `reason` retains its existing role. `err_code` remains optional
+not finished. `reason`, when present, retains its existing role. `err_code` remains optional
 and is used for a device error dialog, not required on every failure; it does
 not override the request outcome.
 
@@ -175,12 +180,13 @@ history or a set of active health conditions.
 ```
 
 The code is `0x88004000`. The client can display the supplied text without
-interpreting it; an empty reason falls back to a generic external-software
+interpreting it; an absent or empty reason falls back to a generic external-software
 error. This does not imply that the firmware shut down or the print failed.
 
 An acknowledgement may carry `"running": true` when an accepted command has
-not finished. The flag describes progress, not an error, and does not need a
-textual `reason`.
+not finished. The flag describes progress, not an error. Some running
+acknowledgements require a progress `reason` under
+[Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts).
 
 **Non-interrupting health warning:**
 
@@ -223,7 +229,7 @@ uses an error object, for example:
 Here `code` is `0x8700400D`, a Cloud rate limit. HTTP status is not used to
 derive the OPCP code or severity. The numeric OPCP code replaces the Cloud's
 current string `error.code`; migration of existing consumers is required.
-Retain the existing HTTP `message` field.
+The HTTP `message` field is optional.
 
 Cloud checkpoints retain their existing `status.errors` array of objects
 with `code` and optional `message`. A present array describes the complete
@@ -245,16 +251,16 @@ error when it fails, for example:
 
 Here `errno` is `0x8400400B`, a file that changed during transfer. Retain the
 current Cloud file-export status body: valid UTF-8 JSON padded with spaces to
-exactly 256 bytes, matching the signed upload length. Keep the existing
-`reason` value for compatibility and add the numeric `errno`. Optional
+exactly 256 bytes, matching the signed upload length. Include the numeric
+`errno`; `reason` is optional. Optional
 details must fit within the limit; omit them if needed. Never truncate the
 serialized JSON. If the status upload fails, the existing `upload-urls`
-fallback report carries the same primary `errno` alongside its `reason`, so
-the Cloud can record it. Cloud and printer changes are still needed to send
+fallback report carries the same primary `errno` and, if included, the same
+`reason`, so the Cloud can record it. Cloud and printer changes are still needed to send
 and consume the new code.
 
-Camera signalling retains the existing frame types and fields. Add a numeric
-OPCP `code` to `webrtc.unavailable`, retaining the existing `reason` values.
+Camera signalling retains the existing frame types. Add a numeric OPCP `code`
+to `webrtc.unavailable`; its existing `reason` values are optional.
 Printer-originated frames retain `viewer_id`; Cloud-originated frames sent
 directly to a viewer need not carry it. Add numeric `code` inside the existing `camera.error.error`
 object, retaining optional `message` for external text. A
@@ -272,7 +278,7 @@ Additional causes on other error surfaces are not defined by this protocol.
 
 These are exact eight-digit catalogue keys, not code patterns. Each is an
 **error**-level entry. A code ending in `000` is a catch-all within its
-module and unit; it is not the all-zero no-error value. Senders should select
+module; it is not the all-zero no-error value. Senders should select
 a specific entry only when they can establish that condition.
 
 Channel selection is provisional: `print_error` is for a condition requiring
@@ -431,9 +437,9 @@ operation metadata.
 
 ### External printer firmware and software - module `88`
 
-No condition numbers or component units are allocated for module `88` yet.
-Send unit `00` and condition `000`, with the appropriate dialog level. For an
-error-level report this gives `88004000` (decimal `2281717760`). The level
+No condition numbers are allocated for module `88` yet. Send reserved bits
+`00` and condition `000`, with the appropriate dialog level. For an error-level
+report this gives `88004000` (decimal `2281717760`). The level
 describes severity, not the external software or the particular error. Status
 may carry available external error text in `message`; no catalogue of its
 messages is required. Source identification and more detailed allocations are
@@ -453,21 +459,21 @@ start at zero for the least significant bit of that integer.
 | Bits | Field | OPCP use |
 |---|---|---|
 | 31–24 | Module | Function or vendor, using the module allocation above |
-| 23–16 | Unit | Component instance; see the unit allocation above |
-| 15–8 | Part | Part within the unit |
+| 23–16 | Reserved | Set to zero; see the reserved bits above |
+| 15–8 | Part | Part within the module |
 | 7–0 | Reserved | Set to zero |
 
-The reserved byte is not included as such in the catalogue key. Senders set
-it to zero. A receiver encountering a nonzero reserved byte MUST treat the
-item as unknown rather than silently matching it to a current catalogue entry.
-Part allocations are provisional.
+Senders MUST set both reserved bytes to zero. The low reserved byte is not
+included as such in the catalogue key. A receiver encountering a nonzero
+reserved byte MUST treat the item as unknown rather than silently matching it
+to a current catalogue entry. Part allocations are provisional.
 
 ### HMS `code`
 
 | Bits | Field | OPCP use |
 |---|---|---|
 | 31–16 | Level | `1` fatal, `2` serious, `3` common, `4` info |
-| 15–0 | Message | Condition number within the module, unit, part and level |
+| 15–0 | Message | Condition number within the module, part and level |
 
 HMS levels are separate from the dialog-code levels `4`, `8` and `C`. There
 is no automatic conversion between the two schemes.
@@ -479,7 +485,7 @@ For the camera warning in the status example:
 ```text
 attr: 0x86000000
   module    86    camera
-  unit      00    unspecified instance
+  reserved  00
   part      00
   reserved  00
 
@@ -490,7 +496,7 @@ code: 0x00030001
 catalogue key: 8600000000030001
 ```
 
-The exact 16-digit catalogue key is the module, unit and part bytes, followed
+The exact 16-digit catalogue key is the module, reserved and part bytes, followed
 by `00`, the four-digit level and the four-digit message number. The key is
 for catalogue lookup; the wire carries the two integer fields, not this key.
 
@@ -531,10 +537,10 @@ must account for all of them rather than clearing it just because one recovered.
 The entries and their level assignments are provisional. An active HMS item
 disappears when it is omitted from the next replacement list.
 
-For a module `88` HMS item, set unit, part and message number to zero and set
-the HMS level to the applicable severity. Its optional `message` carries that
-item's external text, independently of the status-level `message` associated
-with `print_error`.
+For a module `88` HMS item, set the reserved bytes, part and message number
+to zero and set the HMS level to the applicable severity. Its optional
+`message` carries that item's external text, independently of the status-level
+`message` associated with `print_error`.
 With zeroed identifiers, multiple external conditions at the same HMS level
 have identical `attr` and `code`. Clients retain the separate list items but
 must not assume the code identifies a unique external incident.
@@ -557,7 +563,8 @@ must not assume the code identifies a unique external incident.
 This error model retains the main legacy channels but changes the values sent
 and permits supplemental diagnostic text for any code. Clients must accept the
 full wire range, preserve the code bits, use zero/nonzero error checks and
-select the OPCP catalogue. A client translating another printer protocol
+select the OPCP catalogue. Existing consumers that require error strings or
+fixed-value reason tokens need changes to accept their absence. A client translating another printer protocol
 must translate its error values at that protocol's boundary rather than
 interpreting OPCP codes as vendor codes. The catalogue's distribution and
 storage are the client's choice. Older clients are not required to handle

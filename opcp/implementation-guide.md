@@ -74,15 +74,15 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `SUBSCRIBE device/{device_id}/report` | `SUBACK` `0x00` or `0x01` | MUST | [Topics and QoS](02-lan-connection.md#topics-and-qos) |
 | QoS 0 `PUBLISH` on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after the `SUBACK` | Each request answered on its own merits | MUST | [Handshake](02-lan-connection.md#handshake) |
 | `PINGREQ` | `PINGRESP`; a session that sends nothing for 90 s is closed (SHOULD) | MUST | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
-| `pushing.hibernate`, `pushing.awake` | `errno 2147500034` `"unsupported command"`, without involving the firmware; the stream keeps flowing | MUST | [`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake) |
+| `pushing.hibernate`, `pushing.awake` | `errno 2147500034`, optionally with `reason` `"unsupported command"`, without involving the firmware; the stream keeps flowing | MUST | [`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake) |
 | `pushing.pushall` | A full `print.push_status` (`msg` `0`) with the Printer's own `sequence_id`, never from a cache, within a few seconds (SHOULD) | MUST | [`pushing.pushall`](04-status-reporting.md#pushingpushall) |
 | `info.get_version` | `module[]` with at least one entry, the main firmware as `ota`, a non-empty `sw_ver` on every entry | MUST | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | The same | An `sn` on every module other than `ota` and `xm` | SHOULD | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | `info.get_capabilities` | The capability manifest (**Declare** below), never from a cache | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| Every accepted request | Exactly one reply on the report topic with the namespace, `command` and `sequence_id` unchanged, `result`, `errno` and, on failure, `reason` without an absolute host path; request parameters not echoed (SHOULD NOT), except the fields a command's reply defines, such as the stored slot in a `print.ams_filament_setting` reply | MUST | [Reply fields](03-message-envelope.md#reply-fields) |
-| A failure | `result` `"fail"`, nonzero unsigned 32-bit `errno` selected from the [error catalogue](14-error-identifiers.md#catalogue), with `reason` retained | MUST | [Error identifiers](14-error-identifiers.md) |
-| An unknown command in a known namespace; an inbound `print.push_status` | `2147500034` `"unsupported command"`; `2147500034` `"push_status is outbound-only"` | MUST | [Malformed requests](03-message-envelope.md#malformed-requests) |
-| A message without one known namespace, `command` or `sequence_id`; a `sequence_id` that is not a digit string | Dropped; `2147500036` `"sequence_id must be numeric string"` | SHOULD | [Malformed requests](03-message-envelope.md#malformed-requests) |
+| Every accepted request | Exactly one reply on the report topic with the namespace, `command` and `sequence_id` unchanged, `result`, `errno` and an optional `reason` (no absolute host path when present); request parameters not echoed (SHOULD NOT), except the fields a command's reply defines, such as the stored slot in a `print.ams_filament_setting` reply | MUST | [Reply fields](03-message-envelope.md#reply-fields) |
+| A failure | `result` `"fail"`, nonzero unsigned 32-bit `errno` selected from the [error catalogue](14-error-identifiers.md#catalogue), with an optional `reason` retained | MUST | [Error identifiers](14-error-identifiers.md) |
+| An unknown command in a known namespace; an inbound `print.push_status` | `2147500034` (optional `reason` `"unsupported command"`); `2147500034` (optional `reason` `"push_status is outbound-only"`) | MUST | [Malformed requests](03-message-envelope.md#malformed-requests) |
+| A message without one known namespace, `command` or `sequence_id`; a `sequence_id` that is not a digit string | Dropped; `2147500036` (optional `reason` `"sequence_id must be numeric string"`) | SHOULD | [Malformed requests](03-message-envelope.md#malformed-requests) |
 | A repeated `sequence_id` | Executed again; an exact repeat of an Action or Job-start command MAY be replayed on the same LAN session within a few seconds, never more than 10 s after the first | MUST | [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency) |
 | An abrupt close | A normal end of session; nothing carried into the next one | MUST | [Disconnect](02-lan-connection.md#disconnect), [Reconnection and backoff](02-lan-connection.md#reconnection-and-backoff) |
 
@@ -147,8 +147,8 @@ Nothing beyond level 2: every command arrives on the LAN session.
 
 | Message | What the Printer sends back | Keyword | Specified in |
 |---|---|---|---|
-| `print.pause`, `print.resume`, `print.stop` | Plain ack once the firmware acted, then the status (`PAUSE`, `RUNNING`, `FAILED`); `2281717760` with the firmware's reason when it refuses | MUST | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
-| The same with nothing to act on | No change to the job or the state (MUST); `fail` `2147500037` with a `reason` | SHOULD | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
+| `print.pause`, `print.resume`, `print.stop` | Plain ack once the firmware acted, then the status (`PAUSE`, `RUNNING`, `FAILED`); `2281717760` when it refuses, with an optional `reason` carrying the firmware's text | MUST | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
+| The same with nothing to act on | No change to the job or the state (MUST); `fail` `2147500037`, with an optional `reason` | SHOULD | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
 | `print.set_bed_temp` `{temp}`, `print.set_nozzle_temp` `{target_temp, extruder_index}` | Plain ack | MUST | [`print.set_bed_temp`](05-commands.md#printset_bed_temp), [`print.set_nozzle_temp`](05-commands.md#printset_nozzle_temp) |
 | `print.xyz_ctrl` `{axis, dir, distance}` | Plain ack; `2147500036` for an invalid value, `2147500037` while printing | MUST | [`print.xyz_ctrl`](05-commands.md#printxyz_ctrl) |
 | `print.gcode_line` `{param}`: `G28\n`, `G28 X\n`, `G29\n`, `G90\n`, `M106 P1\|P2\|P3 S0–255` | Reply once the firmware finished the script | MUST | [`print.gcode_line`](05-commands.md#printgcode_line) |
@@ -162,7 +162,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.buzzer_ctrl`, `print.resume` and `print.stop` with `err` | Plain ack; `print.buzzer_ctrl` `2147500034` without a buzzer. Sent only for a code whose meaning and actions the client knows ([Errors](04-status-reporting.md#errors)) | MUST | [Error dialog](05-commands.md#error-dialog) |
 | A gated command whose gate signal the Printer reports (**Optional** below) | Implemented as its entry defines | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do) |
 | A level-3 command for hardware the Printer does not have (chamber heater, light, buzzer, calibration routine) | `2147500034`; the command left out of `supported_commands` | MUST | [Summary](05-commands.md#summary) |
-| A command outside the levels, or another command OPCP does not define | `2147500034` `"unsupported command"` | MUST | [Commands outside the levels](05-commands.md#commands-outside-the-levels) |
+| A command outside the levels, or another command OPCP does not define | `2147500034` (optional `reason` `"unsupported command"`) | MUST | [Commands outside the levels](05-commands.md#commands-outside-the-levels) |
 | `print.set_ctt` failing | Select `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue) | SHOULD | [Error identifiers](14-error-identifiers.md) |
 
 **Report**
@@ -213,7 +213,7 @@ No OPCP status field reports the state of the print-option switches ([`print.pri
 2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `fail` `2147500037`, and the first pause of the next print still works.
 3. Send `print.gcode_line` `G28`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `success`, and the targets, `spd_lvl` and `spd_mag` follow in status.
 4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `2147500036`, and `lights_report` follows.
-5. Publish a command outside the levels, such as `print.back_to_center`: the reply is `2147500034` `"unsupported command"`.
+5. Publish a command outside the levels, such as `print.back_to_center`: the reply is `2147500034`, optionally with `reason` `"unsupported command"`.
 
 ## Level 4: Printable
 
@@ -356,7 +356,7 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 | `GET` of an `http` stream URL | A continuous `multipart/x-mixed-replace` MJPEG stream at least 320 px wide, never stalling for more than 5 s | MUST | [LAN playback](08-camera.md#lan-playback) |
 | `GET` of an `http_snapshot` URL with `_orca_frame=<epoch-ms>` appended, every 200 ms | One fresh, complete image per request | MUST | [LAN playback](08-camera.md#lan-playback) |
 | `camera.ipcam_record_set`, `camera.ipcam_timelapse` `{control}`, `camera.ipcam_resolution_set` `{resolution}`, for a setting the camera has | Plain ack, then the new value in `ipcam` | SHOULD | [Camera control commands](08-camera.md#camera-control-commands) |
-| The same, for a setting the camera does not have | `2147500034` `"unsupported command"` | MUST | [Camera control commands](08-camera.md#camera-control-commands) |
+| The same, for a setting the camera does not have | `2147500034` (optional `reason` `"unsupported command"`) | MUST | [Camera control commands](08-camera.md#camera-control-commands) |
 | `xcam.xcam_control_set` `{module_name, control, enable, print_halt, halt_print_sensitivity}`, with AI detection | Plain ack, then the module state under its canonical name in `xcam` | MUST | [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
 
 **Report**
@@ -435,7 +435,7 @@ The Printer only dials out at this level.
 | `print.project_file` `{url, param, subtask_name, size, expires_at, start, filament_mapping}` | Download with the token as a bearer header, store atomically, start unless `start` is `false` with any mapping applied, reply once with `filename` and `size` | MUST, to print through the Cloud | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
 | `system.get_access_code` | `access_code` | MAY; SHOULD with `vendor_backend` at `Core` | [`system.get_access_code`](05-commands.md#systemget_access_code) |
 | `files.thumbnails`, `files.move`, `files.mkdir`, `files.rmdir`, `files.upload`, `files.upload_cancel`, `timelapse.wake`, `system.set_update_policy`, `system.get_settings`, `system.set_settings`, `upgrade.start` `{module: "orcasonar"}` | As each entry defines | MAY | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Files](05-commands.md#files) |
-| The same, not implemented | `2147500034` `"unsupported command"`; `timelapse.wake` implemented but unable to serve a transfer selects an error by condition from the [catalogue](14-error-identifiers.md#catalogue) | MUST | [Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility), [Timelapse](07-files-and-print-jobs.md#timelapse) |
+| The same, not implemented | `2147500034` (optional `reason` `"unsupported command"`); `timelapse.wake` implemented but unable to serve a transfer selects an error by condition from the [catalogue](14-error-identifiers.md#catalogue) | MUST | [Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility), [Timelapse](07-files-and-print-jobs.md#timelapse) |
 | `camera.start`, `camera.stop` `{viewer_count}` | The camera source running while `viewer_count` > 0 or any peer is open; `camera.started` or `camera.error`; peers kept when signaling is lost | MUST | [Demand](08-camera.md#demand) |
 | `webrtc.offer` `{viewer_id, sdp}` | The peer created before the next signaling frame is handled; `webrtc.answer` and trickled `webrtc.ice`, or `webrtc.unavailable` | MUST | [Printer side: frames](08-camera.md#printer-side-frames) |
 | `webrtc.ice` `{viewer_id, candidate}`, `candidate` an RTCIceCandidateInit object | The candidate added to that viewer's peer; one for an unknown peer, or one that is not an object, ignored | MUST | [Printer side: frames](08-camera.md#printer-side-frames) |

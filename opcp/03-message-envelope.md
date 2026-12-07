@@ -12,7 +12,7 @@ Every OPCP command, reply, status report and event is one JSON object carried as
 2. MUST read `sequence_id` as a string of decimal digits of any length, and MUST echo it, with the namespace and `command`, unchanged in the reply ([`sequence_id`](#sequence_id)).
 3. SHOULD number the status reports of state you originate from one counter in the Printer band `30000`–`999999999`, normally one value per report on either leg and the same value on both copies of a mirrored report, and SHOULD leave `sequence_id` off the idle keep-alive ([`sequence_id`](#sequence_id)).
 4. MUST NOT give your own messages a `sequence_id` in the Cloud-minted band `2000000000`–`2899999999` ([`sequence_id`](#sequence_id)).
-5. MUST answer each accepted request with exactly one reply on the report topic of the channel it arrived on (a `pushing.pushall` with a full snapshot instead), carrying `command`, `sequence_id`, `result`, `errno` and, on failure, `reason` ([Reply fields](#reply-fields)).
+5. MUST answer each accepted request with exactly one reply on the report topic of the channel it arrived on (a `pushing.pushall` with a full snapshot instead), carrying `command`, `sequence_id`, `result` and `errno`; an error `reason` is optional; item 17 still requires a progress `reason` when one of `print.pause`, `print.resume`, `print.stop` or `print.gcode_line` outlasts the reply time ([Reply fields](#reply-fields)).
 6. SHOULD NOT echo request parameters in a reply beyond the reply fields the command defines ([Reply fields](#reply-fields)).
 7. MUST report a failure as `result: "fail"` with a nonzero unsigned 32-bit OPCP `errno` ([Error model](#error-model)).
 8. MUST preserve all 32 bits of error codes, including when sending a code back to the Printer.
@@ -118,7 +118,7 @@ A Printer MUST send exactly one reply per accepted request, on the report topic 
 | `sequence_id` | string | Yes | The request's `sequence_id`, unchanged. |
 | `result` | string | Yes | `"success"` or `"fail"`, lower case. |
 | `errno` | unsigned 32-bit integer | Yes | `0` on success; a nonzero [OPCP code](14-error-identifiers.md) on failure. |
-| `reason` | string | On failure | Human-readable cause; MAY be empty, and MAY be present on success. MUST NOT contain an absolute path on the Printer's host, whoever produced the text. For external-software text, also remove filesystem path details, retaining only the base name where possible. Every LAN subscriber, and through the Cloud the requesting client, reads it. |
+| `reason` | string | No, except pause/resume/stop/gcode_line running ack | Human-readable cause or progress text. For an error it is optional, and it MAY be present on success; MAY be empty. An ack for a `print.pause`, `print.resume`, `print.stop` or `print.gcode_line` that the firmware has not finished within the reply time requires a `reason` saying so ([Ordering and timeouts](#ordering-and-timeouts)). When present, MUST NOT contain an absolute path on the Printer's host, whoever produced the text. For external-software text, also remove filesystem path details, retaining only the base name where possible. Every LAN subscriber, and through the Cloud the requesting client, reads it. |
 | `running` | boolean | No | `true` in an ack for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished. |
 | `err_code` | unsigned 32-bit integer | No | Device error code for a dialog; a client reports it to the user. It does not determine the request outcome. |
 | command data | any | Per command | Result data (`module`, `access_code`, `entries`, …) as listed in the [Command reference](05-commands.md). |
@@ -146,12 +146,11 @@ Rules:
 `result: "success"` requires `errno: 0`. Missing, invalid or contradictory
 values make a reply malformed. `running: true` with success means accepted,
 not finished. A reply describes one request and does not by itself establish
-an active health condition. The [error catalogue](14-error-identifiers.md)
+an active health condition. Any string field that carries text for an error
+code, such as `reason` in a reply or `message` in a status report, is
+optional; the numeric code identifies the condition. The
+[error catalogue](14-error-identifiers.md)
 defines code selection, external text and retry precautions.
-
-Earlier implementations use negative `errno` values, including command-specific
-`-2` and `-4`, so a client or printer agent that must interoperate with both
-forms needs a translation layer.
 
 ### Malformed requests
 
@@ -160,10 +159,10 @@ forms needs a translation layer.
 | Not JSON, not an object, no known namespace key (`{}`, `{"bogus":{…}}`, `{"PRINT":{…}}`), or more than one known namespace key | Dropped, no reply. An unknown key beside one known namespace is ignored and the request is processed. |
 | Namespace value not an object, or `command` missing, empty or not a string | Dropped, no reply. |
 | `sequence_id` absent | Dropped, no reply. |
-| `sequence_id` present but not a string of digits (a number, `null`, `""`, `"abc"`, `"-5"`) | Error reply, `errno 2147500036` (`0x80004004`), `reason` `"sequence_id must be numeric string"`, with `sequence_id` set to the received value as a string: a string as received, any other value as its compact JSON text (`21001` → `"21001"`, `null` → `"null"`). |
-| Known namespace, unknown command | Error reply, `errno 2147500034`, `reason` `"unsupported command"`. |
-| `print.push_status` sent to the Printer | Error reply, `errno 2147500034`, `reason` `"push_status is outbound-only"`. |
-| An `event` object sent to the Printer | Error reply in the `event` namespace, `command` set to the event name, `sequence_id` `""`, `errno 2147500034`, `reason` `"unsupported command"`. |
+| `sequence_id` present but not a string of digits (a number, `null`, `""`, `"abc"`, `"-5"`) | Error reply, `errno 2147500036` (`0x80004004`), with `sequence_id` set to the received value as a string: a string as received, any other value as its compact JSON text (`21001` → `"21001"`, `null` → `"null"`); `reason` is optional, for example `"sequence_id must be numeric string"`. |
+| Known namespace, unknown command | Error reply, `errno 2147500034`; `reason` optional, for example `"unsupported command"`. |
+| `print.push_status` sent to the Printer | Error reply, `errno 2147500034`; `reason` optional, for example `"push_status is outbound-only"`. |
+| An `event` object sent to the Printer | Error reply in the `event` namespace, `command` set to the event name, `sequence_id` `""`, `errno 2147500034`; `reason` optional, for example `"unsupported command"`. |
 | Command known but the Printer lacks the capability | Error reply with an appropriate nonzero OPCP code. |
 
 The reply to a `print.pause` whose `sequence_id` is the number `21001`:
@@ -197,7 +196,7 @@ sequenceDiagram
 - A Printer MUST ignore request fields it does not know. The Slicer sends extra fields (`param: ""`, `led_on_time`, `mode`, `version`, `push_target`, …) that a Printer may not use.
 - The Slicer ignores reply and status fields it does not know, and a reply that lacks a field it would read is treated as "no data", not an error.
 - New fields and new commands are additive. A Printer advertises the commands it accepts in its capability manifest (`supported_commands`). The Slicer gates feeder-unit commands on that list and on the `fms`, `filament_slots` and `filament_mapping` features, does not send them when absent, and sends every other command without consulting the list ([Command gating](04-status-reporting.md#command-gating)).
-- Commands outside the Printer's list MUST still get the `2147500034` (`0x80004002`) "unsupported command" reply, never silence.
+- Commands outside the Printer's list MUST still get an error reply with `2147500034` (`0x80004002`), never silence.
 
 ## Ordering and timeouts
 
@@ -284,7 +283,7 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 | `info.get_macros` reply | within 48 KiB serialized | Printer ([`info.get_macros`](05-commands.md#infoget_macros)) |
 | `event.console.output` | 1–50 lines, at most 8 KiB serialized, each `text` at most 512 characters | Printer ([`event.console.output`](05-commands.md#eventconsoleoutput)) |
 
-On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB: a Slicer drops a connection that carries one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)). A Printer that also serves the Cloud MUST keep every reply and status report under 64 KiB. A Printer whose reply would exceed that limit SHOULD send instead a `fail` reply for the same namespace, `command` and `sequence_id`, with `errno` `2147500042` (`0x8000400A`, "the reply is too large to send") and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published.
+On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB: a Slicer drops a connection that carries one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)). A Printer that also serves the Cloud MUST keep every reply and status report under 64 KiB. A Printer whose reply would exceed that limit SHOULD send instead a `fail` reply for the same namespace, `command` and `sequence_id`, with `errno` `2147500042` (`0x8000400A`, "the reply is too large to send") and an optional short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published.
 
 The Cloud relays only well-formed requests for the commands on its allow-list and drops the rest silently: an unlisted command, a body with more than one top-level key, a `sequence_id` that is not 1–16 digits, a body over 32 KiB, or a command the client's role does not permit. Eight such drops within 60 s close the client's Cloud session. [Publishing commands](10-cloud-client.md#publishing-commands) gives the full policy.
 
@@ -293,7 +292,7 @@ The Cloud relays only well-formed requests for the commands on its allow-list an
 - [ ] Parse exactly one known namespace key; ignore other top-level keys.
 - [ ] Require a string `command` and a digit-string `sequence_id`; answer a non-string or non-digit `sequence_id` with `errno 2147500036`, drop messages without a `command` or without a `sequence_id`.
 - [ ] Number every status report of state you originate from one counter, normally one value per report, on either leg; leave `sequence_id` off the idle keep-alive; and never use the Cloud-minted band `2000000000`–`2899999999`.
-- [ ] Reply once per request on the report topic with `command`, echoed `sequence_id`, `result` (`"success"`/`"fail"`) and `errno`; add `reason` on failure.
+- [ ] Reply once per request on the report topic with `command`, echoed `sequence_id`, `result` (`"success"`/`"fail"`) and `errno`; an error `reason` is optional, while the item below still requires one when a `pause`, `resume`, `stop` or `gcode_line` outlasts the reply time.
 - [ ] Do not echo request parameters in replies, except the stored slot in a `print.ams_filament_setting` success reply (SHOULD) and `control` or `resolution` in a `camera.*` reply (MAY).
 - [ ] Use unsigned OPCP catalogue codes for failures, preserving all 32 bits; keep `result` consistent with `errno`.
 - [ ] Answer unknown commands and inbound `push_status` with `errno 2147500034`.

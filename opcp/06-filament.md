@@ -441,7 +441,7 @@ The example lists only the commands this chapter is about; a real manifest lists
 
 ## Slot editing
 
-All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Errors use `result: "fail"`, an unsigned numeric `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), and a `reason` string. Retry depends on the condition, not the code level.
+All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Errors use `result: "fail"`, an unsigned numeric `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), and an optional `reason` string. Retry depends on the condition, not the code level.
 
 ### `print.ams_filament_setting` — write a slot record
 
@@ -473,7 +473,7 @@ Semantics:
 
 | Condition | Result |
 |---|---|
-| `filament_slots` not available on this Printer | `errno` 2147500034, `reason` `"unsupported command"` |
+| `filament_slots` not available on this Printer | `errno` 2147500034, optionally `reason` `"unsupported command"` |
 | `ams_id` or `slot_id` missing or not an integer | Select `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue) |
 | Address resolves to no configured slot | `errno` 2231386114 |
 | `tray_color` not 8 hex digits; a temperature not an integer; a string field not a string | `errno` 2231386115 |
@@ -619,7 +619,7 @@ What the Slicer sends:
 - It sends one entry per filament the plate uses, keyed by the filament's position in the project's filament list; filaments the plate does not use are left out and nothing is renumbered. When no used filament has a slot, the field is omitted.
 - It sends nothing when the Printer reports no box at all (no `ams.ams[]` units): on such a Printer every filament is on an external spool and the tool numbers already decide where filament comes from.
 - It never sends a mapped start to a Printer that does not advertise `filament_mapping`, and never a map that covers only some of the used filaments.
-- It publishes the start and does not wait for the ack; a refused start is visible to the user only because the job never begins. A Printer SHOULD therefore keep its failure `reason` strings meaningful for logs and remote views.
+- It publishes the start and does not wait for the ack; a refused start is visible to the user only because the job never begins. If a Printer sends failure `reason` strings, it SHOULD keep them meaningful for logs and remote views.
 
 ### Errors
 

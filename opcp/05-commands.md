@@ -148,7 +148,7 @@ Cloud → Printer · Level 7 · sent by the Cloud only, to a Printer whose conne
 
 No request fields. **Reply:** plain ack. The commands switch the Printer's status reports on the Cloud leg and nothing else; a Printer answers them without involving the firmware. `awake` triggers no snapshot: whoever needs a full frame, the Cloud included, sends [`pushing.pushall`](#pushingpushall). An `awake` that starts the optional console stream is followed by the stream's backlog, and a repeated `awake` gets its reply without one ([Console stream](09-cloud-printer.md#console-stream)).
 
-A Printer that sets `hibernate` honours them on the Cloud channel, whatever band their `sequence_id` is in. On the LAN, and on a Printer without `hibernate`, they are answered `errno 2147500034` `"unsupported command"`, as for a command it does not implement. A client MUST NOT send either of them; the Cloud refuses them from clients ([Status flow](10-cloud-client.md#status-flow)), and that refusal is what keeps a client from silencing the Printer for the other watchers. The Cloud numbers its own in `90000`–`99999`, but the band does not tell the Printer who sent a command, so the Printer checks only that the `sequence_id` is well formed, as for every command. Neither is listed in `supported_commands`: the connector capability `hibernate` tells the Cloud, their only sender, that it may send them. [Hibernation](09-cloud-printer.md#hibernation) gives the Printer's rules.
+A Printer that sets `hibernate` honours them on the Cloud channel, whatever band their `sequence_id` is in. On the LAN, and on a Printer without `hibernate`, they are answered `errno 2147500034`, optionally with `reason` `"unsupported command"`, as for a command it does not implement. A client MUST NOT send either of them; the Cloud refuses them from clients ([Status flow](10-cloud-client.md#status-flow)), and that refusal is what keeps a client from silencing the Printer for the other watchers. The Cloud numbers its own in `90000`–`99999`, but the band does not tell the Printer who sent a command, so the Printer checks only that the `sequence_id` is well formed, as for every command. Neither is listed in `supported_commands`: the connector capability `hibernate` tells the Cloud, their only sender, that it may send them. [Hibernation](09-cloud-printer.md#hibernation) gives the Printer's rules.
 
 ```json
 {"pushing":{"command":"hibernate","sequence_id":"90003"}}
@@ -498,7 +498,7 @@ A script that is one fan line is a fan command. Such a line, after the whitespac
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `output` | array of strings | No | In a success reply (also a `running` ack): the console lines the firmware printed while the script ran, oldest first, such as `M105`'s temperatures or Klipper's `// Unknown command:"FOO"`. `[]` when it printed nothing; absent when the Printer does not report output. Lines another client's script printed in the same window MAY be included. A failure keeps the firmware's error in `reason` and need not carry `output`. Like `reason`, a line MUST NOT contain an absolute path on the Printer's host. |
+| `output` | array of strings | No | In a success reply (also a `running` ack): the console lines the firmware printed while the script ran, oldest first, such as `M105`'s temperatures or Klipper's `// Unknown command:"FOO"`. `[]` when it printed nothing; absent when the Printer does not report output. Lines another client's script printed in the same window MAY be included. A failure MAY keep the firmware's error in `reason` and need not carry `output`. Like `reason`, a line MUST NOT contain an absolute path on the Printer's host. |
 | `output_truncated` | boolean | No | `true` when the Printer dropped lines to keep the reply small. |
 
 ```json
@@ -643,7 +643,7 @@ The light nodes:
 | `toolhead_light` | The light on the toolhead. On a Printer with several tools it is the active tool's light, and its on/off state carries across a tool change: with the light on, the Printer switches on the light of the tool that becomes active and leaves the docked tool's light as it is. |
 | `work_light` | The work light of Bambu printers. A Printer without such a light answers it `2147500036`. |
 
-**Reply:** plain ack. **Errors:** `2147500036` (`"no light on <node>"`) for an unknown `led_node` or a node with no light on this Printer, such as `work_light` on a Printer without a work light, or `toolhead_light` while the active tool has none; `2147500041` (`"lights not ready"`) while the Printer cannot yet tell which light is which, for example before it has read its firmware's configuration, so retry later; a firmware failure uses module `88` with the firmware's message.
+**Reply:** plain ack. **Errors:** `2147500036` (optional `reason`, for example `"no light on <node>"`) for an unknown `led_node` or a node with no light on this Printer, such as `work_light` on a Printer without a work light, or `toolhead_light` while the active tool has none; `2147500041` (optional `reason`, for example `"lights not ready"`) while the Printer cannot yet tell which light is which, for example before it has read its firmware's configuration, so retry later; a firmware failure uses module `88`, with the firmware's message when one is available.
 
 ```json
 {"system":{"command":"ledctrl","sequence_id":"20046","led_node":"chamber_light","led_mode":"on","led_on_time":500,"led_off_time":500,"loop_times":1,"interval_time":1000}}
@@ -855,9 +855,9 @@ Slicer or Cloud → Printer · Level 7 (Cloud form only)
 
 **Reply:** plain ack, which confirms acceptance. The update of a firmware module reports its progress in status (`upgrade_state`); for `module: "orcasonar"` the update fields of [`system.get_settings`](#systemget_settings) report what the check found.
 
-**Errors:** `2147500037` when the Printer cannot start its own update now, because an update or a print is running, or because its build cannot update itself; `2147500041` when its update manager failed; `2147500034` `"unsupported command"` for a `module` the Printer does not update. `reason` gives the cause, and the Cloud shows it to the owner. A check or an install that fails after the ack shows only in the update fields of [`system.get_settings`](#systemget_settings).
+**Errors:** `2147500037` when the Printer cannot start its own update now, because an update or a print is running, or because its build cannot update itself; `2147500041` when its update manager failed; `2147500034` (optional `reason` such as `"unsupported command"`) for a `module` the Printer does not update. `reason`, when present, gives the cause, and the Cloud shows it to the owner. A check or an install that fails after the ack shows only in the update fields of [`system.get_settings`](#systemget_settings).
 
-Through the Cloud only `{"command":"start","module":"orcasonar"}` (plus `sequence_id`) is relayed; it means "update the Printer service to the owner's update channel". A Printer that cannot update its own service answers it `2147500034` `"unsupported command"`.
+Through the Cloud only `{"command":"start","module":"orcasonar"}` (plus `sequence_id`) is relayed; it means "update the Printer service to the owner's update channel". A Printer that cannot update its own service answers it `2147500034`, optionally with `reason` `"unsupported command"`.
 
 The Cloud form, and the reply of a Printer that does not implement it:
 
@@ -932,7 +932,7 @@ The Cloud sends it with its own download URL. [`print.project_file`](07-files-an
 | `filament_mapping` | array of object | No | As on `print.gcode_file`; applied the same way. |
 | `additional_param` | object | No | Opaque data from the Cloud API caller. |
 
-**Reply:** data `filename` (string), `size` (integer). **Errors:** Select `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue), retaining the failure in `reason`; a refused start carries the `errno` that `print.gcode_file` gives for it.
+**Reply:** data `filename` (string), `size` (integer). **Errors:** Select `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue), optionally retaining the failure in `reason`; a refused start carries the `errno` that `print.gcode_file` gives for it.
 
 ```json
 {"print":{"command":"project_file","sequence_id":"2000004711","url":"https://api.example.com/api/v1/printers/11111111-1111-4111-8111-111111111111/print-jobs/5d0c7e2a-0000-4000-8000-000000000001/download?token=<download-token>","param":"benchy.gcode","subtask_name":"benchy","size":1843200,"start":true,"expires_at":1794816900}}
@@ -999,7 +999,7 @@ The Cloud sends it with its own download URL. [`print.project_file`](07-files-an
 | `camera.ipcam_timelapse` | `control`: `"enable"` / `"disable"` | Timelapse during prints. |
 | `camera.ipcam_resolution_set` | `resolution`: `"720p"` / `"1080p"` | Camera resolution. Gate: `support_1080dpi` `true` and more than one status `ipcam.resolution_supported` value. |
 | `xcam.xcam_control_set` | `module_name` (required), `control` (boolean), `enable` (boolean, same value), `print_halt` (boolean), `halt_print_sensitivity` (string) | Enable an AI-detection module. |
-| `timelapse.wake` | — | Cloud → Printer: open the timelapse transfer socket now. Fixed `sequence_id` `"90000"`; MUST NOT be deduplicated ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)). A Printer that does not implement it answers `2147500034` `"unsupported command"`; one that implements it but cannot serve a transfer selects an error by condition from the [catalogue](14-error-identifiers.md#catalogue). |
+| `timelapse.wake` | — | Cloud → Printer: open the timelapse transfer socket now. Fixed `sequence_id` `"90000"`; MUST NOT be deduplicated ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)). A Printer that does not implement it answers `2147500034`, optionally with `reason` `"unsupported command"`; one that implements it but cannot serve a transfer selects an error by condition from the [catalogue](14-error-identifiers.md#catalogue). |
 
 ```json
 {"camera":{"command":"ipcam_timelapse","sequence_id":"20070","control":"enable"}}
@@ -1065,7 +1065,7 @@ A Printer service updates itself only when a person asks for it, through [`upgra
 
 The channel belongs to the Printer, which may also let its owner choose it on the Printer itself. The Cloud sends `channel` only when the owner changes it through the Cloud, and the policy it sends on every connect ([Connecting](09-cloud-printer.md#connecting)) has none, so a reconnect never undoes a choice made on the Printer. A Printer applies and keeps the channel it is sent, and reports its current one as `update_channel` in the `local` block of [`system.get_settings`](#systemget_settings).
 
-**Reply:** plain ack. **Errors:** `"unsupported command"` (`2147500034`) from a Printer that does not implement it; select an error by condition from the [catalogue](14-error-identifiers.md#catalogue) when it cannot apply or persist.
+**Reply:** plain ack. **Errors:** `2147500034` (optional `reason` `"unsupported command"`) from a Printer that does not implement it; select an error by condition from the [catalogue](14-error-identifiers.md#catalogue) when it cannot apply or persist.
 
 ```json
 {"system":{"command":"set_update_policy","sequence_id":"2000004712","enabled":false,"channel":"beta"}}
@@ -1080,7 +1080,7 @@ The channel belongs to the Printer, which may also let its owner choose it on th
 Applies Cloud-editable device settings.\
 Cloud → Printer · Level 7
 
-Only the sections below are honoured; any other key is ignored. This entry defines the settings shape; a Printer whose settings differ answers `2147500034` `"unsupported command"`.
+Only the sections below are honoured; any other key is ignored. This entry defines the settings shape; a Printer whose settings differ answers `2147500034`, optionally with `reason` `"unsupported command"`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1094,7 +1094,7 @@ Only the sections below are honoured; any other key is ignored. This entry defin
 | `moonraker_compat.enabled` | boolean | No | The Printer's Moonraker-compatible HTTP API. |
 | `devices` | object | No | Which firmware objects are the Printer's lights and fans, by slot. Applied at once, without a restart (below). |
 
-**Reply:** data `applied`: `"restarting"`, `"deferred: <reason>"`, `"now"` or `"no change"`. `"now"` means every section applied at once without a restart; only a request whose sections all apply that way gets it, which today means `devices` alone. A request that mixes `devices` with a section that needs a restart reports the restart outcome, and `devices` still applies at once. **Errors:** `2147500036` no recognised section or invalid value; `"unsupported command"` (`2147500034`) from a Printer that does not implement it; select an error by condition from the [catalogue](14-error-identifiers.md#catalogue) when the Printer implements the command but cannot apply or store settings now.
+**Reply:** data `applied`: `"restarting"`, `"deferred: <reason>"`, `"now"` or `"no change"`. `"now"` means every section applied at once without a restart; only a request whose sections all apply that way gets it, which today means `devices` alone. A request that mixes `devices` with a section that needs a restart reports the restart outcome, and `devices` still applies at once. **Errors:** `2147500036` no recognised section or invalid value; `2147500034` (optional `reason` `"unsupported command"`) from a Printer that does not implement it; select an error by condition from the [catalogue](14-error-identifiers.md#catalogue) when the Printer implements the command but cannot apply or store settings now.
 
 ```json
 {"system":{"command":"set_settings","sequence_id":"2000004713","camera":{"enabled":true,"fps":8},"discovery":{"mdns_enabled":false}}}
@@ -1218,7 +1218,7 @@ No request fields.
 
 A Printer leaves out the macros that are not meant to be run by hand: names that begin with `_`, the usual mark of a helper macro, and the macros behind its own commands, which expect the arguments of those commands. It never shortens a name, which would run another command: a macro or parameter whose name breaks the rules above is left out. The whole serialized reply MUST stay within 48 KiB, so that it fits one packet on the Cloud leg with room to spare ([Report size](09-cloud-printer.md#report-size)); a Printer with more than fits leaves out macros from the end of the sorted list.
 
-**Errors:** an error selected by condition from the [catalogue](14-error-identifiers.md#catalogue) while the Printer cannot read its macros from the firmware: it has no connection to it, or the connection is still starting. `"unsupported command"` (`2147500034`) from a Printer that does not implement it.
+**Errors:** an error selected by condition from the [catalogue](14-error-identifiers.md#catalogue) while the Printer cannot read its macros from the firmware: it has no connection to it, or the connection is still starting. `2147500034` (optional `reason` `"unsupported command"`) from a Printer that does not implement it.
 
 ```json
 {"info":{"command":"get_macros","sequence_id":"2000004720"}}
@@ -1230,7 +1230,7 @@ A Printer leaves out the macros that are not meant to be run by hand: names that
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them, and the last three are schema entries that no client sends. A Printer that implements one follows its entry below; a Printer that does not answers it `errno 2147500034` `"unsupported command"` and leaves it out of `supported_commands` ([What a Printer must do](#what-a-printer-must-do), item 11).
+These commands belong to no level: the protocol defines them, but no level requires them, and the last three are schema entries that no client sends. A Printer that implements one follows its entry below; a Printer that does not answers it `errno 2147500034`, optionally with `reason` `"unsupported command"`, and leaves it out of `supported_commands` ([What a Printer must do](#what-a-printer-must-do), item 11).
 
 ### `print.skip_objects`
 
@@ -1482,7 +1482,7 @@ Slicer → Printer · outside the levels
 
 ## Commands outside the protocol
 
-A Slicer may send commands that OPCP does not define, for example to a Printer whose status frames use the bit-field status form. A Printer answers them `errno 2147500034` `"unsupported command"`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do), item 11), and the Cloud does not relay them.
+A Slicer may send commands that OPCP does not define, for example to a Printer whose status frames use the bit-field status form. A Printer answers them `errno 2147500034`, optionally with `reason` `"unsupported command"`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do), item 11), and the Cloud does not relay them.
 
 ## Implementation checklist
 
@@ -1503,5 +1503,5 @@ A Slicer may send commands that OPCP does not define, for example to a Printer w
 - [ ] If you advertise `console_stream`: set `hibernate` too, send `event.console.output` on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, with every line the firmware prints and none of the commands, at most 50 lines and 8 KiB per message and 10 messages in any 10 s, dropping the oldest unsent lines over that.
 - [ ] If you implement `print.select_extruder`: refuse it with an error selected by condition from the [catalogue](14-error-identifiers.md#catalogue) while a job is printing or paused and for a tool you cannot switch to.
 - [ ] If you advertise the connector capability `macros`: answer `info.get_macros` with the macros a person can run, sorted by name, at most 200, with names, descriptions, parameters and defaults within their limits, the whole reply within 48 KiB, and `truncated` when anything was cut.
-- [ ] If the Printer uses the Cloud: implement `timelapse.wake`, `system.set_update_policy`, `system.set_settings`, `system.get_settings` or answer them `2147500034` `"unsupported command"`.
+- [ ] If the Printer uses the Cloud: implement `timelapse.wake`, `system.set_update_policy`, `system.set_settings`, `system.get_settings` or answer them `2147500034`, optionally with `reason` `"unsupported command"`.
 - [ ] If the Cloud is to stop your status reports while nobody watches: advertise `hibernate` in the connector capability map, start every Cloud session awake, honour `pushing.hibernate` / `pushing.awake` on the Cloud channel whatever band their `sequence_id` is in and answer them `2147500034` on the LAN, and keep replies and `pushing.pushall` answers flowing while hibernating. Without `hibernate`, answer both `2147500034`, as any command you do not implement.

@@ -608,7 +608,7 @@ The Cloud's own hibernation state (`pushing.hibernate`, `pushing.awake`) and the
 A Printer that sends the clock request:
 
 - MUST keep an estimate of the Cloud's time that never runs ahead of the Cloud's clock, taken from the clock replies and a monotonic local clock, never from its wall clock. Before its first reply it has no estimate and checks no deadline.
-- MUST NOT run a command whose `deadline_ms` is earlier than its estimate when the command arrives, whatever the command, `print.project_file`, `print.gcode_file`, `files.upload` and `pushing.*` included. It answers it with the command's failure reply: `result` `"fail"`, `errno` `2147500047` (`0x8000400F`, its deadline had passed, [Error identifiers](14-error-identifiers.md#catalogue)) and `reason` `"command expired: received <N> ms after its deadline"`. The Cloud has usually stopped routing that answer by then.
+- MUST NOT run a command whose `deadline_ms` is earlier than its estimate when the command arrives, whatever the command, `print.project_file`, `print.gcode_file`, `files.upload` and `pushing.*` included. It answers it with the command's failure reply: `result` `"fail"`, `errno` `2147500047` (`0x8000400F`, its deadline had passed, [Error identifiers](14-error-identifiers.md#catalogue)) and an optional `reason`, such as `"command expired: received <N> ms after its deadline"`. The Cloud has usually stopped routing that answer by then.
 - MUST NOT check `deadline_ms` on the LAN, and MUST NOT pass a Cloud command's `deadline_ms` on to another device.
 
 One estimate that meets this: take each clock reply as a sample, `server_ms` minus the monotonic clock at receipt, and estimate the Cloud's time as the monotonic clock plus the largest sample, each sample lowered by a drift allowance (for example 500 ppm of the time since it was taken). Samples stay valid across reconnects while the monotonic clock runs.
@@ -702,7 +702,8 @@ The body is limited to 16 KiB; a missing or empty body counts as `{}`.
 
 `accepted` means the command reached the Printer, not that printing started. The Printer answers once, after the download (and the start); that answer is recorded in `GET /api/v1/printers/{printer_id}/events` as `command.acknowledged` or `command.failed` with `payload.command_id` equal to the returned `sequence_id`, and is not delivered on the relay channel.
 
-Error bodies are `{"error":{"code":"…","message":"…"}}`.
+Error bodies have an `error` object with a numeric OPCP `code` and an optional
+`message` ([Error identifiers](14-error-identifiers.md#what-travels-on-the-wire)).
 
 | Status | `error.code` | Meaning |
 |---|---|---|
@@ -758,7 +759,7 @@ Cache-Control: no-store
 
 `ice_servers` may be absent. A viewer SHOULD have STUN servers of its own and use them when the answer carries none: the Printer gathers its candidates with its own STUN servers, and without a relay a session connects only where the two peers can reach each other directly.
 
-Errors use the body `{"error":{"code","message"}}`. They are: `400` (invalid `purpose`), `401` (not signed in), `404 NOT_FOUND` (no access to the printer, so its existence is not revealed), `429 RATE_LIMITED` (per user, with `Retry-After: 60`) and `500 PRINTER_LIVE_TOKEN_CONFIG_ERROR`.
+Errors use an `error` object with numeric `code` and optional `message` ([Error identifiers](14-error-identifiers.md#what-travels-on-the-wire)). They are: `400` (invalid `purpose`), `401` (not signed in), `404 NOT_FOUND` (no access to the printer, so its existence is not revealed), `429 RATE_LIMITED` (per user, with `Retry-After: 60`) and `500 PRINTER_LIVE_TOKEN_CONFIG_ERROR`.
 
 ### Signaling socket
 
@@ -805,9 +806,9 @@ An example `webrtc.offer` frame:
 |---|---|---|
 | `webrtc.answer` | `viewer_id`, `sdp` | Printer's answer |
 | `webrtc.ice` | `viewer_id`, `candidate`: object | Printer candidate |
-| `webrtc.unavailable` | `reason`: string; `viewer_id` when the Printer sent it | `busy`, `disabled` or `error` from the Printer. The Cloud itself answers `offline` when the Printer has no signaling path, and `error` when it could not deliver the offer. |
+| `webrtc.unavailable` | unsigned OPCP `code`; optional `reason`: string; `viewer_id` when the Printer sent it | An optional `reason` is `busy`, `disabled` or `error` from the Printer. The Cloud may use `offline` when the Printer has no signaling path, or `error` when it could not deliver the offer. Receivers must handle an omitted `reason`. |
 | `camera.started` | — | The Printer's camera source started (sent to every viewer of the printer) |
-| `camera.error` | `error`: `{message: string}` | The Printer's camera source failed (sent to every viewer) |
+| `camera.error` | `error`: `{code: uint32, message?: string}` | The Printer's camera source failed (sent to every viewer) |
 | `pong` | — | Keepalive reply |
 
 ### Viewer timeouts and limits
