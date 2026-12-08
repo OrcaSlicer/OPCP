@@ -193,6 +193,15 @@ not finished. The flag describes progress, not an error. Some running
 acknowledgements require a progress `reason` under
 [Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts).
 
+An optional nonzero `err_code` identifies an additional device error to report
+to the user, whether the command succeeded or failed. Zero means no additional
+device error. When a failed reply carries both codes, the client must retain
+and report the `errno` outcome as well as the `err_code`; it SHOULD avoid
+presenting the same reply as duplicate, separate errors. A graphical client
+can show both in one dialog; other clients can choose an appropriate
+presentation. Neither code in a reply establishes persistent `print_error`
+state.
+
 **Non-interrupting health warning:**
 
 ```json

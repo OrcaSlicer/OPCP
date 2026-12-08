@@ -120,7 +120,7 @@ A Printer MUST send exactly one reply per accepted request, on the report topic 
 | `errno` | unsigned 32-bit integer | Yes | `0` on success; a nonzero [OPCP code](14-error-identifiers.md) on failure. |
 | `reason` | string | No, except pause/resume/stop/gcode_line running ack | Human-readable cause or progress text. For an error it is optional, and it MAY be present on success; MAY be empty. An ack for a `print.pause`, `print.resume`, `print.stop` or `print.gcode_line` that the firmware has not finished within the reply time requires a `reason` saying so ([Ordering and timeouts](#ordering-and-timeouts)). When present, MUST NOT contain an absolute path on the Printer's host, whoever produced the text. For external-software text, also remove filesystem path details, retaining only the base name where possible. Every LAN subscriber, and through the Cloud the requesting client, reads it. |
 | `running` | boolean | No | `true` in an ack for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished. |
-| `err_code` | unsigned 32-bit integer | No | Device error code for a dialog; a client reports it to the user. It does not determine the request outcome. |
+| `err_code` | unsigned 32-bit integer | No | Additional device error code for a dialog; `0` means no additional error. It may accompany success or failure and does not determine the request outcome. See [What travels on the wire](14-error-identifiers.md#what-travels-on-the-wire). |
 | command data | any | Per command | Result data (`module`, `access_code`, `entries`, …) as listed in the [Command reference](05-commands.md). |
 
 Success reply:
