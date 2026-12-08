@@ -113,6 +113,7 @@ A Printer with one hotend and a spool of PETG on its holder. Other `push_status`
     "msg": 0,
     "sequence_id": "30001",
     "gcode_state": "IDLE",
+    "hms": [],
     "ams": {
       "ams": [],
       "ams_exist_bits": "0",
@@ -202,6 +203,7 @@ One tool fed by box 0. Slots 0 and 1 hold filament, slot 2 is empty, slot 3 has 
     "msg": 0,
     "sequence_id": "30002",
     "gcode_state": "IDLE",
+    "hms": [],
     "ams": {
       "ams": [
         {
@@ -279,6 +281,7 @@ Tool 0 is fed by a 4-slot box with `ams_id` 0; tool 1 by a 2-slot box with `ams_
     "msg": 0,
     "sequence_id": "30003",
     "gcode_state": "IDLE",
+    "hms": [],
     "cfg": "",
     "fun": "",
     "aux": "",

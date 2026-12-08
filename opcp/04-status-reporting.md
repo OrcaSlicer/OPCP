@@ -254,6 +254,7 @@ The full snapshot that answers `pushing.pushall` while idle:
     "mc_percent": 0,
     "mc_remaining_time": 0,
     "print_error": 0,
+    "hms": [],
     "nozzle_temper": 24.5,
     "nozzle_target_temper": 0,
     "bed_temper": 23.8,

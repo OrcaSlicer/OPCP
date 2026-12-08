@@ -1,0 +1,74 @@
+"""Check the documented Cloud codes used for different client actions.
+
+These checks compare specification tables, not a Cloud implementation.
+"""
+
+from pathlib import Path
+import re
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PRINTER = (ROOT / "opcp/09-cloud-printer.md").read_text(encoding="utf-8")
+CLIENT = (ROOT / "opcp/10-cloud-client.md").read_text(encoding="utf-8")
+CATALOGUE = (ROOT / "opcp/14-error-identifiers.md").read_text(encoding="utf-8")
+
+
+def documented_rows(text):
+    """Return numeric status/code rows and their condition-label columns."""
+    rows = []
+    for line in text.splitlines():
+        match = re.match(r"^\| (\d{3}) \| `(\d+)` \| (.+?) \|", line)
+        if match:
+            rows.append((int(match[1]), int(match[2]), match[3]))
+    return rows
+
+
+def codes_for(rows, status, condition):
+    return {code for row_status, code, labels in rows
+            if row_status == status and f"`{condition}`" in labels}
+
+
+class CloudActionCodeTests(unittest.TestCase):
+    def test_actionable_conditions_have_documented_catalogue_codes(self):
+        cases = (
+            (PRINTER, 400, "PAIRING_CODE_INVALID", 0x87004014),
+            (PRINTER, 400, "VALIDATION_ERROR", 0x80004004),
+            (PRINTER, 409, "PRINTER_LIMIT_REACHED", 0x87004015),
+            (CLIENT, 403, "FORBIDDEN", 0x8000400C),
+            (CLIENT, 403, "MFA_REQUIRED", 0x87004016),
+            (CLIENT, 409, "PRINTER_BUSY", 0x80004005),
+            (CLIENT, 409, "CONNECTOR_OFFLINE", 0x8700400B),
+            (CLIENT, 409, "AUDIT_WARNINGS", 0x84004013),
+            (CLIENT, 429, "RATE_LIMITED", 0x8700400E),
+            (CLIENT, 429, "PAIRING_CODE_LIMIT_REACHED", 0x87004017),
+            (CLIENT, 429, "VIEWER_LIMIT", 0x86004005),
+            (CLIENT, 503, "TEMPORARILY_UNAVAILABLE", 0x87004001),
+            (CLIENT, 503, "PRINTER_RELAY_NOT_CONFIGURED", 0x80004009),
+            (CLIENT, 503, "PRINT_JOB_UPLOAD_NOT_CONFIGURED", 0x87004018),
+        )
+        for document, status, condition, code in cases:
+            with self.subTest(status=status, condition=condition):
+                self.assertEqual(codes_for(documented_rows(document), status, condition), {code})
+                self.assertIn(f"| `{code:08X}` |", CATALOGUE)
+
+    def test_different_actions_have_distinct_codes_for_the_same_status(self):
+        for document, status, conditions in (
+            (PRINTER, 400, ("PAIRING_CODE_INVALID", "VALIDATION_ERROR")),
+            (CLIENT, 403, ("FORBIDDEN", "MFA_REQUIRED")),
+            (CLIENT, 409, ("PRINTER_BUSY", "CONNECTOR_OFFLINE", "AUDIT_WARNINGS")),
+            (CLIENT, 429, ("RATE_LIMITED", "PAIRING_CODE_LIMIT_REACHED", "VIEWER_LIMIT")),
+            (CLIENT, 503, ("TEMPORARILY_UNAVAILABLE", "PRINTER_RELAY_NOT_CONFIGURED",
+                           "PRINT_JOB_UPLOAD_NOT_CONFIGURED")),
+        ):
+            with self.subTest(status=status, conditions=conditions):
+                rows = documented_rows(document)
+                codes = [next(iter(codes_for(rows, status, condition))) for condition in conditions]
+                self.assertEqual(len(codes), len(set(codes)))
+
+    def test_invalid_file_export_root_has_an_explicit_mapping(self):
+        self.assertIn("| File export `invalid_root` | `80004004` |", CATALOGUE)
+
+
+if __name__ == "__main__":
+    unittest.main()

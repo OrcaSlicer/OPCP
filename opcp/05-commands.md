@@ -138,7 +138,7 @@ Slicer → Printer · Level 2
 ```
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"print_error":0,"nozzle_temper":24.6,"bed_temper":23.9,"t_utc":1794816000000}}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"print_error":0,"hms":[],"nozzle_temper":24.6,"bed_temper":23.9,"t_utc":1794816000000}}
 ```
 
 ### `pushing.hibernate` / `pushing.awake`

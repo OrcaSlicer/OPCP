@@ -393,7 +393,7 @@ sequenceDiagram
 }
 ```
 
-Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `409 PRINTER_LIMIT_REACHED` (100 printers per owner), `429 PAIRING_CODE_LIMIT_REACHED` (20 live codes), `404 NOT_FOUND` (status of an unknown code).
+Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `409` with `2264940565` (`PRINTER_LIMIT_REACHED`, 100 printers per owner), `429` with `2264940567` (`PAIRING_CODE_LIMIT_REACHED`, 20 live codes), and `404` with `2147500045` (`NOT_FOUND`, status of an unknown code). At the live-code limit, replace an unclaimed code with `replaces_code` or wait for one to expire.
 
 ### Remove and share
 
@@ -545,7 +545,7 @@ The Cloud sorts each Printer report by its namespace body:
 A client therefore MUST subscribe to the report topic and wait for the SUBACK before publishing a command whose answer it needs.
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30412","gcode_state":"RUNNING","mc_percent":42,"nozzle_temper":219.8,"bed_temper":60.1}}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30412","gcode_state":"RUNNING","mc_percent":42,"print_error":0,"hms":[],"nozzle_temper":219.8,"bed_temper":60.1}}
 ```
 
 ```json
@@ -704,20 +704,21 @@ The body is limited to 16 KiB; a missing or empty body counts as `{}`.
 
 Error bodies have an `error` object with a numeric OPCP `code` and an optional
 `message` ([Error identifiers](14-error-identifiers.md#what-travels-on-the-wire)).
-The condition names below are labels; the wire `error.code` is always an
-unsigned numeric OPCP code. This table does not assign a number to every
-Cloud-specific condition.
+Condition names below are labels, not wire values.
 
-| Status | Cloud condition | Meaning |
-|---|---|---|
-| 400 | `VALIDATION_ERROR` | Bad body, or the uploaded object is empty |
-| 403 / 404 | `FORBIDDEN` / `NOT_FOUND` | No operator access, unknown printer, or nothing uploaded for this `job_id` |
-| 409 | `PRINTER_BUSY` | `start: true` while the printer's last status is printing or paused and it is online |
-| 409 | `AUDIT_WARNINGS` | `preflight: "gate"` blocked the start; the body also carries `audit`. Repeat with `"acknowledge"` |
-| 409 | `CONNECTOR_OFFLINE` | The Printer has no Cloud session; nothing was sent |
-| 413 | `PAYLOAD_TOO_LARGE` | The uploaded G-code is over 200 MiB (it is deleted), or the request body is over 16 KiB |
-| 429 | `RATE_LIMITED` | With `Retry-After: 60` |
-| 503 | `PRINT_JOB_UPLOAD_NOT_CONFIGURED`, `PRINTER_RELAY_NOT_CONFIGURED` or `TEMPORARILY_UNAVAILABLE` | The last one with `Retry-After` |
+| Status | `error.code` | Cloud condition | Meaning |
+|---|---|---|---|
+| 400 | `2147500036` | `VALIDATION_ERROR` | Bad body, or the uploaded object is empty |
+| 403 | `2147500044` | `FORBIDDEN` | No operator access |
+| 404 | `2147500045` | `NOT_FOUND` | Unknown printer, or nothing uploaded for this `job_id` |
+| 409 | `2147500037` | `PRINTER_BUSY` | `start: true` while the printer's last status is printing or paused and it is online |
+| 409 | `2214608915` | `AUDIT_WARNINGS` | `preflight: "gate"` blocked the start; the body also carries `audit`. Review it before repeating with `"acknowledge"` |
+| 409 | `2264940555` | `CONNECTOR_OFFLINE` | The Printer has no Cloud session; nothing was sent |
+| 413 | `2147500046` | `PAYLOAD_TOO_LARGE` | The uploaded G-code is over 200 MiB (it is deleted), or the request body is over 16 KiB |
+| 429 | `2264940558` | `RATE_LIMITED` | With `Retry-After: 60` |
+| 503 | `2264940568` | `PRINT_JOB_UPLOAD_NOT_CONFIGURED` | Pre-signed uploads unavailable; use the single-request route |
+| 503 | `2147500041` | `PRINTER_RELAY_NOT_CONFIGURED` | The relay is not configured |
+| 503 | `2264940545` | `TEMPORARILY_UNAVAILABLE` | Retry after `Retry-After` |
 
 ### Single-request upload
 
@@ -762,7 +763,7 @@ Cache-Control: no-store
 
 `ice_servers` may be absent. A viewer SHOULD have STUN servers of its own and use them when the answer carries none: the Printer gathers its candidates with its own STUN servers, and without a relay a session connects only where the two peers can reach each other directly.
 
-Errors use an `error` object with numeric `code` and optional `message` ([Error identifiers](14-error-identifiers.md#what-travels-on-the-wire)). The conditions are `400` for an invalid `purpose`, `401` when not signed in, `404` (`NOT_FOUND`) when the caller has no access to the printer so its existence is not revealed, `429` (`RATE_LIMITED`) per user with `Retry-After: 60`, and `500` (`PRINTER_LIVE_TOKEN_CONFIG_ERROR`).
+Errors use an `error` object with numeric `code` and optional `message` ([Error identifiers](14-error-identifiers.md#what-travels-on-the-wire)): `400` with `2147500036` for an invalid `purpose`, `401` with `2264940546` when not signed in, `404` with `2147500045` (`NOT_FOUND`) when the caller has no access to the printer so its existence is not revealed, `429` with `2264940558` (`RATE_LIMITED`) per user with `Retry-After: 60`, and `500` with `2147500041` (`PRINTER_LIVE_TOKEN_CONFIG_ERROR`).
 
 ### Signaling socket
 
@@ -783,8 +784,10 @@ Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
 | `426 WEBSOCKET_REQUIRED` | Not a WebSocket upgrade |
 | `401 UNAUTHORIZED` | Live token invalid or expired |
 | `404 NOT_FOUND` | No access to the printer |
-| `429` (`VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT`, `RATE_LIMITED`) | Too many open viewer sockets for this user (`VIEWER_LIMIT`) or for this printer (`PRINTER_VIEWER_LIMIT`, 32 by default). Every kind of viewer socket counts, not only camera ones. `RATE_LIMITED` means too many upgrades, with `Retry-After: 60`. |
-| `503` (`VIEWER_CAPACITY`, `TEMPORARILY_UNAVAILABLE`, `PRINTER_RELAY_NOT_CONFIGURED`) | Try again later. `VIEWER_CAPACITY` and `TEMPORARILY_UNAVAILABLE` carry `Retry-After`. |
+| `429` with `2248163333` (`VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT`) | Too many open viewer sockets for this user or this printer (32 per printer by default). Every kind of viewer socket counts, not only camera ones; close another view. |
+| `429` with `2264940558` (`RATE_LIMITED`) | Too many upgrades; retry after `Retry-After: 60`. |
+| `503` with `2264940545` (`VIEWER_CAPACITY`, `TEMPORARILY_UNAVAILABLE`) | Try again after `Retry-After`. |
+| `503` with `2147500041` (`PRINTER_RELAY_NOT_CONFIGURED`) | The relay is not configured. |
 | `500 PRINTER_LIVE_TOKEN_CONFIG_ERROR` | Cloud misconfiguration |
 
 ### Signaling frames
@@ -851,19 +854,27 @@ Here `2147500036` is `0x80004004`, an invalid request value
 ([catalogue](14-error-identifiers.md#catalogue)); `VALIDATION_ERROR` is the
 condition label, not a wire value.
 
-| Status | Codes | Client action |
-|---|---|---|
-| 400 | `VALIDATION_ERROR` (optional `details[]` of `{field, issue}`) | Fix the request |
-| 401 | `missing_authorization`, `invalid_token`, `invalid_token_claims`, `invalid_token_stale`, `invalid_token_revoked`, `user_banned` (string form); `UNAUTHORIZED` (structured) | Refresh once and retry; sign out only if the refresh is rejected |
-| 403 | `FORBIDDEN` (role too low), `MFA_REQUIRED` (step up; do not sign out), `OAUTH_CLIENT_API_ACCESS_DENIED` | |
-| 404 | `NOT_FOUND` (also for a printer the caller cannot see), `USER_NOT_FOUND` | |
-| 409 | `CONNECTOR_OFFLINE`, `PRINTER_BUSY`, `PRINTER_LIMIT_REACHED`, `MEMBER_LIMIT_REACHED`, `AUDIT_WARNINGS` | |
-| 413 | `PAYLOAD_TOO_LARGE` | |
-| 426 | `WEBSOCKET_REQUIRED` (a relay route called without `Upgrade: websocket`) | |
-| 429 | `RATE_LIMITED`, `PAIRING_CODE_LIMIT_REACHED`; `VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT` (printer-session upgrade, see [MQTT session rules](#mqtt-session-rules)) | Wait `Retry-After` (60 s) when present; for the connection limits, close another session first |
-| 502 | `RELAY_ERROR` | Retry |
-| 503 | `TEMPORARILY_UNAVAILABLE` (`Retry-After: 30`), `MAINTENANCE_MODE` (`Retry-After: 60`), `VIEWER_CAPACITY`, `PRINTER_RELAY_NOT_CONFIGURED`, `PRINT_JOB_UPLOAD_NOT_CONFIGURED` | Retry after the delay; never sign out |
-| 504 | `CONNECTOR_TIMEOUT` | No echo within the wait. A Printer that sends the clock request does not start a command after its deadline (10 s), but any Printer may still have run one it received in time: read the status before retrying ([Command deadline](#command-deadline)) |
+| Status | `error.code` or auth-provider form | Cloud condition | Client action |
+|---|---|---|---|
+| 400 | `2147500036` | `VALIDATION_ERROR` (optional `details[]` of `{field, issue}`) | Fix the request |
+| 401 | `2264940546`, or the auth-provider string form | `UNAUTHORIZED`, or `missing_authorization`, `invalid_token`, `invalid_token_claims`, `invalid_token_stale`, `invalid_token_revoked`, `user_banned` | Refresh once and retry; sign out only if the refresh is rejected |
+| 403 | `2147500044` | `FORBIDDEN`, `OAUTH_CLIENT_API_ACCESS_DENIED` | Stop; do not sign out |
+| 403 | `2264940566` | `MFA_REQUIRED` | Complete the second factor and retry; do not sign out |
+| 404 | `2147500045` | `NOT_FOUND` (also for a printer the caller cannot see), `USER_NOT_FOUND` | Stop |
+| 409 | `2147500037` | `PRINTER_BUSY` | Wait for the printer to be ready |
+| 409 | `2264940555` | `CONNECTOR_OFFLINE` | Wait for the printer to reconnect |
+| 409 | `2264940565` | `PRINTER_LIMIT_REACHED`, `MEMBER_LIMIT_REACHED` | Remove a resource before adding another |
+| 409 | `2214608915` | `AUDIT_WARNINGS` | Review the audit before acknowledging a start |
+| 413 | `2147500046` | `PAYLOAD_TOO_LARGE` | Reduce the request or file size |
+| 426 | `2147500036` | `WEBSOCKET_REQUIRED` | Retry as a WebSocket upgrade |
+| 429 | `2264940558` | `RATE_LIMITED` | Wait `Retry-After` when present |
+| 429 | `2264940567` | `PAIRING_CODE_LIMIT_REACHED` | Replace an unclaimed code or wait for expiry |
+| 429 | `2248163333` | `VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT` | Close another view first |
+| 502 | `2264940557` | `RELAY_ERROR` | Retry |
+| 503 | `2264940545` | `TEMPORARILY_UNAVAILABLE`, `MAINTENANCE_MODE`, `VIEWER_CAPACITY` | Retry after `Retry-After`; never sign out |
+| 503 | `2147500041` | `PRINTER_RELAY_NOT_CONFIGURED` | The relay needs configuration; do not sign out |
+| 503 | `2264940568` | `PRINT_JOB_UPLOAD_NOT_CONFIGURED` | Use the single-request upload route; do not sign out |
+| 504 | `2264940556` | `CONNECTOR_TIMEOUT` | No echo within the wait. A Printer that sends the clock request does not start a command after its deadline (10 s), but any Printer may still have run one it received in time: read the status before retrying ([Command deadline](#command-deadline)) |
 
 ### Rate limits
 

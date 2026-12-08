@@ -19,14 +19,19 @@ human-readable reference, not a drop-in
 
 Dialog codes are unsigned 32-bit integers on the wire, in the range
 `0`–`4294967295`. Zero means no error. Display and catalogue keys below use
-eight uppercase hexadecimal digits; the wire value is a JSON integer, not a
-hexadecimal string. Clients must accept the full wire range and preserve all
-32 bits for lookup and display. Internal signed storage is acceptable if the
-conversion preserves those bits. Check for no error with `== 0` and for an
-error with `!= 0`, not signed comparisons such as `> 0` or `>= 0`.
+eight uppercase hexadecimal digits. Error reports carry codes as JSON integers.
+The existing `err` command fields are exceptions: `system.uiop` carries eight
+uppercase hexadecimal digits as a string, while `print.resume`, `print.stop`,
+`print.ignore` and `print.idle_ignore` carry a decimal string
+([Value conventions](03-message-envelope.md#value-conventions)).
+Clients must accept the full wire range and preserve all 32 bits for lookup and
+display. Internal signed storage is acceptable if the conversion preserves
+those bits. Check for no error with `== 0` and for an error with `!= 0`, not
+signed comparisons such as `> 0` or `>= 0`.
 Parsing, catalogue lookup, display and any subsequent serialization MUST
 preserve the original 32-bit pattern. When a signed internal value is sent
-back on the wire, convert it to its unsigned 32-bit value before encoding JSON.
+back on the wire, convert it to its unsigned 32-bit value before encoding it
+in the format required by that field.
 Older clients are not required to support these codes.
 
 | Bits | Field | OPCP use |
@@ -126,7 +131,7 @@ and must be rendered as text.
 **Active printer fault:**
 
 ```json
-{"print":{"command":"push_status","gcode_state":"FAILED","print_error":2281717760,"message":"Heater extruder not heating at expected rate"}}
+{"print":{"command":"push_status","msg":1,"gcode_state":"FAILED","print_error":2281717760,"message":"Heater extruder not heating at expected rate"}}
 ```
 
 Here `print_error` is `0x88004000`, an external software error. In this
@@ -191,7 +196,7 @@ acknowledgements require a progress `reason` under
 **Non-interrupting health warning:**
 
 ```json
-{"print":{"command":"push_status","print_error":0,"hms":[{"attr":2248146944,"code":196609}]}}
+{"print":{"command":"push_status","msg":1,"print_error":0,"hms":[{"attr":2248146944,"code":196609}]}}
 ```
 
 This example uses HMS key `8600000000030001` for a service-detected camera
@@ -230,6 +235,11 @@ Here `code` is `0x8700400E`, a Cloud rate limit. HTTP status is not used to
 derive the OPCP code or severity. The numeric OPCP code replaces the Cloud's
 current string `error.code`; migration of existing consumers is required.
 The HTTP `message` field is optional.
+
+For the same operation, Cloud conditions that require different client actions
+MUST be distinguishable using the HTTP status, numeric code and required
+response fields, without parsing an optional message. An unrecognized code is
+not success; a receiver falls back to the HTTP status and any available detail.
 
 Cloud checkpoints retain their existing `status.errors` array of objects
 with `code` and optional `message`. A present array describes the complete
@@ -340,6 +350,7 @@ instead. An accepted command that is still running is not a timeout error.
 | `84004010` | The file transfer is not allowed while a print is running. |
 | `84004011` | The printer service does not support this file transfer. |
 | `84004012` | The received file did not match its expected size. |
+| `84004013` | The pre-flight audit needs review and the print was not started. Review it before acknowledging a start. |
 
 Do not automatically retry a print start for `84004005` or start another
 print for `84004006` until the printer's actual state has been checked.
@@ -372,7 +383,7 @@ the printer service's slot database; an error reported by that software uses mod
 | `86004002` | The printer service could not reach the configured camera source. |
 | `86004003` | The printer service's camera settings are invalid. |
 | `86004004` | The camera source returned an invalid or unusable frame. |
-| `86004005` | The camera has reached its viewer limit. Close another view and try again. |
+| `86004005` | The user or printer has reached its viewer limit. Close another view and try again. |
 | `86004006` | Camera streaming is disabled. |
 | `86004007` | The camera stream could not be started. |
 
@@ -403,6 +414,11 @@ external camera software such as Crowsnest or FFmpeg use module `88`.
 | `87004011` | The file transfer did not start in time. |
 | `87004012` | The file transfer link or authorization has expired or is invalid. |
 | `87004013` | The remote storage service rejected the file upload. |
+| `87004014` | The pairing code is unknown, expired or already used. Get a new pairing code. |
+| `87004015` | The account has reached its limit for this resource. Remove one before adding another. |
+| `87004016` | A second authentication factor is required. Complete the step-up and retry. |
+| `87004017` | The account has too many active pairing codes. Replace one or wait for one to expire. |
+| `87004018` | Pre-signed print job uploads are unavailable. Use a single-request upload instead. |
 
 Do not automatically retry a print start for `87004008` until the printer's
 actual state has been checked.
@@ -417,14 +433,22 @@ message text.
 
 | Existing condition | Proposed code |
 |---|---|
-| File export `not_found`, `read_error`, `invalid_path` or `invalid_root` | `84004001`, `84004002` or `84004007`, respectively |
+| File export `not_found`, `read_error` or invalid file path | `84004001`, `84004002` or `84004007`, respectively |
+| File export `invalid_root` | `80004004` |
 | File export `busy`, `printing`, `changed` or `too_large` | `8400400F`, `84004010`, `8400400B` or `8400400A`, respectively |
 | File export `timeout`, `restart`, `upload_rejected` or `upload_unreachable` | `87004007`, `8700400A`, `87004013` or `87004009`, respectively |
 | Cloud `CONNECTOR_OFFLINE`, `CONNECTOR_TIMEOUT`, `RELAY_ERROR` or `RATE_LIMITED` | `8700400B`, `8700400C`, `8700400D` or `8700400E`, respectively |
 | Cloud `CONNECTOR_UNKNOWN` | `87004003` |
 | Cloud `CONNECTOR_REVOKED` | `87004004` |
+| Cloud `PAIRING_CODE_INVALID`, resource limit or `MFA_REQUIRED` | `87004014`, `87004015` or `87004016`, respectively |
+| Cloud `PAIRING_CODE_LIMIT_REACHED` or `PRINT_JOB_UPLOAD_NOT_CONFIGURED` | `87004017` or `87004018`, respectively |
+| Cloud `AUDIT_WARNINGS` | `84004013` |
 | Camera viewer limit, disabled streaming or failed stream start detected by the service | `86004005`, `86004006` or `86004007`, respectively |
 | Cloud camera relay unavailable or camera view token invalid | `8700400F` or `87004010`, respectively |
+
+The legacy file-export reason `invalid_path` may also accompany a malformed
+identifier or another invalid request field. In that case select `errno` for
+the actual validation failure rather than treating the reason as a file path.
 
 Map a definitive connector rejection only when the HTTP status and OPCP code
 pair as `401` with `87004003` (`CONNECTOR_UNKNOWN`) or `403` with `87004004`

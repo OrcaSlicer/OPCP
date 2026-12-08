@@ -188,7 +188,7 @@ The success reply means the firmware accepted the start:
 | Name escapes the root, is a dotfile, or contains control or reserved characters | 2214608903 | no |
 | File not in the `gcodes` root, or staging/extraction failed | Select by condition from the [error catalogue](14-error-identifiers.md#catalogue) | no |
 | A job is preparing, running or paused | 2147500037 | no |
-| Mapping invalid, or not supported by the Printer | 2231386116 | no |
+| Any `filament_mapping` refusal | Select the condition and `errno` from [Per-print filament mapping errors](06-filament.md#errors) | no |
 | Print state unknown | 2147500048 | Check the printer state before retrying |
 | Firmware refusal or error | 2281717760 | Select by condition |
 | Start outcome ambiguous | 2214608901 | Do not automatically retry until the printer state is checked |

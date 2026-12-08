@@ -163,7 +163,7 @@ The Printer answers on the report topic:
 Example replies:
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"print_error":0,"nozzle_temper":24.8,"bed_temper":23.9,"sdcard":true}}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"print_error":0,"hms":[],"nozzle_temper":24.8,"bed_temper":23.9,"sdcard":true}}
 ```
 
 ```json
@@ -235,7 +235,7 @@ This walkthrough uses the example device id `printer-0a1b2c3d4e` (18 bytes), the
 | 8 | S→P | `30 5B` `00 21 "device/…/request"` `{"info":{"command":"get_version","sequence_id":"20003"}}` | PUBLISH QoS 0, 93 bytes |
 | 9 | S→P | `30 60` `00 21 "device/…/request"` `{"info":{"command":"get_capabilities","sequence_id":"20004"}}` | PUBLISH QoS 0, 98 bytes |
 
-The Printer's first reply then follows: the full `push_status` that answers `pushing.pushall`. With the 170-byte example snapshot above and delivered at QoS 0 it is `30 CC 01 00 20 "device/printer-0a1b2c3d4e/report" {"print":{"command":"push_status","msg":0,…}}` (207 bytes); the remaining length takes two bytes, as it does for every payload that brings it past 127. Delivered at QoS 1, it carries packet identifier 1 after the topic: `32 CE 01 00 20 "device/…/report" 00 01 {…}` (209 bytes).
+The Printer's first reply then follows: the full `push_status` that answers `pushing.pushall`. With the 179-byte example snapshot above and delivered at QoS 0 it is `30 D5 01 00 20 "device/printer-0a1b2c3d4e/report" {"print":{"command":"push_status","msg":0,…}}` (216 bytes); the remaining length takes two bytes, as it does for every payload that brings it past 127. Delivered at QoS 1, it carries packet identifier 1 after the topic: `32 D7 01 00 20 "device/…/report" 00 01 {…}` (218 bytes).
 
 </details>
 

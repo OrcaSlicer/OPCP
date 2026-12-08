@@ -217,9 +217,9 @@ A registration can take tens of seconds on a slow backend, and giving up early c
 
 | Status | `error.code` | Cloud condition | Meaning | Printer action |
 |---|---|---|---|---|
-| 400 | `2147500036` | `PAIRING_CODE_INVALID` | Unknown, expired or already claimed code | Stop; ask for a new code |
+| 400 | `2264940564` | `PAIRING_CODE_INVALID` | Unknown, expired or already claimed code | Stop; ask for a new code |
 | 400 | `2147500036` | `VALIDATION_ERROR` | Malformed body | Stop |
-| 409 | `2147500037` | `PRINTER_LIMIT_REACHED` | The owner already has 100 printers; the code stays usable until it expires | Stop and show the message |
+| 409 | `2264940565` | `PRINTER_LIMIT_REACHED` | The owner already has 100 printers; the code stays usable until it expires | Stop and show the message |
 | 413 | `2147500046` | `PAYLOAD_TOO_LARGE` | Body over 16 KiB | Stop |
 | 429 | `2264940558` | `RATE_LIMITED` | More than 30 registrations per minute from this client network (IPv4 address, or IPv6 /48); `Retry-After: 60` | Retry with the same code after `Retry-After` |
 | 503 | `2264940545` | `PRINTER_SHARD_UNAVAILABLE` | Nothing was created and the code was handed back | Retry with the same code after `Retry-After` |
@@ -632,7 +632,7 @@ A Printer SHOULD NOT bend `connection.state` to suit a client: presence is `rela
 
 ### Cadence and queueing
 
-A Printer SHOULD post a checkpoint at once on every change of `job.state`, of its health issues (`health.issues`), of its filament inventory (`filament_state.revision_hash`) and of its camera orientation (`camera`), and otherwise at least every 15 min (clients treat a stored checkpoint as up to about 15 minutes old). It MUST post transitions in order and MUST NOT merge them ([Derived events](#derived-events)); routine snapshots MAY collapse to the newest. On failure it SHOULD back off exponentially rather than retry on every state update.
+A Printer SHOULD post a checkpoint at once on every change of `job.state`, of its reported error-code multiset (`status.errors`), of its health issues (`health.issues`), of its filament inventory (`filament_state.revision_hash`) and of its camera orientation (`camera`), and otherwise at least every 15 min (clients treat a stored checkpoint as up to about 15 minutes old). It MUST post transitions in order and MUST NOT merge them ([Derived events](#derived-events)); routine snapshots MAY collapse to the newest. On failure it SHOULD back off exponentially rather than retry on every state update.
 
 ### Derived events
 
@@ -649,6 +649,23 @@ The Cloud compares each snapshot with the previous one (the first snapshot of a 
 | `printing` or `paused` | `error` | `job.failed` |
 | anything else | `error` | `printer.error` |
 
+The Cloud also derives `printer.error` when the current `status.errors`
+multiset differs from the preceding one and is non-empty. This includes an
+addition, a removal that leaves other errors, or a change in the number of
+identical codes. Reordering and message-only changes do not count. A clear to
+`[]` emits no error event; omission leaves the previous multiset unchanged.
+When both the job-state transition and the error-list change call for
+`printer.error`, the Cloud emits it only once for that snapshot. A `job.failed`
+event and a `printer.error` event may both result from the same snapshot.
+
+| Previous `status.errors` codes | Next codes | Error-list event |
+|---|---|---|
+| `[]` | `[A]` | `printer.error` |
+| `[A, B]` | `[B, A]` | none |
+| `[A, B]` | `[A]` | `printer.error` |
+| `[A]` | `[]` or omitted | none |
+
+Here `A` and `B` stand for distinct numeric codes; omission preserves `[A]`.
 Merging two transitions into one snapshot loses an event, and a cancelled print reported as `error` is recorded as a failure.
 
 ## Capabilities

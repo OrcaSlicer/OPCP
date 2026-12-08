@@ -22,6 +22,7 @@
      "gcode_state": "IDLE",
      "mc_percent": 0,
      "print_error": 0,
+     "hms": [],
      "nozzle_temper": 24.6,
      "bed_temper": 23.9,
      "t_utc": 1794816000000
