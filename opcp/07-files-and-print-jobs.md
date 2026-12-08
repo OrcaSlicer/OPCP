@@ -63,7 +63,7 @@ sequenceDiagram
     Printer->>Printer: resolve, refuse if busy, extract .gcode.3mf, apply mapping
     Printer->>Firmware: start file
     Firmware-->>Printer: accepted
-    Printer-->>Slicer: MQTT report {"print":{"command":"gcode_file","result":"success"}}
+    Printer-->>Slicer: MQTT report {"print":{"command":"gcode_file","sequence_id":"1763012345678901234","result":"success","errno":0}}
     Printer-->>Slicer: print.push_status gcode_state=RUNNING, subtask_name, mc_percent…
     Printer-->>Slicer: print.push_status gcode_state=FINISH
 ```
@@ -137,7 +137,7 @@ The Printer answers `401` for an incorrect or missing access code, `403` for a d
 ### What the Printer does
 
 1. Resolve `param` inside `gcodes` under the [confinement rules](#the-gcodes-root). If the file does not exist, answer an error. The Printer MUST NOT fall back to whatever file the firmware might find under that name.
-2. Refuse the start while a job is loaded: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING`. The Slicer itself counts these states as printing and sends no print in them, but other clients may.
+2. Refuse the start while a job is loaded: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING`. If the Printer cannot determine the print state, it MUST NOT start the job and MUST answer with `errno` `2147500048`. The Slicer itself counts these states as printing and sends no print in them, but other clients may.
 3. If the file is a `.gcode.3mf`, extract plate 1's G-code ([File types](#file-types)).
 4. Apply `filament_mapping`, if present, before the start ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)).
 5. Start the print, then answer.
@@ -189,7 +189,9 @@ The success reply means the firmware accepted the start:
 | File not in the `gcodes` root, or staging/extraction failed | Select by condition from the [error catalogue](14-error-identifiers.md#catalogue) | no |
 | A job is preparing, running or paused | 2147500037 | no |
 | Mapping invalid, or not supported by the Printer | 2231386116 | no |
-| Print state unknown, firmware refusal or error, or start outcome ambiguous | Select by condition from the [error catalogue](14-error-identifiers.md#catalogue) | Do not automatically retry an unknown start outcome until the printer state is checked |
+| Print state unknown | 2147500048 | Check the printer state before retrying |
+| Firmware refusal or error | 2281717760 | Select by condition |
+| Start outcome ambiguous | 2214608901 | Do not automatically retry until the printer state is checked |
 | Command not supported | 2147500034 (optional `reason: "unsupported command"`) | no |
 
 The Slicer does not wait for this reply. Progress after the start is visible only through `print.push_status` ([Job status](#job-status-in-printpush_status)), so a Printer MUST reflect a started print in its status promptly.
@@ -534,7 +536,7 @@ The Printer handles the command in the background, because a download can take m
    Cache-Control: no-store
    ```
 
-   The Cloud also accepts the token as the `?token=` query parameter. A Printer MAY retry once with the URL exactly as received, but only when the header attempt answers `401` with a body containing `missing print job token`. Any other `401` (`{"error":{"code":"UNAUTHORIZED","message":"Invalid or expired print job token."}}`) or a `404` (`NOT_FOUND`, `Print job not found.`) is final. Anything but `200` fails the job.
+   The Cloud also accepts the token as the `?token=` query parameter. A Printer MAY retry once with the URL exactly as received, but only when the header attempt answers `401` with a body containing `missing print job token`. Any other `401` (`{"error":{"code":2264940546,"message":"Invalid or expired print job token."}}`) or a `404` (`2147500045`, `Print job not found.`) is final. Anything but `200` fails the job.
 2. **Store** the body under `param`'s base name in `gcodes`, atomically, replacing a file of the same name. The Printer MUST refuse an empty body and SHOULD cap the size; 512 MiB (above the Cloud's 200 MiB job limit) and a 10-minute download timeout are suitable.
 3. **Start** it when `start` is true, exactly as `print.gcode_file` would.
 4. **Reply once**, after the download and the start (or after the store when `start` is false):
@@ -544,7 +546,7 @@ The Printer handles the command in the background, because a download can take m
 ```
 
 ```json
-{"print":{"command":"project_file","sequence_id":"2004211337","result":"fail","errno":2264940548,"reason":"download gcode: unexpected status 401"}}
+{"print":{"command":"project_file","sequence_id":"2004211337","result":"fail","errno":2264940549,"reason":"download gcode: unexpected status 401"}}
 ```
 
 A failure answers with an `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue). A start refused in step 3 carries the same `errno` as `print.gcode_file` for that refusal ([Reply](#reply)).

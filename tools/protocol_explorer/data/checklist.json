@@ -284,7 +284,7 @@
    },
    {
     "id": "cloud-9",
-    "text": "Treat only <code>401 CONNECTOR_UNKNOWN</code> and <code>403 CONNECTOR_REVOKED</code> as a lost pairing, and self-deauth only after 24 h and a <code>verify</code>."
+    "text": "Treat only <code>401</code> with <code>2264940547</code> (<code>CONNECTOR_UNKNOWN</code>) and <code>403</code> with <code>2264940548</code> (<code>CONNECTOR_REVOKED</code>) as a lost pairing; a mismatched status/code pair or string code is not definitive. Self-deauth only after 24 h and a <code>verify</code> that repeats a definitive pair."
    }
   ]
  }

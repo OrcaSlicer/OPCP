@@ -904,7 +904,7 @@ Slicer → Printer · Level 4
 | `param` | string | Yes | File path relative to the Printer's G-code root (`"benchy.gcode"`, `"sub/part.gcode"`). |
 | `filament_mapping` | array of object | No | Per-print assignment `{filament_index, ams_id, slot_id}` (integers). Absent or empty means no mapping. |
 
-**Reply:** plain ack. **Errors:** select by condition from the [error catalogue](14-error-identifiers.md#catalogue). Do not automatically retry an unknown start outcome until the printer state is checked.
+**Reply:** plain ack. **Errors:** see the [start error table](07-files-and-print-jobs.md#reply). An undeterminable print state requires `errno` `2147500048`. Do not automatically retry an unknown start outcome until the printer state is checked.
 
 ```json
 {"print":{"command":"gcode_file","sequence_id":"1794816000123456789","param":"benchy.gcode","filament_mapping":[{"filament_index":0,"ams_id":0,"slot_id":2}]}}

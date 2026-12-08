@@ -704,8 +704,11 @@ The body is limited to 16 KiB; a missing or empty body counts as `{}`.
 
 Error bodies have an `error` object with a numeric OPCP `code` and an optional
 `message` ([Error identifiers](14-error-identifiers.md#what-travels-on-the-wire)).
+The condition names below are labels; the wire `error.code` is always an
+unsigned numeric OPCP code. This table does not assign a number to every
+Cloud-specific condition.
 
-| Status | `error.code` | Meaning |
+| Status | Cloud condition | Meaning |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Bad body, or the uploaded object is empty |
 | 403 / 404 | `FORBIDDEN` / `NOT_FOUND` | No operator access, unknown printer, or nothing uploaded for this `job_id` |
@@ -759,7 +762,7 @@ Cache-Control: no-store
 
 `ice_servers` may be absent. A viewer SHOULD have STUN servers of its own and use them when the answer carries none: the Printer gathers its candidates with its own STUN servers, and without a relay a session connects only where the two peers can reach each other directly.
 
-Errors use an `error` object with numeric `code` and optional `message` ([Error identifiers](14-error-identifiers.md#what-travels-on-the-wire)). They are: `400` (invalid `purpose`), `401` (not signed in), `404 NOT_FOUND` (no access to the printer, so its existence is not revealed), `429 RATE_LIMITED` (per user, with `Retry-After: 60`) and `500 PRINTER_LIVE_TOKEN_CONFIG_ERROR`.
+Errors use an `error` object with numeric `code` and optional `message` ([Error identifiers](14-error-identifiers.md#what-travels-on-the-wire)). The conditions are `400` for an invalid `purpose`, `401` when not signed in, `404` (`NOT_FOUND`) when the caller has no access to the printer so its existence is not revealed, `429` (`RATE_LIMITED`) per user with `Retry-After: 60`, and `500` (`PRINTER_LIVE_TOKEN_CONFIG_ERROR`).
 
 ### Signaling socket
 
@@ -826,7 +829,9 @@ The relay session's own limits are in [MQTT session rules](#mqtt-session-rules) 
 
 ### Errors
 
-Two body shapes exist:
+Two body shapes exist. The first is the auth provider's string form. The
+second is the OPCP envelope: `VALIDATION_ERROR` labels the condition, while
+the wire `error.code` is an unsigned numeric OPCP code.
 
 ```json
 { "error": "invalid_token" }
@@ -835,12 +840,16 @@ Two body shapes exist:
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
+    "code": 2147500036,
     "message": "Invalid request body.",
     "details": [ { "field": "printer_name", "issue": "Required" } ]
   }
 }
 ```
+
+Here `2147500036` is `0x80004004`, an invalid request value
+([catalogue](14-error-identifiers.md#catalogue)); `VALIDATION_ERROR` is the
+condition label, not a wire value.
 
 | Status | Codes | Client action |
 |---|---|---|

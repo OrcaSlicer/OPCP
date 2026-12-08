@@ -223,10 +223,10 @@ other protocol error surfaces. An HTTP failure retains its HTTP status and
 uses an error object, for example:
 
 ```json
-{"error":{"code":2264940557,"message":""}}
+{"error":{"code":2264940558,"message":""}}
 ```
 
-Here `code` is `0x8700400D`, a Cloud rate limit. HTTP status is not used to
+Here `code` is `0x8700400E`, a Cloud rate limit. HTTP status is not used to
 derive the OPCP code or severity. The numeric OPCP code replaces the Cloud's
 current string `error.code`; migration of existing consumers is required.
 The HTTP `message` field is optional.
@@ -386,24 +386,25 @@ external camera software such as Crowsnest or FFmpeg use module `88`.
 | `87004000` | A cloud or network operation failed. |
 | `87004001` | The cloud service is unavailable. |
 | `87004002` | Cloud authentication failed. |
-| `87004003` | The printer's cloud pairing is no longer valid. Pair the printer again. |
-| `87004004` | The file download failed. |
-| `87004005` | The file upload failed. |
-| `87004006` | The file transfer timed out. |
-| `87004007` | The remote print start outcome is unknown. Check the printer before trying again. |
-| `87004008` | The file upload destination could not be reached. |
-| `87004009` | The file transfer was interrupted by a printer service restart. |
-| `8700400A` | The printer is not connected to the cloud. |
-| `8700400B` | The printer did not respond through the cloud in time. Check its state before trying again. |
-| `8700400C` | The cloud could not relay the request to the printer. |
-| `8700400D` | The cloud is limiting requests. Try again later. |
-| `8700400E` | The cloud could not relay the camera operation. |
-| `8700400F` | The camera view token is invalid or expired. Reopen the camera. |
-| `87004010` | The file transfer did not start in time. |
-| `87004011` | The file transfer link or authorization has expired or is invalid. |
-| `87004012` | The remote storage service rejected the file upload. |
+| `87004003` | The Cloud no longer knows this printer connector. Pair the printer again. |
+| `87004004` | The printer connector was revoked. Pair the printer again. |
+| `87004005` | The file download failed. |
+| `87004006` | The file upload failed. |
+| `87004007` | The file transfer timed out. |
+| `87004008` | The remote print start outcome is unknown. Check the printer before trying again. |
+| `87004009` | The file upload destination could not be reached. |
+| `8700400A` | The file transfer was interrupted by a printer service restart. |
+| `8700400B` | The printer is not connected to the cloud. |
+| `8700400C` | The printer did not respond through the cloud in time. Check its state before trying again. |
+| `8700400D` | The cloud could not relay the request to the printer. |
+| `8700400E` | The cloud is limiting requests. Try again later. |
+| `8700400F` | The cloud could not relay the camera operation. |
+| `87004010` | The camera view token is invalid or expired. Reopen the camera. |
+| `87004011` | The file transfer did not start in time. |
+| `87004012` | The file transfer link or authorization has expired or is invalid. |
+| `87004013` | The remote storage service rejected the file upload. |
 
-Do not automatically retry a print start for `87004007` until the printer's
+Do not automatically retry a print start for `87004008` until the printer's
 actual state has been checked.
 These entries describe OPCP service, Cloud and transfer conditions, not
 errors forwarded from external printer software. Specific Cloud error
@@ -418,22 +419,26 @@ message text.
 |---|---|
 | File export `not_found`, `read_error`, `invalid_path` or `invalid_root` | `84004001`, `84004002` or `84004007`, respectively |
 | File export `busy`, `printing`, `changed` or `too_large` | `8400400F`, `84004010`, `8400400B` or `8400400A`, respectively |
-| File export `timeout`, `restart`, `upload_rejected` or `upload_unreachable` | `87004006`, `87004009`, `87004012` or `87004008`, respectively |
-| Cloud `CONNECTOR_OFFLINE`, `CONNECTOR_TIMEOUT`, `RELAY_ERROR` or `RATE_LIMITED` | `8700400A`, `8700400B`, `8700400C` or `8700400D`, respectively |
-| Cloud `CONNECTOR_UNKNOWN` or `CONNECTOR_REVOKED` | `87004003` |
+| File export `timeout`, `restart`, `upload_rejected` or `upload_unreachable` | `87004007`, `8700400A`, `87004013` or `87004009`, respectively |
+| Cloud `CONNECTOR_OFFLINE`, `CONNECTOR_TIMEOUT`, `RELAY_ERROR` or `RATE_LIMITED` | `8700400B`, `8700400C`, `8700400D` or `8700400E`, respectively |
+| Cloud `CONNECTOR_UNKNOWN` | `87004003` |
+| Cloud `CONNECTOR_REVOKED` | `87004004` |
 | Camera viewer limit, disabled streaming or failed stream start detected by the service | `86004005`, `86004006` or `86004007`, respectively |
-| Cloud camera relay unavailable or camera view token invalid | `8700400E` or `8700400F`, respectively |
+| Cloud camera relay unavailable or camera view token invalid | `8700400F` or `87004010`, respectively |
 
-Map a definitive connector rejection to `87004003` only when the Cloud
-identifies it as such. A bare HTTP `401` or `403` is not enough to conclude
-that pairing is invalid. On connector authentication and verification
-endpoints, `401` or `403` with `87004003` identifies a definitive rejection;
-retain the existing verification, timing and self-deauthentication safeguards.
-File-export upload URL authorization failures remain scoped to the export and
-MUST NOT be treated as pairing failures. Unknown or malformed errors are not
-evidence that pairing is invalid. HTTP status remains an outcome, not an error-code
-or severity allocation. Keep retry timing such as `Retry-After` as separate
-operation metadata.
+Map a definitive connector rejection only when the HTTP status and OPCP code
+pair as `401` with `87004003` (`CONNECTOR_UNKNOWN`) or `403` with `87004004`
+(`CONNECTOR_REVOKED`). A bare `401` or `403`, a mismatched status and code (for
+example `403` with `87004003` or `401` with `87004004`), a string `error.code`,
+a missing envelope, a `410`, a 5xx or any other code is not evidence that
+pairing is invalid. On connector authentication and verification endpoints,
+only those exact pairs identify a definitive rejection; retain the existing
+verification, timing and self-deauthentication safeguards. File-export upload
+URL authorization failures remain scoped to the export and MUST NOT be treated
+as pairing failures. Unknown or malformed errors are not evidence that pairing
+is invalid. HTTP status remains an outcome, not an error-code or severity
+allocation. Keep retry timing such as `Retry-After` as separate operation
+metadata.
 
 ### External printer firmware and software - module `88`
 
@@ -550,7 +555,7 @@ must not assume the code identifies a unique external incident.
 - Choose a specific catalogued code only when the condition can be established.
   Report external software errors with module `88` rather than guessing a
   specific condition from their text.
-- Do not automatically retry a print start after `84004005` or `87004007`
+- Do not automatically retry a print start after `84004005` or `87004008`
   until the printer's actual state has been checked. Do not start another
   print after `84004006` until the possible filament-map state is checked.
 - An optional status `message` may carry supplemental detail for any
