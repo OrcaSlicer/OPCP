@@ -13,7 +13,7 @@
     ["Auth", "<code>Authorization: Bearer &lt;access-token&gt;</code> on the upgrade; CONNECT credentials are ignored"],
     ["Topics", "Subscribe <code>device/{printer_id}/report</code>, publish to <code>device/{printer_id}/request</code>, with the Cloud printer UUID"],
     ["Coverage", "The Cloud fixes the session's printers when the socket opens, and on a large account it may not cover them all. A printer outside that set gets SUBACK <code>0x80</code>. One paired or shared later needs a reconnect, and until then a publish to it counts as refused."],
-    ["Policy", "Catalogue commands only, one namespace, at most 32 KiB, with a <code>sequence_id</code> of 1 to 16 digits. The Cloud lets a command without one through, but cannot route an answer back, and a Printer drops it. Read commands pass for any role; everything else needs <code>operator</code> or <code>owner</code>."],
+    ["Policy", "Catalogue commands only, one namespace, at most 32 KiB, with a <code>sequence_id</code> of 1 to 16 digits. The Cloud lets a command without one through, but cannot route an answer back, and a Printer drops it. Read commands pass for any role; the update commands (<code>upgrade.*</code>, <code>system.set_update_policy</code>) need <code>owner</code>; everything else needs <code>operator</code> or <code>owner</code>."],
     ["Limits", "An answer reaches only its sender, within 60 s; 8 refused publishes in 60 s close the session with 4403"]
   ]
 }
