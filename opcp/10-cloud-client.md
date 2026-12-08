@@ -393,7 +393,7 @@ sequenceDiagram
 }
 ```
 
-Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `409 PRINTER_LIMIT_REACHED` (100 printers per owner), `429 PAIRING_CODE_LIMIT_REACHED` (20 live codes), `404 NOT_FOUND` (status of an unknown code).
+Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `403 PRINTERS_BETA_REQUIRED` (a mint by an account that may not pair printers; show the message and do not retry automatically), `409 PRINTER_LIMIT_REACHED` (100 printers per owner), `429 PAIRING_CODE_LIMIT_REACHED` (20 live codes), `404 NOT_FOUND` (status of an unknown code).
 
 ### Remove and share
 
@@ -843,7 +843,7 @@ Two body shapes exist:
 |---|---|---|
 | 400 | `VALIDATION_ERROR` (optional `details[]` of `{field, issue}`) | Fix the request |
 | 401 | `missing_authorization`, `invalid_token`, `invalid_token_claims`, `invalid_token_stale`, `invalid_token_revoked`, `user_banned` (string form); `UNAUTHORIZED` (structured) | Refresh once and retry; sign out only if the refresh is rejected |
-| 403 | `FORBIDDEN` (role too low), `MFA_REQUIRED` (step up; do not sign out), `OAUTH_CLIENT_API_ACCESS_DENIED` | |
+| 403 | `FORBIDDEN` (role too low), `MFA_REQUIRED` (step up; do not sign out), `OAUTH_CLIENT_API_ACCESS_DENIED`, `PRINTERS_BETA_REQUIRED` (the account may not pair printers; do not retry automatically) | |
 | 404 | `NOT_FOUND` (also for a printer the caller cannot see), `USER_NOT_FOUND` | |
 | 409 | `CONNECTOR_OFFLINE`, `PRINTER_BUSY`, `PRINTER_LIMIT_REACHED`, `MEMBER_LIMIT_REACHED`, `AUDIT_WARNINGS` | |
 | 413 | `PAYLOAD_TOO_LARGE` | |

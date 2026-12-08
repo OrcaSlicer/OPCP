@@ -67,7 +67,7 @@ stateDiagram-v2
     }
     Unpaired --> Pairing: owner enters a pairing code, POST /register
     Pairing --> Pairing: 429 or 503, retry the same code after Retry-After
-    Pairing --> Unpaired: 400, 409 or 413, ask for a new code
+    Pairing --> Unpaired: 400, 403, 409 or 413, stop and show the message
     Pairing --> Paired: 201, credentials persisted
     Paired --> SelfDeauth: Rejected for 24 h of watched time, confirmed by verify
     Paired --> RePair: owner enters a new pairing code
@@ -197,6 +197,7 @@ A registration can take tens of seconds on a slow backend, and giving up early c
 |---|---|---|---|
 | 400 | `PAIRING_CODE_INVALID` | Unknown, expired or already claimed code | Stop; ask for a new code |
 | 400 | `VALIDATION_ERROR` | Malformed body | Stop |
+| 403 | `PRINTERS_BETA_REQUIRED` | The owner's account may not pair printers; nothing was created and the code was handed back, so it stays usable until it expires | Stop and show the message |
 | 409 | `PRINTER_LIMIT_REACHED` | The owner already has 100 printers; the code stays usable until it expires | Stop and show the message |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 16 KiB | Stop |
 | 429 | `RATE_LIMITED` | More than 30 registrations per minute from this client network (IPv4 address, or IPv6 /48); `Retry-After: 60` | Retry with the same code after `Retry-After` |
@@ -780,7 +781,7 @@ A REST client sending a command while no session has completed CONNECT gets `409
 
 ## Implementation checklist
 
-- [ ] Accept a pairing code from the owner and `POST /register` with it; wait at least 45 s; retry 429/503 with the same code after `Retry-After`.
+- [ ] Accept a pairing code from the owner and `POST /register` with it; wait at least 45 s; retry 429/503 with the same code after `Retry-After`; stop on 400, 403, 409 or 413.
 - [ ] Fail pairing when the response lacks `printer.id`, `connector.id` or `connector_token`; persist `api_url`, `connector_id`, `connector_token` and `printer_id` atomically; never log the token.
 - [ ] Before re-pairing, `verify` the old pairing at its own `api_url`; clear only on `CONNECTOR_UNKNOWN`/`CONNECTOR_REVOKED`; send `previous_connector_*` on a forced re-pair.
 - [ ] Send `Authorization: Bearer <connector-token>` on every connector route.
@@ -794,7 +795,7 @@ A REST client sending a command while no session has completed CONNECT gets `409
 - [ ] Keep every MQTT packet's remaining length under 64 KiB.
 - [ ] Send `{"type":"ping"}` every 120 s (never silent for 420 s); reconnect when nothing, a pong included, has arrived for 360 s.
 - [ ] Reconnect after any close with jittered exponential backoff (1 s to 32 s), a spread first retry after a healthy session, `Retry-After` as a floor, and a uniform [150 s, 300 s) wait after a credential failure.
-- [ ] Treat only `401 CONNECTOR_UNKNOWN` and `403 CONNECTOR_REVOKED` as definitive; treat `410`, other `403`s and 5xx as transient.
+- [ ] On token-authenticated routes, treat only `401 CONNECTOR_UNKNOWN` and `403 CONNECTOR_REVOKED` as definitive; treat `410`, other `403`s and 5xx as transient.
 - [ ] Post `orca.printer_state.v1` checkpoints on every job-state change, in order, unmerged, and at least every 15 min; map `gcode_state` to `job.state` and `connection.state` as in the table; back off on failure, re-send after a `503`, and do not re-send a body answered `400` or `413` unchanged.
 - [ ] Optionally post the capability map when it changes.
 - [ ] Self-deauth only after 24 h of watched definitive rejections plus a confirming `verify`; persist the run per connector id.
