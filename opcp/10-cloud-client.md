@@ -404,7 +404,7 @@ Codes are 64 bits shown as four groups of four hex digits; case and separators a
 | `GET /api/v1/printers/{printer_id}/members` | owner | none | `200 {"members":[…]}` | |
 | `DELETE /api/v1/printers/{printer_id}/members/{user_id}` | owner, or the member | none | `200 {"ok":true}` | Closes the member's open sessions for that printer |
 
-`viewer` may read state and send read commands; `operator` may also control the printer and start prints.
+`viewer` may read state and send read commands; `operator` may also control the printer and start prints; only `owner` may update the printer or change its update channel ([Publishing commands](#publishing-commands)).
 
 ## The relay session
 
@@ -510,7 +510,7 @@ The Cloud runs every PUBLISH on a request topic through the same policy as [`POS
 | Envelope | A JSON object with exactly one key, the namespace: `pushing`, `print`, `system`, `info`, `upgrade`, `camera`, `xcam` or `files` |
 | `command` | String, 1–80 characters, on the catalogue below |
 | `sequence_id` | Optional; when present a string of 1 to 16 decimal digits (an empty string fails). The relay does not add one |
-| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; all others need `operator` or `owner` |
+| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; the update commands (`upgrade.start`, `upgrade.upgrade_confirm`, `upgrade.consistency_confirm`, `system.set_update_policy`) need `owner`; all others need `operator` or `owner` |
 | `print.project_file` | `url` must be the Cloud's own print-job download URL for this printer, in canonical form (`{api}/api/v1/printers/{printer_id}/print-jobs/{job_id}/download`, optional `?token=`) |
 | `upgrade.start` | Only `{"command":"start","module":"orcasonar"}` plus an optional `sequence_id` |
 | `files.*` roots | `list`, `metadata`: `gcodes` or `timelapse`; `delete`, `move`, `mkdir`, `rmdir`: `gcodes`; an absent or empty root means `gcodes` |
