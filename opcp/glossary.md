@@ -5,7 +5,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Term | Meaning |
 |---|---|
 | Access code | The printer's LAN secret: 8 to 12 ASCII letters and digits, used as the MQTT password of the LAN session ([LAN authentication and the access code](02-lan-connection.md#lan-authentication-and-the-access-code)). |
-| Account session | A client's Cloud relay session at `/api/v1/printers/mqtt`, opened with the user's access token and covering every printer the account can access ([Endpoints](10-cloud-client.md#endpoints)). |
+| Account session | A client's Cloud relay session at `/api/v1/printers/mqtt`, opened with the user's access token or a relay ticket and covering every printer the account can access ([Endpoints](10-cloud-client.md#endpoints)). |
 | Active slot | The slot that feeds a tool at a given moment, reported in `ams.tray_now` and `ams.tray_tar` on a single-tool Printer ([Active slot](06-filament.md#active-slot)). |
 | Agent | The part of a Slicer that speaks one printer protocol. The Slicer's **Orca agent** speaks this protocol. |
 | AMS | Unit type 1 of the unit `info` field, and the name of the status object, `ams`, in which OPCP reports every box, whatever the hardware ([Status model](06-filament.md#status-model)). |
@@ -67,6 +67,8 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | `profile` | The capability manifest's statement of how the Printer is built: `vendor_backend` when the firmware implements OPCP itself, `bridge_adapter` when a separate service translates ([The manifest's `profile` and `conformance_level`](13-conformance.md#the-manifests-profile-and-conformance_level)). |
 | Publishable key | A client application's public key, sent as `apikey` to the Cloud's auth host. It is not a secret ([Headers](10-cloud-client.md#headers)). |
 | Relay buffer budget | The amount of incomplete MQTT packet data (packets split across WebSocket frames) the Cloud holds for a printer's connector sessions, at most 16 MiB; exceeding it closes the session with `4009` ([Close codes](09-cloud-printer.md#close-codes)). |
+| Relay reply | An error reply the Cloud makes itself for a command it does not pass on to the Printer, sent only on a client session that asked for such replies. It carries `relay_code` ([Relay replies](10-cloud-client.md#relay-replies)). |
+| Relay ticket | A token, valid for 60 s, that a client requests with its access token and passes in the query string to open an account session where it cannot set headers ([Relay ticket](10-cloud-client.md#relay-ticket)). |
 | Relay viewer | A Cloud camera viewer socket that has not declared WebRTC. The Cloud relays no video for it and always reports `relay_viewer_count` 0 ([Signaling frames](10-cloud-client.md#signaling-frames)). |
 | Reply | The Printer's one answer to a request, on the report topic, with the request's namespace, `command` and `sequence_id` plus `result` and `errno` ([Reply fields](03-message-envelope.md#reply-fields)). |
 | Report topic | `device/{id}/report`. The Printer publishes replies, status reports and events here ([Topics and QoS](02-lan-connection.md#topics-and-qos)). |

@@ -119,6 +119,7 @@ A Printer MUST send exactly one reply per accepted request, on the report topic 
 | `reason` | string | On failure | Human-readable cause. MAY be present (often `""`) on success. MUST NOT contain an absolute path on the Printer's host: every LAN subscriber, and through the Cloud the requesting client, reads it. |
 | `running` | boolean | No | `true` in an ack for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished. |
 | `err_code` | integer | No | Positive device error code, which a client reports to the user. Omit it unless the code is in the device-error catalogue. |
+| `relay_code` | string | No | Only on an error reply that the Cloud makes itself, on a client session that asked for such replies ([Relay replies](10-cloud-client.md#relay-replies)). A Printer MUST NOT send it. |
 | command data | any | Per command | Result data (`module`, `access_code`, `entries`, …) as listed in the [Command reference](05-commands.md). |
 
 Success reply:
@@ -151,6 +152,8 @@ Rules:
 | `-6020` | The printer firmware is not connected to the Printer service. | Yes, after reconnect |
 
 The reply has no machine-readable retry flag; retry policy is the client's decision.
+
+An error reply that the Cloud makes itself uses `-19` for a command it refuses and `-1` for one it cannot pass on at that moment, and names the case in `relay_code` ([Relay replies](10-cloud-client.md#relay-replies)).
 
 Command-specific codes. These values carry a fixed meaning for these commands, which a client shows to the user, so a Printer SHOULD use them only with that meaning:
 

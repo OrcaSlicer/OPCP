@@ -776,7 +776,7 @@ sequenceDiagram
 | Feature availability | The capability map | Which optional commands the Cloud sends and which features it offers its clients |
 | Orphaned | Re-pair handoff or `unpair` | `orphaned_reason`: `repaired` or `reset` |
 
-A REST client sending a command while no session has completed CONNECT gets `409 CONNECTOR_OFFLINE`; one sent while the Printer is connected but not subscribed, or that gets no echo in time, gets `504 CONNECTOR_TIMEOUT`. A command published by an MQTT client in those cases is dropped silently, and the client gets no echo.
+A REST client sending a command while no session has completed CONNECT gets `409 CONNECTOR_OFFLINE`; one sent while the Printer is connected but not subscribed, or that gets no echo in time, gets `504 CONNECTOR_TIMEOUT`. A command published by an MQTT client in those cases is dropped silently, and the client gets no echo. A client session that asked for [relay replies](10-cloud-client.md#relay-replies) is the exception: the Cloud answers it in the first case.
 
 ## Implementation checklist
 
