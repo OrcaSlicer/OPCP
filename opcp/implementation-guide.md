@@ -101,8 +101,9 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `mc_percent`, `mc_remaining_time` (minutes), `print_error`, in every full snapshot | integer | MUST | [Required fields](04-status-reporting.md#required-fields) |
 | `subtask_name`, while a job is loaded | string | MUST | [Required fields](04-status-reporting.md#required-fields) |
 | `nozzle_temper`, `nozzle_target_temper`, `bed_temper`, `bed_target_temper`, in every full snapshot | number | MUST | [Temperatures](04-status-reporting.md#temperatures) |
-| `cfg`, `fun`, `aux`, `stat`, `device`, `home_flag`, `job_id`, Cloud task ids, `net` | — | SHOULD NOT | [Field registry](04-status-reporting.md#field-registry) |
+| `cfg`, `fun`, `aux`, `stat`, `device`, `job_id`, Cloud task ids, `net` | — | SHOULD NOT | [Field registry](04-status-reporting.md#field-registry) |
 | A multi-tool Printer reported as a single tool | — | SHOULD | [Temperatures](04-status-reporting.md#temperatures) |
+| `homed_axes`, and `print_options` for each option whose setting the Printer can read back, in every full snapshot and in a diff when they change | string, object | SHOULD | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
 | `wifi_signal` (`"-52dBm"`) | string | optional | [Connectivity](04-status-reporting.md#connectivity) |
 | `{"event":{"event":"client.disconnected"}}` before an orderly shutdown | event | SHOULD | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 
@@ -193,10 +194,10 @@ Nothing beyond level 2: every command arrives on the LAN session.
 |---|---|---|---|
 | Chamber target temperature | `support_chamber_temp_edit` `true` or `{min, max}` (manifest; status with `support_chamber_temp_edit_range`) | `print.set_ctt` `{ctt_val}` | `ctt` |
 | Auxiliary and chamber fans | `support_aux_fan`, `support_chamber_fan` `true` (manifest or status) | `print.gcode_line` `M106 P2`, `M106 P3` | `fan_gear` bits 8–15 and 16–23, or `big_fan1_speed`, `big_fan2_speed` |
-| Step-loss recovery | `support_auto_recovery_step_loss` `true` (manifest or status) | `print.print_option` `{auto_recovery, option}` | none: the value it last sent |
-| Prompt sound | `support_prompt_sound` `true` (manifest or status) | `print.print_option` `{sound_enable}` | none: the value it last sent |
-| Tangle detection | `support_filament_tangle_detect` `true` (manifest or status) | `print.print_option` `{filament_tangle_detect}` | none: the value it last sent |
-| Auto-refill | `support_filament_backup` `true` (manifest or status) | `print.print_option` `{auto_switch_filament}` | none: the value it last sent |
+| Step-loss recovery | `support_auto_recovery_step_loss` `true` (manifest or status) | `print.print_option` `{auto_recovery, option}` | `print_options.auto_recovery` |
+| Prompt sound | `support_prompt_sound` `true` (manifest or status) | `print.print_option` `{sound_enable}` | `print_options.sound_enable` |
+| Tangle detection | `support_filament_tangle_detect` `true` (manifest or status) | `print.print_option` `{filament_tangle_detect}` | `print_options.filament_tangle_detect` |
+| Auto-refill | `support_filament_backup` `true` (manifest or status) | `print.print_option` `{auto_switch_filament}` | `print_options.auto_switch_filament` |
 | Print cache | `support_save_remote_print_file_to_storage` `true` (status only) | `system.print_cache_set` `{config}` | none: the value it last sent |
 | Calibration steps, while the Printer is not printing | bit 0 `support_ai_monitoring` and `support_lidar_calibration`; bit 1 `support_bed_leveling` non-zero; bit 2 always; bit 3 `support_motor_noise_cali` (manifest or status); bits 4–6 `support_nozzle_offset_calibration`, `support_high_tempbed_calibration`, `support_clump_position_calibration` (status) | `print.calibration` `{option}` | `gcode_file` containing `auto_cali_for_user`, `stg`, `stg_cur` |
 | Pressure-advance results | `cali_version` ≥ 0 (status) | `print.extrusion_cali_get`, also on each change of `cali_version`; `print.extrusion_cali_set`; `print.extrusion_cali_del` | `cali_version` |
@@ -205,7 +206,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Mandatory update | `upgrade_state.force_upgrade` `true` (status) | `upgrade.upgrade_confirm` | `upgrade_state.status`, `progress` |
 | Firmware consistency | `upgrade_state.consistency_request` `true` (status) | `upgrade.consistency_confirm` | `upgrade_state.status`, `progress` |
 
-No OPCP status field reports the state of the print-option switches ([`print.print_option`](05-commands.md#printprint_option)). While `upgrade_state.status` is an in-progress value, the Printer SHOULD refuse a print start with `-19` ([Firmware and upgrade](05-commands.md#firmware-and-upgrade)). [Capability flags](04-status-reporting.md#capability-flags) defines every flag.
+`print_options` reports the state of the print-option switches ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)); the print cache has no status field. While `upgrade_state.status` is an in-progress value, the Printer SHOULD refuse a print start with `-19` ([Firmware and upgrade](05-commands.md#firmware-and-upgrade)). [Capability flags](04-status-reporting.md#capability-flags) defines every flag.
 
 **Check it**
 
@@ -252,7 +253,6 @@ A Slicer uploads jobs over the LAN and starts them, and lists, previews, prints 
 | `layer_num`, `total_layer_num` | integer | optional | [Job and progress](04-status-reporting.md#job-and-progress) |
 | `gcode_file_prepare_percent`, with `PREPARE` | string, never a number (MUST NOT) | optional | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
 | `thumbnail_url`, without credentials (MUST NOT carry them) | string | optional | [Job and progress](04-status-reporting.md#job-and-progress) |
-| `home_flag` | — | SHOULD NOT, unless its bits 8–9 are correct | [Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status) |
 
 **Declare**
 

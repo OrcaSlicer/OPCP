@@ -469,6 +469,8 @@ Slicer → Printer · Level 3
 
 **Reply:** plain ack. **Errors:** `-19` invalid axis/dir/distance, or the printer is printing.
 
+Before it jogs an X, Y or Z axis, the Slicer asks its user to home that axis if `homed_axes` reports it as not homed ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
+
 ```json
 {"print":{"command":"xyz_ctrl","sequence_id":"20037","axis":"Z","dir":-1,"distance":10}}
 ```
@@ -586,7 +588,7 @@ The signal by which a Printer says it accepts each field:
 | `auto_switch_filament` | `support_filament_backup` `true` (manifest or status) |
 | the other fields | — |
 
-No OPCP status field reports these option states.
+A Printer reports the setting in effect of the six boolean options in `print_options` ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)). No status field reports `air_purification` or `nozzle_blob_detect_v2`.
 
 ```json
 {"print":{"command":"print_option","sequence_id":"20045","sound_enable":false}}

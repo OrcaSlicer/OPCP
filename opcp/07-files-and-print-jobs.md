@@ -112,7 +112,6 @@ The Slicer refuses to print or send over the LAN unless the Printer reports usab
 |---|---|---|---|
 | `sdcard` | boolean | print | `true` when the `gcodes` root can accept a job. A Slicer reads a full snapshot (`msg: 0`, or no `msg`) **without** this field as "no storage", so it MUST be present in every full snapshot. A diff carries it when it changes. |
 | `support_send_to_sd` | boolean | print | `true` when the Printer accepts files sent to its storage. It is also read from the `flags` of the `info.get_capabilities` reply; the last value seen wins. |
-| `home_flag` | integer | no | A bit field. If present, bits 8–9 override `sdcard`: `0` no storage, `1` normal, `2` abnormal, `3` read-only. A Printer that does not implement this bit field SHOULD omit it. |
 
 There is no MQTT command for disk usage. Free space is read over HTTP, as part of the upload ([Native LAN upload](#native-lan-upload)).
 
@@ -661,7 +660,7 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 ## Implementation checklist
 
 - [ ] Serve authenticated `GET /files/space` and `POST /files/upload` on the LAN session port.
-- [ ] Report `sdcard: true` in every full `print.push_status` snapshot (and in a diff when it changes) while storage is usable, and `support_send_to_sd: true` in `push_status` or the capability flags; omit `home_flag` unless its bits 8–9 are correct.
+- [ ] Report `sdcard: true` in every full `print.push_status` snapshot (and in a diff when it changes) while storage is usable, and `support_send_to_sd: true` in `push_status` or the capability flags.
 - [ ] Return `free_bytes` as a nonnegative integer from the native space endpoint.
 - [ ] Accept a multipart upload with one `file` part. Store it atomically under the part's file name, replacing an existing file, accept at least 1 GiB, and answer `201` after the commit.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.

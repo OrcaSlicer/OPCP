@@ -14,12 +14,13 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 6. SHOULD report a `gcode_state` change at once and other changes within a few seconds, and SHOULD publish on the LAN report topic at least every 10 s ([Cadence and liveness](#cadence-and-liveness)).
 7. MUST use only the seven `gcode_state` values, and report a cancel as `FAILED` with `print_error: 0` and a fault as `FAILED` with a non-zero `print_error` ([Print state machine](#print-state-machine)).
 8. MUST always send the required fields, in exactly the JSON types of the field registry ([Required fields](#required-fields)).
-9. SHOULD leave out the fields the registry marks for omission (`cfg`, `fun`, `aux`, `stat`, `device`, `home_flag`, `job_id`, cloud task ids, `net`), and SHOULD report a multi-tool Printer as a single tool ([Field registry](#field-registry), [Multi-tool Printers](#temperatures)).
+9. SHOULD leave out the fields the registry marks for omission (`cfg`, `fun`, `aux`, `stat`, `device`, `job_id`, cloud task ids, `net`), and SHOULD report a multi-tool Printer as a single tool ([Field registry](#field-registry), [Multi-tool Printers](#temperatures)).
 10. MUST answer `info.get_version` with at least one module, the main firmware as `ota`, and a non-empty `sw_ver` on every module ([Version reporting](#version-reporting-infoget_version)).
 11. SHOULD give every module other than `ota` and `xm` an `sn` ([Version reporting](#version-reporting-infoget_version)).
 12. MUST answer `info.get_capabilities` with a manifest that carries every key marked **yes** and gives `null` (or no key), never `false`, for an unknown flag ([Capability reporting](#capability-reporting-infoget_capabilities)).
 13. SHOULD list every command you accept, repeat the `support_*` values of `push_status`, and make the manifest validate against the manifest schema ([Capability reporting](#capability-reporting-infoget_capabilities)).
 14. MUST keep every report under 64 KiB on the Cloud leg ([`print.push_status`](#printpush_status)).
+15. SHOULD report its homed axes in `homed_axes`, and the setting of each print option it offers and can read back in `print_options`, in every full snapshot and in a diff when they change ([Homed axes and print options](#homed-axes-and-print-options)).
 
 The [Minimal conforming Printer](#minimal-conforming-printer) gives the three connect-time answers of a single-tool printer in full. Start from it.
 
@@ -467,7 +468,7 @@ A Printer leaves out the string field of a fan it does not have or does not show
 | `support_mqtt_alive` | boolean | no | `true`: the Printer publishes at least every 10 s, so a client needs no silence probe ([Capability flags](#capability-flags)) |
 | Other `support_*` | boolean | no | The flags of [Capability flags](#capability-flags) |
 | `cfg`, `fun`, `fun2`, `aux`, `stat` | string (hex) | no | Bit fields of another vendor's status form. `cfg`, `fun`, `aux` and `stat` sent together make a client set fans with `print.set_fan` and use commands OPCP does not define ([Multi-tool Printers](#temperatures)). A Printer SHOULD omit them |
-| `home_flag`, `flag3` | integer | no | Bitfields. SHOULD be omitted |
+| `flag3` | integer | no | Bit field. SHOULD be omitted |
 
 ### Errors
 
@@ -500,6 +501,23 @@ A client presents each change of `print_error` to a new positive value once: the
 | `upgrade_state.err_code` | integer | no | Last update error |
 | `upgrade_state.module`, `upgrade_state.message`, `upgrade_state.ota_new_version_number` | string | no | Display data |
 | `upgrade_state.new_ver_list` | array | no | `{name, cur_ver, new_ver}` per module |
+
+### Homed axes and print options
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `homed_axes` | string | no | The axes that are homed, as the lowercase letters `x`, `y` and `z` in that order; `""` when none is. Homing an axis adds its letter. Releasing the motors (`M18`, `M84`) and a firmware restart remove them |
+| `print_options` | object | no | The setting in effect of each print option the Printer offers and can read back, as a boolean keyed by its [`print.print_option`](05-commands.md#printprint_option) field: `auto_recovery`, `sound_enable`, `nozzle_blob_detect`, `filament_tangle_detect`, `auto_switch_filament` or `air_print_detect` |
+
+- A Printer that sends either field MUST send it in every full snapshot, and in a diff whenever it changes. A diff carries only the `print_options` keys that changed ([Full snapshots and diffs](#full-snapshots-and-diffs)).
+- The Slicer reads `homed_axes` before it jogs an axis, and asks its user to home an X, Y or Z axis whose letter is missing ([`print.xyz_ctrl`](05-commands.md#printxyz_ctrl)). Without `homed_axes`, it treats every axis as homed and leaves it to the Printer to refuse the jog.
+- An option the Printer does not offer, or whose setting it cannot read back, has no key in `print_options`. Whether a client offers an option at all depends on its flag ([Capability flags](#capability-flags)), never on `print_options`.
+
+A diff after homing, from a Printer whose prompt sound was just turned off:
+
+```json
+{"print":{"command":"push_status","msg":1,"sequence_id":"31004","homed_axes":"xyz","print_options":{"sound_enable":false}}}
+```
 
 ### Fields defined in other chapters
 
@@ -725,7 +743,8 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Report a cancel as `FAILED` with `print_error: 0`.
 - [ ] Always include `gcode_state`, `mc_percent`, `mc_remaining_time` (minutes), `print_error`, `subtask_name` while a job is loaded, the bed temperatures and the nozzle temperatures (a multi-tool Printer reports tool 0 there), and `sdcard: true` if the Printer accepts prints. Compare your answers with the [minimal conforming Printer](#minimal-conforming-printer).
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.
-- [ ] Omit the fields the registry marks for omission (`cfg`, `fun`, `aux`, `stat`, `device`, `home_flag`, `job_id`, cloud task ids, `net`).
+- [ ] Omit the fields the registry marks for omission (`cfg`, `fun`, `aux`, `stat`, `device`, `job_id`, cloud task ids, `net`).
+- [ ] Report `homed_axes`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
 - [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the manifest schema. List every command you accept and set `fms`, `filament_slots` and `filament_mapping` truthfully. Use `null`, never `false`, for unknown flags. Give `tools[].nozzle.diameter_mm` when known.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.
