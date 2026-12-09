@@ -395,7 +395,7 @@ sequenceDiagram
 }
 ```
 
-Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `409 PRINTER_LIMIT_REACHED` (100 printers per owner), `429 PAIRING_CODE_LIMIT_REACHED` (20 live codes), `404 NOT_FOUND` (status of an unknown code).
+Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `403 PRINTERS_BETA_REQUIRED` (a mint by an account that may not pair printers; show the message and do not retry automatically), `409 PRINTER_LIMIT_REACHED` (100 printers per owner), `429 PAIRING_CODE_LIMIT_REACHED` (20 live codes), `404 NOT_FOUND` (status of an unknown code).
 
 ### Remove and share
 
@@ -406,7 +406,7 @@ Codes are 64 bits shown as four groups of four hex digits; case and separators a
 | `GET /api/v1/printers/{printer_id}/members` | owner | none | `200 {"members":[…]}` | |
 | `DELETE /api/v1/printers/{printer_id}/members/{user_id}` | owner, or the member | none | `200 {"ok":true}` | Closes the member's open sessions for that printer |
 
-`viewer` may read state and send read commands; `operator` may also control the printer and start prints.
+`viewer` may read state and send read commands; `operator` may also control the printer and start prints; only `owner` may update the printer or change its update channel ([Publishing commands](#publishing-commands)).
 
 ## The relay session
 
@@ -540,7 +540,7 @@ The Cloud runs every PUBLISH on a request topic through the same policy as [`POS
 | Envelope | A JSON object with exactly one key, the namespace: `pushing`, `print`, `system`, `info`, `upgrade`, `camera`, `xcam` or `files` |
 | `command` | String, 1–80 characters, on the catalogue below |
 | `sequence_id` | Optional; when present a string of 1 to 16 decimal digits (an empty string fails). The relay does not add one |
-| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; all others need `operator` or `owner` |
+| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; the update commands (`upgrade.start`, `upgrade.upgrade_confirm`, `upgrade.consistency_confirm`, `system.set_update_policy`) need `owner`; all others need `operator` or `owner` |
 | `print.project_file` | `url` must be the Cloud's own print-job download URL for this printer, in canonical form (`{api}/api/v1/printers/{printer_id}/print-jobs/{job_id}/download`, optional `?token=`) |
 | `upgrade.start` | Only `{"command":"start","module":"orcasonar"}` plus an optional `sequence_id` |
 | `files.*` roots | `list`, `metadata`: `gcodes` or `timelapse`; `delete`, `move`, `mkdir`, `rmdir`: `gcodes`; an absent or empty root means `gcodes` |
@@ -895,7 +895,7 @@ Two body shapes exist:
 |---|---|---|
 | 400 | `VALIDATION_ERROR` (optional `details[]` of `{field, issue}`) | Fix the request |
 | 401 | `missing_authorization`, `invalid_token`, `invalid_token_claims`, `invalid_token_stale`, `invalid_token_revoked`, `user_banned` (string form); `UNAUTHORIZED` (structured) | Refresh once and retry; sign out only if the refresh is rejected |
-| 403 | `FORBIDDEN` (role too low), `MFA_REQUIRED` (step up; do not sign out), `OAUTH_CLIENT_API_ACCESS_DENIED` | |
+| 403 | `FORBIDDEN` (role too low), `MFA_REQUIRED` (step up; do not sign out), `OAUTH_CLIENT_API_ACCESS_DENIED`, `PRINTERS_BETA_REQUIRED` (the account may not pair printers; do not retry automatically) | |
 | 404 | `NOT_FOUND` (also for a printer the caller cannot see), `USER_NOT_FOUND` | |
 | 409 | `CONNECTOR_OFFLINE`, `PRINTER_BUSY`, `PRINTER_LIMIT_REACHED`, `MEMBER_LIMIT_REACHED`, `AUDIT_WARNINGS` | |
 | 413 | `PAYLOAD_TOO_LARGE` | |

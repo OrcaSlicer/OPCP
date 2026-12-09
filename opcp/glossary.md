@@ -55,7 +55,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Negative trace | A published JSON Lines file that shows a malformed or refused exchange and the required outcome ([What each trace covers](13-conformance.md#what-each-trace-covers)). |
 | `orca.printer_state.v1` | The schema of the status checkpoint a paired Printer posts to the Cloud ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). |
 | `ota` module | The `info.get_version` module that carries the Printer's main firmware version. It needs no `sn` ([Version reporting](04-status-reporting.md#version-reporting-infoget_version)). |
-| Owner, operator, viewer | The Cloud access roles for a printer. The owner paired it; an operator may also control it and start prints; a viewer may read state and send read commands ([List printers](10-cloud-client.md#list-printers)). |
+| Owner, operator, viewer | The Cloud access roles for a printer. The owner paired it, and only the owner may update it or change its update channel; an operator may also control it and start prints; a viewer may read state and send read commands ([List printers](10-cloud-client.md#list-printers)). |
 | PA table | A Printer's table of pressure-advance calibration results, which the Slicer reads with `print.extrusion_cali_get` ([`print.extrusion_cali_get`](05-commands.md#printextrusion_cali_get)). |
 | Pairing code | The one-time code an owner gets from the Cloud and enters on the Printer to pair it; valid for 600 s by default ([Pairing codes](09-cloud-printer.md#pairing-codes)). |
 | Policy strike | A client command the Cloud drops for breaking its relay policy. Eight strikes within 60 s close the session ([Publishing commands](10-cloud-client.md#publishing-commands)). |
