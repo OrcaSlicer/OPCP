@@ -87,6 +87,7 @@ Plain `ws://` is the interoperable LAN transport: a Printer MUST offer it. A Pri
 | User access token | Client | JWT ([Session object](10-cloud-client.md#session-object)) | Expires at its `exp`; the client refreshes it ([Refresh](10-cloud-client.md#refresh)) | Never reaches the Printer |
 | User refresh token | Client | Opaque | Single use; rotated by every refresh ([Refresh](10-cloud-client.md#refresh)) | Never reaches the Printer |
 | Print download token | Printer, per job | `token` query parameter of a Cloud download URL | 15 minutes; valid only for that printer and job | A Printer SHOULD send it as `Authorization: Bearer` instead of in the query string, and MUST NOT log the URL with the token |
+| Relay ticket | Client | `token` query parameter of the account-session upgrade ([Relay ticket](10-cloud-client.md#relay-ticket)) | 60 seconds | Names the account only. A client requests one for each upgrade and MUST NOT store it or log the URL with it. Never reaches the Printer |
 
 A Printer MUST fail closed when the Cloud rejects its token: it runs no Cloud commands while rejected, and it clears its pairing only under the definitive-rejection rules of [Self-deauth](09-cloud-printer.md#self-deauth).
 

@@ -126,6 +126,7 @@
         "reason": { "type": "string" },
         "errno": { "type": "integer" },
         "err_code": { "type": "integer" },
+        "relay_code": { "type": "string" },
         "is_from_mqtt": { "type": "boolean" }
       },
       "additionalProperties": true
