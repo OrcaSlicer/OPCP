@@ -438,7 +438,7 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 | `bed_temp_range` | array of 2 integers | no | Allowed `[min, max]` of the bed target |
 | `bed_temperature_limit` | integer | no | Bed target cap when `bed_temp_range` is absent |
 
-**Multi-tool Printers.** OPCP 1.1 defines no multi-tool status of its own. Until it does, a multi-tool Printer SHOULD report as a single tool: tool 0 in `nozzle_temper` and `nozzle_target_temper`, no `cfg`, `fun`, `aux`, `stat` or `device`, and one `vir_slot` entry per tool. Its other tools are then not shown, and the OPCP commands keep working.
+**Multi-tool Printers.** For the temperature fields above, a multi-tool Printer SHOULD report as a single tool: tool 0 in `nozzle_temper` and `nozzle_target_temper`, no `cfg`, `fun`, `aux`, `stat` or `device`, and one `vir_slot` entry per tool. Its other tool temperatures are then not shown by the Slicer, and the OPCP commands keep working. Optional [`nozzle_state`](#nozzle-information) can describe the nozzles of those tools without the bit-field form.
 
 A Printer that sends `cfg`, `fun`, `aux` and `stat` together uses another vendor's status form, the bit-field status form, in which a client reads per-tool state from `device.extruder`, sets fans with [`print.set_fan`](05-commands.md#printset_fan) instead of `M106` lines in `print.gcode_line`, and controls the Printer with commands OPCP does not define ([Commands outside the protocol](05-commands.md#commands-outside-the-protocol)).
 
@@ -508,9 +508,51 @@ A client presents each change of `print_error` to a new positive value once: the
 | `ams`, `vir_slot` | object, array | no | Level 5. Defined in [Status model](06-filament.md#status-model). `ams` holds `ams[]` units, `ams_exist_bits` and `tray_exist_bits`. `vir_slot[]` holds one external slot per tool. A Printer that implements level 5 MUST send both in every full snapshot, also without a multi-material unit ([Delivery rules](06-filament.md#delivery-rules)) |
 | `filament_state`, `topology_state` | object | no | Defined in [Vendor-neutral views](06-filament.md#vendor-neutral-views-optional). Cloud clients read both |
 | `ipcam`, `xcam` | object | no | Defined in [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status) and [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
-| `nozzle_diameter`, `nozzle_type` | number or string, string | no | Nozzle data; send both or neither. The manifest's `capabilities.topology` also carries the diameter ([Capability reporting](#capability-reporting-infoget_capabilities)) |
+| `nozzle_diameter`, `nozzle_type` | number or string, string | no | Legacy single-nozzle data; send both or neither. The manifest's `capabilities.topology` also carries the diameter ([Capability reporting](#capability-reporting-infoget_capabilities)) |
+| `nozzle_state` | object | no | Per-tool nozzle diameter, material and flow class ([Nozzle information](#nozzle-information)) |
 | `s_obj` | array of integer | no | Skipped objects, defined with the print-control commands |
 | `cali_version` | integer | no | Version of the Printer's pressure-advance table, at the top level of the `print` object, changed whenever the table changes. `0` or more: the Printer keeps a table and accepts `print.extrusion_cali_get`, `print.extrusion_cali_set` and `print.extrusion_cali_del`; a client reads the table again on each change. Absent means no table ([Calibration](05-commands.md#calibration)) |
+
+### Nozzle information
+
+`nozzle_state` reports the nozzle information known for each tool without using the bit-field status form. It is optional. Its values describe the Printer's configuration or an owner's declaration, not proof that a nozzle is physically present or that its properties have been measured.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `tools` | array or `null` | Required. The complete set of tool entries for which nozzle information is reported. `null` means the information is unavailable; `[]` clears all reported entries. Neither asserts that the Printer has no tools or no nozzles |
+| `tools[].id` | string | Required. The tool's topology ID, such as `T0` or `T1`. IDs MUST be unique in the array and match `^T[0-9]+$`. An ID also present in `capabilities.topology.tools[]` MUST identify the same tool; match IDs as strings, not by array position. Status may name a tool absent from a cached topology |
+| `tools[].diameter_mm` | positive number or `null` | Nozzle diameter in millimetres |
+| `tools[].material` | string or `null` | Nozzle material, not filament material |
+| `tools[].flow_class` | string or `null` | Nozzle flow class |
+
+Each property of a tool entry is independent. A missing or `null` diameter, material or flow class means that property is unknown, not zero, a default, or the value from an earlier entry. A known diameter MUST be greater than zero. Strings MUST be non-empty. A missing tool entry means its nozzle information is unknown; it does not mean the tool or its nozzle is absent. These `null` values are permitted in this field.
+
+An understanding client MUST NOT apply a `nozzle_state` with duplicate tool IDs. It retains its last valid nozzle state until it receives a valid replacement.
+
+The material values are `brass`, `stainless_steel`, `hardened_steel` and `tungsten_carbide`. The flow classes are `standard`, `high_flow`, `tpu_high_flow` and `e3d_high_flow`. Both vocabularies are extensible: a Printer MAY send another non-empty value. A client MUST preserve an unfamiliar value when passing the state on and MUST NOT infer its material properties or flow class. A brand name is not a nozzle material.
+
+```json
+{
+  "print": {
+    "command": "push_status",
+    "msg": 1,
+    "nozzle_state": {
+      "tools": [
+        { "id": "T0", "diameter_mm": 0.4, "material": "brass", "flow_class": "standard" },
+        { "id": "T1", "diameter_mm": 0.25, "material": null, "flow_class": "high_flow" }
+      ]
+    }
+  }
+}
+```
+
+A Printer that implements `nozzle_state` MUST include it in every full snapshot and MUST report its current value on a change, subject to [Cloud hibernation](09-cloud-printer.md#hibernation). If a change was held back while hibernating, the next status report after waking MUST include the current value, unless a full snapshot has already reported it. In a diff, omitting the field leaves its last value unchanged. When included, `tools` is the complete array or `null`, never a partial array: it replaces the earlier value. For example, removing a declaration clears its material and flow class but does not itself clear an independently known diameter. If the source disconnects, the Printer MUST mark any nozzle information it can no longer establish unknown rather than report an old reading as current. It MAY retain a declaration it still knows, without inventing a tool association.
+
+An understanding client uses `nozzle_state` in preference to the manifest topology and the legacy `nozzle_diameter` and `nozzle_type` fields, even when the state says a value is unknown or an entry is absent. It MUST NOT replace an explicit unknown with a cached older value. A manifest received later does not override the state.
+
+At the start of a connection, the client MUST discard any `nozzle_state` from the previous connection. A full snapshot without `nozzle_state` clears a previously stored `nozzle_state`, even if the receiver retains other fields the snapshot omits. Until a new `nozzle_state` is accepted, the client may use legacy nozzle fields supplied since that full snapshot; it MUST NOT use older cached status as fallback. It may use this connection's manifest as fallback only if it has not accepted a `nozzle_state` on this connection, because a manifest cannot reflect a later nozzle change. A discarded diff or rejected state does not count as accepted. On a multi-tool Printer the legacy single-nozzle fields describe `T0`, not every tool. Their `nozzle_type` string has no OPCP material or flow vocabulary; clients MUST NOT assume that an arbitrary value is a canonical material or flow class.
+
+`nozzle_state` is status, not capability topology: a nozzle change does not require a changed manifest or `structure_hash`. Like other status diffs it may be lost; a full snapshot, including the answer to `pushing.pushall` and the first report after a state-source reset, carries the then-current information.
 
 ### Additional job and motion fields (optional)
 
@@ -681,7 +723,7 @@ It may send any other command whether or not it is listed, so a Printer answers 
 
 A client requests the manifest once per connection and uses it until that connection ends. A Printer cannot change it within a session; a change takes effect at the next connection. A reply with `result: "fail"` advertises nothing, so no gated command is sent.
 
-A Printer SHOULD report identical values in the manifest and in `push_status`: a client may apply either value.
+A Printer SHOULD report identical values in the manifest and in `push_status`: a client may apply either value. A [`nozzle_state`](#nozzle-information) change can supersede nozzle information in the manifest during the connection.
 
 ### Capability flags
 

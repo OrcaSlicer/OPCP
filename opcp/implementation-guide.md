@@ -128,6 +128,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 |---|---|---|---|
 | The signed-in Slicer's silence probe, which the signal turns off | `support_mqtt_alive` `true` (manifest or status) | No more `pushing.start` after 20 s of silence | — |
 | Nozzle diameter | `capabilities.topology.tools[].nozzle.diameter_mm` (manifest) | — | `nozzle_diameter` and `nozzle_type`, which take precedence when both are reported |
+| Per-tool nozzle information | `nozzle_state` in status, for a client that understands it | — | Complete tool entries with diameter, material and flow class; explicit unknowns take precedence over cached legacy values ([Nozzle information](04-status-reporting.md#nozzle-information)) |
 
 **Check it**
 

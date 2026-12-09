@@ -84,8 +84,8 @@ The schemas, traces and checklist are published in this specification's reposito
 | Manifest schema | `orca_capability_manifest_v1_1.schema.json` | JSON Schema 2020-12 | Required manifest fields, the command-name pattern, the Core minimum per profile, the `capabilities` block |
 | Topology schema | `orca_topology_v1.schema.json` | JSON Schema 2020-12 | `orca.topology.v1` structure (manifest) and state (reports) |
 | Filament schema | `orca_filament_v1.schema.json` | JSON Schema 2020-12 | `orca.filament.v1` spool inventory carried in `filament_state` |
-| Golden traces (8 files) | `golden/` | JSON Lines | Expected-valid flows |
-| Negative traces (7 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
+| Golden traces (9 files) | `golden/` | JSON Lines | Expected-valid flows |
+| Negative traces (8 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
 | Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 4](#step-4-fill-in-the-conformance-checklist)) |
 
 ### What each trace covers
@@ -100,6 +100,7 @@ The schemas, traces and checklist are published in this specification's reposito
 | `golden/06_filament_slots` | `ams_filament_setting` | One virtual tray per tool; box trays; `filament_state` |
 | `golden/07_filament_mapping` | Mapped and unmapped `gcode_file` | Mapping committed before start; never echoed in status |
 | `golden/08_console_stream` | [Console stream](09-cloud-printer.md#console-stream) from the Cloud's `pushing.awake` to its `pushing.hibernate` | The backlog right after the `awake` echo, then new lines with consecutive `n`; the Cloud's `pushing.pushall` answered with a full report; nothing after the Cloud's `hibernate` |
+| `golden/09_nozzle_state` | Per-tool [nozzle information](04-status-reporting.md#nozzle-information) | Full snapshots and changes replace the tool array; unknown and cleared information do not imply absent hardware |
 | `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `errno` `-19` |
 | `negative/02_unsupported_command` | Unknown command | Reply `errno` `-19`, `"unsupported command"`, not retried |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |
@@ -107,6 +108,7 @@ The schemas, traces and checklist are published in this specification's reposito
 | `negative/05_reconnect_storm` | Lost connection | Exponential backoff capped at 32 s, as on the Cloud leg ([Reconnection](09-cloud-printer.md#reconnection)) |
 | `negative/06_filament_mapping_errors` | Mapping refusals and ambiguous starts | No start on refusal; retryable vs non-retryable errors |
 | `negative/07_console_stream` | Bad and irregular [`event.console.output`](05-commands.md#eventconsoleoutput) | Schema rejects over 50 lines, over 512 characters, a line break and an unknown `level`; a gap in `n` is shown, not an error; a new `run` starts a new epoch; a message without `run` is rejected; a schema-valid batch sent after the Cloud's `pushing.hibernate` breaks the Printer's rule; the Cloud still relays it as telemetry |
+| `negative/08_nozzle_state` | Invalid per-tool [nozzle information](04-status-reporting.md#nozzle-information) | Schema rejects malformed entries; duplicate tool IDs require a semantic check |
 
 ### Trace record format
 
