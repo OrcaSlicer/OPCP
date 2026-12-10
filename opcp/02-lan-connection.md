@@ -21,7 +21,7 @@ The LAN transport carries every OPCP message between the Slicer and a Printer on
 13. SHOULD publish `client.disconnected` before an orderly shutdown ([Keep-alive and liveness](#keep-alive-and-liveness)).
 14. MUST treat an abrupt close as a normal end of session, and MUST NOT assume that anything survives into the next session ([Disconnect](#disconnect), [Reconnection and backoff](#reconnection-and-backoff)).
 15. MUST execute every request, and expect every reply to reach every subscriber ([Multiple clients and flow control](#multiple-clients-and-flow-control)).
-16. MUST, to accept uploads from the Slicer, serve `/files/space` and `/files/upload` on the LAN session port. It SHOULD serve `/files/thumbnail` on the session port ([LAN HTTP surface](#lan-http-surface)).
+16. MUST, for level 4, serve the file API on the LAN session port, every route behind the access code: free space, list, metadata, download, uploads with their commit, and delete ([LAN HTTP surface](#lan-http-surface)).
 
 ## Transport stack
 
@@ -249,7 +249,7 @@ On the LAN session a Printer SHOULD publish on the report topic at least every 1
 
 A Printer that publishes at least every 10 s, on the LAN and on the Cloud leg while awake, SHOULD report `support_mqtt_alive: true` in its manifest ([Capability flags](04-status-reporting.md#capability-flags)). A client that reads the flag relies on that cadence for liveness and sends no silence probe of its own; through the Cloud such a probe is a command the Cloud drops and counts against the client's session ([Publishing commands](10-cloud-client.md#publishing-commands)).
 
-Application liveness is separate from the MQTT link. A Slicer treats a Printer that has published nothing on the report topic for 30 s as disconnected until its next message, even while the session stays open; it keeps the session and re-sends nothing. Every message on the report topic counts, command replies and events included, except a `files.*` reply to the Slicer's own file request.
+Application liveness is separate from the MQTT link. A Slicer treats a Printer that has published nothing on the report topic for 30 s as disconnected until its next message, even while the session stays open; it keeps the session and re-sends nothing. Every message on the report topic counts, command replies and events included.
 
 On the MQTT link:
 
@@ -307,23 +307,26 @@ The Slicer's limits:
 
 ## LAN HTTP surface
 
-Besides `/mqtt`, the Slicer uses HTTP endpoints on the Printer. Native uploads use the session's host and port, and both the space check and upload require the access code.
+Besides `/mqtt`, the Slicer uses HTTP endpoints on the Printer. The file API uses the session's host and port, and every file route requires the access code as `X-Api-Key` ([One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)).
 
 | Method and path | Port | Used by a Slicer | Purpose |
 |---|---|---|---|
 | `GET /mqtt` | 8280 | yes | MQTT over WebSocket (this chapter) |
 | `GET /upnp/device.xml` | port of the SSDP `LOCATION` (8280 recommended) | yes, discovery | UPnP device description: identity ([Device description](01-discovery.md#device-description-slicer--printer-http)) |
 | `GET /` | port typed by the user (default 8280) | yes, add by IP | `text/plain` identity page with `device_id=`, `device_name=`, `model_id=` lines, or a web page for a request whose `Accept` names `text/html` ([Manual add by IP address](01-discovery.md#manual-add-by-ip-address)) |
-| `GET /files/thumbnail?root=gcodes&path={path}` | 8280 | yes, file listing | widest embedded thumbnail: `200` with `image/png` or `image/jpeg`, `204` when the file has none, `404` when unknown |
-| `GET /files/space` | session port | yes, before native upload | available bytes, authenticated with access code ([Native LAN upload](07-files-and-print-jobs.md#native-lan-upload)) |
-| `POST /files/upload` | session port | yes, native G-code upload | multipart `file`; authenticated with access code ([Native LAN upload](07-files-and-print-jobs.md#native-lan-upload)) |
+| `GET /files/space` | session port | yes, before an upload | available bytes ([Free space](07-files-and-print-jobs.md#free-space)) |
+| `GET /files/list`, `GET /files/metadata` | session port | yes, file listing | one directory level, and a file's print time, filament and temperatures ([Listing a directory](07-files-and-print-jobs.md#listing-a-directory), [File metadata](07-files-and-print-jobs.md#file-metadata)) |
+| `GET /files/download` | session port | yes, file listing | a file's bytes, with ranges, or with `part=thumbnail` its picture: `200` with `image/png` or `image/jpeg`, `204` when the file has none ([Downloading a file](07-files-and-print-jobs.md#downloading-a-file)) |
+| `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | session port | yes, G-code upload | create an upload, send its bytes, commit it ([Uploading a file](07-files-and-print-jobs.md#uploading-a-file)) |
+| `POST /files/delete`; optionally `POST /files/move`, `/files/mkdir`, `/files/rmdir` | session port | yes, file listing | delete, rename and move files, manage directories ([Deleting and moving files](07-files-and-print-jobs.md#deleting-and-moving-files)) |
 
 A thumbnail request and its answer:
 
 ```http
-GET /files/thumbnail?root=gcodes&path=benchy.gcode HTTP/1.1
+GET /files/download?root=gcodes&path=benchy.gcode&part=thumbnail HTTP/1.1
 Host: 192.0.2.10:8280
 User-Agent: <client>/<version>
+X-Api-Key: <access-code>
 Accept: */*
 ```
 
@@ -331,7 +334,7 @@ Accept: */*
 HTTP/1.1 200 OK
 Content-Type: image/png
 Content-Length: 5123
-Cache-Control: no-store
+ETag: "<etag>"
 
 <PNG bytes>
 ```
@@ -356,5 +359,5 @@ Version 1.1 defines no LAN TLS: a Printer MUST serve plain `ws://` on `/mqtt` at
 - [ ] Publish `{"event":{"event":"client.disconnected"}}` before an orderly shutdown.
 - [ ] Treat an abrupt TCP close as a normal disconnect. Do not depend on UNSUBSCRIBE.
 - [ ] Expect every reply to reach every subscriber. Execute every request; suppress repeats only as [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency) allows.
-- [ ] Serve `/files/thumbnail` on the session port. For Slicer uploads, serve `/files/space` and `/files/upload` on that port.
+- [ ] For level 4, serve the file API on the session port, every route behind the access code: free space, list, metadata, download (with ranges and `part=thumbnail`), uploads with their commit, and delete.
 - [ ] Serve plain `ws://` on 8280; LAN TLS is not defined in 1.1.

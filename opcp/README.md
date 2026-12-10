@@ -19,7 +19,7 @@ flowchart LR
     C["Cloud<br/>relay"]
     S -- "1 · SSDP search, HTTP identity" --> P
     S <-- "2 · MQTT over WebSocket<br/>commands and reports" --> P
-    S -- "3 · HTTP file upload" --> P
+    S -- "3 · HTTP file API" --> P
     S <-- "MQTT over WebSocket (TLS)" --> C
     P -- "outbound WebSocket (TLS)<br/>MQTT, keep-alive, camera signaling" --> C
 ```
@@ -41,14 +41,14 @@ There are two paths between a Slicer and a Printer, and they carry the same mess
 | Authentication | User name and the printer's access code in MQTT CONNECT | Bearer token on the WebSocket upgrade |
 | Topics | `device/{device_id}/request`, `device/{device_id}/report` | The same two topics with the Cloud's printer id |
 | Messages | JSON, one command or report per MQTT PUBLISH | Byte-identical |
-| Files | HTTP upload to the Printer | Upload to the Cloud; the Printer downloads |
+| Files | The file API at the Printer's address | The same file API at the Cloud's address, which carries each request to the Printer; a print job is uploaded to the Cloud and the Printer downloads it |
 | Camera | Stream URLs the Slicer opens itself | WebRTC, peer to peer, signaled through the Cloud |
 
 A Printer can implement the LAN path alone. The Cloud path is an addition on top of it.
 
 ## Ports and endpoints at a glance
 
-Everything a Printer listens on or dials. File uploads use the LAN session port, normally TCP 8280. The device description and identity page follow the port the Printer advertises or the user types, and the camera streams the URLs the Printer advertises.
+Everything a Printer listens on or dials. The file API uses the LAN session port, normally TCP 8280. The device description and identity page follow the port the Printer advertises or the user types, and the camera streams the URLs the Printer advertises.
 
 | Endpoint | Transport and port | Direction | Needed for | Defined in |
 |---|---|---|---|---|
@@ -57,12 +57,11 @@ Everything a Printer listens on or dials. File uploads use the LAN session port,
 | Device description at the SSDP `LOCATION` | HTTP, TCP 8280 recommended (8280 when `LOCATION` has no port) | Printer listens | Level 1 | [Device description](01-discovery.md#device-description-slicer--printer-http) |
 | Identity page `GET /` | HTTP, TCP 8280 or the port the user types | Printer listens | Level 1, add by IP | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
 | LAN session `GET /mqtt`: WebSocket, MQTT 3.1.1 | Plain `ws://`, TCP 8280 (MUST) | Printer listens | Level 2 | [Addressing](02-lan-connection.md#addressing) |
-| Thumbnails `GET /files/thumbnail` | HTTP, TCP 8280 | Printer listens | Level 4 | [Thumbnails over HTTP](07-files-and-print-jobs.md#thumbnails-over-http-lan) |
-| Native free-space check `GET /files/space` and upload `POST /files/upload` | HTTP(S), LAN session port | Printer listens | Level 4, prints and uploads from the Slicer | [Native LAN upload](07-files-and-print-jobs.md#native-lan-upload) |
+| File API: `/files/space`, `/files/list`, `/files/metadata`, `/files/download`, `/files/uploads`, `/files/delete` and the optional move and directory routes | HTTP(S), LAN session port | Printer listens | Level 4, prints, uploads, downloads and the file browser | [One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses) |
 | Camera streams advertised in `ipcam.stream_mode` | HTTP MJPEG or snapshots, or RTSP, on any port, without credentials | Printer listens | Level 6 | [LAN playback](08-camera.md#lan-playback) |
-| Cloud REST: register, status checkpoints, capabilities, verify, unpair, print-job downloads, file exports | HTTPS to `{api_url}` (production `https://api.orcaslicer.com`), TCP 443 | Printer dials | Level 7 | [Overview](09-cloud-printer.md#overview) |
-| Cloud command session `…/printer-connectors/{connector_id}/mqtt`, and the `/camera` and `/timelapse` signaling sockets | WSS to `{api_url}`, TCP 443 | Printer dials | Level 7 | [The command session](09-cloud-printer.md#the-command-session), [Printer side: signaling transports](08-camera.md#printer-side-signaling-transports) |
-| WebRTC camera and timelapse data channels | Ports chosen by ICE, with the Printer's own STUN servers | Printer and viewer, peer to peer, or through the viewer's TURN relay when that fails | Level 7, optional | [Cloud camera (WebRTC)](08-camera.md#cloud-camera-webrtc) |
+| Cloud REST: register, status checkpoints, capabilities, verify, unpair, print-job downloads, and the `body_url` of a file request the Cloud carries | HTTPS to `{api_url}` (production `https://api.orcaslicer.com`), TCP 443 | Printer dials | Level 7 | [Overview](09-cloud-printer.md#overview) |
+| Cloud command session `…/printer-connectors/{connector_id}/mqtt`, which also carries the file API's frames, and the `/camera` signaling socket | WSS to `{api_url}`, TCP 443 | Printer dials | Level 7 | [The command session](09-cloud-printer.md#the-command-session), [File API frames](09-cloud-printer.md#file-api-frames), [Printer side: signaling transports](08-camera.md#printer-side-signaling-transports) |
+| WebRTC `camera` and `files` data channels | Ports chosen by ICE, with the Printer's own STUN servers | Printer and viewer, peer to peer; the camera through the viewer's TURN relay when that fails, the files only over a direct connection | Level 7, optional | [Cloud camera (WebRTC)](08-camera.md#cloud-camera-webrtc), [File channels](08-camera.md#file-channels) |
 
 ## A LAN session in twelve steps
 
@@ -116,10 +115,10 @@ The protocol is layered. Each level builds on the ones above it and lets a clien
 | 1. Visible | SSDP search response, device description, identity page | Find the printer, or add it by address | [1](01-discovery.md) |
 | 2. Connected | The `/mqtt` WebSocket endpoint, MQTT 3.1.1 session, access-code check, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `print.push_status` | Show live state, temperatures and progress | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
 | 3. Controllable | Print control, temperature, motion, speed, light and error-dialog commands, G-code passthrough, and the optional controls that the Printer's flags and status enable | Pause, resume and stop a job, and use the manual controls | [5](05-commands.md) |
-| 4. Printable | HTTP upload, `print.gcode_file`, `files.list`, `files.metadata`, `files.delete` | Print and send files, and browse the printer's files | [7](07-files-and-print-jobs.md) |
+| 4. Printable | The file API's routes: free space, list, metadata, download, upload and delete; `print.gcode_file` | Print and send files, and browse and download the printer's files | [7](07-files-and-print-jobs.md) |
 | 5. Multi-material | Filament slots in status, slot editing, per-print filament mapping | Sync filament and map a print's filaments to slots | [6](06-filament.md) |
 | 6. Camera | Stream URLs in status, the `camera` and `xcam` commands | Show the camera on the LAN, and change camera and AI-detection settings | [8](08-camera.md) |
-| 7. Cloud | Pairing, the connector session, status checkpoints, `print.project_file`, the optional Cloud commands (`pushing.hibernate` and `pushing.awake`, `files.thumbnails`, `timelapse.wake`, settings, updates) and the optional WebRTC camera | Reach the printer through the Cloud | [9](09-cloud-printer.md), [10](10-cloud-client.md), [8](08-camera.md) |
+| 7. Cloud | Pairing, the connector session, status checkpoints, `print.project_file`, the optional Cloud commands (`pushing.hibernate` and `pushing.awake`, settings, updates), the optional file API through the Cloud, and the optional WebRTC camera and file channels | Reach the printer and its files through the Cloud | [9](09-cloud-printer.md), [10](10-cloud-client.md), [8](08-camera.md) |
 
 Levels 1 and 2 together are the smallest useful implementation. Levels 1 to 4 make a complete single-tool printer, whose connect-time answers the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives in full.
 
@@ -175,7 +174,7 @@ The terms a first-time reader needs are below. The [Glossary](glossary.md) defin
 | Device id | The Printer's stable identifier on the LAN. It appears in discovery and in the topic names. |
 | Diff | A `print.push_status` report with `msg` 1 that carries only changed fields. |
 | Full snapshot | A `print.push_status` report with `msg` 0 that carries the complete state. |
-| Namespace | The single top-level key of a message (`print`, `pushing`, `info`, `system`, `files`, …) that groups related commands. |
+| Namespace | The single top-level key of a message (`print`, `pushing`, `info`, `system`, `camera`, …) that groups related commands. |
 | Printer id | The identifier the Cloud assigns to a paired Printer. It replaces the device id in topic names on the Cloud path. |
 | Report topic | `device/{id}/report`. The Printer publishes replies, status reports and events here. |
 | Request topic | `device/{id}/request`. Clients publish commands here. |

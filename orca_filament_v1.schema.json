@@ -1,72 +1,49 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://orcaslicer.org/schemas/orca_filament_v1.schema.json",
-  "title": "OPCP Spool Inventory v1 — vendor-neutral filament_state",
-  "$comment": "Canonical shape of the `filament_state` value: the connector's declared spool inventory (layout + per-slot records). Vendor-neutral — NOT the ams/vir_slot projection, which stays a lossy status shape computed from the same records. Delivery: filament_state rides the orca.printer_state.v1 STATUS SNAPSHOT (a sibling of topology_state, additively inside print.push_status for LAN/desktop) — it is NOT part of the schema-validated capability manifest. The key is emitted ONLY while a filament layout is active; absent key = feature unavailable. EVERY configured slot is listed (box slots + one external slot per tool) so consumers know the geometry; a cleared slot keeps only its address/derived keys (cleared != absent). All integers are JSON numbers, never strings. Max ~31 lanes, well under the 64KB status body cap. Records are user-declared values relayed verbatim — authoritative-as-declared, never sensed; there is no loaded-state anywhere in this schema.",
-  "$defs": {
-    "ColorRGBA": { "type": "string", "pattern": "^[0-9A-F]{8}$", "description": "RRGGBBAA exactly as stored (normalized uppercase)." }
-  },
+  "title": "OPCP Spool Inventory v1 — filament_state",
+  "$comment": "The value of `filament_state`: the spool on each slot and how much filament it has left, which ams has no field for (OPCP, Filament system: Spool inventory). It is a key of the slot group in print.push_status, sent whole in every report of the group by a Printer that reports inventory, and the Printer's status checkpoints to the Cloud carry it with the rest of the group. It holds inventory only: what each slot holds is in ams and vir_slot, and what each unit is in the manifest's topology. All integers are JSON numbers, never strings.",
   "type": "object",
-  "required": ["filament_schema", "revision_hash", "layout", "slots"],
+  "required": ["filament_schema", "revision_hash", "slots"],
   "properties": {
     "filament_schema": { "const": "orca.filament.v1" },
     "revision_hash": {
       "type": "string",
       "minLength": 1,
-      "description": "Changes whenever the layout or any record changes, and only then. Its form is the Printer's choice: a client compares it only for equality, and treats a change as a transition-class event."
-    },
-    "layout": {
-      "type": "object",
-      "required": ["tools", "boxes"],
-      "properties": {
-        "tools": { "type": "integer", "minimum": 1, "description": "Resolved tool count; each tool also owns one external slot." },
-        "boxes": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["id", "tool", "slots"],
-            "properties": {
-              "id": { "type": "integer", "minimum": 0, "maximum": 239, "description": "The box's AMS id (base unit id on the OPCP wire)." },
-              "tool": { "type": "integer", "minimum": 0, "description": "The tool this box feeds." },
-              "slots": { "type": "integer", "minimum": 1, "description": "Configured slot count; not capped at 4. On the OPCP wire, the box is one AMS unit with that many trays." }
-            },
-            "additionalProperties": true
-          }
-        }
-      },
-      "additionalProperties": true
+      "description": "Changes whenever any entry changes, and only then. Its form is the Printer's choice: a client compares it only for equality."
     },
     "slots": {
-      "description": "One entry per configured slot in dense lane order: box slots in ascending AMS id, then one external slot per tool. Record fields are all omitted-when-empty; an entry carrying only the five address/derived keys is a configured-but-cleared slot.",
+      "description": "One entry per slot with inventory; [] when no slot has any. A slot with no entry has no inventory. On a Printer with more than 15 tools, only the slots the report lists in ams and vir_slot have an entry.",
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["ams_id", "slot_id", "tool", "lane", "external"],
+        "required": ["ams_id", "slot_id"],
         "properties": {
-          "ams_id": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Canonical address: the box's AMS id, or 240..255 for the external slot of tool 255-ams_id." },
-          "slot_id": { "type": "integer", "minimum": 0, "description": "Slot within the box (always 0 for an external slot)." },
-          "tool": { "type": "integer", "minimum": 0, "description": "Derived: the tool this slot feeds." },
-          "lane": { "type": "integer", "minimum": 0, "description": "Derived: dense lane index across the whole layout." },
-          "external": { "type": "boolean", "description": "Derived: true for a tool's external (non-box) slot." },
-          "material": { "type": "string" },
-          "color": { "$ref": "#/$defs/ColorRGBA" },
-          "vendor_name": { "type": "string" },
-          "name": { "type": "string" },
-          "filament_id": { "type": "string" },
-          "setting_id": { "type": "string" },
-          "nozzle_temp_min": { "type": "integer" },
-          "nozzle_temp_max": { "type": "integer" },
-          "bed_temp": { "type": "integer" },
-          "spool_id": { "description": "Opaque client passthrough; any JSON type." },
-          "remaining_weight_g": { "type": "integer", "minimum": 0, "multipleOf": 5, "description": "Grams remaining, clamped at 0 and rounded to 5 g. Forwarded ONLY from allow-listed client Extra keys: remaining_weight_g, else AFC's lane_data weight while spool_id names a spool (AFC reports 1000 g for an unlinked load); absent = unknown. Arbitrary client Extra keys are never forwarded." },
-          "initial_weight_g": { "type": "number", "exclusiveMinimum": 0, "description": "Net filament weight of a full spool, without the empty spool. Allow-listed Extra key; dropped unless > 0." },
-          "remaining_pct": { "type": "number", "minimum": 0, "maximum": 100, "description": "Percent remaining, for percent-only sources (an ams tray's `remain`, Creality CFS percent). Allow-listed Extra key; dropped outside 0-100, so a `remain` of -1 (unknown) never appears. Fill level = remaining_pct, else remaining_weight_g / initial_weight_g, else unknown." },
-          "remaining_source": { "enum": ["afc", "spoolman", "manual", "estimate", "rfid"], "description": "Where the remaining value came from. Allow-listed Extra key; any other value is dropped. Defaults to afc when remaining_weight_g comes from AFC's weight alias. Consumers ignore values they do not know (new sources are additive)." },
-          "remaining_at": { "type": "integer", "exclusiveMinimum": 0, "description": "Unix seconds when the current remaining value was produced. Changes only with the value: every change moves revision_hash and forces a checkpoint." }
+          "ams_id": {
+            "type": "integer",
+            "anyOf": [{ "minimum": 0, "maximum": 239 }, { "minimum": 241, "maximum": 255 }],
+            "description": "A unit id, 0-239, or 255 - n for tool n's spool holder."
+          },
+          "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit; 0 for a spool holder." },
+          "spool_id": {
+            "description": "The spool's id in the inventory the Printer uses.",
+            "oneOf": [
+              { "type": "integer" },
+              { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$" }
+            ]
+          },
+          "remaining_weight_g": { "type": "integer", "minimum": 0, "multipleOf": 5, "description": "Grams of filament left." },
+          "initial_weight_g": { "type": "number", "exclusiveMinimum": 0, "description": "Net weight of the filament of a full spool, without the empty spool." },
+          "remaining_source": { "enum": ["afc", "spoolman", "manual", "estimate", "rfid"], "description": "Where the remaining weight comes from." }
+        },
+        "not": {
+          "description": "An entry holds inventory only: which tool a slot reaches is in the topology, and the percentage left is the tray's remain.",
+          "anyOf": [{ "required": ["tool"] }, { "required": ["lane"] }, { "required": ["external"] }, { "required": ["remaining_pct"] }]
         },
         "additionalProperties": true
       }
     }
   },
+  "not": { "required": ["layout"], "description": "The units and their slots are described by the manifest's topology, not here." },
   "additionalProperties": true
 }

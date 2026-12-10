@@ -9,14 +9,18 @@
     { "$ref": "#/$defs/InfoGetVersion" },
     { "$ref": "#/$defs/PrintPushStatus" },
     { "$ref": "#/$defs/PrintPauseResumeStop" },
+    { "$ref": "#/$defs/PrintEmergencyStop" },
     { "$ref": "#/$defs/PrintSetBedTemp" },
     { "$ref": "#/$defs/PrintSetNozzleTemp" },
     { "$ref": "#/$defs/PrintSetCtt" },
     { "$ref": "#/$defs/PrintXyzCtrl" },
+    { "$ref": "#/$defs/PrintHome" },
+    { "$ref": "#/$defs/PrintMotorsOff" },
     { "$ref": "#/$defs/PrintBackToCenter" },
     { "$ref": "#/$defs/PrintSkipObjects" },
     { "$ref": "#/$defs/PrintSpeed" },
     { "$ref": "#/$defs/PrintOption" },
+    { "$ref": "#/$defs/PrintSetFan" },
     { "$ref": "#/$defs/PrintGcodeLine" },
     { "$ref": "#/$defs/PrintGcodeFile" },
     { "$ref": "#/$defs/PrintSetExtrusionLength" },
@@ -113,11 +117,27 @@
         "required": ["filament_index", "ams_id", "slot_id"],
         "properties": {
           "filament_index": { "type": "integer", "minimum": 0 },
-          "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
-          "slot_id": { "type": "integer", "minimum": 0, "maximum": 255 }
+          "ams_id": { "type": "integer", "minimum": 0, "maximum": 255, "description": "A unit id 0-239, or 255 - n for tool n's spool holder." },
+          "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit; 0 for a spool holder." },
+          "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool that prints this filament. Required for a slot that reaches more than one tool; whenever present, the Printer refuses the start with -19 if the slot cannot reach it." }
         },
         "additionalProperties": false
       }
+    },
+    "CaliSlot": {
+      "description": "A calibration entry (OPCP, Command reference: Calibration). A slot is named by ams_id and slot_id, which replace tray_id; extruder_id, and nozzle_id where the entry carries it, say on which tool the calibration runs or for which tool and nozzle its result is stored.",
+      "type": "object",
+      "properties": {
+        "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 },
+        "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14 },
+        "nozzle_id": { "type": "string" },
+        "filament_id": { "type": "string" },
+        "setting_id": { "type": "string" },
+        "cali_idx": { "type": "integer" },
+        "confidence": { "type": "integer" }
+      },
+      "additionalProperties": true
     },
     "AckErrorFields": {
       "type": "object",
@@ -227,8 +247,68 @@
               ]
             },
             "print_error": { "type": "integer" },
-            "ams": { "type": "object", "additionalProperties": true },
-            "vir_slot": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+            "device": {
+              "type": "object",
+              "properties": {
+                "extruder": { "$ref": "#/$defs/ToolStatus" },
+                "nozzle": { "$ref": "#/$defs/NozzleStatus" }
+              },
+              "additionalProperties": true
+            },
+            "homed_axes": { "type": "string", "pattern": "^x?y?z?$", "description": "The homed axes, lower case, in the order x, y, z. OPCP, Status reporting: Homed axes and print options." },
+            "home_state": { "type": "string", "enum": ["idle", "homing", "failed"], "description": "The outcome of print.home. OPCP, Status reporting: Homed axes and print options." },
+            "print_options": { "type": "object", "additionalProperties": { "type": "boolean" } },
+            "ams_status": { "type": "integer", "minimum": 0, "maximum": 511, "description": "main << 8 | sub: main 1 while a load or an unload runs, sub its step. OPCP, Status reporting: Filament change progress." },
+            "structure_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{16}$", "description": "The structure_hash of the manifest's capabilities.topology. OPCP, Filament system: structure_hash." },
+            "ams": {
+              "type": "object",
+              "description": "Part of the slot group: the units present now, each with its trays. OPCP, Filament system: The ams object, Units.",
+              "required": ["ams"],
+              "properties": {
+                "ams": { "type": "array", "items": { "$ref": "#/$defs/StatusUnit" } },
+                "insert_flag": { "type": "boolean" },
+                "power_on_flag": { "type": "boolean" },
+                "calibrate_remain_flag": { "type": "boolean" },
+                "version": { "type": "integer" },
+                "cali_stat": { "type": "integer" },
+                "cfs": { "type": "array" }
+              },
+              "not": {
+                "description": "A slot is named by its pair (ams_id, slot_id): no mask, flat index or active slot is reported in ams. OPCP, Filament system: Slot identity.",
+                "anyOf": [
+                  { "required": ["tray_now"] },
+                  { "required": ["tray_tar"] },
+                  { "required": ["ams_exist_bits"] },
+                  { "required": ["tray_exist_bits"] },
+                  { "required": ["tray_read_done_bits"] },
+                  { "required": ["tray_reading_bits"] },
+                  { "required": ["tray_is_bbl_bits"] }
+                ]
+              },
+              "additionalProperties": true
+            },
+            "vir_slot": {
+              "type": "array",
+              "description": "Part of the slot group: one spool holder per tool, id 255 - n for tool n. OPCP, Filament system: External slots.",
+              "maxItems": 15,
+              "items": {
+                "allOf": [
+                  { "$ref": "#/$defs/Tray" },
+                  { "properties": { "id": { "pattern": "^(24[1-9]|25[0-5])$" } } }
+                ]
+              }
+            },
+            "filament_state": {
+              "type": "object",
+              "description": "Part of the slot group for a Printer that reports spool inventory. Full contract: orca_filament_v1.schema.json, checked loosely here to keep this schema self-contained.",
+              "required": ["filament_schema", "revision_hash", "slots"],
+              "properties": {
+                "filament_schema": { "const": "orca.filament.v1" },
+                "revision_hash": { "type": "string", "minLength": 1 },
+                "slots": { "type": "array", "items": { "type": "object", "required": ["ams_id", "slot_id"] } }
+              },
+              "additionalProperties": true
+            },
             "ipcam": {
               "type": "object",
               "additionalProperties": true,
@@ -255,8 +335,128 @@
             "hms": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
             "lights_report": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
           },
+          "dependentRequired": {
+            "ams": ["vir_slot", "structure_hash"],
+            "vir_slot": ["ams", "structure_hash"],
+            "filament_state": ["ams", "vir_slot", "structure_hash"]
+          },
           "additionalProperties": true
         }
+      },
+      "additionalProperties": true
+    },
+    "ToolStatus": {
+      "description": "Each tool's state, tools numbered 0 to n - 1, at most 15 (OPCP, Status reporting: Tool status). state packs the tool count in bits 0-3, the current tool in 4-7, the target tool in 8-11, the switch state in 12-14, the tool being loaded or unloaded in 15-18 and, in bit 19, whether a load or an unload runs.",
+      "type": "object",
+      "required": ["state", "info"],
+      "properties": {
+        "state": { "type": "integer", "minimum": 1, "maximum": 1048575 },
+        "info": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 15,
+          "items": {
+            "type": "object",
+            "required": ["id", "temp", "info", "snow", "star", "spre", "hnow"],
+            "properties": {
+              "id": { "type": "integer", "minimum": 0, "maximum": 14 },
+              "temp": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Current whole degrees in bits 0-15, target in bits 16-31." },
+              "info": { "type": "integer", "enum": [0, 2, 8, 10, 65536, 65538, 65544, 65546], "description": "Bit 1: filament present, valid only while bit 16 (a current reading) is set. Bit 3: a nozzle mounted. Every other bit is 0." },
+              "snow": { "$ref": "#/$defs/PackedSlot" },
+              "star": { "$ref": "#/$defs/PackedSlot" },
+              "spre": { "$ref": "#/$defs/PackedSlot" },
+              "hnow": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool's own number: its nozzle is the device.nozzle entry with this id." },
+              "filam_bak": { "type": "array", "items": { "type": "integer" } }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "PackedSlot": {
+      "description": "A slot as (ams_id << 8) | slot_id. For tool n, ((255 - n) << 8) | 0xFF means none or unknown.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "NozzleStatus": {
+      "description": "Each tool's nozzle, one entry per tool (OPCP, Status reporting: Nozzle status).",
+      "type": "object",
+      "required": ["info"],
+      "properties": {
+        "info": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 15,
+          "items": {
+            "type": "object",
+            "required": ["id", "diameter", "type"],
+            "properties": {
+              "id": { "type": "integer", "minimum": 0, "maximum": 14 },
+              "diameter": { "type": "number", "minimum": 0 },
+              "type": { "type": "string" }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "StatusUnit": {
+      "description": "A unit present now, linked to its manifest entry by its ams_id (OPCP, Filament system: Units).",
+      "type": "object",
+      "required": ["id", "tray"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-3][0-9])$" },
+        "tray": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "allOf": [
+              { "$ref": "#/$defs/Tray" },
+              { "properties": { "id": { "pattern": "^([0-9]|[1-5][0-9]|6[0-3])$" } } }
+            ]
+          }
+        },
+        "tool_now": { "type": "integer", "minimum": 0, "maximum": 14, "description": "For a unit behind a switch, the tool it is routed to now." },
+        "temp": { "type": "string" },
+        "humidity": { "type": "string", "enum": ["1", "2", "3", "4", "5"] },
+        "humidity_raw": { "type": "string" },
+        "dry_time": { "type": "integer", "minimum": 0 }
+      },
+      "not": { "required": ["info"] },
+      "additionalProperties": true
+    },
+    "Tray": {
+      "description": "A slot record of a unit's tray or a spool holder (OPCP, Filament system: Trays). A tray with only id has unknown contents.",
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9]+$" },
+        "tray_type": { "type": "string" },
+        "tray_info_idx": { "type": "string" },
+        "tray_color": { "type": "string", "pattern": "^[0-9A-Fa-f]{8}$" },
+        "nozzle_temp_min": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$" },
+        "nozzle_temp_max": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$" },
+        "tag_uid": { "type": "string", "pattern": "^[0-9A-Fa-f]{16}$" },
+        "setting_id": { "type": "string" },
+        "rfid_state": { "type": "string", "enum": ["reading", "done"] },
+        "remain": { "type": "integer", "minimum": -1, "maximum": 100 },
+        "cols": { "type": "array", "items": { "type": "string", "pattern": "^[0-9A-Fa-f]{8}$" } },
+        "ctype": { "type": "integer" },
+        "tray_sub_brands": { "type": "string" },
+        "tray_weight": { "type": "string" },
+        "tray_diameter": { "type": "string" },
+        "tray_temp": { "type": "string" },
+        "tray_time": { "type": "string" },
+        "bed_temp": { "type": "string" },
+        "bed_temp_type": { "type": "string" },
+        "tray_uuid": { "type": "string" },
+        "xcam_info": { "type": "string" },
+        "k": { "type": "number" },
+        "n": { "type": "number" },
+        "cali_idx": { "type": "integer" }
       },
       "additionalProperties": true
     },
@@ -271,6 +471,24 @@
           "required": ["command", "sequence_id"],
           "properties": {
             "command": { "enum": ["pause", "resume", "stop"] },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintEmergencyStop": {
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "properties": {
+            "command": { "const": "emergency_stop" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
           "additionalProperties": true
@@ -305,11 +523,11 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "extruder_index"],
+          "required": ["command", "sequence_id"],
           "properties": {
             "command": { "const": "set_nozzle_temp" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "extruder_index": { "type": "integer" },
+            "extruder_index": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool. Absent means the tool that is current when the Printer runs the command; tool 0 on a Printer with more than 15 tools." },
             "target_temp": { "type": "number" }
           },
           "additionalProperties": true
@@ -345,14 +563,64 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id"],
+          "required": ["command", "sequence_id", "axis"],
           "properties": {
             "command": { "const": "xyz_ctrl" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "axis": { "type": "string", "enum": ["X", "Y", "Z", "E"] },
+            "axis": { "type": "string", "enum": ["X", "Y", "Z"] },
             "dir": { "type": "integer", "enum": [-1, 1] },
             "mode": { "type": "integer" },
-            "distance": { "type": "number" }
+            "distance": { "type": "number", "exclusiveMinimum": 0 },
+            "position": { "type": "number", "description": "A move to a position, in the coordinates of the printer's G-code moves." }
+          },
+          "oneOf": [
+            {
+              "description": "A jog by a relative distance.",
+              "required": ["dir", "distance"],
+              "not": { "required": ["position"] }
+            },
+            {
+              "description": "A move to a position.",
+              "required": ["position"],
+              "not": { "anyOf": [{ "required": ["dir"] }, { "required": ["distance"] }] }
+            }
+          ],
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintHome": {
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "properties": {
+            "command": { "const": "home" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "axes": { "type": "string", "pattern": "^[xyzXYZ]*$", "description": "The axes to home; absent or empty homes x, y and z." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintMotorsOff": {
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "properties": {
+            "command": { "const": "motors_off" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
           "additionalProperties": true
         }
@@ -446,6 +714,26 @@
       },
       "additionalProperties": true
     },
+    "PrintSetFan": {
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id", "fan_index", "speed"],
+          "properties": {
+            "command": { "const": "set_fan" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "fan_index": { "type": "integer", "enum": [1, 2, 3], "description": "1 the current tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan." },
+            "speed": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Percent; the Printer rounds it to the steps its fan supports." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
     "PrintGcodeLine": {
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
@@ -498,8 +786,9 @@
           "properties": {
             "command": { "const": "set_extrusion_length" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "extruder_index": { "type": "integer" },
-            "length": { "type": "integer" }
+            "extruder_index": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool, which must be the current one when the extrusion runs." },
+            "length": { "type": "number", "description": "Millimetres of filament; negative retracts." },
+            "speed": { "type": "number", "exclusiveMinimum": 0, "description": "Millimetres per second; absent, the Printer's own extrusion speed." }
           },
           "additionalProperties": true
         }
@@ -521,6 +810,7 @@
             "extruder_index": {
               "type": "integer",
               "minimum": 0,
+              "maximum": 14,
               "description": "Non-negative toolhead index; must be less than the printer's tool count."
             }
           },
@@ -537,13 +827,18 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id"],
+          "required": ["command", "sequence_id", "ams_id", "slot_id", "extruder_id"],
           "properties": {
             "command": { "const": "ams_change_filament" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "target": { "type": "integer", "minimum": 0, "maximum": 255 },
-            "slot_id": { "type": "integer", "minimum": 0, "maximum": 255 },
-            "ams_id": { "type": "integer" },
+            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Load: the unit, or 255 - n for tool n's spool holder. Unload: no meaning." },
+            "slot_id": {
+              "type": "integer",
+              "anyOf": [{ "minimum": 0, "maximum": 63 }, { "const": 255 }],
+              "description": "Load: the slot within the unit, 0 for a spool holder. 255 marks an unload."
+            },
+            "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14, "description": "Load: the tool to load into. Unload: the tool to unload." },
+            "target": { "type": "integer", "description": "No meaning in this protocol; the Printer ignores it." },
             "curr_temp": { "type": "integer" },
             "tar_temp": { "type": "integer" },
             "soft_temp": { "type": "integer" }
@@ -613,13 +908,12 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id"],
+          "required": ["command", "sequence_id", "ams_id", "slot_id"],
           "properties": {
             "command": { "const": "ams_get_rfid" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "tray_id": { "type": "integer" },
-            "ams_id": { "type": "integer" },
-            "slot_id": { "type": "integer" }
+            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 }
           },
           "additionalProperties": true
         }
@@ -676,10 +970,9 @@
           "properties": {
             "command": { "const": "extrusion_cali" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "tray_id": { "type": "integer" },
             "mode": { "type": "integer" },
             "nozzle_diameter": { "type": ["string", "number"] },
-            "filaments": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
           },
           "additionalProperties": true
         }
@@ -698,10 +991,11 @@
           "properties": {
             "command": { "const": "extrusion_cali_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "tray_id": { "type": "integer" },
+            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 },
             "k_value": { "type": ["string", "number"] },
             "n_coef": { "type": ["string", "number"] },
-            "filaments": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
           },
           "additionalProperties": true
         }
@@ -722,7 +1016,9 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "filament_id": { "type": "string" },
             "cali_idx": { "type": "integer" },
-            "nozzle_diameter": { "type": ["string", "number"] }
+            "nozzle_diameter": { "type": ["string", "number"] },
+            "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14 },
+            "nozzle_id": { "type": "string" }
           },
           "additionalProperties": true
         }
@@ -743,7 +1039,9 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "filament_id": { "type": "string" },
             "nozzle_diameter": { "type": ["string", "number"] },
-            "filaments": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14 },
+            "nozzle_id": { "type": "string" },
+            "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
           },
           "additionalProperties": true
         }
@@ -763,7 +1061,7 @@
             "command": { "const": "extrusion_cali_get_result" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "nozzle_diameter": { "type": ["string", "number"] },
-            "filaments": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
           },
           "additionalProperties": true
         }
@@ -782,9 +1080,8 @@
           "properties": {
             "command": { "const": "extrusion_cali_sel" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "tray_id": { "type": "integer" },
-            "ams_id": { "type": "integer" },
-            "slot_id": { "type": "integer" },
+            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 },
             "filament_id": { "type": "string" },
             "cali_idx": { "type": "integer" },
             "nozzle_diameter": { "type": ["string", "number"] }
@@ -806,9 +1103,10 @@
           "properties": {
             "command": { "const": "flowrate_cali" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "tray_id": { "type": "integer" },
+            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 },
             "nozzle_diameter": { "type": ["string", "number"] },
-            "filaments": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
           },
           "additionalProperties": true
         }
@@ -828,7 +1126,7 @@
             "command": { "const": "flowrate_get_result" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "nozzle_diameter": { "type": ["string", "number"] },
-            "filaments": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
           },
           "additionalProperties": true
         }
@@ -1282,7 +1580,7 @@
         "upgrade": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "url", "module", "version"],
+          "required": ["command", "sequence_id", "module"],
           "properties": {
             "command": { "const": "start" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1291,6 +1589,8 @@
             "version": { "type": "string" },
             "src_id": { "type": "integer" }
           },
+          "if": { "properties": { "module": { "const": "orcasonar" } } },
+          "else": { "required": ["url", "version"] },
           "additionalProperties": true
         }
       },

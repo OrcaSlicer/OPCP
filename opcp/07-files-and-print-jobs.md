@@ -2,45 +2,48 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This part of the protocol gets a sliced job onto the Printer and runs it: uploading G-code, starting a print, pausing, resuming and stopping it, browsing and managing the files already in the Printer's storage, and handling timelapse videos. An implementer needs it as soon as the Printer should accept work from the Slicer. On the LAN, file bytes travel over HTTP and every command travels over the MQTT session at `ws://<host>:8280/mqtt` ([Addressing](02-lan-connection.md#addressing)), with the topics of [Topics and QoS](02-lan-connection.md#topics-and-qos) and the envelope and reply fields of [Message envelope](03-message-envelope.md#reply-fields). Through the Cloud, file bytes never ride MQTT: the Slicer uploads to the Cloud, and the Printer downloads from a signed URL that the Cloud hands it inside a command.
+This part of the protocol gets a sliced job onto the Printer and runs it: uploading G-code, starting a print, pausing, resuming and stopping it, browsing, downloading and managing the files already in the Printer's storage, and handling timelapse videos. An implementer needs it as soon as the Printer should accept work from the Slicer. Every file operation is an HTTP route of the file API, which a client reaches on the LAN at the Printer's session address and through the Cloud at the Cloud's ([One file API at two addresses](#one-file-api-at-two-addresses)). Every command travels over the MQTT session at `ws://<host>:8280/mqtt` ([Addressing](02-lan-connection.md#addressing)), with the topics of [Topics and QoS](02-lan-connection.md#topics-and-qos) and the envelope and reply fields of [Message envelope](03-message-envelope.md#reply-fields). File bytes never ride MQTT: to print through the Cloud, the Slicer uploads to the Cloud, and the Printer downloads from a signed URL that the Cloud hands it inside a command.
 
 ## What a Printer must do
 
-1. MUST serve the native free-space check and upload on the LAN session's HTTP port ([Native LAN upload](#native-lan-upload)).
+1. MUST serve the file API on the LAN session's scheme, host and port, and require the access code on every route ([One file API at two addresses](#one-file-api-at-two-addresses)).
 2. MUST report `sdcard` in every full snapshot, without which the Slicer refuses to print or send, and `support_send_to_sd: true` ([Storage state](#storage-state-in-printpush_status)).
-3. MUST confine every client path to the `gcodes` root, and refuse names the firmware cannot quote safely ([The `gcodes` root](#the-gcodes-root)).
-4. MUST answer the native free-space check with available bytes in `free_bytes` ([Native LAN upload](#native-lan-upload)).
-5. MUST store each native upload atomically under the name it arrives with, replacing an existing file, and answer `201`, `verify_job.gcode` included ([Native LAN upload](#native-lan-upload), [Connectivity check upload](#connectivity-check-upload)).
+3. MUST confine every client path to its root, write only in the `gcodes` root, and refuse names the firmware cannot quote safely ([The `gcodes` root](#the-gcodes-root)).
+4. MUST answer the free-space route with available bytes in `free_bytes` ([Free space](#free-space)).
+5. MUST store each upload atomically at its commit under the path it names, replacing an existing file, and answer `201` only once the file is in place, `verify_job.gcode` included ([Uploading a file](#uploading-a-file), [Connectivity check upload](#connectivity-check-upload)).
 6. MUST, on `print.gcode_file`, start the named stored file (plate 1 of a `.gcode.3mf`, with any `filament_mapping` applied), then reply ([Starting a print](#starting-a-print-printgcode_file)).
 7. MUST reflect the started job in `print.push_status` promptly, through to `FINISH` or `FAILED`, and SHOULD give in `gcode_file` the path of the file the job started from ([Job status](#job-status-in-printpush_status)).
 8. MUST pause, resume and stop the job, and MUST change nothing when a command has nothing to act on ([Job control](#job-control-pause-resume-stop)).
-9. MUST answer `files.list`, `files.metadata` and `files.delete`, and SHOULD answer within 10 s, after which the Slicer gives up ([File browser](#file-browser-the-files-namespace)).
-10. SHOULD serve thumbnails over HTTP on port 8280 ([Thumbnails over HTTP](#thumbnails-over-http-lan)).
+9. MUST answer the list, metadata, download and delete routes, the download with ranges and with `part=thumbnail` ([Listing a directory](#listing-a-directory), [File metadata](#file-metadata), [Downloading a file](#downloading-a-file), [Deleting and moving files](#deleting-and-moving-files)).
+10. MAY implement the move, mkdir and rmdir routes, and MUST answer one it does not implement `501` ([Deleting and moving files](#deleting-and-moving-files)).
 11. MUST, for Cloud printing, download, store and start the file of a `print.project_file` and reply once ([`print.project_file`](#printproject_file-cloud--printer)).
-12. MAY answer `files.thumbnails` ([`files.thumbnails`](#filesthumbnails-cloud)), and MAY implement `files.move`, `files.mkdir`, `files.rmdir`, `files.upload` and timelapse ([`files.upload`](#downloading-a-printer-file-through-the-cloud-filesupload-optional), [Timelapse](#timelapse)).
+12. MAY carry the file API through the Cloud and on WebRTC `files` channels, and MAY record timelapse videos into the `timelapse` root ([Through the Cloud](#through-the-cloud), [Timelapse](#timelapse)).
 
 ## Endpoints and ports
 
-Native uploads use the same host, port and transport security as the LAN session, normally port 8280.
+Every file route uses the same host, port and transport security as the LAN session, normally port 8280.
 
 | Endpoint | Port | Used for | Required |
 |---|---|---|---|
-| `GET /files/space` | LAN session port | Native free-space check | MUST |
-| `POST /files/upload` | LAN session port | Native G-code upload | MUST |
-| `GET /files/thumbnail?root=gcodes&path=…` | 8280 (the MQTT session port) | File browser thumbnails | SHOULD |
-| MQTT `print.*`, `files.*` | 8280 (the MQTT session) | Print start, job control, file browser | MUST |
+| `GET /files/space` | LAN session port | Free-space check | MUST |
+| `GET /files/list`, `GET /files/metadata` | LAN session port | File browser | MUST |
+| `GET /files/download` | LAN session port | A file's bytes, or its picture with `part=thumbnail` | MUST |
+| `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | LAN session port | Upload | MUST |
+| `POST /files/delete` | LAN session port | Delete a file | MUST |
+| `POST /files/move`, `POST /files/mkdir`, `POST /files/rmdir` | LAN session port | Rename, move, directories | MAY |
+| MQTT `print.*` | 8280 (the MQTT session) | Print start, job control | MUST |
 
 ## A LAN print job
 
 The Slicer prints or sends over the LAN only while the Printer reports usable storage ([Storage state](#storage-state-in-printpush_status)). A LAN print then runs:
 
-1. **Connectivity check.** An upload of `verify_job.gcode`: the same two HTTP requests as steps 2 and 3 ([Connectivity check upload](#connectivity-check-upload)).
-2. **Free-space check.** `GET /files/space` on the LAN session port ([Native LAN upload](#native-lan-upload)).
-3. **Upload.** `POST /files/upload` on the same port ([Native LAN upload](#native-lan-upload)).
+1. **Connectivity check.** An upload of `verify_job.gcode`: the same HTTP requests as steps 2 and 3 ([Connectivity check upload](#connectivity-check-upload)).
+2. **Free-space check.** `GET /files/space` on the LAN session port ([Free space](#free-space)).
+3. **Upload.** `POST /files/uploads`, a `PUT` of the bytes to its `upload_url`, and the commit, on the same port ([Uploading a file](#uploading-a-file)).
 4. **Start.** MQTT `print.gcode_file` naming the uploaded file ([Starting a print](#starting-a-print-printgcode_file)).
 5. **Report.** `print.push_status` shows the job until it ends ([Job status](#job-status-in-printpush_status)).
 
-Sending a job to storage without printing it is the same sequence without `print.gcode_file`: the connectivity check, the free-space check and the upload. Printing a stored file is the `print.gcode_file` half alone, with `param` set to the path from `files.list`.
+Sending a job to storage without printing it is the same sequence without `print.gcode_file`: the connectivity check, the free-space check and the upload. Printing a stored file is the `print.gcode_file` half alone, with `param` set to the path from the file list.
 
 ### LAN print sequence
 
@@ -52,13 +55,17 @@ sequenceDiagram
     Note over Slicer,Printer: Connectivity check
     Slicer->>Printer: GET /files/space (session port, access code)
     Printer-->>Slicer: 200 {"free_bytes":…}
-    Slicer->>Printer: POST /files/upload (verify_job.gcode, access code)
-    Printer-->>Slicer: 201 Created
+    Slicer->>Printer: POST /files/uploads {root, path: verify_job.gcode, size: 16}
+    Printer-->>Slicer: 200 {upload_id, upload_url, expires_at}
+    Slicer->>Printer: PUT upload_url (16 bytes), then POST …/commit
+    Printer-->>Slicer: 201 {path, size}
     Note over Slicer,Printer: Job upload
     Slicer->>Printer: GET /files/space (access code)
     Printer-->>Slicer: 200 free_bytes ≥ file size
-    Slicer->>Printer: POST /files/upload file=Cube.gcode (access code)
-    Printer-->>Slicer: 201 Created
+    Slicer->>Printer: POST /files/uploads {root, path: Cube.gcode, size}
+    Printer-->>Slicer: 200 {upload_id, upload_url, expires_at}
+    Slicer->>Printer: PUT upload_url (the G-code), then POST …/commit
+    Printer-->>Slicer: 201 {path, size}
     Slicer->>Printer: MQTT device/{device_id}/request print.gcode_file param=Cube.gcode
     Printer->>Printer: resolve, refuse if busy, extract .gcode.3mf, apply mapping
     Printer->>Firmware: start file
@@ -70,7 +77,7 @@ sequenceDiagram
 
 ### Upload name
 
-A Printer stores whatever name arrives. The Slicer's upload names are bare names ending in `.gcode`, with no whitespace, `;`, `#`, `*`, `/` or `\`, and `print.gcode_file` then names exactly that file.
+A Printer stores whatever path an upload names. The Slicer's upload paths are bare names ending in `.gcode`, with no whitespace, `;`, `#`, `*`, `/` or `\`, and `print.gcode_file` then names exactly that file.
 
 ### Connectivity check upload
 
@@ -80,9 +87,9 @@ Before a LAN print or store-only send, and when a Printer is added by address, t
 
 ### The `gcodes` root
 
-The Printer exposes one print storage area, the `gcodes` root. Every path in this chapter is relative to it: the upload field `root`, the `param` of `print.gcode_file`, and the `root`/`path` fields of `files.*` commands. A leading `/` is ignored. The Slicer only ever uses `root: "gcodes"`.
+The Printer exposes one print storage area, the `gcodes` root. Every path in this chapter is relative to it: the `param` of `print.gcode_file`, and the `path` of every file route whose `root` is `gcodes`, the default. A Printer that records timelapse videos also exposes a `timelapse` root, which clients read with the same routes and never write ([Timelapse](#timelapse)). A leading `/` is ignored.
 
-A Printer MUST confine every client path to the root:
+A Printer MUST confine every client path to its root:
 
 - never resolve a path outside the root: a path whose `..` segments would leave the root, or that is still absolute after the leading `/` is removed, is rejected or clamped inside the root, and symbolic links that point outside the root are not followed;
 - reject an empty path, `.` or a path that contains NUL, CR or LF;
@@ -113,21 +120,287 @@ The Slicer refuses to print or send over the LAN unless the Printer reports usab
 | `sdcard` | boolean | print | `true` when the `gcodes` root can accept a job. A Slicer reads a full snapshot (`msg: 0`, or no `msg`) **without** this field as "no storage", so it MUST be present in every full snapshot. A diff carries it when it changes. |
 | `support_send_to_sd` | boolean | print | `true` when the Printer accepts files sent to its storage. It is also read from the `flags` of the `info.get_capabilities` reply; the last value seen wins. |
 
-There is no MQTT command for disk usage. Free space is read over HTTP, as part of the upload ([Native LAN upload](#native-lan-upload)).
+There is no MQTT command for disk usage. Free space is read with the file API, as part of the upload ([Free space](#free-space)).
 
-## Native LAN upload
+## The file API
 
-The native file endpoints are independent of any Moonraker-compatible API. They use the same host and port as the intended Printer's LAN session: `http` for `ws`, `https` for `wss`. Before a session exists, the Slicer uses the address being verified, not another Printer's active connection.
+### One file API at two addresses
 
-Both requests MUST carry `X-Api-Key` containing the Printer's nonempty LAN access code. The Printer MUST reject a missing, empty or incorrect code, including from trusted networks. The Printer MUST NOT redirect either request; the client MUST NOT follow redirects with the credential. HTTP without TLS exposes the access code and file to the network; use TLS or a trusted network.
+Every file operation is a route with the same path, parameters and answers at two addresses, with one exception: at the Cloud, a commit may also answer `202` while the Printer fetches the file ([Through the Cloud](#through-the-cloud)). A client changes only the base URL and the credential.
+
+| Address | Base URL | Credential |
+|---|---|---|
+| LAN | The LAN session's scheme, host and port: `http://<printer>:8280`, or `https` when the session uses TLS | The Printer's access code as `X-Api-Key` |
+| Cloud | `https://<cloud-api>/api/v1/printers/{printer_id}` | `Authorization: Bearer <access-token>`, with the role each route needs ([File routes](10-cloud-client.md#file-routes)) |
+
+| Route | Answer | Level 4 |
+|---|---|---|
+| `GET /files/space` | `{"free_bytes"}` ([Free space](#free-space)) | MUST |
+| `GET /files/list?root&path` | `{root, path, entries[], truncated}` ([Listing a directory](#listing-a-directory)) | MUST |
+| `GET /files/metadata?root&path` | `{path, size, modified, estimated_time, filament_total, filament_weight_total, bed_temp, nozzle_temp}` ([File metadata](#file-metadata)) | MUST |
+| `GET /files/download?root&path`, optionally `&part=thumbnail` | The file's bytes, or its picture ([Downloading a file](#downloading-a-file)) | MUST |
+| `POST /files/uploads`, then a `PUT` to its `upload_url` and `POST /files/uploads/{upload_id}/commit` | `{upload_id, upload_url, expires_at}`, then `201 {path, size}` at the commit ([Uploading a file](#uploading-a-file)) | MUST |
+| `POST /files/delete` | `204` ([Deleting and moving files](#deleting-and-moving-files)) | MUST |
+| `POST /files/move`, `POST /files/mkdir`, `POST /files/rmdir` | `204` | MAY; a Printer without one answers `501` |
+
+A client with a direct WebRTC connection to the Printer may also send a route on a `files` channel of that connection: the reads, which are free space, list, metadata, download and picture, and the delete, move, mkdir and rmdir writes. An upload always goes through the routes, at the LAN address or the Cloud's ([Through the Cloud](#through-the-cloud), [File channels](08-camera.md#file-channels)).
+
+MQTT carries no file operation. The session's only file commands start a print: `print.gcode_file` for a stored file, and `print.project_file` for a file the Printer downloads from the Cloud ([Cloud print jobs](#cloud-print-jobs)).
+
+On the LAN, the routes use the same host and port as the intended Printer's LAN session: `http` for `ws`, `https` for `wss`. Before a session exists, the Slicer uses the address being verified, not another Printer's active connection.
+
+Every request on the LAN MUST carry `X-Api-Key` containing the Printer's nonempty LAN access code, for a whole file and a picture alike. The Printer MUST reject a missing, empty or incorrect code, including from trusted networks. The Printer MUST NOT redirect a request; the client MUST NOT follow redirects with the credential. HTTP without TLS exposes the access code and the files to the network; use TLS or a trusted network.
+
+Errors are an HTTP status with the envelope of [Errors](10-cloud-client.md#errors), `{"error":{"code","message"}}`. Like every `reason` of a command reply, a `message` MUST NOT contain absolute host paths ([Reply fields](03-message-envelope.md#reply-fields)).
+
+| Status | Meaning |
+|---|---|
+| `400` | A bad root or path, a malformed body, or a write outside the `gcodes` root |
+| `401` | The credential is missing or wrong |
+| `403` | The caller's role does not allow the route; on the LAN, a disallowed host or origin |
+| `404` | No such file |
+| `409` | A write the Printer refuses while a job is loaded |
+| `410` | At a commit: the upload failed or expired |
+| `413` | A file larger than the Printer accepts |
+| `416` | A range outside the file |
+| `429` | On the LAN, too many failed authentication attempts; a Printer MAY limit them |
+| `501` | An optional route the Printer does not implement |
+| `503` | The Printer is busy with another transfer; `Retry-After` says when to try again |
+| `507` | Storage full |
+
+### Free space
 
 `GET /files/space` returns `200` and JSON `{"free_bytes": <integer>}` with the nonnegative number of bytes available to the service in the `gcodes` root, representable as an unsigned 64-bit integer. The value is advisory and MUST NOT be truncated to 32 bits. The Printer MUST fail the request if it cannot determine available space. The Slicer MUST fail closed if the request fails, the response is malformed, or the available space is smaller than the file.
 
-`POST /files/upload` carries a `multipart/form-data` body containing exactly one file part named `file`. Its filename MUST be a safe bare filename: not empty, `.` or `..`, and without a directory separator or control character. The destination is the `gcodes` root. The Printer MUST accept files up to and including 1 GiB and reject larger files with `413`. It MUST write a temporary file and atomically replace the destination only after the complete upload is accepted, then return `201`. An invalid or interrupted upload that fails before commit MUST leave any existing destination intact. An upload does not start a print; the Slicer starts it separately with `print.gcode_file` only after success.
+### Listing a directory
 
-A connection loss after commit leaves the outcome unknown. The Slicer MUST NOT automatically replay an upload or start a print after an ambiguous failure.
+```http
+GET /files/list?root=gcodes&path= HTTP/1.1
+Host: 192.0.2.10:8280
+X-Api-Key: <access-code>
+```
 
-The Printer answers `401` for an incorrect or missing access code, `403` for a disallowed host or origin, `400` for malformed multipart data or an invalid filename, and `413` when a request exceeds the upload limit. It MAY answer `429` when limiting failed authentication attempts. It MUST NOT answer `201` before the file has been committed. The body of a `201` response is not required.
+| Parameter | Required | Description |
+|---|---|---|
+| `root` | no | `gcodes` (default) or `timelapse` |
+| `path` | no | Directory relative to the root. Default: the root itself. |
+
+```json
+{
+  "root": "gcodes",
+  "path": "",
+  "entries": [
+    { "name": "archive", "path": "archive", "is_dir": true, "size": 4096, "modified": 1762900000 },
+    { "name": "Cube.gcode", "path": "Cube.gcode", "is_dir": false, "size": 1834512, "modified": 1763012345 },
+    { "name": "Vase.gcode.3mf", "path": "Vase.gcode.3mf", "is_dir": false, "size": 2241907, "modified": 1762998000 }
+  ],
+  "truncated": false
+}
+```
+
+| Answer field | Type | Required | Description |
+|---|---|---|---|
+| `root`, `path` | string | yes | Echo of the listed directory |
+| `entries` | array | yes | One directory level, never recursive. Directories first, then files, each sorted by name. |
+| `entries[].name` | string | yes | Base name |
+| `entries[].path` | string | yes | Path relative to the root, used in later requests |
+| `entries[].is_dir` | boolean | yes | `true` for a directory |
+| `entries[].size` | integer | yes | Bytes |
+| `entries[].modified` | number | yes | Unix seconds; a fraction is allowed |
+| `truncated` | boolean | yes | `true` when entries were left out to fit the answer. |
+
+The serialized `entries` array MUST stay under 56 KiB, so that the answer also fits the Cloud's 64 KiB frame ([File API frames](09-cloud-printer.md#file-api-frames)). A Printer drops entries from the end until it fits, and sets `truncated: true`. Version 1.1 defines no paging.
+
+### File metadata
+
+```http
+GET /files/metadata?root=gcodes&path=Cube.gcode HTTP/1.1
+Host: 192.0.2.10:8280
+X-Api-Key: <access-code>
+```
+
+`path` is required; `root` defaults to `gcodes`.
+
+```json
+{"path":"Cube.gcode","size":1834512,"modified":1763012345,"estimated_time":3725,"filament_total":10500.5,"filament_weight_total":31.6,"bed_temp":60,"nozzle_temp":220}
+```
+
+| Answer field | Type | Required | Description |
+|---|---|---|---|
+| `path`, `size`, `modified` | string, integer, number | yes | As in the list |
+| `estimated_time` | integer | no | Seconds |
+| `filament_total` | number | no | Millimetres of filament |
+| `filament_weight_total` | number | no | Grams |
+| `bed_temp`, `nozzle_temp` | integer | no | First-layer temperatures, °C |
+
+The Printer derives these values from the file. Missing or non-numeric values count as 0. The Slicer writes them into the G-code as comments: the estimated printing time, `filament used [mm]`, `filament used [g]` and the first-layer temperatures.
+
+### Downloading a file
+
+`GET /files/download` returns a file's bytes, from the `gcodes` or the `timelapse` root, on the session's scheme, host and port beside `/files/space`:
+
+```http
+GET /files/download?root=timelapse&path=2026-12-10_cube.mp4 HTTP/1.1
+Host: 192.0.2.10:8280
+X-Api-Key: <access-code>
+Range: bytes=0-
+```
+
+```http
+HTTP/1.1 206 Partial Content
+Content-Type: video/mp4
+Content-Length: 48211337
+Content-Range: bytes 0-48211336/48211337
+Content-Disposition: attachment; filename="2026-12-10_cube.mp4"
+X-Content-Type-Options: nosniff
+ETag: "<etag>"
+
+<MP4 bytes>
+```
+
+| Parameter | Required | Description |
+|---|---|---|
+| `root` | no | `gcodes` (default) or `timelapse` |
+| `path` | yes | A file's path, as the list gives it: relative to the root and never outside it |
+| `part` | no | `thumbnail` returns the file's picture instead of the file (below) |
+
+| Response | Meaning |
+|---|---|
+| `200`, or `206` for a range | The bytes, with `Content-Length`; `Content-Type` by extension (`video/mp4` for a timelapse, `application/octet-stream` when unknown); `Content-Disposition: attachment` with the file's name; `X-Content-Type-Options: nosniff`; an `ETag` that changes whenever the file does. A `206` carries `Content-Range`. |
+| `204` | With `part=thumbnail`: the file has no picture |
+| `400` | A malformed path, or a root other than `gcodes` or `timelapse` |
+| `401` | The access code is missing or wrong |
+| `404` | No such file |
+| `416` | A range outside the file |
+
+A Printer honours `Range` and `If-Range`: a player seeks and a client resumes an interrupted download with a range, and a range whose `If-Range` no longer matches the file's `ETag` gets the whole file with `200`.
+
+With `part=thumbnail` the answer is the file's picture, `image/png` or `image/jpeg`:
+
+- a `.3mf`'s image of plate 1, the plate `print.gcode_file` prints ([File types](#file-types));
+- a G-code file's largest embedded image: the comment blocks that open with `; thumbnail begin WxH len` (PNG), `; thumbnail_JPG begin WxH len` (JPEG) or `; thumbnail_QOI begin WxH len` (QOI) and close with the matching `; thumbnail end`, `; thumbnail_JPG end` or `; thumbnail_QOI end`, with the base64 image on the comment lines between. PNG and JPEG are served as they are. The Slicer cannot decode QOI, so a QOI image MUST be converted to PNG;
+- a video's picture, stored beside it: `<name>.jpg` beside `<name>.mp4`.
+
+A Printer answers `204` when the file has none. A client fetches pictures for the tiles on screen and caches them by printer, root, path and `ETag`.
+
+### Uploading a file
+
+An upload takes three requests: the client creates it, `PUT`s the bytes to the `upload_url` it is given, and commits it.
+
+```http
+POST /files/uploads HTTP/1.1
+Host: 192.0.2.10:8280
+X-Api-Key: <access-code>
+Content-Type: application/json
+
+{"root":"gcodes","path":"Cube.gcode","size":1834512}
+```
+
+```json
+{"upload_id":"7f3a9c21","upload_url":"http://192.0.2.10:8280/files/uploads/7f3a9c21","expires_at":1763013245}
+```
+
+```http
+PUT /files/uploads/7f3a9c21 HTTP/1.1
+Host: 192.0.2.10:8280
+X-Api-Key: <access-code>
+Content-Length: 1834512
+
+<G-code bytes>
+```
+
+```http
+POST /files/uploads/7f3a9c21/commit HTTP/1.1
+Host: 192.0.2.10:8280
+X-Api-Key: <access-code>
+```
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{"path":"Cube.gcode","size":1834512}
+```
+
+| Create field | Type | Required | Description |
+|---|---|---|---|
+| `root` | string | yes | `gcodes`, the only root a client writes |
+| `path` | string | yes | The destination, relative to the root ([The `gcodes` root](#the-gcodes-root)) |
+| `size` | integer | yes | The number of bytes the client will send |
+
+| Answer field | Type | Description |
+|---|---|---|
+| `upload_id` | string | Names the upload in its commit |
+| `upload_url` | string | Where the client `PUT`s the bytes. A Printer's is its own `/files/uploads/{upload_id}`, with the same credential as every route; a Cloud's names its storage ([Through the Cloud](#through-the-cloud)) |
+| `expires_at` | integer | Unix seconds after which an upload not committed expires |
+
+- The Printer MUST accept files up to and including 1 GiB, and answers `413` to a larger `size`.
+- The `PUT` carries exactly `size` bytes. The Printer answers it with a `2xx` once it holds them all, and `400` to another length. It keeps the bytes in a temporary file, out of listings, until the commit.
+- At the commit the Printer atomically replaces the destination, then answers `201 {path, size}`. It MUST NOT answer `201` before the file is in place. An upload that fails before its commit MUST leave any existing destination intact.
+- The commit is idempotent. Repeated after a lost answer, or after a `202` at the Cloud, it returns the upload's outcome: `201` once the file is in place, `202` while the Cloud still delivers it, `410` when it failed or expired. A client that loses the answer repeats the commit to learn the outcome, and never resends the bytes for it.
+- An upload does not start a print. The Slicer starts it separately with `print.gcode_file`, and only after a `201`.
+
+### Deleting and moving files
+
+```http
+POST /files/delete HTTP/1.1
+Host: 192.0.2.10:8280
+X-Api-Key: <access-code>
+Content-Type: application/json
+
+{"root":"gcodes","path":"Cube.gcode"}
+```
+
+```http
+HTTP/1.1 204 No Content
+```
+
+| Route | Body | Required | Description |
+|---|---|---|---|
+| `POST /files/delete` | `root`, `path` | MUST | Delete one regular file. A directory fails. |
+| `POST /files/move` | `root`, `path`, `to` | MAY | Rename or move inside the root. The destination MUST NOT already exist, and its parent directory must. |
+| `POST /files/mkdir` | `root`, `path` | MAY | Create a directory, with any missing parents. An existing directory is a success. |
+| `POST /files/rmdir` | `root`, `path` | MAY | Remove one empty directory. A regular file, a directory that is not empty, and the root itself fail. |
+
+Writes are allowed in `gcodes` only: any other `root` answers `400`, as does a request that breaks a rule of the table. A Printer that does not implement `move`, `mkdir` or `rmdir` answers it `501`.
+
+### Through the Cloud
+
+Through the Cloud, a client calls the same routes at the Cloud's address, and the Cloud carries each one to the Printer. [File routes](10-cloud-client.md#file-routes) gives the client's side: the roles, and the answers that come from the Cloud itself. Both roots, `gcodes` and `timelapse`, go through the Cloud alike.
+
+- **What the Cloud keeps.** A download answers as at the Printer: the bytes stream from the Printer into the response as they arrive, `Range` honoured, and the Cloud stores nothing. An upload goes by URL: the Cloud's `upload_url` names its own storage, with its own authorization, and the Printer fetches the bytes from it at the commit. The Cloud answers the commit `201` once the Printer has stored the file, or `202 {"state":"delivering","progress":0.4}` with `Retry-After` meanwhile, and keeps delivering when the client leaves.
+- **How the Cloud reaches the Printer.** The Printer's Cloud socket carries each route as a pair of text frames beside MQTT, `api.request` and `api.response`, and the bytes of a download or an upload go over HTTPS to a `body_url` the Cloud names. A Printer offers this with the connector capability `file_api` ([File API frames](09-cloud-printer.md#file-api-frames)).
+- **Over WebRTC.** A client whose WebRTC connection to the Printer is direct may send any route but an upload on a `files` data channel of that connection instead, so the bytes skip the Cloud ([File channels](08-camera.md#file-channels)).
+- **One handler.** An `api.request` frame and a channel's first message carry the route's own method, path, query, headers and body, so a Printer answers the LAN, the Cloud and a channel with one handler.
+
+Printing through the Cloud keeps its own routes and `print.project_file` ([Cloud print jobs](#cloud-print-jobs)).
+
+### File API sequence
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Cloud
+    participant Printer
+    alt LAN
+        Client->>Printer: GET /files/list?root=gcodes&path= (X-Api-Key)
+        Printer-->>Client: 200 {root, path, entries, truncated}
+        Client->>Printer: GET /files/download?root=gcodes&path=Cube.gcode&part=thumbnail
+        Printer-->>Client: 200 image/png | 204
+        Client->>Printer: POST /files/delete {root, path}
+        Printer-->>Client: 204
+    else Cloud
+        Client->>Cloud: GET /api/v1/printers/{printer_id}/files/list?root=gcodes&path= (Bearer)
+        Cloud->>Printer: text api.request {id, method: GET, path: /files/list, query}
+        Printer-->>Cloud: text api.response {id, status: 200, body}
+        Cloud-->>Client: 200 {root, path, entries, truncated}
+        Client->>Cloud: GET …/files/download?root=gcodes&path=Cube.gcode&part=thumbnail
+        Cloud->>Printer: text api.request {id, path: /files/download, query, body_url, max_part_bytes}
+        Printer-->>Cloud: text api.response {id, status: 200, headers}
+        Printer->>Cloud: PUT body_url (the image, with Content-Range)
+        Cloud-->>Client: 200 image/png, streamed as it arrives
+    end
+```
 
 ## Starting a print: `print.gcode_file`
 
@@ -150,8 +423,8 @@ The Printer answers `401` for an incorrect or missing access code, `403` for a d
     "sequence_id": "1763012345678901234",
     "param": "Cube.gcode",
     "filament_mapping": [
-      { "filament_index": 0, "ams_id": 0, "slot_id": 2 },
-      { "filament_index": 2, "ams_id": 255, "slot_id": 0 }
+      { "filament_index": 0, "ams_id": 0, "slot_id": 2, "extruder_id": 0 },
+      { "filament_index": 2, "ams_id": 255, "slot_id": 0, "extruder_id": 0 }
     ]
   }
 }
@@ -164,8 +437,9 @@ The Printer answers `401` for an incorrect or missing access code, `403` for a d
 | `param` | string | yes | Path of the file relative to `gcodes`; subdirectories are allowed. The Slicer strips a leading `/`. |
 | `filament_mapping` | array of objects | no | Per-print filament-to-slot assignment ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)). Omitted when nothing is mapped. |
 | `filament_mapping[].filament_index` | integer | yes | Position of the filament in the job's filament list (the `T<n>` number). Unused filaments are left out, never re-numbered. |
-| `filament_mapping[].ams_id` | integer | yes | 0–255. `255` with `slot_id` `0` is the external spool. |
-| `filament_mapping[].slot_id` | integer | yes | 0–255 |
+| `filament_mapping[].ams_id` | integer | yes | A unit id, 0–239, or tool n's spool holder, `255` − n, with `slot_id` `0` ([Slot identity](06-filament.md#slot-identity)). |
+| `filament_mapping[].slot_id` | integer | yes | 0–63 |
+| `filament_mapping[].extruder_id` | integer | when the slot reaches more than one tool | The tool that prints this filament, 0 to n − 1. Optional for a slot that reaches one tool, which then decides. Whenever it is present, the Printer refuses the start with `-19` if the slot cannot reach that tool. |
 
 `print.gcode_file` carries only these fields: version 1.1 defines no job options (bed levelling, flow calibration, timelapse recording, plate choice). A Printer that needs such behaviour takes it from the G-code.
 
@@ -208,7 +482,7 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 | `print_error` | integer | Non-zero on a print fault |
 | `gcode_file_prepare_percent` | string | Optional download/prepare progress. The Slicer reads it only as a string (`"42"`); a JSON number makes it throw while parsing the report, so it MUST NOT be sent as a number. Read while `gcode_state` is `PREPARE`. |
 
-`gcode_file` SHOULD be the path, relative to the `gcodes` root, of the file the job was started from, not a private staging copy, and MUST resolve in [`files.thumbnails`](#filesthumbnails-cloud) and [`files.metadata`](#filesmetadata) while the job is loaded: a client fetches the job's thumbnail by it. `subtask_name` SHOULD be that file's name.
+`gcode_file` SHOULD be the path, relative to the `gcodes` root, of the file the job was started from, not a private staging copy, and MUST resolve in the [download](#downloading-a-file) and [metadata](#file-metadata) routes while the job is loaded: a client fetches the job's picture by it. `subtask_name` SHOULD be that file's name.
 
 | Event | `gcode_state` sequence |
 |---|---|
@@ -281,200 +555,6 @@ sequenceDiagram
     Printer->>Firmware: cancel
     Printer-->>Slicer: stop success
     Printer-->>Slicer: push_status gcode_state=FAILED
-```
-
-## File browser: the `files` namespace
-
-The `files` namespace lists, describes and manages the files in the Printer's storage, on the LAN session or through the Cloud. Thumbnails go over HTTP on the LAN and through `files.thumbnails` via the Cloud. The Slicer uses it to browse the Printer's storage.
-
-Rules shared by every `files.*` command:
-
-- The request is `{"files":{"command":"<name>","sequence_id":"…",…}}`, and the reply is published on the report topic with the same `command` and `sequence_id` as a **string**. The Slicer matches replies by `sequence_id` only, and drops a reply whose `sequence_id` is missing or not a string.
-- `result: "success"` is success. Anything else is a failure.
-- The Slicer waits 10 s for a reply, then fails the request.
-- Every reply MUST fit in one MQTT packet of at most 64 KiB, because the Cloud closes a Printer connection that sends a larger packet. Each command below has its own budget.
-- Errors: `errno -19` for validation errors (`reason` such as `path is required`, `to is required`, `only the gcodes root is writable`, `invalid_root`, `invalid_request`, `unsupported command`), `errno -4` for storage errors. Like every `reason`, these MUST NOT contain absolute host paths ([Reply fields](03-message-envelope.md#reply-fields)).
-- Through the Cloud, the user needs viewer access for `list`, `metadata` and `thumbnails`, and operator access for writes. The Cloud forwards `list` and `metadata` only for the `gcodes` and `timelapse` roots, and writes only for `gcodes`.
-
-### `files.list`
-
-```json
-{"files":{"command":"list","sequence_id":"1763012345678901301","root":"gcodes","path":""}}
-```
-
-| Request field | Type | Required | Description |
-|---|---|---|---|
-| `root` | string | no | Default `gcodes` |
-| `path` | string | no | Directory relative to the root. Default: the root itself. |
-
-```json
-{
-  "files": {
-    "command": "list",
-    "sequence_id": "1763012345678901301",
-    "result": "success",
-    "errno": 0,
-    "root": "gcodes",
-    "path": "",
-    "entries": [
-      { "name": "archive", "path": "archive", "is_dir": true, "size": 4096, "modified": 1762900000 },
-      { "name": "Cube.gcode", "path": "Cube.gcode", "is_dir": false, "size": 1834512, "modified": 1763012345 },
-      { "name": "Vase.gcode.3mf", "path": "Vase.gcode.3mf", "is_dir": false, "size": 2241907, "modified": 1762998000 }
-    ],
-    "truncated": false
-  }
-}
-```
-
-| Reply field | Type | Required | Description |
-|---|---|---|---|
-| `root`, `path` | string | yes | Echo of the listed directory |
-| `entries` | array | yes | One directory level, never recursive. Directories first, then files, each sorted by name. |
-| `entries[].name` | string | yes | Base name |
-| `entries[].path` | string | yes | Path relative to the root, used in later commands |
-| `entries[].is_dir` | boolean | yes | `true` for a directory |
-| `entries[].size` | integer | yes | Bytes |
-| `entries[].modified` | number | yes | Unix seconds; a fraction is allowed |
-| `truncated` | boolean | yes | `true` when entries were left out to fit the reply. |
-
-The serialized `entries` array MUST stay under 56 KiB. A Printer drops entries from the end until it fits, and sets `truncated: true`. Version 1.1 defines no paging.
-
-### `files.metadata`
-
-```json
-{"files":{"command":"metadata","sequence_id":"1763012345678901302","root":"gcodes","path":"Cube.gcode"}}
-```
-
-```json
-{"files":{"command":"metadata","sequence_id":"1763012345678901302","result":"success","errno":0,"path":"Cube.gcode","size":1834512,"modified":1763012345,"estimated_time":3725,"filament_total":10500.5,"filament_weight_total":31.6,"bed_temp":60,"nozzle_temp":220}}
-```
-
-| Reply field | Type | Required | Description |
-|---|---|---|---|
-| `path`, `size`, `modified` | string, integer, number | yes | As in `files.list` |
-| `estimated_time` | integer | no | Seconds |
-| `filament_total` | number | no | Millimetres of filament |
-| `filament_weight_total` | number | no | Grams |
-| `bed_temp`, `nozzle_temp` | integer | no | First-layer temperatures, °C |
-
-The Printer derives these values from the file. Missing or non-numeric values count as 0. The Slicer writes them into the G-code as comments: the estimated printing time, `filament used [mm]`, `filament used [g]` and the first-layer temperatures.
-
-### `files.delete`, `files.move`, `files.mkdir`, `files.rmdir`
-
-```json
-{"files":{"command":"delete","sequence_id":"1763012345678901303","root":"gcodes","path":"Cube.gcode"}}
-```
-
-```json
-{"files":{"command":"delete","sequence_id":"1763012345678901303","result":"success","errno":0,"path":"Cube.gcode"}}
-```
-
-| Command | Extra fields | Required | Description |
-|---|---|---|---|
-| `delete` | `path` | MUST | Delete one regular file. A directory fails. |
-| `move` | `path`, `to` | MAY | Rename or move inside the root. The destination MUST NOT already exist, and its parent directory must. |
-| `mkdir` | `path` | MAY | Create a directory, with any missing parents. An existing directory is a success. |
-| `rmdir` | `path` | MAY | Remove one empty directory. A regular file, a directory that is not empty, and the root itself fail. |
-
-Writes are allowed in `gcodes` only. Any other `root` answers `errno -19`, `reason: "only the gcodes root is writable"`. The success reply echoes the request's `path` (for `move`, the source). A Printer that does not implement `rmdir` answers it as an unknown command.
-
-### Thumbnails over HTTP (LAN)
-
-The Printer returns the widest thumbnail embedded in the file. For G-code these are the comment blocks that open with `; thumbnail begin WxH len` (PNG), `; thumbnail_JPG begin WxH len` (JPEG) or `; thumbnail_QOI begin WxH len` (QOI) and close with the matching `; thumbnail end`, `; thumbnail_JPG end` or `; thumbnail_QOI end`, with the base64 image on the comment lines between. PNG and JPEG are served as they are. The Slicer cannot decode QOI, so a QOI thumbnail MUST be converted to PNG. For a `.3mf` they are the archive's plate images, or the inline blocks of its plate G-code. The Slicer sends no credentials, so a Printer MUST serve thumbnails to its local network without a key.
-
-```http
-GET /files/thumbnail?root=gcodes&path=Cube.gcode HTTP/1.1
-Host: 192.0.2.10:8280
-User-Agent: OrcaSlicer/<version>
-```
-
-The host and port are those of the MQTT session. `path` is URL-encoded.
-
-| Response | Meaning |
-|---|---|
-| `200` with the image bytes (`Content-Type: image/png` or `image/jpeg`) | The thumbnail |
-| `204 No Content`, or any other `2xx` | The file has no thumbnail |
-| `404` | No such file, invalid path or unknown root |
-| anything else (`400` for a missing `path`, for example) | An error |
-
-### `files.thumbnails` (Cloud)
-
-Over the Cloud there is no inbound HTTP path to the Printer, so thumbnails ride MQTT, base64-encoded.
-
-```json
-{"files":{"command":"thumbnails","sequence_id":"1763012345678901304","root":"gcodes","paths":["Cube.gcode"],"max_width":64,"max_bytes":40960}}
-```
-
-| Request field | Type | Required | Description |
-|---|---|---|---|
-| `root` | string | no | `gcodes` (default). Anything else answers `errno -19`, `reason: "invalid_root"`. |
-| `paths` | array of strings | yes | 1–40 non-empty paths of at most 512 characters each. Duplicates are ignored. Otherwise the reply is `errno -19`, `reason: "invalid_request"`. |
-| `max_width` | integer | no | Default 64, clamped to 16–512 |
-| `max_bytes` | integer | no | Total budget for the base64 `data` strings. Default and maximum 40960. |
-
-```json
-{
-  "files": {
-    "command": "thumbnails",
-    "sequence_id": "1763012345678901304",
-    "result": "success",
-    "errno": 0,
-    "root": "gcodes",
-    "items": [
-      { "path": "Cube.gcode", "size": 1834512, "modified": 1763012345, "width": 48, "height": 48, "content_type": "image/png", "data": "iVBORw0KGgo=" }
-    ]
-  }
-}
-```
-
-(The `data` value is shortened.)
-
-| Reply field | Type | Required | Description |
-|---|---|---|---|
-| `root` | string | yes | `gcodes` |
-| `items` | array of object | yes | One item per answered path, in request order (fields below); `[]` when nothing was answered |
-| `busy` | boolean | no | `true` when the Printer could not start the request in time; the client asks again shortly |
-
-| Item field | Type | Required | Description |
-|---|---|---|---|
-| `path` | string | yes | As requested. The Slicer matches the item by `path`. |
-| `width`, `height`, `content_type`, `data` | integer, integer, string, string | with an image | `image/png` or `image/jpeg`. `data` is standard base64 (RFC 4648, `+/`, padded). |
-| `state` | string | without an image | `none`, `too_large`, `not_found`, `invalid_path` or `error` |
-| `size`, `modified` | integer, number | no | Present unless `state` is `not_found` or `invalid_path` |
-
-A Printer picks the largest thumbnail no wider than `max_width`, downscaling to PNG when every thumbnail is wider. An image is also at most twice `max_width` high, and a Printer answers `state` `too_large` for a thumbnail that no downscaling brings within these two bounds. An image whose base64 `data` alone exceeds `max_bytes`, after any re-encoding the Printer does, is also answered with `state` `too_large`. The Cloud relays the reply to an MQTT client unchanged. A Printer MAY leave out paths it cannot answer within its work budget, and the client asks again. Of the images it has, it leaves out only one that fits `max_bytes` but not the room left in this reply, for the client to ask again. A Printer that cannot start the request within about 2 s SHOULD answer `success` with no items and `"busy": true`. The whole serialized reply MUST stay under 56 KiB.
-
-The Cloud forwards at most about 2 thumbnail requests per second per printer from one client relay session (burst of 4) and silently drops the rest, so the client's request times out. It also drops, as a policy violation, a request whose `root` is not `gcodes`, whose `paths` break the limits above or exceed 16 KiB in total, whose `max_width` is outside 16–512 or whose `max_bytes` is outside 1–40960.
-
-### File browser sequence
-
-```mermaid
-sequenceDiagram
-    participant Slicer
-    participant Cloud
-    participant Printer
-    alt LAN session
-        Slicer->>Printer: files.list {root:"gcodes", path:""}
-        Printer-->>Slicer: files.list success {entries, truncated}
-        par per file
-            Slicer->>Printer: files.metadata {path}
-            Printer-->>Slicer: metadata {estimated_time, filament_weight_total}
-        and
-            Slicer->>Printer: HTTP GET /files/thumbnail?root=gcodes&path=…
-            Printer-->>Slicer: 200 image/png | 204 | 404
-        end
-        Slicer->>Printer: files.delete {path}
-        Printer-->>Slicer: delete success
-    else Cloud session
-        Slicer->>Cloud: files.list (device/{printer_id}/request)
-        Cloud->>Printer: files.list
-        Printer-->>Cloud: files.list success
-        Cloud-->>Slicer: files.list success
-        Slicer->>Cloud: files.thumbnails {paths:[path], max_width:64, max_bytes:40960}
-        Cloud->>Printer: files.thumbnails
-        Printer-->>Cloud: thumbnails {items:[{path, content_type, data}]}
-        Cloud-->>Slicer: thumbnails reply
-    end
 ```
 
 ## Cloud print jobs
@@ -607,69 +687,29 @@ sequenceDiagram
     Cloud-->>Slicer: push_status relayed on the Slicer's Cloud MQTT session
 ```
 
-## Downloading a printer file through the Cloud: `files.upload` (optional)
-
-A Cloud client can download a file from the `gcodes` root: the Printer pushes it to a Cloud-issued URL, and the client downloads it from the Cloud. On the LAN the command is unsupported (`errno -19`). A Printer advertises it with the connector capability `file_download` ([Capabilities](09-cloud-printer.md#capabilities)). Because the Cloud decides by that capability, the two commands need not appear in `supported_commands`.
-
-```json
-{"files":{"command":"upload","sequence_id":"2004211400","export_id":"0f3c2a1b4d5e6f708192a3b4c5d6e7f8","attempt_id":"6a1e9c40-0000-4000-8000-000000000001","ticket":"<opaque>","root":"gcodes","path":"Cube.gcode","size":1834512,"modified":1763012345,"budget_s":600,"allow_while_printing":true}}
-```
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `export_id` | string | yes | 32 lowercase hex characters |
-| `attempt_id` | string | yes | Identifies this attempt |
-| `ticket` | string | yes | Opaque. Exchanged for upload URLs; never logged or echoed. |
-| `root`, `path` | string | yes | `root` MUST be `gcodes` |
-| `size`, `modified` | integer, number | yes | The file MUST still match both exactly, otherwise `changed` |
-| `budget_s` | number | no | Total time for the whole transfer. Default 3600, clamped to 60–3600 s. |
-| `allow_while_printing` | boolean | no | Default `false`: refuses, or aborts, while a job runs |
-
-The Printer answers within the Cloud's 8 s request timeout:
-
-```json
-{"files":{"command":"upload","sequence_id":"2004211400","result":"success","errno":0,"state":"started","export_id":"0f3c2a1b4d5e6f708192a3b4c5d6e7f8","attempt_id":"6a1e9c40-0000-4000-8000-000000000001","remaining_s":600}}
-```
-
-`state` is `started`, or `in_progress` when the same export is already running, in which case `attempt_id` names the running attempt. The reply never carries a URL: the Printer asks the Cloud for its upload URLs itself, as the transfer below describes. A refusal is `errno -1` with `reason` `busy` (plus `path` of the running upload), `not_found`, `invalid_path`, `invalid_root`, `changed`, `too_large` (over 512 MiB), `printing` or `read_error`; a malformed `export_id`, a missing `attempt_id` or `ticket`, or a non-integer `size` also answers `invalid_path`. One export runs at a time. `{"files":{"command":"upload_cancel","sequence_id":"…","export_id":"…","attempt_id":"…"}}` frees the slot and answers `success` with `cancelled: true|false`.
-
-The transfer:
-
-1. `POST /api/v1/printer-connectors/{connector_id}/file-exports/{export_id}/upload-urls` with `Authorization: Bearer <connector-token>` and `{"ticket":"<opaque>"}`. The answer is `{"data_url","status_url","expires_at"}`. `410` means cancelled. `401`, `403` and `404` here end only this export and never affect the pairing.
-2. `PUT data_url` with the file and its exact `Content-Length`. Network errors, `5xx`, `408` and `429` are retried; another `4xx` is final.
-3. Every 30 s, `PUT status_url` with exactly 256 bytes: compact JSON padded with spaces, for example `{"v":1,"state":"uploading","bytes":4194304,"size":12345678,"throttled":false,"reason":""}`. On a final failure the Printer writes `state: "failed"` with `reason` `timeout`, `restart`, `printing`, `changed`, `read_error`, `upload_rejected` or `upload_unreachable`. If that write fails as well, it repeats step 1 with `{"ticket":"…","report":{"reason":"…"}}`.
-
-The Printer SHOULD request its upload URLs and write its first status within 150 s of the command: the Cloud reports an export whose file has not arrived and that has written no status by then as failed (`not_started`), and one whose status has not been rewritten for 120 s as stalled.
-
 ## Timelapse
 
-Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse flag.
+Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse flag. A Printer keeps the videos it records in the `timelapse` root, which a client reads with the file API at either address, on the LAN as through the Cloud ([One file API at two addresses](#one-file-api-at-two-addresses)).
 
 | Interaction | Wire | Notes |
 |---|---|---|
 | Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`. The Printer replies `success` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
-| List videos (Cloud) | `files.list` with `root: "timelapse"` | Videos are files in a `timelapse` root. Cloud clients read this root through `files.list`. A video there SHOULD be an MP4 file with H.264 video: Cloud clients play a fetched video as `video/mp4`. |
-| Fetch a video (Cloud) | `{"timelapse":{"command":"wake","sequence_id":"90000"}}`, then WebRTC | Advertised by the connector capability `timelapse` |
-
-`timelapse.wake` asks the Printer to open its Cloud timelapse signaling socket for a browser that is waiting. The Printer replies `success`. A Printer that does not implement the command answers `-19` `"unsupported command"`; one that implements it but cannot serve a transfer answers `-1` ([Error model](03-message-envelope.md#error-model)). Signaling runs on the Printer's `/timelapse` socket ([The timelapse socket](08-camera.md#the-timelapse-socket)). The file then travels over a reliable, ordered data channel labelled `timelapse`:
-
-1. The browser sends a text message `{"file":"<name in the timelapse root>"}`.
-2. The Printer sends a text message `{"type":"header","name":"…","size":<bytes>}`, then binary chunks of at most 16 KiB (smaller if the peer's maximum message size is smaller), honouring channel backpressure, then the text message `{"type":"eof"}`.
-3. A failure is answered with `{"type":"error","reason":"bad_request"|"not_found"|"read_error"}`.
+| List videos | `GET /files/list?root=timelapse&path=` | Videos are files in the `timelapse` root. A video there SHOULD be an MP4 file with H.264 video: clients play a fetched video as `video/mp4`. |
+| Fetch a video | `GET /files/download?root=timelapse&path=…` | Served as `video/mp4`. With ranges, a player streams the video while it downloads ([Downloading a file](#downloading-a-file)). Through the Cloud, a client with a direct WebRTC connection may fetch it on a `files` channel instead ([Through the Cloud](#through-the-cloud)). |
+| A video's picture | `GET /files/download?root=timelapse&path=…&part=thumbnail` | The `<name>.jpg` stored beside `<name>.mp4`; `204` when there is none. |
 
 ## Implementation checklist
 
-- [ ] Serve authenticated `GET /files/space` and `POST /files/upload` on the LAN session port.
+- [ ] Serve the file API on the LAN session port, every route behind the access code as `X-Api-Key`: free space, list, metadata, download, uploads with their commit, and delete.
 - [ ] Report `sdcard: true` in every full `print.push_status` snapshot (and in a diff when it changes) while storage is usable, and `support_send_to_sd: true` in `push_status` or the capability flags.
-- [ ] Return `free_bytes` as a nonnegative integer from the native space endpoint.
-- [ ] Accept a multipart upload with one `file` part. Store it atomically under the part's file name, replacing an existing file, accept at least 1 GiB, and answer `201` after the commit.
+- [ ] Return `free_bytes` as a nonnegative integer from the free-space route.
+- [ ] Take an upload in three requests: create, a `PUT` of exactly `size` bytes, commit. Accept at least 1 GiB, store the file atomically at the commit, replacing an existing file, answer `201` only once it is in place, and answer a repeated commit with the upload's outcome.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
 - [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `errno -19` for a missing file, refuse while printing or paused, print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `errno -19` and let it affect nothing, and never replay cached replies across sessions.
-- [ ] Implement `files.list` (one level, string `sequence_id`, `entries` under 56 KiB, `truncated`), `files.metadata` and `files.delete` on the `gcodes` root, with path-free error reasons.
-- [ ] Serve `GET /files/thumbnail?root=gcodes&path=…` on the MQTT session's host and port: `200` image, `204` none, `404` missing.
-- [ ] For Cloud printers, implement `files.thumbnails` within the 40-path, 40960-byte and 56 KiB limits, answering `too_large` for an image whose data alone exceeds `max_bytes`, and `busy` instead of queueing.
+- [ ] List one directory level with `entries` under 56 KiB and `truncated`, answer metadata, and delete only in the `gcodes` root, with no host path in an error `message`.
+- [ ] Serve downloads from the `gcodes` and `timelapse` roots with `Range`, `ETag` and `If-Range`; with `part=thumbnail`, serve the file's picture (a QOI image converted to PNG), and `204` when it has none.
 - [ ] For Cloud printers, implement `print.project_file`: download with `Authorization: Bearer` (the `?token=` form only on the documented `401`), store under the base name of `param`, honour `start`, recognize repeats by the `job_id` in the URL and `size`, and reply once with `filename` and `size` or a failure with `reason`.
 - [ ] Keep every reply under 64 KiB, and keep the MQTT session serviced during long downloads and uploads.
-- [ ] Optional: `files.move`, `files.mkdir`, `files.rmdir`, `files.upload`/`files.upload_cancel`, `camera.ipcam_timelapse`, `timelapse.wake` with the `timelapse` data channel, and `gcode_file_prepare_percent` with `PREPARE` while downloading.
+- [ ] Optional: the move, mkdir and rmdir routes (`501` without them), `file_api` through the Cloud ([File API frames](09-cloud-printer.md#file-api-frames)) and `files` channels ([File channels](08-camera.md#file-channels)), `camera.ipcam_timelapse` with videos in the `timelapse` root, and `gcode_file_prepare_percent` with `PREPARE` while downloading.

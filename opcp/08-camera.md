@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This part of the protocol lets the Slicer show a printer's live camera and change its camera settings. A Printer needs it as soon as it has a camera. It has two independent halves, and the Slicer picks one from how it is connected to the Printer. On the LAN, the Printer advertises plain stream URLs in its status, and the Slicer opens them directly. Through the Cloud, the Slicer and the Printer set up a peer-to-peer WebRTC DataChannel that carries JPEG frames, and the Cloud relays only the signaling. Camera settings (recording, timelapse, resolution) are ordinary commands in the `camera` namespace and work over either connection.
+This part of the protocol lets the Slicer show a printer's live camera and change its camera settings. A Printer needs it as soon as it has a camera. It has two independent halves, and the Slicer picks one from how it is connected to the Printer. On the LAN, the Printer advertises plain stream URLs in its status, and the Slicer opens them directly. Through the Cloud, the Slicer and the Printer set up a peer-to-peer WebRTC DataChannel that carries JPEG frames, and the Cloud relays only the signaling. The same connection also carries file requests, on `files` channels. Camera settings (recording, timelapse, resolution) are ordinary commands in the `camera` namespace and work over either connection.
 
 | Slicer connected via | Playback path | What the Printer provides |
 |---|---|---|
@@ -27,14 +27,14 @@ On the LAN (level 6):
 
 Through the Cloud (level 7, optional):
 
-10. MAY send `camera.hello` after the SUBACK of every Cloud MQTT session; a Printer that sends it MUST switch to in-band signaling on a version 1 ack and MUST otherwise use the `/camera` socket after 10 s ([Printer side: signaling transports](#printer-side-signaling-transports)).
+10. MAY send `camera.hello` after the SUBACK of every Cloud MQTT session, and sends it, camera or not, when it lists `file_api`; a Printer that sends it MUST switch to in-band signaling on a version 1 ack and MUST otherwise use the `/camera` socket after 10 s ([Printer side: signaling transports](#printer-side-signaling-transports)).
 11. MUST implement the `/camera` socket, also when it sends `camera.hello`, keep it alive with exactly `{"type":"ping"}` at least every 30 s, and send nothing on it but camera frames ([Dedicated `/camera` socket](#dedicated-camera-socket-fallback)).
-12. MUST run the camera source while `viewer_count` > 0 or any peer is open, report it with `camera.started` and `camera.error`, and keep peers when signaling is lost ([Demand](#demand)).
+12. MUST run the camera source while `viewer_count` > 0 or any `camera` channel is open, report it with `camera.started` and `camera.error`, and keep peers when signaling is lost ([Demand](#demand)).
 13. MUST answer every `webrtc.offer` with `webrtc.answer` and trickled candidates or refuse it with `webrtc.unavailable` ([Printer side: frames](#printer-side-frames)).
 14. MUST handle a viewer's signaling frames in the order it receives them, with the peer for a `webrtc.offer` created before the next frame, and MUST add each remote candidate, an RTCIceCandidateInit object, to that viewer's peer ([Printer side: frames](#printer-side-frames)).
-15. MUST accept only the `camera` DataChannel and send whole JPEG frames in both the `orca-jpeg` and the chunked framing ([WebRTC session](#webrtc-session)).
+15. MUST accept only `camera` and `files` DataChannels, and send whole JPEG frames on a `camera` channel in both the `orca-jpeg` and the chunked framing ([WebRTC session](#webrtc-session)).
 16. MUST skip frames under congestion, cap concurrent peers, reap peers whose channel never opens, and close a peer on `webrtc.closed` ([WebRTC session](#webrtc-session), [Security considerations](#security-considerations)).
-17. MAY serve timelapse downloads; a Printer that does MUST dial the `/timelapse` socket on `timelapse.wake` ([The timelapse socket](#the-timelapse-socket)).
+17. MAY answer file requests on `files` channels; a Printer that does MUST check each request against the offer's `scopes` and answer one outside them `403` ([File channels](#file-channels)).
 
 ## Advertising the camera in status
 
@@ -121,7 +121,7 @@ A Printer MUST include `stream_mode` in every full report while a stream is avai
 A Printer advertises a LAN camera only through `ipcam.stream_mode`. Cloud viewing has no advertisement that a client gates on: it works when the Printer answers on its camera signaling path ([Cloud camera (WebRTC)](#cloud-camera-webrtc)). Other camera signals are informational, and the Slicer does not use them to gate playback:
 
 - `supported_features.camera` in the capability manifest, and its copy in `capabilities.protocol.features`. The Slicer ignores both. They do not mean "a viewable camera exists".
-- The Cloud connector capabilities `camera` (boolean) and `camera_signaling_versions` (array of integer, `[1]`), in the map of [Capabilities](09-cloud-printer.md#capabilities). The Cloud uses `camera: true` or `timelapse: true`, or a live camera signaling path, to decide whether a viewer's live token carries TURN credentials ([Live token](10-cloud-client.md#live-token)).
+- The Cloud connector capabilities `camera` (boolean) and `camera_signaling_versions` (array of integer, `[1]`), in the map of [Capabilities](09-cloud-printer.md#capabilities). The Cloud uses `camera: true`, or a live camera signaling path, to decide whether a viewer's live token carries TURN credentials ([Live token](10-cloud-client.md#live-token)).
 
 ### Camera orientation
 
@@ -133,7 +133,7 @@ A camera mounted upside down or on its side captures a turned picture. The Print
 | `flip_vertical` | boolean | `false` | Mirror the picture top to bottom |
 | `rotation` | integer | `0` | Turn the picture clockwise by `0`, `90`, `180` or `270` degrees |
 
-The fields have the names and the meaning of the same three settings of a Moonraker webcam, which Mainsail and Fluidd edit. A viewer first turns the frame clockwise by `rotation`, then mirrors the turned picture left to right when `flip_horizontal` is `true` and top to bottom when `flip_vertical` is `true`. In CSS this is the transform `scaleX(-1) scaleY(-1) rotate(<rotation>deg)`, each function present only when it applies, which is how Mainsail shows the picture. At `90` and `270` the picture's width and height swap. Mirroring both ways shows the same picture as turning by `180`.
+A viewer first turns the frame clockwise by `rotation`, then mirrors the turned picture left to right when `flip_horizontal` is `true` and top to bottom when `flip_vertical` is `true`. In CSS this is the transform `scaleX(-1) scaleY(-1) rotate(<rotation>deg)`, each function present only when it applies. At `90` and `270` the picture's width and height swap. Mirroring both ways shows the same picture as turning by `180`.
 
 - A Printer that knows its camera's orientation SHOULD send all three fields, the defaults included, in every report that carries `ipcam` while its camera is enabled. It sends them also when it advertises no `stream_mode`, because a Cloud viewer does not read `stream_mode`, and it sends the defaults because a diff cannot remove a field ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
 - A viewer SHOULD apply the orientation wherever it shows the camera and to every image it saves from it. It reads a missing field as its default, and a `rotation` other than the four values as `0`.
@@ -299,7 +299,7 @@ When the Slicer reaches the Printer through the Cloud, the video flows peer to p
 
 - **The viewer always offers.** The viewer is the Slicer or a browser. The Printer only answers and never renegotiates.
 - **The Cloud names each viewer.** It assigns an opaque `viewer_id` (a UUID) per viewer socket, adds it to every frame it forwards to the Printer, and routes the Printer's replies by it. Viewers never send `viewer_id`, except as described for `camera.mode` ([Camera through the Cloud](10-cloud-client.md#camera-through-the-cloud)). They see it in the `webrtc.answer`, `webrtc.ice` and `webrtc.unavailable` frames routed back to them.
-- **Media.** One SCTP DataChannel labelled `camera` carries JPEG frames. There are no RTP audio or video tracks.
+- **Media.** One SCTP DataChannel labelled `camera` carries JPEG frames. There are no RTP audio or video tracks. A viewer may open `files` channels on the same connection ([File channels](#file-channels)).
 - **NAT traversal.** The Cloud issues TURN credentials to viewers only, never to the Printer, and gives the Printer no ICE server at all: an offer carries only `viewer_id` and `sdp`. A Printer gathers host and server-reflexive candidates with STUN servers of its own choosing, SHOULD configure at least one, and SHOULD let the owner change them.
 
 A viewer (the Slicer or a browser) mints a live token with its user access token, opens a signaling socket at `/api/v1/printers/{printer_id}/camera/live` on the Cloud API host, and sends its offer and candidates there; the Cloud adds the socket's `viewer_id` and forwards them to the Printer. The viewer's REST call, socket, frames, errors and limits are client-side and are specified in [Camera through the Cloud](10-cloud-client.md#camera-through-the-cloud). The Printer sees only the frames in [Printer side: frames](#printer-side-frames).
@@ -310,7 +310,7 @@ The Printer receives the viewers' frames over one of two transports. Both use th
 
 #### In-band on the MQTT socket (preferred)
 
-After the SUBACK for `device/{printer_id}/request`, a Printer with its camera enabled MAY send one text frame on the `/mqtt` WebSocket to ask for in-band signaling ([Versioned session handshakes](12-versioning.md#versioned-session-handshakes) states the same rule):
+After the SUBACK for `device/{printer_id}/request`, a Printer with its camera enabled MAY send one text frame on the `/mqtt` WebSocket to ask for in-band signaling ([Versioned session handshakes](12-versioning.md#versioned-session-handshakes) states the same rule). A Printer that lists `file_api` in its capability map ([Capabilities](09-cloud-printer.md#capabilities)) sends it whether or not it has a camera, because its `files` channels are signaled the same way:
 
 ```json
 {"type":"camera.hello","versions":[1]}
@@ -328,7 +328,7 @@ Then it sends, in order, any owed `webrtc.closed` frames and the current demand 
 - With no ack within 10 s, the Printer MUST use the `/camera` socket. A Cloud that does not support in-band signaling, or declines it, simply does not answer.
 - A late ack still switches the session in-band. The Printer handles every frame it has already read from `/camera`, then closes it.
 - Every new MQTT session starts un-negotiated and sends `camera.hello` again.
-- Camera frames are at most 32768 UTF-8 bytes in either direction: the Printer MUST NOT send a larger one and MUST drop a larger inbound one. Text frames other than `ping`/`pong` and camera frames MUST be ignored.
+- Camera frames are at most 32768 UTF-8 bytes in either direction: the Printer MUST NOT send a larger one and MUST drop a larger inbound one. Text frames other than `ping`/`pong`, camera frames and the frames of [File API frames](09-cloud-printer.md#file-api-frames) MUST be ignored.
 - The Cloud charges in-band camera frames to a separate budget of 200 per 10 s and drops the excess. The MQTT session is never closed for it.
 - While the camera depends on an MQTT session, the Printer SHOULD NOT dial `/camera` before the first negotiation outcome (an ack, or the 10 s timeout). The Cloud sends nothing on a `/camera` socket while an acked in-band session exists.
 
@@ -377,16 +377,6 @@ sequenceDiagram
     Note over Printer,Cloud: MQTT session ends: viewer_count resets to 0, peers keep streaming, next session sends camera.hello again
 ```
 
-#### The timelapse socket
-
-The `/timelapse` socket carries the signaling of a timelapse file transfer ([Timelapse](07-files-and-print-jobs.md#timelapse)). It is opened on demand, not held.
-
-1. A browser offers on its own viewer socket. When the Printer has no `/timelapse` socket, the Cloud sends `{"timelapse":{"command":"wake","sequence_id":"90000"}}` on the command session, at most once per 3 s per printer, and tells the browser to retry. The Printer answers the command and dials the socket.
-2. The Printer dials `GET /api/v1/printer-connectors/{connector_id}/timelapse` with the same upgrade, credentials, answers and close codes as `/camera`, and sends `{"type":"ping"}` at least every 30 s while the socket is open. The Cloud closes it after 180 s of silence (`4408`). A newer `/timelapse` socket replaces an older one.
-3. The Cloud sends `webrtc.offer` (`viewer_id`, `sdp`), `webrtc.ice` (`viewer_id`, `candidate`) and, when a browser leaves, `webrtc.closed` (`viewer_id`), with the meanings of the [frame table](#printer-side-frames). There are no demand frames (`camera.start`, `camera.stop`).
-4. Besides its `{"type":"ping"}` keepalive, the Printer sends only `webrtc.answer` (`viewer_id`, `sdp`), `webrtc.ice` (`viewer_id`, `candidate`) and `webrtc.unavailable` (`viewer_id`, `reason`); the Cloud drops every other frame.
-5. The Printer MAY close the socket once no peer and no offer has been active for a while.
-
 ### Printer side: frames
 
 | Cloud → Printer | Fields | Printer action |
@@ -394,7 +384,7 @@ The `/timelapse` socket carries the signaling of a timelapse file transfer ([Tim
 | `camera.hello_ack` | `version`: integer | Switch this session in-band (version 1 only) |
 | `camera.start` | `viewer_count`: integer > 0; `relay_viewer_count`: integer (always 0, ignore) | Set demand to `viewer_count` |
 | `camera.stop` | `viewer_count`: 0; `relay_viewer_count`: 0 | Set demand to 0 |
-| `webrtc.offer` | `viewer_id`: string; `sdp`: string | Answer, or refuse with `webrtc.unavailable` |
+| `webrtc.offer` | `viewer_id`: string; `sdp`: string; `scopes`: array of string | Answer, or refuse with `webrtc.unavailable`. Keep `scopes` for the peer's `files` channels ([File channels](#file-channels)) |
 | `webrtc.ice` | `viewer_id`: string; `candidate`: object | Add the remote candidate to that peer. Ignore it if the peer is unknown or `candidate` is not an object. |
 | `webrtc.closed` | `viewer_id`: string | Close that peer. Ignore it if the peer is unknown. |
 | `pong` | — | Keepalive reply |
@@ -454,10 +444,10 @@ Every viewer, the Slicer included, trickles its candidates in this form, which i
 
 ### Demand
 
-`viewer_count` is the number of camera viewer sockets the Cloud holds for the printer, counted from the moment a viewer socket is accepted.
+`viewer_count` is the number of camera viewer sockets the Cloud holds for the printer, counted from the moment a viewer socket is accepted. A socket opened with a files live token ([Live token](10-cloud-client.md#live-token)) is not counted, so a connection opened for files does not start the camera.
 
 - The Printer SHOULD therefore start its camera source on `camera.start`, before an offer arrives, so the first frame is ready when the channel opens.
-- The Printer MUST keep the source running while `viewer_count > 0` **or** any WebRTC peer is open. A `camera.stop` therefore never stops frames that are feeding a live DataChannel.
+- The Printer MUST keep the source running while `viewer_count > 0` **or** any `camera` channel is open. A `camera.stop` therefore never stops frames that are feeding a live DataChannel. Demand counts `camera` channels, not peers: a peer with only `files` channels open does not keep the source running.
 - When the signaling transport is lost (the acked MQTT session ends, or the `/camera` socket closes), the Printer MUST reset `viewer_count` to 0, keep its peers, and wait for the Cloud to announce the demand again. Switching between `/camera` and in-band signaling MUST NOT drop peers.
 - If the source fails, the Printer sends `camera.error` and retries while demand persists.
 
@@ -470,7 +460,7 @@ Every viewer, the Slicer included, trickles its candidates in this form, which i
 3. Refuses with `webrtc.unavailable {reason:"disabled"}` when WebRTC is turned off, and with `{reason:"error"}` when the offer cannot be applied or answered.
 4. Otherwise creates a PeerConnection with its STUN servers, applies the offer, creates and sets the answer, sends `webrtc.answer`, and trickles its candidates as `webrtc.ice`. No end-of-candidates frame is sent. A Printer SHOULD send the answer before its first candidate. Viewers hold candidates that arrive before the answer until they have applied it.
 
-**DataChannel.** The viewer creates the channel. The Printer accepts the label `camera` and closes channels with any other label. (`timelapse` is a separate file-transfer channel, specified in [Timelapse](07-files-and-print-jobs.md#timelapse).) The channel's `protocol` property selects the framing:
+**DataChannels.** The viewer creates every channel. The Printer accepts the labels `camera` and `files` and closes a channel with any other label. A `files` channel carries one file request ([File channels](#file-channels)). A `camera` channel's `protocol` property selects the framing:
 
 | DataChannel `protocol` | Framing | Used by |
 |---|---|---|
@@ -498,7 +488,39 @@ Each chunk carries at most 16000 payload bytes. Receivers keep one frame in flig
 
 **Media sections.** There are no RTP tracks. A Printer MUST answer an offer containing only `m=application … webrtc-datachannel`. It SHOULD answer any extra audio or video sections as inactive rather than fail.
 
-**Teardown.** A peer ends on `webrtc.closed`, on ICE failure, or when its DataChannel closes. The Printer MUST reap a peer whose channel never opens, and SHOULD do so within 30 s. Losing the signaling path does not end a peer: media flows directly, and the Cloud later sends `webrtc.closed` for it when needed. On revocation the Cloud owes the close until the Printer's next signaling session.
+**Teardown.** A peer ends on `webrtc.closed`, on ICE failure, or when the viewer closes it; a channel that closes ends only itself. The Printer MUST reap a peer on which no channel ever opens, and SHOULD do so within 30 s. Losing the signaling path does not end a peer: media flows directly, and the Cloud later sends `webrtc.closed` for it when needed. On revocation the Cloud owes the close until the Printer's next signaling session.
+
+### File channels
+
+One peer connection per viewer carries the camera and the files. A viewer that wants files mints a live token with `purpose=files` and signals on its viewer socket as for the camera ([Live token](10-cloud-client.md#live-token)); the Printer answers on its signaling transport. For each file request the viewer opens a reliable, ordered DataChannel labelled `files`, also on a running connection, which needs no new offer. A viewer sends file requests on a channel only while its connection is direct, never through TURN ([Files over WebRTC](10-cloud-client.md#files-over-webrtc)).
+
+The channel carries one route of the file API ([One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)): a read, which is free space, a list, metadata, a download or a picture, or a delete, move, mkdir or rmdir. An upload goes through the routes, at the LAN address or the Cloud's, never on a channel: a Printer answers an upload request on a channel with status `405` and closes the channel.
+
+```json
+{"method": "GET", "path": "/files/download", "query": {"root": "timelapse", "path": "2026-12-10_cube.mp4"}}
+```
+
+```json
+{"type": "response", "status": 200, "headers": {"content-type": "video/mp4", "content-length": "48211337"}}
+```
+
+1. The viewer's first message, a text message, is the request: `method`, `path`, `query`, and the optional `headers` and `body`, with the meaning they have in an `api.request` frame ([File API frames](09-cloud-printer.md#file-api-frames)).
+2. The Printer answers with a text message `{"type":"response","status",…}`: `headers` as on the route, and a JSON answer in `body`. A range answers `206` with `Content-Range`, as on the routes.
+3. For a file or a picture, binary chunks follow: each at most 16 KiB, smaller when the peer's maximum message size is smaller, sent as channel backpressure allows.
+4. The text message `{"type":"end"}` closes the answer.
+
+**Scopes.** The Cloud puts `scopes` in every `webrtc.offer`, from the viewer's live token and its access to the printer when its socket was upgraded ([Live token](10-cloud-client.md#live-token)):
+
+| Scope | Allows |
+|---|---|
+| `camera` | The `camera` channel |
+| `files.read` | Free space, list, metadata, pictures, and downloads from the `timelapse` root |
+| `files.download` | Downloads from the `gcodes` root |
+| `files.write` | Delete, move, mkdir and rmdir |
+
+The Printer checks each file request against the scopes of its peer's offer and answers one outside them with status `403`, so a viewer with a camera-only token reaches no file.
+
+**Pacing.** While the camera streams, the Printer paces its `files` channels, so that a file transfer does not stall the frames.
 
 ### End-to-end sequence
 
@@ -554,7 +576,7 @@ The viewer's limits (socket idle limit, frame rate, live token and TURN credenti
 ## Security considerations
 
 - **LAN endpoints are open.** Anything that can reach a `stream_mode` URL can watch the camera, and the Slicer sends no credentials. A Printer that needs access control must enforce it at the network level. It MUST NOT embed secrets in advertised URLs, because `push_status` is mirrored to the Cloud.
-- **Cloud authorization.** Only the Cloud decides who may watch. It checks the user's access to the printer when it mints the live token and again at the socket upgrade, and returns `404` to anyone without access. The Printer never sees user identities, only opaque `viewer_id`s minted by the Cloud, and it MUST NOT trust any other source of viewer identity.
+- **Cloud authorization.** Only the Cloud decides who may watch, and which file requests a viewer may make. It checks the user's access to the printer when it mints the live token and again at the socket upgrade, and returns `404` to anyone without access. The Printer enforces the `scopes` the Cloud puts in each offer ([File channels](#file-channels)). The Printer never sees user identities, only opaque `viewer_id`s minted by the Cloud, and it MUST NOT trust any other source of viewer identity.
 - **Revocation.** When a user's access is revoked, or the printer is removed, the Cloud sends `webrtc.closed` for that user's peers, queued until the Printer's next signaling session if needed. The Printer MUST honour it, because the media path does not cross the Cloud.
 - **Exposure.** `camera.error` text is broadcast to every viewer of the printer, so it MUST NOT contain source URLs or credentials. SDP and ICE candidates reveal LAN and public addresses to the other peer. Media is encrypted end to end by DTLS. TURN relays carry only encrypted packets, and TURN credentials are short-lived and never sent to the Printer.
 - **Resource protection.** The Printer MUST cap concurrent peers, reap peers whose channel never opens, bound frame size, and drop frames under congestion. A Printer is often a constrained device that also runs the motion controller.
@@ -580,7 +602,7 @@ The viewer's limits (socket idle limit, frame rate, live token and TURN credenti
 - [ ] Track `viewer_count` from `camera.start`/`camera.stop`. Run the source while demand > 0 or peers exist, and reset demand (not peers) when signaling is lost.
 - [ ] Answer every `webrtc.offer` (replacing a peer with the same `viewer_id`) or reply `webrtc.unavailable` `busy`/`disabled`/`error`. Trickle candidates as RTCIceCandidateInit objects.
 - [ ] Handle a viewer's frames in the order received, and create the peer for an offer before handling the next frame. Add each remote candidate, an RTCIceCandidateInit object, to its peer, and ignore a `candidate` that is not an object. Close peers on `webrtc.closed`.
-- [ ] Accept only the `camera` DataChannel. Support both `orca-jpeg` (one whole, valid JPEG per binary message) and chunked or empty-protocol framing (10-byte header, monotonic frame id).
+- [ ] Accept only `camera` and `files` DataChannels. On a `camera` channel, support both `orca-jpeg` (one whole, valid JPEG per binary message) and chunked or empty-protocol framing (10-byte header, monotonic frame id).
 - [ ] Drop frames under congestion and frames above the peer's `max-message-size`. Reap peers whose channel does not open within 30 s, and cap concurrent peers.
 - [ ] Send `camera.started` when the source starts and `camera.error` when it fails, and retry while demand persists.
-- [ ] To serve timelapse downloads, dial `/timelapse` on `timelapse.wake`, keep it alive with `{"type":"ping"}` at least every 30 s, and answer offers on it with `webrtc.answer`, `webrtc.ice` or `webrtc.unavailable` only.
+- [ ] To answer file requests on `files` channels, list `file_api`, send `camera.hello` whether or not the camera is enabled, keep each offer's `scopes` and answer a request outside them `403`, and pace file channels while the camera streams.

@@ -37,7 +37,7 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event|files)\\.[a-z_]+$"
+        "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event)\\.[a-z_]+$"
       }
     },
     "required_status_fields": {
@@ -82,7 +82,7 @@
       "additionalProperties": true
     },
     "capabilities": {
-      "description": "Optional (additive, v1.1.x). Introspected capability block served by info.get_capabilities and consumed verbatim by the cloud gateway. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
+      "description": "Optional (additive, v1.1.x). The capability block served by info.get_capabilities, which the Cloud passes through unchanged. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
       "type": "object",
       "properties": {
         "source": { "type": "string" },
@@ -95,7 +95,7 @@
               "uniqueItems": true,
               "items": {
                 "type": "string",
-                "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event|files)\\.[a-z_]+$"
+                "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event)\\.[a-z_]+$"
               }
             },
             "required_status_fields": {
@@ -117,8 +117,14 @@
             "type": ["boolean", "integer", "object", "null"]
           }
         },
+        "fan_indexes": {
+          "description": "The printer-wide fans print.set_fan sets, by fan_index: 2 the auxiliary fan, 3 the chamber fan. [] means neither; absent means unknown, and a client then goes by support_aux_fan and support_chamber_fan (OPCP, Status reporting: Capability reporting).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "integer", "enum": [2, 3] }
+        },
         "machine_model": {
-          "description": "Optional (additive, v1.1.x). Operator-declared OrcaSlicer machine_model selected in the cloud pairing dialog. Absent = unknown (Klipper cannot report a model); identity is the (name, model_id) pair \u2014 model_id alone is not unique across vendors.",
+          "description": "Optional. The printer's OrcaSlicer machine_model as its operator declared it. Absent = unknown; identity is the (name, model_id) pair \u2014 model_id alone is not unique across vendors.",
           "type": "object",
           "properties": {
             "name": { "type": "string" },
@@ -127,7 +133,7 @@
           "additionalProperties": false
         },
         "topology": {
-          "description": "Optional (additive, v1.1.x). Vendor-neutral device-topology structure (tools / material_units / spools). Full contract: orca_topology_v1.schema.json#/$defs/TopologyStructure — validated loosely here to keep this schema self-contained.",
+          "description": "Optional. The hardware: tools, material units and spool holders, and which tools each can feed. Full contract: orca_topology_v1.schema.json \u2014 validated loosely here to keep this schema self-contained.",
           "type": "object",
           "required": ["topology_schema", "structure_hash"],
           "properties": {

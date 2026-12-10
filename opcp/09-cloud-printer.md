@@ -21,6 +21,7 @@ The Cloud lets a Slicer reach a Printer that is not on its LAN. The Printer acce
 13. SHOULD post an `orca.printer_state.v1` status checkpoint on every change of `job.state`, and otherwise at least every 15 min; MUST post transitions in order and unmerged ([Status checkpoints](#status-checkpoints)).
 14. MAY post the connector capability map when it changes; it decides which Cloud features are offered ([Capabilities](#capabilities)).
 15. SHOULD clear the pairing by itself only after 24 h of watched definitive rejections confirmed by `verify`, and SHOULD call `unpair` after a factory reset ([Ending a pairing](#ending-a-pairing)).
+16. MAY carry the file API through the Cloud; one that lists `file_api` MUST answer each `api.request` with one `api.response`, and send the bytes of a download or an upload over `body_url` under the part rules ([File API frames](#file-api-frames)).
 
 ## Overview
 
@@ -34,8 +35,8 @@ All Printer calls go to the Cloud's API base URL, written `{api_url}` below (for
 | `/{connector_id}/capabilities` | POST | Connector token | Replace the advertised capability map | Optional |
 | `/{connector_id}/verify` | GET | Connector token | Read-only check that the stored pairing is live | Recommended |
 | `/{connector_id}/unpair` | POST | Connector token | The Printer drops its pairing (factory reset) | Recommended |
-| `/{connector_id}/camera`, `/{connector_id}/timelapse` | GET, WebSocket upgrade | Connector token | Camera and timelapse WebRTC signaling | Optional ([Printer side: signaling transports](08-camera.md#printer-side-signaling-transports), [The timelapse socket](08-camera.md#the-timelapse-socket)) |
-| `/{connector_id}/file-exports/{export_id}/upload-urls` | POST | Connector token | Upload URLs for a file the Cloud asked the Printer to export | Optional ([Downloading a printer file](07-files-and-print-jobs.md#downloading-a-printer-file-through-the-cloud-filesupload-optional)) |
+| `/{connector_id}/camera` | GET, WebSocket upgrade | Connector token | Camera WebRTC signaling | Optional ([Printer side: signaling transports](08-camera.md#printer-side-signaling-transports)) |
+| The `body_url` of an `api.request` | PUT, GET | Its own, carried in the URL | The bytes of a file route the Cloud carries | With `file_api` ([File API frames](#file-api-frames)) |
 
 Every route answers errors with the same JSON envelope. A validation failure may add `"details": [{"field": "...", "issue": "..."}]` inside `error`.
 
@@ -239,7 +240,7 @@ The answers below apply to every token-authenticated route, HTTP call and WebSoc
 | 401 | `UNAUTHORIZED` | Token missing or not shaped `oconn_` + 64 lowercase hex; also any 401 without the Cloud's envelope (a proxy) | Credential failure, ambiguous | Slow retry; never clear the pairing |
 | 401 | `CONNECTOR_UNKNOWN` | No connector matches this id and token: the printer was removed, or the device re-paired elsewhere | Credential failure, definitive | Slow retry; counts toward self-deauth |
 | 403 | `CONNECTOR_REVOKED` | The connector was revoked (forced re-pair elsewhere, or `unpair`) | Credential failure, definitive | Slow retry; counts toward self-deauth |
-| 403 | anything else, or no JSON envelope | A route-specific refusal (for example an invalid file-export ticket) or a CDN or firewall page | Transient | Normal backoff; never a credential failure |
+| 403 | anything else, or no JSON envelope | A route-specific refusal or a CDN or firewall page | Transient | Normal backoff; never a credential failure |
 | 404 | `NOT_FOUND` | The connector id in the path is not a UUID | Configuration error | Normal backoff |
 | 410 | `PRINTER_GONE` | WebSocket upgrades only: the printer was removed or the connector revoked within the last 60 s and this upgrade raced the close | Transient | Redial with normal backoff; the next answer is authoritative |
 | 426 | `WEBSOCKET_REQUIRED` | A plain GET reached a WebSocket route | — | Fix the request |
@@ -282,9 +283,9 @@ Sec-WebSocket-Protocol: mqtt
 | Frame type | Content | Direction |
 |---|---|---|
 | Binary | MQTT 3.1.1 bytes. A packet may span frames, but the Printer SHOULD write one whole packet per frame. | both |
-| Text | One JSON object with a `type` field: `{"type":"ping"}`, `{"type":"pong"}`, the clock request `{"type":"clock"}` and its reply `{"type":"clock","server_ms":…}` ([Command deadline](10-cloud-client.md#command-deadline)), or camera signaling (`camera.hello`, `camera.hello_ack` and the frames of the camera chapter) | both |
+| Text | One JSON object with a `type` field: `{"type":"ping"}`, `{"type":"pong"}`, the clock request `{"type":"clock"}` and its reply `{"type":"clock","server_ms":…}` ([Command deadline](10-cloud-client.md#command-deadline)), camera signaling (`camera.hello`, `camera.hello_ack` and the frames of the camera chapter), or the file API frames `api.request`, `api.response` and `api.cancel` ([File API frames](#file-api-frames)) | both |
 
-Text frames never enter the MQTT byte stream. A peer MUST ignore a text frame whose `type` it does not understand. Before in-band camera signaling is negotiated, the Cloud drops every text frame from the Printer except `ping`, `pong`, `clock` and `camera.hello`. Where the Cloud does not offer in-band camera signaling it leaves `camera.hello` unanswered, and the Printer uses the separate `/camera` socket.
+Text frames never enter the MQTT byte stream. A peer MUST ignore a text frame whose `type` it does not understand. Before in-band camera signaling is negotiated, the Cloud drops every text frame from the Printer except `ping`, `pong`, `clock`, `camera.hello` and, from a Printer whose capability map lists `file_api`, `api.response`. Where the Cloud does not offer in-band camera signaling it leaves `camera.hello` unanswered, and the Printer uses the separate `/camera` socket.
 
 ### MQTT session rules
 
@@ -305,7 +306,7 @@ The Cloud terminates the MQTT session itself; it is a minimal broker for exactly
 | Supported packets | CONNECT, PUBLISH (QoS 0 and 1), PUBACK, SUBSCRIBE, UNSUBSCRIBE, PINGREQ, DISCONNECT. QoS 2 closes `1002`; any other client packet closes `1002`. |
 | Subscriptions | At most 4 filters, each at most 96 characters and inside `device/{printer_id}/` (wildcards allowed there). Others get SUBACK `0x80`. Granted QoS is always 0. |
 | Publishing | Only to `device/{printer_id}/report`, else close `4403`. QoS 1 is answered with PUBACK. The retain flag is ignored; the Cloud keeps no retained messages. |
-| Inbound rate | At most 600 units per 10 s window, where each frame (text or binary, pings included) costs 1 and each extra packet (or extra SUBSCRIBE/UNSUBSCRIBE filter) in it costs 1 more. Over budget: close `4429`. In-band camera frames have a separate budget of 200 per 10 s; over it they are dropped and the session stays up. |
+| Inbound rate | At most 600 units per 10 s window, where each frame (text or binary, pings included) costs 1 and each extra packet (or extra SUBSCRIBE/UNSUBSCRIBE filter) in it costs 1 more. Over budget: close `4429`. In-band camera frames have a separate budget of 200 per 10 s, and `api.response` frames one of 100 per 10 s; over either, frames are dropped and the session stays up. |
 | Sessions per printer | One. A newly accepted `/mqtt` upgrade for the same printer (before its CONNECT) closes the previous socket with `4000`; the replaced session's will does not fire and no offline event is recorded. |
 
 ### Topics
@@ -339,7 +340,7 @@ sequenceDiagram
         Cloud->>Printer: PUBLISH request: pushing.pushall
         Printer->>Cloud: PUBLISH report: full push_status (msg 0)
     end
-    opt camera enabled
+    opt camera enabled, or file_api listed
         Printer->>Cloud: text {"type":"camera.hello","versions":[1]}
         Cloud-->>Printer: text {"type":"camera.hello_ack","version":1} (only where in-band signaling is offered)
     end
@@ -379,20 +380,18 @@ The request topic carries the same command frames as the LAN, relayed verbatim f
 | Any catalogue command (`print.pause`, `print.gcode_line`, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `system.get_access_code`, ...) | Slicers and Cloud clients, relayed verbatim | As on the LAN |
 | `pushing.hibernate`, `pushing.awake` | Cloud only, from viewer demand, to a Printer whose capability map sets `hibernate`; the Cloud refuses them from clients | Required with the `hibernate` capability: see [Hibernation](#hibernation) |
 | `system.set_update_policy` `{enabled: false, channel}` | Cloud: once per session after the request-topic SUBSCRIBE, without `channel`; with `channel` only when the owner changes the channel through the Cloud | Optional; else unsupported fail echo |
-| `system.get_settings`, `system.set_settings` | Cloud, on the owner's request | Optional; see [`system.set_settings`](05-commands.md#systemset_settings) |
+| `system.get_settings` | Cloud, on the owner's request | Optional; see [`system.get_settings`](05-commands.md#systemget_settings) |
 | `upgrade.start` `{"module":"orcasonar"}` | Cloud, when the owner asks for an update | Optional; the Cloud relays `upgrade.start` only in exactly this shape |
 | `print.project_file` with a signed download `url` | Cloud print jobs | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
-| `files.list`, `files.metadata`, `files.thumbnails`, `files.delete`, `files.move`, `files.mkdir`, `files.rmdir`, `files.upload`, `files.upload_cancel` | Cloud file browser and downloads | [File browser](07-files-and-print-jobs.md#file-browser-the-files-namespace) |
-| `timelapse.wake` | Cloud timelapse viewer | [The timelapse socket](08-camera.md#the-timelapse-socket) |
 | `info.get_macros` | Cloud, to list the Printer's macros for its clients | Required with the capability `macros`: [`info.get_macros`](05-commands.md#infoget_macros) |
 
 The Cloud correlates an echo with the request by namespace and `sequence_id`, so an echo MUST carry the request's namespace and its `sequence_id` string unchanged. `pushing.pushall` is the exception: the Cloud accepts any full `print.push_status` (`msg` 0) as its answer. Cloud round-trips wait 8 s by default and never more than 20 s for the echo (the REST `/commands` route waits the full 20 s, [Commands over REST](10-cloud-client.md#commands-over-rest)); an echo to a command an MQTT client published is delivered to that client only if it arrives within 60 s. An echo over the packet limit closes the session instead (see [Report size](#report-size)).
 
 The Cloud classifies every report before fanning it out. A report that answers one of the Cloud's own pending round trips (same namespace and `sequence_id`) is consumed by it, unless it is a `print.push_status`. The Cloud MUST NOT take a `print.push_status` as the answer to a sequence-keyed request; a full `msg` 0 report may still answer `pushing.pushall`. A status report that answers a `pushall` still fans out. A report whose namespace body has a `result` field is a command echo; so is a report whose text contains `"result"` anywhere (as a key or a string value) and whose namespace body carries a `sequence_id` in the Cloud-minted band (2000000000–2899999999). An echo goes only to the client that sent that command and is never broadcast. Everything else is status and reaches every watching client. A Printer therefore MUST NOT put a `result` field in `push_status` reports and MUST NOT stamp them with a `sequence_id` from the Cloud-minted band.
 
-Commands reach the Printer with `sequence_id`s from the separate producer bands of [`sequence_id`](03-message-envelope.md#sequence_id): the Slicer's 20000–29999, the Cloud's own `pushing.hibernate`, `pushing.awake` and `pushing.pushall` and `timelapse.wake` in 90000–99999, the web dashboard's 1000000000–1899999999 and the Cloud-minted 2000000000–2899999999.
+Commands reach the Printer with `sequence_id`s from the separate producer bands of [`sequence_id`](03-message-envelope.md#sequence_id): the Slicer's 20000–29999, the Cloud's own `pushing.hibernate`, `pushing.awake` and `pushing.pushall` in 90000–99999, the web dashboard's 1000000000–1899999999 and the Cloud-minted 2000000000–2899999999.
 
-A Printer SHOULD number its own reports of state in the Printer band `30000`–`999999999` from one counter for both legs, leave `sequence_id` off its idle keep-alives, and MUST NOT use the Cloud-minted one ([`sequence_id`](03-message-envelope.md#sequence_id)). An idle keep-alive without a `sequence_id` matches no sequence-keyed pending request. Ids repeat within every band (`timelapse.wake` is always `90000`, the Cloud's other commands cycle through `90000`–`99999`, a Slicer wraps within its band and may reuse ids on every connection), and all Cloud clients share the Printer's one session, so a Printer suppresses no repeated request on the Cloud leg ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
+A Printer SHOULD number its own reports of state in the Printer band `30000`–`999999999` from one counter for both legs, leave `sequence_id` off its idle keep-alives, and MUST NOT use the Cloud-minted one ([`sequence_id`](03-message-envelope.md#sequence_id)). An idle keep-alive without a `sequence_id` matches no sequence-keyed pending request. Ids repeat within every band (the Cloud's own commands cycle through `90000`–`99999`, a Slicer wraps within its band and may reuse ids on every connection), and all Cloud clients share the Printer's one session, so a Printer suppresses no repeated request on the Cloud leg ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 
 ### Hibernation
 
@@ -439,6 +438,64 @@ The stream follows [hibernation](#hibernation), but starts only on an explicit c
 A `console.output` message carries no `sequence_id` and no `result`, so the Cloud treats it as status and relays it to every session subscribed to the report topic ([Commands the Printer receives](#commands-the-printer-receives)). At 8 KiB it stays far under the [report size](#report-size) limit, and at the rate above it costs at most 10 of the 600 units per 10 s of the session's inbound rate ([MQTT session rules](#mqtt-session-rules)).
 
 The Cloud relays the messages and keeps no lines: a client that subscribes later sees only what the Printer sends from then on ([Console stream](10-cloud-client.md#console-stream)). The Cloud SHOULD NOT write console lines to durable storage.
+
+### File API frames
+
+The command socket carries the routes of the file API ([One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)) to a Printer whose capability map lists `file_api` ([Capabilities](#capabilities)). For each route a client calls at the Cloud's address, the Cloud sends one `api.request` text frame, and the Printer answers with one `api.response` text frame. Like every text frame, they never enter the MQTT byte stream. The Printer answers them with the handler that serves its LAN routes: the fields of a request are those of a `files` channel's first message ([File channels](08-camera.md#file-channels)), plus `type` and `id`.
+
+A listing, answered inline:
+
+```json
+{"type":"api.request","id":"r7","method":"GET","path":"/files/list","query":{"root":"gcodes","path":""},"deadline_ms":1763031000000}
+```
+
+```json
+{"type":"api.response","id":"r7","status":200,"body":{"root":"gcodes","path":"","entries":[],"truncated":false}}
+```
+
+A download, whose bytes the Printer then `PUT`s to `body_url`:
+
+```json
+{"type":"api.request","id":"r9","method":"GET","path":"/files/download","query":{"root":"timelapse","path":"2026-12-10_cube.mp4"},"body_url":"https://api.example.com/<transfer-path>?sig=<signature>","max_part_bytes":67108864}
+```
+
+```json
+{"type":"api.response","id":"r9","status":200,"headers":{"content-type":"video/mp4","content-length":"48211337","etag":"\"<etag>\""}}
+```
+
+| `api.request` field | Type | Required | Description |
+|---|---|---|---|
+| `type` | string | yes | `api.request` |
+| `id` | string | yes | The Cloud's id for the request. The answer and a cancel carry it. |
+| `method` | string | yes | The route's method, `GET` or `POST` |
+| `path` | string | yes | The route's path at the Printer's LAN address, such as `/files/list` |
+| `query` | object | no | The route's query parameters, each a string |
+| `headers` | object | no | The request headers the route reads, by lower-case name: `range`, `if-range` |
+| `body` | object | no | The JSON body of a `POST` route |
+| `body_url` | string | for a download or an upload | HTTPS URL for the bytes: the Printer `PUT`s a download there, or `GET`s an upload from it. It carries its own authorization, and the Printer uses it as given. |
+| `max_part_bytes` | integer | with a download | The largest part the Printer may `PUT` |
+| `deadline_ms` | integer | no | As on a command ([Command deadline](10-cloud-client.md#command-deadline)): the Printer does not act on a request that arrives after it |
+
+| `api.response` field | Type | Required | Description |
+|---|---|---|---|
+| `type` | string | yes | `api.response` |
+| `id` | string | yes | The request's `id` |
+| `status` | integer | yes | The route's HTTP status |
+| `headers` | object | no | Response headers, by lower-case name, such as `content-type`, `content-length`, `content-range`, `etag` and `retry-after` |
+| `body` | object | no | A JSON answer |
+
+- **Inline answers.** A JSON answer comes inline in `body`, and its frame is at most 64 KiB. No image or file ever does: the Cloud names a `body_url` for every download, a picture included, and for every upload.
+- **Downloads.** The `api.response` comes first, and its headers give the total, `content-length` or the `content-range` of a range, so the Cloud knows the last byte. The Printer then `PUT`s the bytes to `body_url` in parts no larger than `max_part_bytes`, in order. Each part carries `Content-Range` in the file's own byte offsets, for the range the client asked or for the whole file, and a body exactly as long as that range. The Cloud refuses a part out of order or overlapping with `409`, and a part of another length with `400`, and the Printer then sends no more. When a part fails, or the file changes (its `ETag`), the Printer sends no more either.
+- **Uploads.** The Cloud answers the client's `POST /files/uploads` itself, with a URL on its own storage, and sends the Printer one request, at the commit: `POST /files/uploads/{upload_id}/commit` with `body` `{root, path, size}` and a `body_url` to `GET` the bytes from. The Printer stores them atomically, as for a LAN upload ([Uploading a file](07-files-and-print-jobs.md#uploading-a-file)), then answers `201`.
+- **Cancel.** `{"type":"api.cancel","id":"r9"}` from the Cloud stops a running transfer: the Printer sends no more parts.
+- **Busy.** A Printer busy with another transfer answers `503` with a `retry-after` header.
+
+| Limit | Value |
+|---|---|
+| `api.response` frames | At most 100 per 10 s, outside the session's 600 units ([MQTT session rules](#mqtt-session-rules)). Over it they are dropped and the session stays up, as in-band camera frames are. |
+| Requests the Cloud starts | At most 96 in any 10 s, and at most 4 in flight per Printer. The answers in any 10 s, to the requests started in it and the at most 4 already in flight, then never pass 100 when the Printer answers each request once. The Cloud keeps no queue: it answers a client request over either limit `429` with `Retry-After`, the seconds until a request may start, at least 1 ([File routes](10-cloud-client.md#file-routes)). |
+| A request without an answer | The Cloud fails it, answering its client `504`, when 60 s pass with neither its `api.response` nor any traffic on its `body_url`, so an answer dropped over the budget ends there too. A request still unanswered when the session ends fails, and the Cloud answers its client `503`. |
+| A stalled download | When a part is refused, when no bytes arrive for 30 s after the `api.response` or between parts, or when the Printer's session ends, the Cloud ends the client's response short, since a `200` or `206` already begun cannot change its status, and drops the request. The client resumes with `Range` and `If-Range` ([File routes](10-cloud-client.md#file-routes)). |
 
 ### Report size
 
@@ -570,7 +627,10 @@ Accept: application/json
 | `status.software` | object `{version, available_version}` | no | The Printer service's own update state. `version`: the running version. `available_version`: a newer release the owner can install with [`upgrade.start`](05-commands.md#upgradestart), present only while one is offered. The Cloud passes it to clients in the printer's `status_snapshot` ([List printers](10-cloud-client.md#list-printers)). A Printer that cannot update itself leaves the object out. A change of it alone need not post a checkpoint; it travels with the next one. |
 | `status.health` | object `{issues}` | no | The Printer's own diagnostics. `issues` is an array of `{component, code, detail, hint, since}`: `component` (string, the part at fault), `code` (string, machine-readable), `detail` (string, a sentence for the owner), `hint` (string, optional, what the owner can do about it) and `since` (integer, Unix seconds when the issue began). It holds at most one issue per component, and `[]` when there is none. The Cloud shows each issue to the owner. |
 | `status.system` | object | no | Host readings, for display only: `host_temp_c` (number, °C), `host_load` (number, 1-minute load average) and `mcu_load` (number, percent). |
-| other keys | any | no | Stored and shown as sent (for example `fans`, `motion`, `topology_state`, `filament_state`). |
+| `status.device` | object | no | `{"extruder": …}`: the Printer's `device.extruder` as its status reports it ([Tool status](04-status-reporting.md#tool-status)). |
+| `status.home_state` | string | no | The `home_state` its status reports ([`print.home`](05-commands.md#printhome)). |
+| `status.ams`, `status.vir_slot`, `status.structure_hash`, `status.filament_state` | object, array, string, object | no | The slot group, as its status holds it. A checkpoint carries the group whole under the rule of [The slot group](06-filament.md#the-slot-group): one that carries any of these keys carries all of them, `filament_state` from a Printer that reports inventory, and a reader replaces each key whole. |
+| other keys | any | no | Stored and shown as sent (for example `fans`, `motion`). |
 | `recorded_at` | integer ≥ 0 | no | Unix seconds on the Printer's clock. Clamped by the Cloud to [now − 1 day, now + 5 min]; server time when absent. |
 
 The body is limited to 64 KiB (`413 PAYLOAD_TOO_LARGE`). `200 OK` answers `{"status_snapshot": {...}}`, the stored record; a Printer needs nothing from it. After a `503` the Printer MUST re-send the snapshot after `Retry-After`. A snapshot and the events derived from it are stored together or not at all, so a re-send never duplicates or loses an event, also when the first attempt was stored after all. A `400` or `413` is permanent for that body: re-sending it unchanged fails again. The Printer SHOULD drop that body and post its current state instead, without holding back the checkpoints queued behind it.
@@ -594,7 +654,7 @@ A Printer SHOULD NOT bend `connection.state` to suit a client: presence is `rela
 
 ### Cadence and queueing
 
-A Printer SHOULD post a checkpoint at once on every change of `job.state`, of its health issues (`health.issues`), of its filament inventory (`filament_state.revision_hash`) and of its camera orientation (`camera`), and otherwise at least every 15 min (clients treat a stored checkpoint as up to about 15 minutes old). It MUST post transitions in order and MUST NOT merge them ([Derived events](#derived-events)); routine snapshots MAY collapse to the newest. On failure it SHOULD back off exponentially rather than retry on every state update.
+A Printer SHOULD post a checkpoint at once on every change of `job.state`, of `home_state`, of its health issues (`health.issues`), of a slot's contents in `ams` or `vir_slot`, of `structure_hash`, of its filament inventory (`filament_state.revision_hash`) and of its camera orientation (`camera`), and otherwise at least every 15 min (clients treat a stored checkpoint as up to about 15 minutes old). It MUST post transitions in order and MUST NOT merge them ([Derived events](#derived-events)); routine snapshots MAY collapse to the newest. On failure it SHOULD back off exponentially rather than retry on every state update.
 
 ### Derived events
 
@@ -630,10 +690,7 @@ Content-Type: application/json
     "camera": true,
     "status_snapshot": true,
     "normalized_state_schema": "orca.printer_state.v1",
-    "files": true,
-    "file_download": true,
-    "file_thumbnails": true,
-    "timelapse": false,
+    "file_api": true,
     "macros": true,
     "hibernate": true,
     "camera_signaling_versions": [1]
@@ -644,11 +701,8 @@ Content-Type: application/json
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `capabilities` | object | yes | The whole map; it replaces the stored one. |
-| `capabilities.files` | boolean | no | The Printer answers the file-browser commands (`files.list`, `files.metadata`, `files.delete`, `files.move`, `files.mkdir`, `files.rmdir`) through the Cloud; a client offers file browsing only when it is `true`. |
-| `capabilities.file_download` | boolean | no | The Printer implements [`files.upload`](07-files-and-print-jobs.md#downloading-a-printer-file-through-the-cloud-filesupload-optional); the Cloud sends it only when it is `true`. |
-| `capabilities.file_thumbnails` | boolean | no | The Printer answers [`files.thumbnails`](07-files-and-print-jobs.md#filesthumbnails-cloud); the Cloud requests thumbnails only when it is `true`. |
-| `capabilities.timelapse` | boolean | no | The Printer serves timelapse transfers (`files.list` with root `timelapse`, `timelapse.wake`, the `/timelapse` socket; [Timelapse](07-files-and-print-jobs.md#timelapse)). |
-| `capabilities.camera` | boolean | no | With `camera` or `timelapse` true, the Cloud hands camera viewers TURN relay credentials for the WebRTC path. |
+| `capabilities.file_api` | boolean | no | The Printer answers the file API through the Cloud, in [File API frames](#file-api-frames), and on the `files` channels of its WebRTC connections ([File channels](08-camera.md#file-channels)). The Cloud carries file routes, and a client offers its files, only when it is `true`. |
+| `capabilities.camera` | boolean | no | With `camera` true, the Cloud hands camera viewers TURN relay credentials for the WebRTC path. |
 | `capabilities.console_stream` | boolean | no | The Printer streams its console as [Console stream](#console-stream) defines, and sets `hibernate` too; the Cloud relays the lines to the relay sessions that watch the Printer ([Console stream](10-cloud-client.md#console-stream)). |
 | `capabilities.macros` | boolean | no | The Printer answers [`info.get_macros`](05-commands.md#infoget_macros); the Cloud sends it only when it is `true`. |
 | `capabilities.hibernate` | boolean | no | The Printer implements [Hibernation](#hibernation). The Cloud sends `pushing.hibernate` and `pushing.awake` only to a Printer that sets it, and applies a map posted during a session to that session. |
@@ -788,8 +842,9 @@ A REST client sending a command while no session has completed CONNECT gets `409
 - [ ] Send `{"type":"ping"}` every 120 s (never silent for 420 s); reconnect when nothing, a pong included, has arrived for 360 s.
 - [ ] Reconnect after any close with jittered exponential backoff (1 s to 32 s), a spread first retry after a healthy session, `Retry-After` as a floor, and a uniform [150 s, 300 s) wait after a credential failure.
 - [ ] On token-authenticated routes, treat only `401 CONNECTOR_UNKNOWN` and `403 CONNECTOR_REVOKED` as definitive; treat `410`, other `403`s and 5xx as transient.
-- [ ] Post `orca.printer_state.v1` checkpoints on every job-state change, in order, unmerged, and at least every 15 min; map `gcode_state` to `job.state` and `connection.state` as in the table; back off on failure, re-send after a `503`, and do not re-send a body answered `400` or `413` unchanged.
+- [ ] Post `orca.printer_state.v1` checkpoints on every job-state change, in order, unmerged, and at least every 15 min, and on a change of `home_state`, of a slot or of `structure_hash`, carrying the slot group whole; map `gcode_state` to `job.state` and `connection.state` as in the table; back off on failure, re-send after a `503`, and do not re-send a body answered `400` or `413` unchanged.
 - [ ] Optionally post the capability map when it changes.
+- [ ] To carry the file API through the Cloud, list `file_api`; answer each `api.request` with one `api.response`, a JSON answer inline and under 64 KiB; `PUT` a download to `body_url` in ordered parts of at most `max_part_bytes`, each with `Content-Range`; `GET` an upload from `body_url` at its commit; stop on `api.cancel`; and keep to 100 `api.response` frames per 10 s.
 - [ ] Self-deauth only after 24 h of watched definitive rejections plus a confirming `verify`; persist the run per connector id.
 - [ ] On factory reset, persist the local reset first, then `POST /unpair` best-effort.
 - [ ] Route HTTPS calls and WebSocket dials through the configured proxy.

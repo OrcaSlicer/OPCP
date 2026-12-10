@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This chapter is for authors of client software, such as a Slicer or a web dashboard, that reaches a Printer through the Cloud. A client signs in, lists the account's printers, opens one MQTT-over-WebSocket session to the Cloud, and exchanges on it the same request and report payloads it would exchange with the Printer on the LAN; print jobs and the camera add a few REST calls. **A printer engineer can skip this chapter.** Everything a Printer does on the Cloud leg is in [Cloud relay: printer side](09-cloud-printer.md), except the [Command deadline](#command-deadline) defined here, and the few client-side facts a Printer relies on are listed at the end of the [Implementation checklist](#implementation-checklist).
+This chapter is for authors of client software, such as a Slicer or a web dashboard, that reaches a Printer through the Cloud. A client signs in, lists the account's printers, opens one MQTT-over-WebSocket session to the Cloud, and exchanges on it the same request and report payloads it would exchange with the Printer on the LAN; print jobs, files and the camera add a few REST calls. **A printer engineer can skip this chapter.** Everything a Printer does on the Cloud leg is in [Cloud relay: printer side](09-cloud-printer.md), except the [Command deadline](#command-deadline) defined here, and the few client-side facts a Printer relies on are listed at the end of the [Implementation checklist](#implementation-checklist).
 
 The payloads themselves are defined in [Message envelope](03-message-envelope.md), [Status reporting](04-status-reporting.md), [Files and print jobs](07-files-and-print-jobs.md) and [Camera](08-camera.md).
 
@@ -23,6 +23,7 @@ The payloads themselves are defined in [Message envelope](03-message-envelope.md
 13. SHOULD, to show a Printer's console, read `event.console.output` on a relay session subscribed to the report topic, drop a line whose `run` and `n` it already holds, and show a gap marker where `n` jumps ([Console stream](#console-stream)).
 14. MUST, when it cannot set headers on the WebSocket upgrade, open the account session with a relay ticket requested for that upgrade, and MUST NOT store the ticket ([Relay ticket](#relay-ticket)).
 15. MAY ask for relay replies with `relay_replies=1`, and then MUST take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command ([Relay replies](#relay-replies)).
+16. MUST reach a Printer's files with the file routes at the Cloud's address or on a `files` channel, and MUST send file requests on a channel only while its WebRTC connection is direct ([Files through the Cloud](#files-through-the-cloud)).
 
 ## Overview
 
@@ -82,8 +83,7 @@ The Cloud is a relay, not a general MQTT broker. It authenticates the WebSocket 
 | Telemetry | Always flows ([Handshake](02-lan-connection.md#handshake)) | With `hibernate`, flows from the start of each session, then only while watched; the Cloud alone sends `pushing.hibernate` / `pushing.awake`. Without it, always flows ([Status flow](#status-flow)) |
 | Packet limit | 16 MiB in the Slicer ([Multiple clients](02-lan-connection.md#multiple-clients-and-flow-control)) | 64 KiB; command payloads 32 KiB |
 | Offline Printer | No connection | Commands dropped silently, or answered by the Cloud on a session that asked for relay replies ([Relay replies](#relay-replies)); REST answers `409 CONNECTOR_OFFLINE` |
-| File list, metadata, delete | `files.*` over MQTT | `files.*` over the relay (gcodes and timelapse roots only) |
-| Thumbnails | HTTP from the Printer | `files.thumbnails` over the relay, base64 inline: image data at most `max_bytes` (at most 40960 bytes) per reply, the whole reply under 56 KiB |
+| Files | The file API at the Printer's session address, with the access code ([One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)) | The same routes under `{api}/api/v1/printers/{printer_id}`, with the bearer token, or a `files` channel of a direct WebRTC connection ([Files through the Cloud](#files-through-the-cloud)) |
 | Upload and print | HTTP upload to the Printer, then `print.gcode_file` | Print-job REST flow ([Printing through the Cloud](#printing-through-the-cloud)); the Cloud sends `print.project_file` |
 | Camera | Stream URL reported by the Printer | WebRTC signalling through the Cloud ([Cloud camera](08-camera.md#cloud-camera-webrtc)) |
 
@@ -251,7 +251,7 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
           "printer_id": "11111111-1111-4111-8111-111111111111",
           "user_id": "<user-id>",
           "name": "Example Connector",
-          "capabilities": { "camera": true, "file_thumbnails": true },
+          "capabilities": { "camera": true, "file_api": true },
           "last_seen_time": 1793999000,
           "revoked_time": null,
           "created_time": 1793000000,
@@ -510,22 +510,19 @@ The Cloud runs every PUBLISH on a request topic through the same policy as [`POS
 |---|---|
 | Topic | `device/{printer_id}/request` for a printer the session covers |
 | Size | Payload at most 32 KiB |
-| Envelope | A JSON object with exactly one key, the namespace: `pushing`, `print`, `system`, `info`, `upgrade`, `camera`, `xcam` or `files` |
+| Envelope | A JSON object with exactly one key, the namespace: `pushing`, `print`, `system`, `info`, `upgrade`, `camera` or `xcam` |
 | `command` | String, 1–80 characters, on the catalogue below |
 | `sequence_id` | Optional; when present a string of 1 to 16 decimal digits (an empty string fails). The relay does not add one |
-| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; the update commands (`upgrade.start`, `upgrade.upgrade_confirm`, `upgrade.consistency_confirm`, `system.set_update_policy`) need `owner`; all others need `operator` or `owner` |
+| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`) need any role; the update commands (`upgrade.start`, `upgrade.upgrade_confirm`, `upgrade.consistency_confirm`, `system.set_update_policy`) need `owner`; all others need `operator` or `owner` |
 | `print.project_file` | `url` must be the Cloud's own print-job download URL for this printer, in canonical form (`{api}/api/v1/printers/{printer_id}/print-jobs/{job_id}/download`, optional `?token=`) |
 | `upgrade.start` | Only `{"command":"start","module":"orcasonar"}` plus an optional `sequence_id` |
-| `files.*` roots | `list`, `metadata`: `gcodes` or `timelapse`; `delete`, `move`, `mkdir`, `rmdir`: `gcodes`; an absent or empty root means `gcodes` |
-| `files.thumbnails` | Root `gcodes`; `paths` 1–40 strings of at most 512 characters (16 KiB in total); `max_width` integer 16–512; `max_bytes` integer 1–40960; about 2 requests per second per printer (burst 4), the excess dropped without a strike |
 
 | Namespace | Commands on the catalogue |
 |---|---|
 | `pushing` | `pushall` |
 | `info` | `get_version`, `get_capabilities` |
-| `print` | `pause`, `resume`, `stop`, `gcode_line`, `gcode_file`, `set_bed_temp`, `set_nozzle_temp`, `select_extruder`, `set_ctt`, `xyz_ctrl`, `back_to_center`, `skip_objects`, `print_speed`, `print_option`, `set_extrusion_length`, `ams_change_filament`, `ams_control`, `ams_user_setting`, `ams_filament_setting`, `ams_get_rfid`, `auto_stop_ams_dry`, `extrusion_cali`, `extrusion_cali_set`, `extrusion_cali_del`, `extrusion_cali_get`, `extrusion_cali_get_result`, `flowrate_cali`, `flowrate_get_result`, `calibration`, `clean_print_error`, `idle_ignore`, `ignore`, `refresh_nozzle`, `buzzer_ctrl`, `project_prepare`, `project_file` |
+| `print` | `pause`, `resume`, `stop`, `emergency_stop`, `gcode_line`, `gcode_file`, `set_bed_temp`, `set_nozzle_temp`, `select_extruder`, `set_ctt`, `xyz_ctrl`, `home`, `motors_off`, `back_to_center`, `skip_objects`, `print_speed`, `print_option`, `set_fan`, `set_extrusion_length`, `ams_change_filament`, `ams_control`, `ams_user_setting`, `ams_filament_setting`, `ams_get_rfid`, `auto_stop_ams_dry`, `extrusion_cali`, `extrusion_cali_set`, `extrusion_cali_del`, `extrusion_cali_get`, `extrusion_cali_get_result`, `flowrate_cali`, `flowrate_get_result`, `calibration`, `clean_print_error`, `idle_ignore`, `ignore`, `refresh_nozzle`, `buzzer_ctrl`, `project_prepare`, `project_file` |
 | `system` | `get_access_code`, `ledctrl`, `set_door_stat`, `print_cache_set`, `uiop`, `set_update_policy` |
-| `files` | `list`, `metadata`, `thumbnails`, `delete`, `move`, `mkdir`, `rmdir` |
 | `camera` | `ipcam_record_set`, `ipcam_timelapse`, `ipcam_resolution_set` |
 | `xcam` | `xcam_control_set` |
 | `upgrade` | `consistency_confirm`, `start`, `upgrade_confirm` |
@@ -544,7 +541,6 @@ A session upgraded with `relay_replies=1` ([Upgrade](#upgrade)) is told when the
 |---|---|---|
 | The command fails a check of [Publishing commands](#publishing-commands) other than the role | `VALIDATION_ERROR` | `-19` |
 | The account's role does not allow the command | `FORBIDDEN` | `-19` |
-| A `files.thumbnails` request above its rate | `RATE_LIMITED` | `-1` |
 | The Printer has no session with the Cloud | `CONNECTOR_OFFLINE` | `-1` |
 
 ```json
@@ -556,7 +552,7 @@ A session upgraded with `relay_replies=1` ([Upgrade](#upgrade)) is told when the
 - A command that a Printer answers without an ack is answered the same way. A refused `pushing.pushall` gets its reply in the `pushing` namespace, although a Printer answers that command with a full status report ([Reply fields](03-message-envelope.md#reply-fields)), so a client that waits for the report takes the relay reply as the answer to its request.
 - The Cloud publishes the reply on `device/{printer_id}/report` at QoS 0, to the session that published the command and to no other, and only while that session is subscribed to that topic, as for a Printer's answer ([Receiving reports](#receiving-reports)). It sends nothing to the Printer.
 - The Cloud answers only a PUBLISH that it can read as a command: a JSON object of at most 32 KiB with exactly one of the namespace keys, a string `command` and a `sequence_id` of 1 to 16 digits, on the request topic of a printer the session covers. Any other refused PUBLISH is dropped without a reply, as on a session without relay replies.
-- Strikes are counted as before. A refused PUBLISH counts as one whether or not the Cloud answered it, and a `files.thumbnails` request above its rate counts as none.
+- Strikes are counted as before. A refused PUBLISH counts as one whether or not the Cloud answered it.
 - The Cloud does not answer a command that it passed on, nor one for a Printer that has connected but not yet subscribed to its request topic, which `POST /commands` answers `504` and not `409`. When the Printer's session ends before the Printer answers, or the Printer stays silent, the client learns of it only from the missing answer.
 
 ### Receiving reports
@@ -632,7 +628,7 @@ The Cloud's own hibernation state (`pushing.hibernate`, `pushing.awake`) and the
 A Printer that sends the clock request:
 
 - MUST keep an estimate of the Cloud's time that never runs ahead of the Cloud's clock, taken from the clock replies and a monotonic local clock, never from its wall clock. Before its first reply it has no estimate and checks no deadline.
-- MUST NOT run a command whose `deadline_ms` is earlier than its estimate when the command arrives, whatever the command, `print.project_file`, `print.gcode_file`, `files.upload` and `pushing.*` included. It answers it with the command's failure reply: `result` `"fail"`, `errno` `-19` (rejected without acting, [Error model](03-message-envelope.md#error-model)) and `reason` `"command expired: received <N> ms after its deadline"`. The Cloud has usually stopped routing that answer by then.
+- MUST NOT run a command whose `deadline_ms` is earlier than its estimate when the command arrives, whatever the command, `print.project_file`, `print.gcode_file` and `pushing.*` included. It answers it with the command's failure reply: `result` `"fail"`, `errno` `-19` (rejected without acting, [Error model](03-message-envelope.md#error-model)) and `reason` `"command expired: received <N> ms after its deadline"`. The Cloud has usually stopped routing that answer by then.
 - MUST NOT check `deadline_ms` on the LAN, and MUST NOT pass a Cloud command's `deadline_ms` on to another device.
 
 One estimate that meets this: take each clock reply as a sample, `server_ms` minus the monotonic clock at receipt, and estimate the Cloud's time as the monotonic clock plus the largest sample, each sample lowered by a drift allowance (for example 500 ppm of the time since it was taken). Samples stay valid across reconnects while the monotonic clock runs.
@@ -715,7 +711,7 @@ Content-Type: application/json
 | `filename` | string | no | 1–160 characters. Sanitized into the on-printer name ([`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer)). |
 | `start` | boolean | no | Default `true`. `false` only stores the file on the Printer. |
 | `preflight` | string | no | `"warn"` (default), `"gate"` or `"acknowledge"`. The Cloud checks the G-code and returns its verdict in `audit`. With `gate`, a finding of severity `warning`, or an audit that could not run (`status: "error"`), answers `409 AUDIT_WARNINGS` and nothing is sent to the Printer. |
-| `filament_mapping` | array | no | 1–16 entries of exactly `{filament_index, ams_id, slot_id}`, each an integer 0–255, `filament_index` unique; `[]` is refused. Forwarded into `print.project_file` as given: a client MUST NOT send it for a Printer whose capability manifest does not carry `supported_features.project_file_mapping` `true` ([Capability advertisement](06-filament.md#capability-advertisement)). |
+| `filament_mapping` | array | no | 1–16 entries of `{filament_index, ams_id, slot_id}` with an optional `extruder_id`, each an integer 0–255, `filament_index` unique; `[]` is refused. Forwarded into `print.project_file` as given, `extruder_id` included, so it reaches the Printer ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)): a client MUST NOT send it for a Printer whose capability manifest does not carry `supported_features.project_file_mapping` `true` ([Capability advertisement](06-filament.md#capability-advertisement)). |
 | `additional_param` | object | no | Forwarded verbatim into `print.project_file`. |
 
 The body is limited to 16 KiB; a missing or empty body counts as `{}`.
@@ -743,6 +739,40 @@ Error bodies are `{"error":{"code":"…","message":"…"}}`.
 
 The Cloud also accepts a single request, `POST /api/v1/printers/{printer_id}/print-jobs?filename=…&start=true|false&stage=true|false`, with the raw G-code as the body (a non-zero `Content-Length` of at most 200 MiB; both query flags default to `true`). It does steps 1–3 in one request: it stores the file, sends the same `print.project_file` immediately, always auditing in `warn` mode, and answers like step 3. With `stage=false` it only stores the file and answers `{"job_id","filename","size","audit"}`, and a later `/start` dispatches it. The route refuses bodies over 209715200 bytes with `413 PAYLOAD_TOO_LARGE`, and a body over 100 MiB can be refused with `413` before it reaches the route, so larger files use the three steps.
 
+## Files through the Cloud
+
+A client reaches a Printer's files at the Cloud with the routes of the file API: the same paths, parameters and answers as at the Printer's LAN address, under another base URL and with another credential ([One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)). The Cloud carries each request to the Printer ([File API frames](09-cloud-printer.md#file-api-frames)), for a Printer whose capability map lists `file_api` (`connectors[].capabilities`, [List printers](#list-printers)). A client whose WebRTC connection to the Printer is direct may send any request but an upload on a `files` channel instead ([Files over WebRTC](#files-over-webrtc)). Printing through the Cloud keeps its own routes ([Printing through the Cloud](#printing-through-the-cloud)).
+
+### File routes
+
+The routes live under `{api}/api/v1/printers/{printer_id}`, with `Authorization: Bearer <access-token>`:
+
+```http
+GET /api/v1/printers/11111111-1111-4111-8111-111111111111/files/list?root=gcodes&path= HTTP/1.1
+Host: api.example.com
+Authorization: Bearer <access-token>
+```
+
+| Route | Role |
+|---|---|
+| `GET /files/space`, `GET /files/list`, `GET /files/metadata`; `GET /files/download` with `part=thumbnail` or from the `timelapse` root | Any role: these describe the printer's storage, and a timelapse records the printer's own activity |
+| `GET /files/download` of a whole file from the `gcodes` root | `operator` or `owner`: it retrieves a whole print file |
+| `POST /files/uploads` and its commit, `POST /files/delete`, `POST /files/move`, `POST /files/mkdir`, `POST /files/rmdir` | `operator` or `owner`: these change the print library |
+
+A route the caller's role does not allow answers `403 FORBIDDEN`, and a printer the caller cannot access `404 NOT_FOUND`. Errors use the body of [Errors](#errors). The Cloud's own answers differ from the Printer's in these cases:
+
+- **Downloads.** The Cloud answers as the Printer does, `200`, or `206` for a range, and streams the bytes as they arrive from the Printer, keeping no copy. Both ends therefore stay online for the whole download. The response ends short when the Printer's bytes stop for 30 s, when a part is refused, or when the Printer's session ends; a client then resumes with `Range` and `If-Range` on the `ETag` it was given.
+- **Uploads.** `POST /files/uploads` with `{root, path, size}` answers `{upload_id, upload_url, expires_at}`, its `upload_url` on the Cloud's storage. The URL carries its own authorization, so the client `PUT`s the bytes there with no `Authorization` header, as for a print job ([Upload URL and upload](#upload-url-and-upload)). The commit answers `201 {path, size}` once the Printer has fetched and stored the file, or `202 {"state":"delivering","progress":0.4}` with `Retry-After` while it is fetching it; the client repeats the commit after `Retry-After`, and it answers `201`, `202`, or `410` when the delivery failed or the upload expired. The Cloud keeps delivering when the client leaves.
+- **No answer.** The Cloud answers `504` when 60 s pass with neither an answer from the Printer nor traffic on the transfer, and `503` when the Printer's session ends before it answers. A Printer busy with another transfer answers `503` with `Retry-After` itself.
+- **Too many requests.** The Cloud starts at most 96 file requests per printer in any 10 s and keeps at most 4 in flight ([File API frames](09-cloud-printer.md#file-api-frames)). It keeps no queue: a request over either limit answers `429 RATE_LIMITED` with `Retry-After`, the seconds until a request may start, at least 1.
+
+### Files over WebRTC
+
+One WebRTC connection per viewer carries the camera and the files ([File channels](08-camera.md#file-channels)). A client mints a live token with `purpose=files` ([Live token](#live-token)) and sets up the connection as for the camera, on the [signaling socket](#signaling-socket). For each file request it opens a `files` DataChannel on that connection, with no new offer. A channel carries the reads (free space, list, metadata, downloads and pictures) and the delete, move, mkdir and rmdir writes; an upload always goes through the file routes.
+
+- The Cloud puts `scopes` in each offer from the token's purpose and the caller's access at the upgrade: `camera` and `files.read` (space, list, metadata, pictures, downloads from `timelapse`) for any role, plus `files.download` (downloads from `gcodes`) and `files.write` for an `operator` or `owner`. A camera token's offers carry `camera` alone. The Printer answers a request outside the scopes with status `403`. A role lowered while a connection runs takes effect when the viewer next connects.
+- Files never rely on TURN. A client sends file requests on a channel only while its connection is direct, and uses the file routes when the connection is relayed or fails. Without a direct path, either way relays the bytes, through a TURN server or through the Cloud, and the routes do it with the Cloud's authorization on each request. The camera keeps its TURN ([Live token](#live-token)).
+
 ## Camera through the Cloud
 
 A camera viewer, the Slicer or a browser, never connects to the Printer. It mints a live token, opens a signaling socket on the API host, and exchanges WebRTC signaling with the Printer through it; the video then flows peer to peer. The Printer's side of the signaling and of the WebRTC session is in [Cloud camera (WebRTC)](08-camera.md#cloud-camera-webrtc), and [End-to-end sequence](08-camera.md#end-to-end-sequence) shows both sides together.
@@ -763,13 +793,13 @@ Content-Length: 2
 {}
 ```
 
-An optional query `purpose=camera|timelapse` defaults to `camera`.
+An optional query `purpose=camera|files` defaults to `camera`. A files token opens a connection that carries the camera and file requests ([Files over WebRTC](#files-over-webrtc)). A live token of either purpose is viewer-class, and read-only on every route that accepts `?token=`; it carries a `purpose` claim beside its printer and role. At each upgrade of the signaling socket the Cloud checks the caller's current access to the printer, and sets the `scopes` of that viewer's offers from the token's purpose and that access ([File channels](08-camera.md#file-channels)).
 
 | Response field | Type | Required | Description |
 |---|---|---|---|
 | `token` | string | Yes | Live token for the signaling socket, valid for 12 h |
 | `expires_at` | integer | Yes | Expiry, Unix seconds |
-| `ice_servers` | array of object | No | `{urls: array of string, username?: string, credential?: string}`, with only `stun:`, `stuns:`, `turn:` and `turns:` URLs. Present only when the Cloud minted TURN credentials, and only for printers whose connector advertises `camera` or `timelapse`, or that hold a live camera signaling path. |
+| `ice_servers` | array of object | No | `{urls: array of string, username?: string, credential?: string}`, with only `stun:`, `stuns:`, `turn:` and `turns:` URLs. Present only when the Cloud minted TURN credentials, and only for printers whose connector advertises `camera`, or that hold a live camera signaling path. |
 | `ice_servers_ttl_seconds` | integer | With `ice_servers` | Credential lifetime: 600 s for `camera`, clamped to 300–86400 s and to the token's remaining life. Renew before it lapses. |
 
 ```http
@@ -874,7 +904,7 @@ Two body shapes exist:
 | 409 | `CONNECTOR_OFFLINE`, `PRINTER_BUSY`, `PRINTER_LIMIT_REACHED`, `MEMBER_LIMIT_REACHED`, `AUDIT_WARNINGS` | |
 | 413 | `PAYLOAD_TOO_LARGE` | |
 | 426 | `WEBSOCKET_REQUIRED` (a relay route called without `Upgrade: websocket`) | |
-| 429 | `RATE_LIMITED`, `PAIRING_CODE_LIMIT_REACHED`; `VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT` (printer-session upgrade, see [MQTT session rules](#mqtt-session-rules)) | Wait `Retry-After` (60 s) when present; for the connection limits, close another session first |
+| 429 | `RATE_LIMITED`, `PAIRING_CODE_LIMIT_REACHED`; `VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT` (printer-session upgrade, see [MQTT session rules](#mqtt-session-rules)) | Wait `Retry-After` when present: 60 s, or on a file route the seconds until a request may start ([File routes](#file-routes)); for the connection limits, close another session first |
 | 502 | `RELAY_ERROR` | Retry |
 | 503 | `TEMPORARILY_UNAVAILABLE` (`Retry-After: 30`), `MAINTENANCE_MODE` (`Retry-After: 60`), `VIEWER_CAPACITY`, `PRINTER_RELAY_NOT_CONFIGURED`, `PRINT_JOB_UPLOAD_NOT_CONFIGURED` | Retry after the delay; never sign out |
 | 504 | `CONNECTOR_TIMEOUT` | No echo within the wait. A Printer that sends the clock request does not start a command after its deadline (10 s), but any Printer may still have run one it received in time: read the status before retrying ([Command deadline](#command-deadline)) |
@@ -885,8 +915,8 @@ Limits are counted over 60 s windows per account (per account and printer for co
 
 | Route | Limit |
 |---|---|
-| Relay WebSocket upgrades (`/printers/mqtt`, `/printers/{id}/mqtt`, camera, timelapse) | 120 |
-| `POST /printers/{id}/commands` | 120 per printer |
+| Relay WebSocket upgrades (`/printers/mqtt`, `/printers/{id}/mqtt`, camera) | 120 |
+| `POST /printers/{id}/commands` | 120 per printer. An emergency stop, `print.emergency_stop` or a `print.gcode_line` containing `M112`, does not count and is never refused for this limit ([Rate limiting and storm protection](11-security.md#rate-limiting-and-storm-protection)) |
 | `POST /printers/{id}/live-token` | 60 |
 | `POST /printers/mqtt-ticket` | 60 |
 | `POST /printers/pairing-codes` | 20 |
@@ -912,6 +942,7 @@ For a client:
 - [ ] To show a console, read `event.console.output` on a subscribed relay session, drop lines whose `run` and `n` you already hold, and mark a gap where `n` jumps.
 - [ ] Where the upgrade cannot carry headers, request a relay ticket before each upgrade and pass it as `?token=`; never store it.
 - [ ] With `relay_replies=1`, take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command. Map `relay_code` as you map the REST `error.code`.
+- [ ] Reach files with the file routes at the Cloud's address: resume a download that ends short with `Range` and `If-Range`, and repeat a commit answered `202` after its `Retry-After`. Send file requests on a `files` channel only while the WebRTC connection is direct.
 
 For a Printer that is reached through the Cloud (each item is specified in [Cloud relay: printer side](09-cloud-printer.md) or in the chapter it links to):
 
@@ -921,7 +952,7 @@ For a Printer that is reached through the Cloud (each item is specified in [Clou
 - [ ] Answer `pushing.pushall` with a full `print.push_status` (`msg` 0) and no `result`.
 - [ ] With the `hibernate` capability, honour every `pushing.hibernate` / `pushing.awake` on the Cloud session, whatever band its `sequence_id` is in, and send no snapshot on `awake` ([Hibernation](09-cloud-printer.md#hibernation)).
 - [ ] Accept `sequence_id` strings of up to 16 digits, and suppress no repeated request on the Cloud leg ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
-- [ ] Keep every report small enough that its MQTT packet (topic, packet id and payload) stays within 64 KiB; keep the image data of a `files.thumbnails` answer within `max_bytes` (at most 40960) and the whole answer under 56 KiB.
+- [ ] Keep every report small enough that its MQTT packet (topic, packet id and payload) stays within 64 KiB.
 - [ ] Download and start `print.project_file` from the Cloud URL; a print started through the Cloud arrives this way, not as an upload followed by `print.gcode_file`.
 - [ ] Use the Cloud printer UUID in Cloud topics and the LAN device id on the LAN; a client cannot match the two by id.
 - [ ] Do not rely on clients seeing any online or offline message on the relay channel; keep the Cloud session alive so `relay.connector_online` stays accurate.

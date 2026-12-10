@@ -7,7 +7,7 @@ This chapter explains how OPCP evolves without breaking deployed Slicers and Pri
 ## In brief
 
 - Messages carry no version: the capability manifest's `protocol_version` `"1.1.0"` marks the protocol level, and clients do not require an exact match on it ([Version identifiers](#version-identifiers), [Compatibility within 1.x](#compatibility-within-1x)).
-- Within 1.x the protocol only grows: never rename, retype or remove a command or field, and ignore every field you do not know ([Compatibility within 1.x](#compatibility-within-1x)).
+- From the first public release, the protocol only grows within 1.x: never rename, retype or remove a command or field, and ignore every field you do not know ([Compatibility within 1.x](#compatibility-within-1x)).
 - Answer a command you do not implement, in a namespace you know, with `-19` `"unsupported command"` ([Compatibility within 1.x](#compatibility-within-1x)).
 - Send capability flags as a tristate, with `null` or an absent key for unknown, never `false` ([Compatibility within 1.x](#compatibility-within-1x)).
 - Advertise your commands and features in the capability manifest, with the same values at the top level and under `capabilities.protocol` ([Feature negotiation](#feature-negotiation)).
@@ -27,7 +27,7 @@ Individual messages carry no version. Version information exists in the places b
 | `conformance_level` | Capability manifest | e.g. `"Core"` | Returned by the Cloud with the printer's information (`GET /info`); no client changes its behaviour on it |
 | `profile` | Capability manifest | e.g. `"bridge_adapter"` | Not read by any client |
 | `flags_schema` | `capabilities.flags_schema` in the manifest | `"orca.capabilities.v1"` | Identifies the flag tristate contract |
-| `topology_schema` | `capabilities.topology` in the manifest; `topology_state` in reports | `"orca.topology.v1"` | Consumers of the topology model |
+| `topology_schema` | `capabilities.topology` in the manifest | `"orca.topology.v1"` | Consumers of the topology model |
 | `filament_schema` | `filament_state` in `push_status` | `"orca.filament.v1"` | Consumers of the spool inventory |
 | `schema` | Cloud status checkpoint body | `"orca.printer_state.v1"` | The Cloud |
 | `versions` / `version` | `camera.hello` / `camera.hello_ack` text frames on the Cloud session | `[1]` / `1` | Printer and Cloud ([Versioned session handshakes](#versioned-session-handshakes)) |
@@ -43,9 +43,9 @@ The message schema also defines optional top-level metadata (`protocol_version`,
 
 ## Compatibility within 1.x
 
-Within protocol major version 1, the protocol only grows:
+The rules below hold from the first public release of the protocol. Until that release, the specification changes in place, under the same `protocol_version`. From it on, within protocol major version 1, the protocol only grows:
 
-- New commands, fields, namespaces, manifest keys and Cloud frames MAY be added. The `files` namespace, per-print `filament_mapping`, the `camera.hello` handshake, the [console stream](09-cloud-printer.md#console-stream) and [relay replies](10-cloud-client.md#relay-replies) are such additions, and they share `protocol_version` `"1.1.0"` with the base set: the value marks the major and minor level, not a revision. Clients MUST NOT require an exact match on it.
+- New commands, fields, namespaces, manifest keys and Cloud frames MAY be added, and they share `protocol_version` `"1.1.0"` with the base set: the value marks the major and minor level, not a revision. Clients MUST NOT require an exact match on it.
 - Existing command names, field names, field types and meanings MUST NOT change or disappear. The Slicer reads most known fields without type checks: a known field with an unexpected JSON type can stop it from processing the rest of that message.
 - A receiver MUST ignore fields it does not know, in every namespace object and in the manifest.
 - A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `errno` `-19` and `reason` `"unsupported command"`, rather than staying silent:
@@ -61,7 +61,7 @@ A breaking change requires protocol major version 2. Version 1 has no in-band wa
 
 ## Feature negotiation
 
-The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when the manifest advertises them. A client requests it when it connects and may keep it until the connection ends. The protocol defines no notice of a manifest change, so a Printer cannot count on a change reaching a live session before the next connection.
+The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when the manifest advertises them. A client requests it when it connects and keeps it until the connection ends, except that it requests it again when status advertises another `structure_hash` for the hardware topology ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). The protocol defines no notice of any other manifest change, so a Printer cannot count on such a change reaching a live session before the next connection.
 
 ```mermaid
 sequenceDiagram
@@ -69,7 +69,7 @@ sequenceDiagram
     participant Printer
     Slicer->>Printer: info.get_capabilities (sequence_id 20004)
     Printer-->>Slicer: manifest (protocol_version, features, supported_commands, flags)
-    Note over Slicer: client may keep the manifest for the session
+    Note over Slicer: client keeps the manifest until structure_hash changes or the session ends
     alt feature advertised
         Slicer->>Printer: print.ams_change_filament
         Printer-->>Slicer: reply with result success
@@ -103,7 +103,7 @@ sequenceDiagram
 
 ## Deprecation
 
-A replaced field, command or route MUST stay accepted for at least two minor protocol versions after its replacement is published, and the replacement MUST be documented together with the deprecation. During that window both forms work: clients read both manifest locations, and the dedicated camera socket remains available to Printers whose Cloud does not acknowledge `camera.hello`. A Printer SHOULD emit the new form as soon as it implements it, and MAY keep emitting the old form until the window ends.
+From the first public release, a replaced field, command or route MUST stay accepted for at least two minor protocol versions after its replacement is published, and the replacement MUST be documented together with the deprecation. During that window both forms work: clients read both manifest locations, and the dedicated camera socket remains available to Printers whose Cloud does not acknowledge `camera.hello`. A Printer SHOULD emit the new form as soon as it implements it, and MAY keep emitting the old form until the window ends.
 
 ## Vendor extensions
 

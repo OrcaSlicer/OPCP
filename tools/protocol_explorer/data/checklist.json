@@ -78,6 +78,10 @@
    {
     "id": "connected-9",
     "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s, declaring <code>support_mqtt_alive: true</code> when you keep that cadence on the Cloud leg too."
+   },
+   {
+    "id": "connected-10",
+    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code> and its nozzle in <code>device.nozzle</code>, a single-tool Printer included; with more than 15 tools, report tool 0 alone. With a topology in the manifest, send its <code>structure_hash</code> in status."
    }
   ]
  },
@@ -88,7 +92,7 @@
   "items": [
    {
     "id": "controllable-1",
-    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>: reply, then report <code>PAUSE</code>, <code>RUNNING</code> or <code>FAILED</code>."
+    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>: reply, then report <code>PAUSE</code>, <code>RUNNING</code> or <code>FAILED</code>, a cancel with <code>print_error</code> <code>0x0300400C</code>."
    },
    {
     "id": "controllable-2",
@@ -100,15 +104,15 @@
    },
    {
     "id": "controllable-4",
-    "text": "Implement <code>print.xyz_ctrl</code> with <code>distance</code> in millimetres and <code>dir</code> applied as given."
+    "text": "Implement <code>print.xyz_ctrl</code> for X, Y and Z: a jog with <code>distance</code> in millimetres and <code>dir</code> applied as given, or a move to <code>position</code>."
    },
    {
     "id": "controllable-5",
-    "text": "Run <code>print.gcode_line</code> scripts, and treat any <code>M112</code> line as an emergency stop that bypasses queued work and any command rate limit."
+    "text": "Implement <code>print.emergency_stop</code>, which bypasses queued work and any command rate limit, and treat an <code>M112</code> line in a <code>print.gcode_line</code> script the same way."
    },
    {
     "id": "controllable-6",
-    "text": "Expect fan changes as <code>gcode_line</code> <code>M106 P1|P2|P3 S0-255</code>: part, auxiliary and chamber fan; with the bit-field status form, as <code>print.set_fan</code> <code>fan_index</code> 1 to 3 with <code>speed</code> 0–100."
+    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. List the printer-wide fans in <code>capabilities.fan_indexes</code> and each tool's <code>part_fan</code> in the topology."
    },
    {
     "id": "controllable-7",
@@ -124,7 +128,11 @@
    },
    {
     "id": "controllable-10",
-    "text": "Acknowledge a <code>pause</code>, <code>resume</code>, <code>stop</code> or <code>gcode_line</code> that the firmware has not finished within 10 s with <code>\"running\": true</code> and a <code>reason</code>, never with a failure."
+    "text": "Acknowledge a <code>pause</code>, <code>resume</code>, <code>stop</code>, <code>home</code> or <code>gcode_line</code> that the firmware has not finished within 10 s with <code>\"running\": true</code> and a <code>reason</code>, never with a failure."
+   },
+   {
+    "id": "controllable-11",
+    "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed_axes</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
    }
   ]
  },
@@ -135,15 +143,15 @@
   "items": [
    {
     "id": "printable-1",
-    "text": "Serve authenticated <code>GET /files/space</code> and <code>POST /files/upload</code> on the LAN session port."
+    "text": "Serve the file API on the LAN session port with the access code on every route: <code>GET /files/space</code>, and an upload as <code>POST /files/uploads</code>, a <code>PUT</code> to its <code>upload_url</code> and the commit."
    },
    {
     "id": "printable-2",
-    "text": "Return <code>free_bytes</code> as a nonnegative integer from the native space endpoint."
+    "text": "Return <code>free_bytes</code> as a nonnegative integer from <code>GET /files/space</code>."
    },
    {
     "id": "printable-3",
-    "text": "Store each upload atomically under its file name, replace an existing file, and answer <code>201</code> or <code>200</code>, also for <code>verify_job.gcode</code>."
+    "text": "Store each upload atomically at its commit under the path it names, replace an existing file, and answer <code>201</code> only once the file is in place, also for <code>verify_job.gcode</code>."
    },
    {
     "id": "printable-4",
@@ -159,11 +167,11 @@
    },
    {
     "id": "printable-7",
-    "text": "Implement <code>files.list</code> (one level, <code>entries</code> under 56 KiB), <code>files.metadata</code> and <code>files.delete</code>, each within 10 s."
+    "text": "Answer <code>GET /files/list</code> (one level, <code>entries</code> under 56 KiB), <code>GET /files/metadata</code> and <code>POST /files/delete</code>."
    },
    {
     "id": "printable-8",
-    "text": "Serve <code>GET /files/thumbnail?root=gcodes&amp;path=…</code> on 8280: <code>200</code> image, <code>204</code> no thumbnail, <code>404</code> unknown."
+    "text": "Answer <code>GET /files/download</code> with <code>Range</code> and <code>If-Range</code>, and with <code>part=thumbnail</code> the file's picture: <code>200</code> image, <code>204</code> none, <code>404</code> unknown."
    }
   ]
  },
@@ -174,7 +182,7 @@
   "items": [
    {
     "id": "multi-material-1",
-    "text": "Send <code>ams</code> and one <code>vir_slot</code> entry per tool in every full snapshot, also with no multi-material unit."
+    "text": "Send the slot group, <code>ams</code>, one <code>vir_slot</code> entry per tool and <code>structure_hash</code>, in every full snapshot, also with no multi-material unit."
    },
    {
     "id": "multi-material-2",
@@ -182,15 +190,15 @@
    },
    {
     "id": "multi-material-3",
-    "text": "Give every box a stable <code>ams_id</code>, and keep every flat index 4 × <code>ams_id</code> + <code>slot_id</code> at 30 or below."
+    "text": "Describe every unit in the manifest's <code>material_units</code>, with an <code>ams_id</code> from 0 to 239 kept for its serial, 1 to 64 lanes and the tools it <code>feeds</code>; report at most 64 box slots in all."
    },
    {
     "id": "multi-material-4",
-    "text": "Use the exact JSON types: string ids and temperatures, hex-string bitmasks, <code>RRGGBBAA</code> colours, a 16-digit <code>tag_uid</code>."
+    "text": "Use the exact JSON types: string ids and temperatures, <code>RRGGBBAA</code> colours, a 16-digit <code>tag_uid</code>."
    },
    {
     "id": "multi-material-5",
-    "text": "Send the complete <code>ams.ams</code> and <code>vir_slot</code> arrays in every diff that changes them."
+    "text": "Send the whole slot group in every diff that changes any part of it, and change <code>structure_hash</code> whenever the topology changes."
    },
    {
     "id": "multi-material-6",
@@ -206,7 +214,11 @@
    },
    {
     "id": "multi-material-9",
-    "text": "With <code>filament_mapping</code>, apply the map atomically with the start and for that job only, on <code>gcode_file</code> and <code>project_file</code>."
+    "text": "With <code>filament_mapping</code>, apply the map atomically with the start and for that job only, on <code>gcode_file</code> and <code>project_file</code>, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
+   },
+   {
+    "id": "multi-material-10",
+    "text": "With <code>fms</code>, load and unload with <code>print.ams_change_filament</code> by <code>extruder_id</code>, refuse a slot that cannot reach the tool, and keep each tool's <code>snow</code>, <code>star</code> and <code>spre</code> in <code>device.extruder</code> current."
    }
   ]
  },
@@ -285,6 +297,10 @@
    {
     "id": "cloud-9",
     "text": "Treat only <code>401 CONNECTOR_UNKNOWN</code> and <code>403 CONNECTOR_REVOKED</code> as a lost pairing, and self-deauth only after 24 h and a <code>verify</code>."
+   },
+   {
+    "id": "cloud-10",
+    "text": "With the <code>file_api</code> capability, answer each <code>api.request</code> with one <code>api.response</code>, and send the bytes of a download or an upload over its <code>body_url</code>."
    }
   ]
  }

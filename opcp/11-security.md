@@ -7,7 +7,7 @@ This chapter states what OPCP protects, what it leaves open, and the duties a Pr
 ## In brief
 
 - On the LAN the only credential is one shared access code, which authenticates the MQTT session, crosses the network in clear like all other LAN traffic, and gives whoever has it full control of the Printer ([Trust model](#trust-model)).
-- The native free-space check and upload require the access code as `X-Api-Key`; without TLS it crosses the network in clear. Identity and thumbnail endpoints do not require that code ([Trust model](#trust-model)).
+- Every file route requires the access code as `X-Api-Key`; without TLS the code and the files cross the network in clear. The identity endpoints do not require it ([Trust model](#trust-model)).
 - On the LAN every reply and every status report reaches every connected client ([Trust model](#trust-model)).
 - Refuse a wrong access code, generate the code randomly, and publish it only in the `system.get_access_code` reply ([LAN credentials](#lan-credentials)).
 - Make the request topic publish-only and the report topic subscribe-only, and refuse cross-origin WebSocket upgrades ([Topic and endpoint permissions](#topic-and-endpoint-permissions)).
@@ -25,10 +25,9 @@ This chapter states what OPCP protects, what it leaves open, and the duties a Pr
 |---|---|---|---|
 | LAN session, `ws://{host}:8280/mqtt` | MQTT CONNECT: user name `orcasonar`, password = the Printer's access code | No. Version 1.1 defines no LAN TLS ([TLS](02-lan-connection.md#tls)) | Anyone on the LAN who knows the access code |
 | LAN identity endpoints (`GET /`, `GET /upnp/device.xml`) | Nothing | No | Anyone on the LAN |
-| LAN thumbnails (`GET /files/thumbnail`, on the session port) | Nothing | No (`http://`) unless the address is `https://` | Whoever the Printer serves without a credential |
-| Native LAN free-space check and G-code upload (`GET /files/space`, `POST /files/upload`, on the session port) | The nonempty access code as `X-Api-Key`, on both requests | No (`http://`) unless the session uses TLS | Anyone who knows the access code |
+| LAN file routes (`/files/…` on the session port: space, list, metadata, downloads and their pictures, uploads, delete, move, mkdir, rmdir) | The nonempty access code as `X-Api-Key`, on every request ([One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)) | No (`http://`) unless the session uses TLS | Anyone who knows the access code |
 | Printer → Cloud (HTTPS calls, `wss://` session) | `Authorization: Bearer <connector-token>` | TLS | The Cloud |
-| Slicer → Cloud (`wss://{api}/api/v1/printers/mqtt`) | `Authorization: Bearer <access-token>` of the signed-in user | TLS, certificate and host name verified | The Cloud |
+| Slicer → Cloud (`wss://{api}/api/v1/printers/mqtt`, and the file routes under `https://{api}/api/v1/printers/{printer_id}`) | `Authorization: Bearer <access-token>` of the signed-in user | TLS, certificate and host name verified | The Cloud |
 
 What the protocol does **not** provide on the LAN:
 
@@ -36,7 +35,7 @@ What the protocol does **not** provide on the LAN:
 - **One shared credential, no per-user identity.** Every holder of the access code has full control of the Printer. There is no per-command authorisation: `print.gcode_line` runs arbitrary G-code, and `system.get_access_code` returns the credential itself.
 - **No replay protection.** `sequence_id` is a correlation id, not a nonce. Sequence ids are not unique across clients or sessions.
 - **No private replies.** Every reply is published on the report topic and reaches every subscribed client.
-- **File requests in clear.** The native file requests carry the access code, which crosses the network without TLS.
+- **File requests in clear.** Every file route carries the access code, which crosses the network without TLS, and so do the files.
 
 ## LAN credentials
 
@@ -45,7 +44,7 @@ The **access code** is the only LAN secret the Slicer knows. The Slicer sends it
 - A Printer MUST refuse a CONNECT whose password does not match its access code. It SHOULD refuse with CONNACK return code `5`; [CONNACK](02-lan-connection.md#connack) gives the Slicer's reaction to each return code.
 - A Printer SHOULD generate its access code randomly on first start, SHOULD show it to the owner on a local screen or management page, and SHOULD replace it on factory reset.
 - A Printer SHOULD limit failed CONNECT attempts per source address. The Slicer retries a failed attempt after 1 s at the earliest, so a limit that allows one attempt per second per client never blocks it.
-- A Printer MUST reject missing, empty or incorrect access codes on both native file endpoints, including from trusted addresses, and SHOULD limit failed HTTP authentication attempts. A client MUST NOT follow redirects on requests carrying the access code.
+- A Printer MUST reject missing, empty or incorrect access codes on every file route, including from trusted addresses, and SHOULD limit failed HTTP authentication attempts. A client MUST NOT follow redirects on requests carrying the access code.
 - `system.get_access_code` returns the code to any authenticated LAN client. A Printer that offers it MUST put the code only in that reply, never in `push_status`. On the LAN the reply reaches every subscribed client, all of which already hold the code.
 
 ```json
@@ -75,7 +74,7 @@ Plain `ws://` is the interoperable LAN transport: a Printer MUST offer it. A Pri
 | Leg | TLS | Verification |
 |---|---|---|
 | Slicer → Printer session | Not defined in 1.1 ([TLS](02-lan-connection.md#tls)) | When used: certificate chain plus host name, or IP address SAN when `{host}` is an IP literal |
-| Slicer → Printer HTTP (thumbnails, free-space check, upload) | As the session | As the session |
+| Slicer → Printer HTTP (the file routes) | As the session | As the session |
 | Printer → Cloud | HTTPS and `wss://` | A Printer MUST verify the Cloud's certificate and host name: the connector token is a long-lived bearer credential |
 | Slicer → Cloud | Always HTTPS and `wss://` | Always verified |
 
@@ -98,7 +97,7 @@ The Cloud relays each Printer report to every Slicer watching that printer, but 
 - Every reply MUST carry `result` in its namespace object. A reply without `result` is treated as status and broadcast to every viewer, which for `system.get_access_code` would disclose the LAN credential to people who may only view the printer.
 - A `push_status` report MUST NOT carry `result`, nor a `sequence_id` from the band the Cloud mints for its own requests ([`sequence_id`](03-message-envelope.md#sequence_id)). It would be treated as a reply and never reach the viewers.
 
-The Cloud also filters commands before they reach a Printer ([Publishing commands](10-cloud-client.md#publishing-commands)): a command body must be a JSON object with exactly one key naming a known namespace, a `command` of at most 80 characters on the Cloud's allowlist, an optional numeric-string `sequence_id` of 1–16 digits, and at most 32 KiB in total. Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) are open to anyone the printer is shared with; every other command, `system.get_access_code` included, needs the operator role, and the update commands (`upgrade.start`, `upgrade.upgrade_confirm`, `upgrade.consistency_confirm`, `system.set_update_policy`) need the owner. Commands that would make a Printer fetch or overwrite something are narrowed further: a `print.project_file` must point at the Cloud's own download URL for that printer, `upgrade.start` passes only as `{"command":"start","module":"orcasonar"}` with no URL, `files.list` and `files.metadata` may read only the `gcodes` and `timelapse` roots, `files.thumbnails` only `gcodes`, and `files.delete`, `files.move`, `files.mkdir` and `files.rmdir` may write only `gcodes`. A Printer that accepts download URLs or file operations from any other source performs these checks itself.
+The Cloud also filters commands before they reach a Printer ([Publishing commands](10-cloud-client.md#publishing-commands)): a command body must be a JSON object with exactly one key naming a known namespace, a `command` of at most 80 characters on the Cloud's allowlist, an optional numeric-string `sequence_id` of 1–16 digits, and at most 32 KiB in total. Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`) are open to anyone the printer is shared with; every other command, `system.get_access_code` included, needs the operator role, and the update commands (`upgrade.start`, `upgrade.upgrade_confirm`, `upgrade.consistency_confirm`, `system.set_update_policy`) need the owner. Commands that would make a Printer fetch or overwrite something are narrowed further: a `print.project_file` must point at the Cloud's own download URL for that printer, and `upgrade.start` passes only as `{"command":"start","module":"orcasonar"}` with no URL. The Cloud's file routes check the caller's role too ([One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)): free space, a listing, metadata, a picture and a download from the `timelapse` root are open to anyone the printer is shared with, while a download from `gcodes` and every write need the operator role, and writes stay in the `gcodes` root. A Printer that accepts download URLs or file operations from any other source performs these checks itself.
 
 ```mermaid
 sequenceDiagram
@@ -127,12 +126,14 @@ Treat every `push_status` as visible to every connected client and every Cloud v
 
 | Party | Limit | On excess |
 |---|---|---|
-| Printer, LAN commands | A Printer SHOULD bound the commands it queues per client and the commands it executes per second. An emergency stop (`print.gcode_line` containing `M112`) SHOULD bypass any queue and any command rate limit; a Printer MAY bound emergency stops separately | Implementation-defined. The Slicer cannot tell a dropped command from a lost one: it simply gets no reply |
+| Printer, LAN commands | A Printer SHOULD bound the commands it queues per client and the commands it executes per second. An emergency stop (`print.emergency_stop`, or `print.gcode_line` containing `M112`) SHOULD bypass any queue and any command rate limit; a Printer MAY bound emergency stops separately | Implementation-defined. The Slicer cannot tell a dropped command from a lost one: it simply gets no reply |
 | Printer → Cloud reconnect | MUST back off exponentially with jitter between failed attempts: 1, 2, 4 … 32 s, then 32 s ([Reconnection](09-cloud-printer.md#reconnection)). MUST NOT redial sooner than a `Retry-After` the Cloud sent. SHOULD retry a token rejection only every few minutes | — |
 | Cloud, connector session | 600 inbound units per 10 s, where each WebSocket frame, pings included, costs one unit and each further MQTT packet or SUBSCRIBE or UNSUBSCRIBE filter in the same frame one more ([MQTT session rules](09-cloud-printer.md#mqtt-session-rules)) | Socket closed with code `4429` |
 | Cloud, connector upgrades | 30 per minute per connector and socket type | `429` with `{"error":{"code":"RATE_LIMITED",...}}` and `Retry-After: 60` |
 | Cloud, any MQTT packet | 64 KiB per packet; 64 packets per WebSocket message | Connection closed (`1002` protocol error) |
 | Cloud, client relay session | 600 + 20 × (printers covered) inbound units per 10 s; 8 refused publishes within 60 s | `4429`; `4403` after the eighth refused publish |
+
+An emergency stop, `print.emergency_stop` or `print.gcode_line` containing `M112`, SHOULD pass every command queue and command rate limit, the Cloud relay's included: the Printer's own, and the Cloud's command limits ([Rate limits](10-cloud-client.md#rate-limits)). The Printer and the Cloud MAY bound emergency stops separately. The transports' frame and packet budgets above still apply ([`print.emergency_stop`](05-commands.md#printemergency_stop)).
 
 ## Input validation and path confinement
 

@@ -12,15 +12,17 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 4. MUST send a full snapshot as your first report after startup, after a reset of your state source, and after losing a diff ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 5. MUST, between full snapshots, send diffs that carry each changed field with its absolute value and every array complete, and clear a value by sending it empty, never by omitting it ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 6. SHOULD report a `gcode_state` change at once and other changes within a few seconds, and SHOULD publish on the LAN report topic at least every 10 s ([Cadence and liveness](#cadence-and-liveness)).
-7. MUST use only the seven `gcode_state` values, and report a cancel as `FAILED` with `print_error: 0` and a fault as `FAILED` with a non-zero `print_error` ([Print state machine](#print-state-machine)).
+7. MUST use only the seven `gcode_state` values, and report a cancel as `FAILED` with `print_error` `0x0300400C` (50348044) and a fault as `FAILED` with the fault's own positive `print_error` ([Print state machine](#print-state-machine)).
 8. MUST always send the required fields, in exactly the JSON types of the field registry ([Required fields](#required-fields)).
-9. SHOULD leave out the fields the registry marks for omission (`cfg`, `fun`, `aux`, `stat`, `device`, `job_id`, cloud task ids, `net`), and SHOULD report a multi-tool Printer as a single tool ([Field registry](#field-registry), [Multi-tool Printers](#temperatures)).
+9. SHOULD leave out the fields the registry marks for omission (`job_id`, cloud task ids, `net`) ([Field registry](#field-registry)).
 10. MUST answer `info.get_version` with at least one module, the main firmware as `ota`, and a non-empty `sw_ver` on every module ([Version reporting](#version-reporting-infoget_version)).
 11. SHOULD give every module other than `ota` and `xm` an `sn` ([Version reporting](#version-reporting-infoget_version)).
 12. MUST answer `info.get_capabilities` with a manifest that carries every key marked **yes** and gives `null` (or no key), never `false`, for an unknown flag ([Capability reporting](#capability-reporting-infoget_capabilities)).
 13. SHOULD list every command you accept, repeat the `support_*` values of `push_status`, and make the manifest validate against the manifest schema ([Capability reporting](#capability-reporting-infoget_capabilities)).
 14. MUST keep every report under 64 KiB on the Cloud leg ([`print.push_status`](#printpush_status)).
-15. SHOULD report its homed axes in `homed_axes`, and the setting of each print option it offers and can read back in `print_options`, in every full snapshot and in a diff when they change ([Homed axes and print options](#homed-axes-and-print-options)).
+15. SHOULD report its homed axes in `homed_axes`, and the setting of each print option it offers and can read back in `print_options`, and MUST report `home_state` if it accepts `print.home`, each in every full snapshot and in a diff when it changes ([Homed axes and print options](#homed-axes-and-print-options)).
+16. MUST report every tool, numbered 0 to n − 1, in `device.extruder` and its nozzle in `device.nozzle`, a single-tool Printer included, and with more than 15 tools report tool 0 alone ([Tool status](#tool-status), [Nozzle status](#nozzle-status)).
+17. MUST, when the manifest carries `capabilities.topology`, report its `structure_hash` in every full snapshot and in a diff when it changes, and at level 5 send it within the slot group ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 
 The [Minimal conforming Printer](#minimal-conforming-printer) gives the three connect-time answers of a single-tool printer in full. Start from it.
 
@@ -64,10 +66,11 @@ A `push_status` MUST NOT carry a `result` field. The Cloud uses `result` to reco
 
 ### Full snapshots and diffs
 
-A receiver keeps one copy of each Printer's state. A full snapshot replaces the copy. A diff is merged into it: objects merge key by key at every depth, scalars and arrays replace the stored value whole, and keys absent from the diff keep their stored value. A diff that arrives before any full snapshot has no base: the receiver discards it and asks for a full snapshot with `pushing.pushall`. Every report is read from the merged copy, so a field keeps its last value until a report sends it again. Consequences for a Printer:
+A receiver keeps one copy of each Printer's state. A full snapshot replaces the copy. A diff is merged into it: objects merge key by key at every depth, scalars and arrays replace the stored value whole, and keys absent from the diff keep their stored value. The slot group is the one exception ([The slot group](06-filament.md#the-slot-group)): a receiver replaces each of its keys, `ams`, `vir_slot`, `structure_hash` and `filament_state`, whole, never merging inside `ams` or `filament_state`, so a key that the new value leaves out, such as `ams.cfs` after a feeder is removed, is gone. A diff that arrives before any full snapshot has no base: the receiver discards it and asks for a full snapshot with `pushing.pushall`. Every report is read from the merged copy, so a field keeps its last value until a report sends it again. Consequences for a Printer:
 
 - A diff cannot remove a field. To clear a value, send it explicitly (`""`, `0`, `false`, `[]`). A receiver may keep the last value of a field that a full snapshot leaves out.
 - A diff MAY carry nested objects partially (`"upgrade_state": {"progress": "40"}`) or whole. Both merge the same way. Arrays (`lights_report`, `hms`, `vir_slot`, `ams.ams`) MUST always be sent complete, and an array that has become empty is sent as `[]`. Once a session has reported a light, a Printer that has no light left MUST send `lights_report: []` and never leave the field out, so that a diff clears the last light.
+- A Printer at level 5 sends `ams`, `vir_slot` and `structure_hash`, with `filament_state` when it reports a spool inventory, as one group: a report that carries any of them carries them all, each whole. A Printer below level 5 sends `structure_hash` alone.
 - The Slicer cannot detect a lost diff. Diffs carry absolute values, so a field missed in one diff stays stale until it changes again or a full snapshot arrives.
 
 A Printer MUST send a full snapshot:
@@ -117,6 +120,13 @@ A single-tool Printer mid-print, with one external spool and an MJPEG camera.
     "nozzle_target_temper": 210,
     "bed_temper": 60.0,
     "bed_target_temper": 60,
+    "device": {
+      "extruder": {
+        "state": 1,
+        "info": [{ "id": 0, "temp": 13762770, "info": 65546, "snow": 65280, "star": 65280, "spre": 65535, "hnow": 0 }]
+      },
+      "nozzle": { "info": [{ "id": 0, "diameter": 0.4, "type": "HS01" }] }
+    },
     "fan_gear": 128,
     "cooling_fan_speed": "8",
     "big_fan1_speed": "0",
@@ -130,7 +140,8 @@ A single-tool Printer mid-print, with one external spool and an MJPEG camera.
     "support_bed_leveling": 2,
     "hms": [],
     "wifi_signal": "-52dBm",
-    "ams": { "ams": [], "ams_exist_bits": "0", "tray_exist_bits": "0" },
+    "structure_hash": "sha256:5f73bad75fc93ce5",
+    "ams": { "ams": [] },
     "vir_slot": [
       {
         "id": "255",
@@ -149,9 +160,11 @@ A single-tool Printer mid-print, with one external spool and an MJPEG camera.
 }
 ```
 
+In `device.extruder`, `temp` packs 210 °C as both the current and the target temperature, `info` says that a nozzle is mounted and that filament is present (bits 1, 3 and 16), and `snow` names the external slot `(255, 0)` as the slot loaded now ([Tool status](#tool-status)).
+
 ### Example: diffs
 
-Progress two seconds later:
+Progress two seconds later. The tool's whole-degree temperature has not changed, so the diff leaves `device.extruder` out:
 
 ```json
 {
@@ -163,7 +176,7 @@ Progress two seconds later:
     "mc_percent": 26,
     "mc_remaining_time": 29,
     "layer_num": 139,
-    "nozzle_temper": 209.8
+    "nozzle_temper": 210.3
   }
 }
 ```
@@ -199,7 +212,7 @@ The Printer MUST answer every `pushall`, at any time, with a full `print.push_st
 
 `gcode_state` is the single source of job state. The Slicer acts on the current value only. Neither side enforces transitions, but a Printer SHOULD follow the flow below.
 
-A Printer MUST send only the values in the table below. A user cancel is `FAILED` with `print_error: 0`. A fault is `FAILED` with a non-zero `print_error`.
+A Printer MUST send only the values in the table below. A user cancel is `FAILED` with `print_error` `0x0300400C` (50348044), the cancel code. A fault is `FAILED` with the fault's own positive `print_error`.
 
 | `gcode_state` | Meaning | Job in progress |
 |---|---|---|
@@ -208,10 +221,10 @@ A Printer MUST send only the values in the table below. A user cancel is `FAILED
 | `RUNNING` | Printing | yes |
 | `PAUSE` | Paused | yes |
 | `FINISH` | Job completed | no |
-| `FAILED` | Job ended by a fault (`print_error` > 0) or by a cancel (`print_error` `0`) | no |
+| `FAILED` | Job ended by a cancel (`print_error` `0x0300400C`) or by a fault (any other positive `print_error`) | no |
 | `SLICING` | Cloud slicing; position in `queue_number` | yes |
 
-A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file)). A client reports a fault for `FAILED` only when `print_error` is positive.
+A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file)). A client tells a cancel from a fault by the code, and reports a fault for `FAILED` only when `print_error` is positive and not `0x0300400C`.
 
 A Printer MAY stay in `FINISH` or `FAILED` until the next job starts, or return to `IDLE` when the job is cleared on the printer (for example when the user dismisses it on the touchscreen). A Printer accepts a print start in all three states ([Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file)).
 
@@ -239,7 +252,7 @@ The current stage within a job is reported separately, in the [stage fields](#st
 
 ## Minimal conforming Printer
 
-The three answers below are complete for a single-tool Printer with no multi-material unit and no camera that implements levels 1 to 4 (Visible, Connected, Controllable, Printable). They validate against the message and manifest schemas ([Conformance artifacts](13-conformance.md#conformance-artifacts)). Values that are not fixed (temperatures, version strings, `agent_id`) are examples.
+The three answers below are complete for a single-tool Printer with no multi-material unit and no camera that implements levels 1 to 4 (Visible, Connected, Controllable, Printable). It also serves the level-4 file routes, the download of a file included, which are HTTP routes on the session's port and not among these answers ([One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses), [Downloading a file](07-files-and-print-jobs.md#downloading-a-file)). The answers validate against the message and manifest schemas ([Conformance artifacts](13-conformance.md#conformance-artifacts)). Values that are not fixed (temperatures, version strings, `agent_id`) are examples.
 
 The full snapshot that answers `pushing.pushall` while idle:
 
@@ -253,10 +266,18 @@ The full snapshot that answers `pushing.pushall` while idle:
     "mc_percent": 0,
     "mc_remaining_time": 0,
     "print_error": 0,
-    "nozzle_temper": 24.5,
+    "nozzle_temper": 24.2,
     "nozzle_target_temper": 0,
     "bed_temper": 23.8,
     "bed_target_temper": 0,
+    "device": {
+      "extruder": {
+        "state": 1,
+        "info": [{ "id": 0, "temp": 24, "info": 8, "snow": 65535, "star": 65535, "spre": 65535, "hnow": 0 }]
+      },
+      "nozzle": { "info": [{ "id": 0, "diameter": 0.4, "type": "brass" }] }
+    },
+    "structure_hash": "sha256:5f73bad75fc93ce5",
     "sdcard": true,
     "support_send_to_sd": true,
     "fan_gear": 0,
@@ -275,12 +296,15 @@ The full snapshot that answers `pushing.pushall` while idle:
 | `print_error` | `0`: no fault |
 | `nozzle_temper`, `nozzle_target_temper` | The single tool's temperature and target |
 | `bed_temper`, `bed_target_temper` | The bed's temperature and target |
+| `device.extruder` | The one tool: count 1 and current tool 0 (`state` `1`), its temperatures in whole degrees, a nozzle mounted, no filament reading (`info` `8`) and no slot loaded ([Tool status](#tool-status)) |
+| `device.nozzle` | The tool's nozzle ([Nozzle status](#nozzle-status)) |
+| `structure_hash` | The manifest's `capabilities.topology.structure_hash`; a Printer below level 5 sends it alone |
 | `sdcard` | Storage is usable; without it the Slicer refuses to print over the LAN |
 | `support_send_to_sd` | The Printer accepts files sent to its storage |
 | `fan_gear` | Optional: fan readings (all off) |
 | `spd_lvl`, `spd_mag` | Optional: the selected speed level and its percentage |
 
-While a job is loaded the Printer adds `subtask_name`, and `layer_num`/`total_layer_num` while printing. `ams` and `vir_slot` belong to level 5: a Printer that reports any filament slot, its spool holder included, MUST send both in every full snapshot, as in [Example: single tool, no box](06-filament.md#example-single-tool-no-box) ([Delivery rules](06-filament.md#delivery-rules)). This Printer reports none. A Printer with a camera adds `ipcam` ([Camera](08-camera.md)).
+While a job is loaded the Printer adds `subtask_name`, and `layer_num`/`total_layer_num` while printing. `ams`, `vir_slot` and the spool inventory `filament_state` belong to level 5: a Printer that reports any filament slot, its spool holder included, MUST send `ams`, `vir_slot` and `structure_hash`, with `filament_state` when it reports an inventory, as the slot group in every full snapshot ([The slot group](06-filament.md#the-slot-group)). This Printer reports none, so it sends `structure_hash` alone. A Printer with a camera adds `ipcam` ([Camera](08-camera.md)).
 
 The `info.get_version` reply. A single `ota` module needs no `sn`, so the Slicer sends no re-requests:
 
@@ -303,11 +327,11 @@ The `info.get_capabilities` reply:
     "conformance_level": "Core",
     "agent_id": "example-firmware",
     "supported_commands": [
-      "files.delete", "files.list", "files.metadata",
       "info.get_capabilities", "info.get_version",
-      "print.clean_print_error", "print.gcode_file", "print.gcode_line", "print.idle_ignore", "print.ignore",
-      "print.pause", "print.print_speed", "print.push_status", "print.resume", "print.set_bed_temp",
-      "print.set_nozzle_temp", "print.stop", "print.xyz_ctrl",
+      "print.clean_print_error", "print.emergency_stop", "print.gcode_file", "print.gcode_line", "print.home",
+      "print.idle_ignore", "print.ignore", "print.motors_off", "print.pause", "print.print_speed", "print.push_status",
+      "print.resume", "print.set_bed_temp", "print.set_extrusion_length", "print.set_fan", "print.set_nozzle_temp",
+      "print.stop", "print.xyz_ctrl",
       "pushing.pushall", "system.get_access_code", "system.uiop"
     ],
     "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
@@ -318,10 +342,11 @@ The `info.get_capabilities` reply:
     "capabilities": {
       "flags_schema": "orca.capabilities.v1",
       "flags": { "support_send_to_sd": true },
+      "fan_indexes": [],
       "topology": {
         "topology_schema": "orca.topology.v1",
-        "structure_hash": "sha256:29d4151b94ecaa72",
-        "tools": [{ "id": "T0", "nozzle": { "diameter_mm": 0.4 } }]
+        "structure_hash": "sha256:5f73bad75fc93ce5",
+        "tools": [{ "id": "T0", "part_fan": true }]
       }
     }
   }
@@ -336,7 +361,8 @@ The `info.get_capabilities` reply:
 | `required_status_fields` | The fields the `vendor_backend` Core minimum requires |
 | `supported_features` | `lan`, `cloud` and `diff_updates` are required; the three filament gates are `false` because the Printer has no slots to edit |
 | `capabilities.flags` | `support_send_to_sd`, matching the snapshot; unknown flags are left out (absent means unknown) |
-| `capabilities.topology` | Gives the Slicer the nozzle diameter |
+| `capabilities.fan_indexes` | `[]`: no auxiliary or chamber fan, so `print.set_fan` sets only the part-cooling fan |
+| `capabilities.topology` | The one tool, with its own part-cooling fan; its `structure_hash` is the one the snapshot carries |
 
 ## Field registry
 
@@ -359,7 +385,8 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 | `mc_remaining_time` | integer (or numeric string) | **yes** | Remaining time in **minutes**, `0` while unknown ([Job and progress](#job-and-progress)) |
 | `subtask_name` | string | **yes** | Job display name. Needed while a job is loaded; it may be absent while `IDLE` ([Job and progress](#job-and-progress)) |
 | `print_error` | integer | **yes** | Active job error code, `0` = none ([Errors](#errors)) |
-| `nozzle_temper`, `nozzle_target_temper` | number | **yes** (single tool) | Nozzle °C and target °C ([Temperatures](#temperatures)) |
+| `nozzle_temper`, `nozzle_target_temper` | number | **yes** | Tool 0's nozzle °C and target °C ([Temperatures](#temperatures)) |
+| `device.extruder`, `device.nozzle` | object | **yes** | Each tool's state and nozzle, sent while the Printer knows them ([Tool status](#tool-status), [Nozzle status](#nozzle-status)) |
 | `bed_temper`, `bed_target_temper` | number | **yes** | Bed °C and target °C ([Temperatures](#temperatures)) |
 | `sdcard` | boolean | **print** | Printer storage present and usable. MUST be in every full snapshot ([Storage](#storage-and-status-level-capability-flags)) |
 | `support_send_to_sd` | boolean | **print** | Printer accepts files sent to its storage ([Storage](#storage-and-status-level-capability-flags)) |
@@ -428,8 +455,8 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `nozzle_temper` | number | **yes** (single tool) | Nozzle °C |
-| `nozzle_target_temper` | number | **yes** (single tool) | Nozzle target °C, `0` = off |
+| `nozzle_temper` | number | **yes** | Tool 0's nozzle °C |
+| `nozzle_target_temper` | number | **yes** | Tool 0's nozzle target °C, `0` = off |
 | `bed_temper` | number | **yes** | Bed °C |
 | `bed_target_temper` | number | **yes** | Bed target °C, `0` = off |
 | `chamber_temper` | number | no | Chamber °C |
@@ -439,9 +466,78 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 | `bed_temp_range` | array of 2 integers | no | Allowed `[min, max]` of the bed target |
 | `bed_temperature_limit` | integer | no | Bed target cap when `bed_temp_range` is absent |
 
-**Multi-tool Printers.** OPCP 1.1 defines no multi-tool status of its own. Until it does, a multi-tool Printer SHOULD report as a single tool: tool 0 in `nozzle_temper` and `nozzle_target_temper`, no `cfg`, `fun`, `aux`, `stat` or `device`, and one `vir_slot` entry per tool. Its other tools are then not shown, and the OPCP commands keep working.
+`nozzle_temper` and `nozzle_target_temper` report tool 0 with decimals. Every tool's temperatures, tool 0's included, are also in `device.extruder`, in whole degrees ([Tool status](#tool-status)).
 
-A Printer that sends `cfg`, `fun`, `aux` and `stat` together uses another vendor's status form, the bit-field status form, in which a client reads per-tool state from `device.extruder`, sets fans with [`print.set_fan`](05-commands.md#printset_fan) instead of `M106` lines in `print.gcode_line`, and controls the Printer with commands OPCP does not define ([Commands outside the protocol](05-commands.md#commands-outside-the-protocol)).
+### Tool status
+
+Every Printer reports its tools in `device.extruder`, a single-tool Printer included, numbered 0 to n − 1 whatever its firmware calls them. It sends the block as soon as it knows each tool's current and target temperature and which tool is current, and it never reports a guessed current tool. The block holds at most 15 tools; a Printer with more reports tool 0 alone (below).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `device.extruder.state` | integer | **yes** | Bits 0–3: the tool count, 1 to 15. Bits 4–7: the current tool. Bits 8–11: the target tool, equal to the current tool unless a switch is in progress. Bits 12–14: the switch state, `0` idle, `1` busy, `2` switching, `3` failed. Bits 15–18: the tool being loaded or unloaded. Bit 19: set while a load or an unload runs. A Printer that cannot see a switch or a load sends `0` in bits 12–19; one that reports `ams_status` sets bits 15–19 for as long as its `main` is `1` ([Filament change progress](#filament-change-progress)) |
+| `device.extruder.info` | array of object | **yes** | One entry per tool, in ascending `id` order, `id` 0 to n − 1 with no gap. A Printer sends no other key in an entry than those below |
+| `info[].id` | integer | **yes** | The tool's number |
+| `info[].temp` | integer | **yes** | Current °C in bits 0–15 and target °C in bits 16–31, both in whole degrees |
+| `info[].info` | integer | **yes** | Bit 1: filament is present in the tool. Bit 16: the Printer has a current reading for bit 1, which is valid only while bit 16 is set. Bit 3: a nozzle is mounted. A Printer sends every other bit as `0`, and a client ignores them |
+| `info[].snow`, `info[].star`, `info[].spre` | integer | **yes** | The slot loaded now, the slot being loaded, and the slot loaded before, each as `(ams_id << 8) \| slot_id`, from the Printer's own load and unload state. While no load runs, `star` equals `snow`. Tool n's external slot is `ams_id` 255 − n, slot 0 ([Slot identity](06-filament.md#slot-identity)). None, or unknown, is `((255 − n) << 8) \| 0xFF` |
+| `info[].hnow` | integer | **yes** | n, the tool's own number: tool n's nozzle is the `device.nozzle` entry whose `id` is n ([Nozzle status](#nozzle-status)) |
+| `info[].filam_bak` | array of integer | no | `[]` or absent |
+
+- A Printer sends `device.extruder` whole in every full snapshot and in every diff in which any part of it changes.
+- Once sent, the block stays in every full snapshot of the session. A Printer withdraws it only with a full snapshot that leaves it out: when its tools change to a layout the block cannot describe, or while it no longer knows their state, such as while its firmware restarts. Unlike other fields, a client drops the block when a full snapshot leaves it out ([Full snapshots and diffs](#full-snapshots-and-diffs)), and reads tool 0 from `nozzle_temper` and `nozzle_target_temper` until the block returns.
+- A client reads each tool from `device.extruder` whenever it is present. `vir_slot` has one entry per tool ([Slot identity](06-filament.md#slot-identity)), and each tool's hardware is in the manifest's `capabilities.topology`.
+
+**More than 15 tools.** A Printer with more than 15 tools reports as a single-tool Printer: `device.extruder` for tool 0 alone, with a tool count of 1; one `vir_slot` entry, `"255"`; in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays; `filament_state`, when it reports one, for the slots these list; and `device.nozzle` with tool 0's entry alone. Its manifest still lists every tool and every unit, because the manifest describes the hardware, and a client offers only the lanes whose `feeds` or `lane_feeds` reach `T0` ([Units](06-filament.md#units)). The Printer leaves `print.select_extruder` out of `supported_commands` and refuses it with `-19` for every `extruder_index`, 0 included. It refuses with `-19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, among them `print.set_nozzle_temp`, `print.set_extrusion_length`, a load, an unload and a `filament_mapping` entry. An absent `extruder_index` means tool 0.
+
+### Nozzle status
+
+`device.nozzle` reports each tool's nozzle, beside `device.extruder`. It is the one report of a nozzle: the manifest describes none.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `device.nozzle.info` | array of object | **yes**, with `device.extruder` | One entry per tool; from a Printer with more than 15 tools, tool 0's alone. The entries need not be in `id` order |
+| `info[].id` | integer | **yes** | The tool's number, 0 to 14. Other ids are reserved |
+| `info[].diameter` | number | **yes** | Millimetres, such as `0.4` |
+| `info[].type` | string | **yes** | A four-character code such as `HS01`, whose second character is the flow (`S` standard, `H` high flow) and whose last two are the material (`00` stainless steel, `01` hardened steel, `05` tungsten carbide); the material's name, `"brass"`, `"stainless_steel"`, `"hardened_steel"` or `"tungsten_carbide"`, when the flow is not known; `"N/A"` when the Printer does not know the nozzle |
+
+A Printer sends `device.nozzle` whole in every full snapshot and in every diff in which any entry changes, so a swapped nozzle shows at once, and withdraws it together with `device.extruder`.
+
+A diff from a two-tool Printer after a 0.6 mm brass nozzle was fitted to tool 1:
+
+```json
+{"print":{"command":"push_status","msg":1,"sequence_id":"31006","device":{"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"HS01"},{"id":1,"diameter":0.6,"type":"brass"}]}}}}
+```
+
+### Filament change progress
+
+`ams_status` tells a client that a load or an unload runs, and which step it is on.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `ams_status` | integer | no | `main << 8 \| sub`. `main` `0`: no filament change runs; `1`: a load or an unload runs, on any tool. Other `main` values are reserved. Absent means the Printer does not report it, and a client then shows no loading progress on a single-tool Printer |
+
+While `main` is `1`, `sub` names the step that runs:
+
+| `sub` | While the Printer is | Loading from a box | Loading from an external spool | Unloading |
+|---|---|---|---|---|
+| `0x02` | heating the nozzle | yes | yes | yes |
+| `0x03` | cutting the filament | yes | — | yes |
+| `0x04` | pulling back the loaded filament | yes | — | yes |
+| `0x05` | pushing the new filament to the nozzle | yes | yes | — |
+| `0x06` | waiting for the user to confirm that the filament comes out | — | yes | — |
+| `0x07` | purging the old filament | yes | yes | — |
+| `0x08` | checking where the filament is | yes | — | yes |
+| `0x09` | changing filament, at a step it cannot tell | yes | yes | yes |
+
+- A Printer that reports `ams_status` sends it in every full snapshot and in a diff when it changes. It sends `main` `1` from the moment it accepts a load or an unload ([`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload)) until the change ends or fails, then `0`, and sets the loading bits of `device.extruder.state`, 15–19, for the same time.
+- A Printer names a step only when it can see it, and sends `0x09` otherwise.
+- `ams.cfs` lists the steps a Printer runs, which a client shows ([The `ams` object](06-filament.md#the-ams-object)); `sub` marks the one that runs.
+
+A diff as a load from a box reaches the step that pushes the new filament to the nozzle (`0x0105`):
+
+```json
+{"print":{"command":"push_status","msg":1,"sequence_id":"31007","ams_status":261}}
+```
 
 ### Fans, speed and lights
 
@@ -467,17 +563,16 @@ A Printer leaves out the string field of a fan it does not have or does not show
 | `support_bed_leveling` | integer | no | 0 none, 1 on/off, 2 automatic; non-zero: `print.calibration` bit 1 levels the bed ([Capability flags](#capability-flags)) |
 | `support_mqtt_alive` | boolean | no | `true`: the Printer publishes at least every 10 s, so a client needs no silence probe ([Capability flags](#capability-flags)) |
 | Other `support_*` | boolean | no | The flags of [Capability flags](#capability-flags) |
-| `cfg`, `fun`, `fun2`, `aux`, `stat` | string (hex) | no | Bit fields of another vendor's status form. `cfg`, `fun`, `aux` and `stat` sent together make a client set fans with `print.set_fan` and use commands OPCP does not define ([Multi-tool Printers](#temperatures)). A Printer SHOULD omit them |
 | `flag3` | integer | no | Bit field. SHOULD be omitted |
 
 ### Errors
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `print_error` | integer | **yes** | Active job error code, `0` (or any value ≤ 0) = none. Each change to a new positive value reports a new fault. Bits 12–15 give the level: `0x4` error, `0x8` warning, `0xC` info |
+| `print_error` | integer | **yes** | Active job error code, `0` (or any value ≤ 0) = none. Each change to a new positive value reports a new fault, except the cancel code `0x0300400C` ([Print state machine](#print-state-machine)). Bits 12–15 give the level: `0x4` error, `0x8` warning, `0xC` info |
 | `hms` | array of object | no | Health items `{"attr": uint32, "code": uint32}`. `attr` bits 24–31 = module, 16–23 = module number, 8–15 = part. `code` bits 16–31 = level, 0–15 = message code. Other keys are ignored. The list replaces the stored one; send `[]` to clear |
 
-OPCP 1.1 defines no field that carries the text of a Printer's error and allocates no `print_error` or `hms` codes to vendors. A client may look up the text and follow-up actions of a code by the first three characters of the device id, which on other vendors' printers are a serial-number prefix, so a Printer whose device id begins with such a prefix gets that vendor's texts and actions for its codes. Until 1.1 defines them, a Printer SHOULD keep `print_error` codes in the bit layout above, SHOULD use a device id that does not begin with another vendor's serial-number prefix, for example one that begins with a letter as `printer-0a1b2c3d4e` does ([Device identity](01-discovery.md#device-identity)), and MAY carry its own text under `ext` ([Vendor fields](12-versioning.md#vendor-fields)).
+OPCP 1.1 defines no field that carries the text of a Printer's error, defines no `print_error` code but the cancel code, and allocates no `print_error` or `hms` codes to vendors. A client may look up the text and follow-up actions of a code by the first three characters of the device id, which on other vendors' printers are a serial-number prefix, so a Printer whose device id begins with such a prefix gets that vendor's texts and actions for its codes. Until 1.1 defines them, a Printer SHOULD keep `print_error` codes in the bit layout above, SHOULD use a device id that does not begin with another vendor's serial-number prefix, for example one that begins with a letter as `printer-0a1b2c3d4e` does ([Device identity](01-discovery.md#device-identity)), and MAY carry its own text under `ext` ([Vendor fields](12-versioning.md#vendor-fields)).
 
 A client presents each change of `print_error` to a new positive value once: the same value sent again is not a new fault, and `0` or below means no fault. When its user dismisses the error, the client sends `system.uiop` with `action` `"close"`. It sends the other error-handling commands (`print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.resume` and `print.stop` with `err`, `print.buzzer_ctrl`) only for a code whose meaning and actions it knows ([Error dialog](05-commands.md#error-dialog)), so a Printer whose codes no client knows receives only `system.uiop`. A Printer SHOULD keep `print_error` at its code while the condition lasts, SHOULD return it to `0` when the condition clears, when the next job starts or on `print.clean_print_error`, and SHOULD report `0` before it raises the same code again. A client may read `print_error` only about once a second, and only while it shows the Printer, so a `0` between two faults can go unseen. A Printer SHOULD therefore raise a new fault with a different `print_error` than the fault before it, for example by alternating between two codes of the same meaning. A `system.uiop` close tells it the user has seen the error; it MAY close its own dialog then.
 
@@ -506,27 +601,28 @@ A client presents each change of `print_error` to a new positive value once: the
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `homed_axes` | string | no | The axes that are homed, as the lowercase letters `x`, `y` and `z` in that order; `""` when none is. Homing an axis adds its letter. Releasing the motors (`M18`, `M84`) and a firmware restart remove them |
+| `homed_axes` | string | no | The axes that are homed, as the lowercase letters `x`, `y` and `z` in that order; `""` when none is. Homing an axis adds its letter. Turning the motors off ([`print.motors_off`](05-commands.md#printmotors_off), or the firmware's own command) and a firmware restart remove them |
+| `home_state` | string | no | The outcome of [`print.home`](05-commands.md#printhome): `"homing"` from the moment the Printer accepts it until homing ends, then `"idle"`, or `"failed"` until the next `print.home`; `"idle"` before any homing. A Printer that accepts `print.home` MUST send it. It reports `"failed"` also when the firmware disconnects or restarts during homing |
 | `print_options` | object | no | The setting in effect of each print option the Printer offers and can read back, as a boolean keyed by its [`print.print_option`](05-commands.md#printprint_option) field: `auto_recovery`, `sound_enable`, `nozzle_blob_detect`, `filament_tangle_detect`, `auto_switch_filament` or `air_print_detect` |
 
-- A Printer that sends either field MUST send it in every full snapshot, and in a diff whenever it changes. A diff carries only the `print_options` keys that changed ([Full snapshots and diffs](#full-snapshots-and-diffs)).
-- The Slicer reads `homed_axes` before it jogs an axis, and asks its user to home an X, Y or Z axis whose letter is missing ([`print.xyz_ctrl`](05-commands.md#printxyz_ctrl)). Without `homed_axes`, it treats every axis as homed and leaves it to the Printer to refuse the jog.
+- A Printer that sends any of these fields MUST send it in every full snapshot, and in a diff whenever it changes. A diff carries only the `print_options` keys that changed ([Full snapshots and diffs](#full-snapshots-and-diffs)).
+- When homing ends, `homed_axes` reports the homed axes.
+- The Slicer reads `homed_axes` before it jogs an axis, asks its user to home an X, Y or Z axis whose letter is missing, and homes it with [`print.home`](05-commands.md#printhome) ([`print.xyz_ctrl`](05-commands.md#printxyz_ctrl)). Without `homed_axes`, it treats every axis as homed and leaves it to the Printer to refuse the jog.
 - An option the Printer does not offer, or whose setting it cannot read back, has no key in `print_options`. Whether a client offers an option at all depends on its flag ([Capability flags](#capability-flags)), never on `print_options`.
 
 A diff after homing, from a Printer whose prompt sound was just turned off:
 
 ```json
-{"print":{"command":"push_status","msg":1,"sequence_id":"31004","homed_axes":"xyz","print_options":{"sound_enable":false}}}
+{"print":{"command":"push_status","msg":1,"sequence_id":"31004","homed_axes":"xyz","home_state":"idle","print_options":{"sound_enable":false}}}
 ```
 
 ### Fields defined in other chapters
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `ams`, `vir_slot` | object, array | no | Level 5. Defined in [Status model](06-filament.md#status-model). `ams` holds `ams[]` units, `ams_exist_bits` and `tray_exist_bits`. `vir_slot[]` holds one external slot per tool. A Printer that implements level 5 MUST send both in every full snapshot, also without a multi-material unit ([Delivery rules](06-filament.md#delivery-rules)) |
-| `filament_state`, `topology_state` | object | no | Defined in [Vendor-neutral views](06-filament.md#vendor-neutral-views-optional). Cloud clients read both |
+| `ams`, `vir_slot`, `filament_state` | object, array, object | no | Level 5, the slot group with `structure_hash` ([The slot group](06-filament.md#the-slot-group)). `ams.ams[]` lists the units present with their trays, `vir_slot[]` holds one spool holder per tool, and `filament_state` the spool inventory of a Printer that reports one. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit |
+| `structure_hash` | string | no | The `structure_hash` of the manifest's `capabilities.topology`, at the top level of `print` ([Capability reporting](#capability-reporting-infoget_capabilities)). A Printer whose manifest carries the topology MUST send it in every full snapshot and in a diff when it changes; a client requests the manifest again when the two differ ([Manifest lifetime](#manifest-lifetime)). At level 5 it is part of the slot group |
 | `ipcam`, `xcam` | object | no | Defined in [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status) and [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
-| `nozzle_diameter`, `nozzle_type` | number or string, string | no | Nozzle data; send both or neither. The manifest's `capabilities.topology` also carries the diameter ([Capability reporting](#capability-reporting-infoget_capabilities)) |
 | `s_obj` | array of integer | no | Skipped objects, defined with the print-control commands |
 | `cali_version` | integer | no | Version of the Printer's pressure-advance table, at the top level of the `print` object, changed whenever the table changes. `0` or more: the Printer keeps a table and accepts `print.extrusion_cali_get`, `print.extrusion_cali_set` and `print.extrusion_cali_del`; a client reads the table again on each change. Absent means no table ([Calibration](05-commands.md#calibration)) |
 
@@ -589,7 +685,7 @@ If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an 
 
 ## Capability reporting (`info.get_capabilities`)
 
-The capability manifest tells the Slicer which optional commands and features the Printer bridges. It also tells the Slicer which hardware features the Printer has. The Slicer requests it once per connection, as the fourth message of the connect sequence. The reply is the manifest merged into a success ack.
+The capability manifest tells the Slicer which optional commands and features the Printer bridges. It also tells the Slicer which hardware the Printer has. The Slicer requests it at every connect, as the fourth message of the connect sequence, and again when status shows that the hardware changed ([Manifest lifetime](#manifest-lifetime)). The reply is the manifest merged into a success ack.
 
 Fields marked **yes** in the table below MUST be in every manifest. The manifest SHOULD validate against the manifest schema `orca_capability_manifest_v1_1.schema.json`, which is published with this specification ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed and ignored.
 
@@ -614,7 +710,7 @@ The Cloud uses the reply only when `result` is `"success"`, returns `protocol_ve
     "supported_commands": [
       "info.get_capabilities", "info.get_version", "print.ams_filament_setting",
       "print.gcode_file", "print.gcode_line", "print.pause", "print.push_status",
-      "print.resume", "print.set_bed_temp", "print.set_nozzle_temp", "print.stop",
+      "print.resume", "print.set_bed_temp", "print.set_fan", "print.set_nozzle_temp", "print.stop",
       "pushing.pushall", "system.get_access_code"
     ],
     "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
@@ -624,13 +720,12 @@ The Cloud uses the reply only when `result` is `"success"`, returns `protocol_ve
       "ai_detection": false, "upgrade": false
     },
     "capabilities": {
-      "source": "firmware",
       "flags_schema": "orca.capabilities.v1",
       "protocol": {
         "supported_commands": [
           "info.get_capabilities", "info.get_version", "print.ams_filament_setting",
           "print.gcode_file", "print.gcode_line", "print.pause", "print.push_status",
-          "print.resume", "print.set_bed_temp", "print.set_nozzle_temp", "print.stop",
+          "print.resume", "print.set_bed_temp", "print.set_fan", "print.set_nozzle_temp", "print.stop",
           "pushing.pushall", "system.get_access_code"
         ],
         "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
@@ -647,10 +742,11 @@ The Cloud uses the reply only when `result` is `"success"`, returns `protocol_ve
         "support_timelapse": null,
         "support_ai_monitoring": null
       },
+      "fan_indexes": [2],
       "topology": {
         "topology_schema": "orca.topology.v1",
-        "structure_hash": "sha256:29d4151b94ecaa72",
-        "tools": [{ "id": "T0", "nozzle": { "diameter_mm": 0.4 } }]
+        "structure_hash": "sha256:5f73bad75fc93ce5",
+        "tools": [{ "id": "T0", "part_fan": true }]
       }
     }
   }
@@ -664,7 +760,7 @@ The Cloud uses the reply only when `result` is `"success"`, returns `protocol_ve
 | `profile` | string | yes | `vendor_backend` when the firmware, or software on the printer's own controller, implements OPCP itself; `bridge_adapter` when a separate service translates OPCP to a firmware that speaks another protocol, for example a service that runs beside Klipper. Informational: it decides only which Core minimum the schema checks ([Profiles and levels](13-conformance.md#profiles-and-levels)) |
 | `conformance_level` | string | yes | `Core`, `Extended` or `Optional`. Informational; the Cloud returns it in its printer information. Only `Core` has machine-checked content ([Profiles and levels](13-conformance.md#profiles-and-levels)) |
 | `agent_id` | string | no | Implementation id |
-| `supported_commands` | array of string | yes | `namespace.command` names the Printer accepts, each matching `^(pushing\|info\|print\|system\|camera\|xcam\|upgrade\|event\|files)\.[a-z_]+$` |
+| `supported_commands` | array of string | yes | `namespace.command` names the Printer accepts, each matching `^(pushing\|info\|print\|system\|camera\|xcam\|upgrade\|event)\.[a-z_]+$` |
 | `required_status_fields` | array of string | yes | `push_status` fields always present. Informational |
 | `supported_features` | object | yes | Connector-scope features. Boolean values for the keys below; other keys MAY carry other types. A missing or non-boolean value means `false` |
 | `supported_features.lan` | boolean | yes | The LAN session of [LAN connection and handshake](02-lan-connection.md) is available |
@@ -678,7 +774,8 @@ The Cloud uses the reply only when `result` is `"success"`, returns `protocol_ve
 | `capabilities.flags_schema` | string | no | `"orca.capabilities.v1"` |
 | `capabilities.protocol.supported_commands`, `.features` | array, object | no | Same meaning as the top-level fields. The command lists add up; for a feature in both, the `protocol` copy wins |
 | `capabilities.flags` | object | no | Hardware flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag |
-| `capabilities.topology` | object | no | Tool structure ([Topology](06-filament.md#topology-structure-versus-state)). When present it carries `topology_schema` `"orca.topology.v1"` and `structure_hash`: `"sha256:"` followed by the first 16 lower-case hex digits of the SHA-256 of the block without `structure_hash`, serialised as compact JSON (no spaces) with the keys sorted at every level and numbers in their shortest form (`0.4`, `1`). The hash is informational |
+| `capabilities.fan_indexes` | array of integer | no | The printer-wide fans that [`print.set_fan`](05-commands.md#printset_fan) sets, by `fan_index`: `2` the auxiliary fan, `3` the chamber fan. `[]` means neither. Absent means unknown, and a client then goes by `support_aux_fan` and `support_chamber_fan`. Each tool's part-cooling fan, `fan_index` `1`, is described by the tool's topology entry, `part_fan`, where absent means unknown: a client offers `fan_index` `1` unless the current tool's `part_fan` is `false` ([Topology](06-filament.md#topology)) |
+| `capabilities.topology` | object | no | The hardware: tools, material units and spool holders, and which tools each can feed ([Topology](06-filament.md#topology)). When present it carries `topology_schema` `"orca.topology.v1"` and `structure_hash`: `"sha256:"` followed by the first 16 lower-case hex digits of the SHA-256 of the block without `structure_hash`, serialised as compact JSON (no spaces) with the keys sorted at every level and numbers in their shortest form (`0.4`, `1`). Status carries the same hash, and a client requests the manifest again when the two differ ([Manifest lifetime](#manifest-lifetime)) |
 | `capabilities.machine_model` | object | no | `{name, model_id}` declared by the operator. Informational: the Cloud passes it through in its printer information |
 
 Flags follow a tristate contract. `true`, `false`, an integer or an object is authoritative. `null` or an absent key means unknown, and a receiver keeps what it knew. A Printer MUST NOT send `false` to mean "unknown".
@@ -693,13 +790,19 @@ The Slicer gates these commands on the manifest:
 | `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.ams_get_rfid`, `print.auto_stop_ams_dry` | `supported_features.fms` is `true` and the command is listed |
 | Any other `print.ams_*` command | The command is listed |
 | `filament_mapping` on `print.gcode_file` | `supported_features.filament_mapping` is `true` |
-| `print.set_bed_temp` | The command is listed, or no manifest has arrived yet. Otherwise the Slicer sets the bed target with `print.gcode_line` `M140 S<t>` |
+| `print.emergency_stop` | The command is listed. Otherwise, without a manifest, or without a success reply within 2 s, a client sends `print.gcode_line` `M112` ([`print.emergency_stop`](05-commands.md#printemergency_stop)) |
 
-It may send any other command whether or not it is listed, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 11).
-
-A client requests the manifest once per connection and uses it until that connection ends. A Printer cannot change it within a session; a change takes effect at the next connection. A reply with `result: "fail"` advertises nothing, so no gated command is sent.
+It may send any other command whether or not it is listed, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 11). While a client waits for a manifest that matches the status's `structure_hash`, it sends no load, unload, RFID read, calibration or slot mapping ([Manifest lifetime](#manifest-lifetime)).
 
 A Printer SHOULD report identical values in the manifest and in `push_status`: a client may apply either value.
+
+### Manifest lifetime
+
+A client requests the manifest at every connect, and again until it has a usable reply: `result` `"success"` with a `supported_commands` array. Until then it sends no gated command, because a reply with `result: "fail"` advertises nothing. It uses the first usable reply until the connection ends, or until a status report carries a `structure_hash` that differs from the manifest's `capabilities.topology.structure_hash`.
+
+The hash changes whenever the hardware the topology describes changes, for example when a unit is plugged in, moved or removed. A Printer reports the new hash in status at once, and answers every later `info.get_capabilities` with the manifest that carries it. A client then keeps at most one manifest request in flight. It sends one when status advertises a hash that its manifest does not carry, and sends another after a failed request or a reply whose hash differs from the latest one status advertised, so it always ends with the manifest for the latest hash. While the two hashes differ it shows the slots but offers no load, unload, RFID read, calibration or slot mapping, and it offers them again once a manifest with the matching hash arrives.
+
+The hash covers `capabilities.topology` alone. The rest of the manifest, the commands, features, flags and `capabilities.fan_indexes` included, holds for the connection: a Printer cannot change it within a session, and a change takes effect at the next connection. A fan the owner remaps therefore shows after the client reconnects, and until then `print.set_fan` for a fan that is gone answers `-19`.
 
 ### Capability flags
 
@@ -711,7 +814,7 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_bed_leveling` | integer | `0` none, `1` on/off, `2` automatic. Non-zero: `print.calibration` bit 1 levels the bed |
 | `support_chamber` | boolean | The build space is enclosed |
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest; in `push_status` with `support_chamber_temp_edit_range` `[min, max]` | Accepts `print.set_ctt` within the range |
-| `support_aux_fan`, `support_chamber_fan` | boolean | Has the auxiliary or the chamber fan, and sets it from `print.gcode_line` `M106 P2` or `M106 P3` |
+| `support_aux_fan`, `support_chamber_fan` | boolean | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3`. A client goes by these flags only when the manifest has no `capabilities.fan_indexes` ([Capability reporting](#capability-reporting-infoget_capabilities)) |
 | `support_mqtt_alive` | boolean | Publishes at least every 10 s, on the LAN and on the Cloud leg while awake, so a client needs no silence probe ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) |
 | `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse` |
 | `support_first_layer_inspect`, `support_ai_monitoring`, `support_build_plate_marker_detect` | boolean | Accepts `xcam.xcam_control_set` for `first_layer_inspector`, `printing_monitor` and `buildplate_marker_detector` respectively |
@@ -740,13 +843,15 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] Send a full snapshot first after startup, after any reset of your state source and after losing a diff.
 - [ ] Send each changed field with its absolute value. Send arrays complete. Clear a value by sending an empty value, never by omitting the field.
 - [ ] Send at least one report every 10 s, whether or not anything changed: on the LAN always, through the Cloud while awake. A client treats the Printer as disconnected after 30 s of silence. A minimal diff works as a keep-alive.
-- [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Report a cancel as `FAILED` with `print_error: 0`.
+- [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Report a cancel as `FAILED` with `print_error` `0x0300400C`.
 - [ ] Always include `gcode_state`, `mc_percent`, `mc_remaining_time` (minutes), `print_error`, `subtask_name` while a job is loaded, the bed temperatures and the nozzle temperatures (a multi-tool Printer reports tool 0 there), and `sdcard: true` if the Printer accepts prints. Compare your answers with the [minimal conforming Printer](#minimal-conforming-printer).
+- [ ] Report every tool, numbered 0 to n − 1, in `device.extruder` and its nozzle in `device.nozzle`, each whole in every full snapshot and in every diff that changes it; with more than 15 tools, report tool 0 alone.
+- [ ] If your manifest carries `capabilities.topology`, send its `structure_hash` in every full snapshot and in a diff when it changes. At level 5, send `ams`, `vir_slot`, `structure_hash` and any `filament_state` together, each whole.
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.
-- [ ] Omit the fields the registry marks for omission (`cfg`, `fun`, `aux`, `stat`, `device`, `job_id`, cloud task ids, `net`).
-- [ ] Report `homed_axes`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
+- [ ] Omit the fields the registry marks for omission (`job_id`, cloud task ids, `net`).
+- [ ] Report `homed_axes`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
-- [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the manifest schema. List every command you accept and set `fms`, `filament_slots` and `filament_mapping` truthfully. Use `null`, never `false`, for unknown flags. Give `tools[].nozzle.diameter_mm` when known.
+- [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the manifest schema. List every command you accept and set `fms`, `filament_slots` and `filament_mapping` truthfully. Use `null`, never `false`, for unknown flags. List your printer-wide fans in `capabilities.fan_indexes`.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.
 - [ ] For a Cloud tool switch, send the manifest flag `support_tool_select`: `true` only with two to fifteen tools that the Printer can each switch to, `false` when it knows otherwise, and no flag until it knows.
 - [ ] Keep every report under 64 KiB.
