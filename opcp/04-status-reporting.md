@@ -514,7 +514,7 @@ A client presents each change of `print_error` to a new positive value once: the
 
 ### Additional job and motion fields (optional)
 
-A Printer MAY send these fields. The Slicer reads none of them. Cloud clients show all of them except `mcu_awake`, which no client reads: the Cloud keeps them in the `live` view of [One printer](10-cloud-client.md#one-printer).
+A Printer MAY send these fields. The Slicer reads none of them. Cloud clients show all of them except `mcu_awake`, which no client reads: they read them from the frames of a relay session ([Receiving reports](10-cloud-client.md#receiving-reports)).
 
 | Field | Type | Required | Description |
 |---|---|---|---|

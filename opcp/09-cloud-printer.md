@@ -315,7 +315,7 @@ The Cloud terminates the MQTT session itself; it is a minimal broker for exactly
 | `device/{printer_id}/request` | Cloud → Printer | 0 | Namespace-wrapped commands, exactly as on the LAN request topic |
 | `device/{printer_id}/report` | Printer → Cloud | 0 or 1 | Command echoes and `print.push_status` reports, exactly as on the LAN report topic |
 
-`{printer_id}` is the Cloud printer UUID, not the LAN device id. A Printer need not publish `event` messages on this leg: the Cloud relays them to watching clients like any status and derives nothing from them, since presence comes from the session itself. The one exception is `event.console.output`, whose lines the Cloud also keeps for a while ([Console stream](#console-stream)). The Cloud sends commands as QoS 0 with no redelivery: a command sent while the Printer's session is down or not yet subscribed never reaches it (see [What the Cloud derives from the Printer](#what-the-cloud-derives-from-the-printer) for what the sending client sees).
+`{printer_id}` is the Cloud printer UUID, not the LAN device id. A Printer need not publish `event` messages on this leg: the Cloud relays them to watching clients like any status and derives nothing from them, since presence comes from the session itself. The Cloud sends commands as QoS 0 with no redelivery: a command sent while the Printer's session is down or not yet subscribed never reaches it (see [What the Cloud derives from the Printer](#what-the-cloud-derives-from-the-printer) for what the sending client sees).
 
 ### Connecting
 
@@ -422,7 +422,7 @@ The echo:
 { "pushing": { "command": "hibernate", "sequence_id": "90003", "result": "success", "errno": 0 } }
 ```
 
-The Cloud sends its current state, `pushing.hibernate` or `pushing.awake`, right after the SUBACK of every session whose SUBSCRIBE covers the request topic, and again whenever demand switches between none and some (demand: MQTT viewers subscribed to the report topic, plus a live status-page lease). It reads a capability map that the Printer posts during a session for that session: when a Printer's first `hibernate: true` arrives after the SUBACK, the Cloud sends the state then, even if demand has not changed. When the Cloud needs a full frame, for its live status view, after a watched Printer reconnects, or for a viewer on a subscribe-only session, it sends `pushing.pushall` and sends it again when no full frame arrives. Its own commands carry a `sequence_id` in `90000`–`99999`. A Printer that does not set `hibernate` receives neither command and publishes its reports whenever its session is up.
+The Cloud sends its current state, `pushing.hibernate` or `pushing.awake`, right after the SUBACK of every session whose SUBSCRIBE covers the request topic, and again whenever demand switches between none and some (demand: MQTT viewers subscribed to the report topic). It reads a capability map that the Printer posts during a session for that session: when a Printer's first `hibernate: true` arrives after the SUBACK, the Cloud sends the state then, even if demand has not changed. When the Cloud needs a full frame, for its live status view, after a watched Printer reconnects, or for a viewer on a subscribe-only session, it sends `pushing.pushall` and sends it again when no full frame arrives. Its own commands carry a `sequence_id` in `90000`–`99999`. A Printer that does not set `hibernate` receives neither command and publishes its reports whenever its session is up.
 
 The two commands are the Cloud's. A client MUST NOT send `pushing.hibernate` or `pushing.awake`. The Cloud refuses them from clients and passes none on to the Printer: the REST command endpoint answers `400 VALIDATION_ERROR`, and a publish on a client's Cloud MQTT session is dropped and counts as a strike, as every refused publish does ([Status flow](10-cloud-client.md#status-flow)). That refusal is the only guard. The Printer checks only that the `sequence_id` is well formed, as for every command, and not which band it is in, because the band does not tell who sent a command: the Slicer's counter, for one, starts at 20000 and does not wrap, so a long session reaches the Cloud's band ([`sequence_id`](03-message-envelope.md#sequence_id)).
 
@@ -438,15 +438,7 @@ The stream follows [hibernation](#hibernation), but starts only on an explicit c
 
 A `console.output` message carries no `sequence_id` and no `result`, so the Cloud treats it as status and relays it to every session subscribed to the report topic ([Commands the Printer receives](#commands-the-printer-receives)). At 8 KiB it stays far under the [report size](#report-size) limit, and at the rate above it costs at most 10 of the 600 units per 10 s of the session's inbound rate ([MQTT session rules](#mqtt-session-rules)).
 
-The Cloud holds the most recent 200 lines of each Printer, ordered by `n`, and serves them to REST clients ([Console stream](10-cloud-client.md#console-stream)). It SHOULD NOT write console lines to durable storage. It takes each message as follows:
-
-| Message or line | Cloud action |
-|---|---|
-| A message whose `run` differs from the run the Cloud holds | The Printer restarted: a new epoch begins, holding only this message's lines |
-| A line of the same run, `n` above the highest `n` held | Appended; the oldest line past 200 ages out |
-| A line of the same run, `n` at or below the highest `n` held | A repeat (backlogs resend lines), or a line the Printer dropped before: ignored |
-
-The Cloud also begins a new epoch when it loses the buffer itself, for example when it restarts. A new epoch invalidates every cursor a client holds.
+The Cloud relays the messages and keeps no lines: a client that subscribes later sees only what the Printer sends from then on ([Console stream](10-cloud-client.md#console-stream)). The Cloud SHOULD NOT write console lines to durable storage.
 
 ### Report size
 
@@ -657,7 +649,7 @@ Content-Type: application/json
 | `capabilities.file_thumbnails` | boolean | no | The Printer answers [`files.thumbnails`](07-files-and-print-jobs.md#filesthumbnails-cloud); the Cloud requests thumbnails only when it is `true`. |
 | `capabilities.timelapse` | boolean | no | The Printer serves timelapse transfers (`files.list` with root `timelapse`, `timelapse.wake`, the `/timelapse` socket; [Timelapse](07-files-and-print-jobs.md#timelapse)). |
 | `capabilities.camera` | boolean | no | With `camera` or `timelapse` true, the Cloud hands camera viewers TURN relay credentials for the WebRTC path. |
-| `capabilities.console_stream` | boolean | no | The Printer streams its console as [Console stream](#console-stream) defines, and sets `hibernate` too; the Cloud adds `console` to the status call ([Console stream](10-cloud-client.md#console-stream)). |
+| `capabilities.console_stream` | boolean | no | The Printer streams its console as [Console stream](#console-stream) defines, and sets `hibernate` too; the Cloud relays the lines to the relay sessions that watch the Printer ([Console stream](10-cloud-client.md#console-stream)). |
 | `capabilities.macros` | boolean | no | The Printer answers [`info.get_macros`](05-commands.md#infoget_macros); the Cloud sends it only when it is `true`. |
 | `capabilities.hibernate` | boolean | no | The Printer implements [Hibernation](#hibernation). The Cloud sends `pushing.hibernate` and `pushing.awake` only to a Printer that sets it, and applies a map posted during a session to that session. |
 | other keys | any | no | Stored as sent and not read. `status`, `commands`, `status_snapshot`, `normalized_state_schema` and `camera_signaling_versions` in the examples are such keys. |
@@ -771,8 +763,8 @@ sequenceDiagram
 | Last seen | Any authenticated connector request | `last_seen_time` on the connector, within about 60 s |
 | Durable state | Status checkpoints | The printer's status snapshot in lists and detail views |
 | Job and error events | Consecutive checkpoints | `job.*` and `printer.error` events, print history, notifications |
-| Live state | `push_status` frames while a client watches | A live overlay on the printer status (allow-listed fields, no camera URLs) |
-| Console | `event.console.output` messages while a client watches | The last 200 lines, through the status call ([Console stream](10-cloud-client.md#console-stream)) |
+| Live state | `push_status` frames while a client watches | The frames themselves, on each relay session subscribed to the report topic; the Cloud keeps none |
+| Console | `event.console.output` messages while a client watches | The messages themselves, on each relay session subscribed to the report topic ([Console stream](10-cloud-client.md#console-stream)) |
 | Command outcome | Echoes on the report topic | Command responses; `command.acknowledged` / `command.failed` events for Cloud print jobs |
 | Feature availability | The capability map | Which optional commands the Cloud sends and which features it offers its clients |
 | Orphaned | Re-pair handoff or `unpair` | `orphaned_reason`: `repaired` or `reset` |

@@ -83,9 +83,8 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Stage | The current step of a job (heating, levelling, printing, …), reported as `stg_cur`, whose label the Slicer shows ([Stage fields](04-status-reporting.md#stage-fields)). |
 | Status checkpoint | A summary of printer state that a paired Printer posts to the Cloud over HTTPS for the dashboard, history and notifications ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). |
 | Status report | A `print.push_status` message: a full snapshot or a diff ([`print.push_status`](04-status-reporting.md#printpush_status)). |
-| Status-page lease | A `?watch=1` status request by a Cloud client. It counts as watching, so the Printer's live status keeps flowing for about 20 s ([One printer](10-cloud-client.md#one-printer)). |
 | Tool | An independent hotend, numbered from 0 like the G-code tool numbers ([Slot identity](06-filament.md#slot-identity)). |
 | Virtual tray id | An external slot's id in status: the string `"255"`, `"254"`, …, equal to its `ams_id` ([Slot identity](06-filament.md#slot-identity)). |
 | Watched time | The rejection time that counts toward self-deauth: each rejection adds the time since the previous one, capped at 10 min ([Self-deauth](09-cloud-printer.md#self-deauth)). |
-| Watcher | A client the Cloud counts as watching a printer's status: a relay session subscribed to its report topic, or a `?watch=1` status poll ([Status flow](10-cloud-client.md#status-flow)). |
+| Watcher | A client the Cloud counts as watching a printer's status: a relay session subscribed to its report topic ([Status flow](10-cloud-client.md#status-flow)). |
 | `xm` | A module name that, like `ota`, needs no `sn` in an `info.get_version` reply. An OPCP Printer has no use for it ([Version reporting](04-status-reporting.md#version-reporting-infoget_version)). |
