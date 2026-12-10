@@ -893,7 +893,7 @@
      "errno": 0
     }
    },
-   "notes": "",
+   "notes": "The Cloud relays it only from the printer's owner.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "status <code>upgrade_state.force_upgrade</code> <code>true</code>, or status <code>upgrade_state.new_version_state</code> <code>1</code> without <code>dis_state</code> (Firmware and upgrade)",
@@ -920,7 +920,7 @@
      "errno": 0
     }
    },
-   "notes": "",
+   "notes": "The Cloud relays it only from the printer's owner.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "status <code>upgrade_state.consistency_request</code> <code>true</code>",
@@ -1464,10 +1464,10 @@
      "errno": 0
     }
    },
-   "notes": "The Cloud relays only <code>module</code> <code>\"orcasonar\"</code>, the Printer service's own update, which a Printer that cannot update its own service answers 2147500034. A firmware module reports its progress in <code>upgrade_state</code>.",
+   "notes": "The Cloud relays only <code>module</code> <code>\"orcasonar\"</code>, the Printer service's own update, and only from the printer's owner. A Printer that cannot update its own service answers 2147500034. A firmware module reports its progress in <code>upgrade_state</code>.",
    "level": "7",
    "levelName": "7 · Cloud",
-   "gate": "Cloud: only <code>module: \"orcasonar\"</code>",
+   "gate": "Cloud: only <code>module: \"orcasonar\"</code>, from the owner",
    "anchor": "05-commands.md#upgradestart",
    "gateNote": ""
   },
@@ -1779,7 +1779,7 @@
      "errno": 0
     }
    },
-   "notes": "The Cloud sends it after the first SUBSCRIBE of every session, with <code>enabled</code> <code>false</code> for older Printer services and no <code>channel</code>, so the Printer keeps its own channel; it sends <code>channel</code> only when the owner changes it through the Cloud. A Printer ignores <code>enabled</code>. Unless implemented, answer 2147500034 <code>\"unsupported command\"</code>.",
+   "notes": "The Cloud sends it after the first SUBSCRIBE of every session, with <code>enabled</code> <code>false</code> for older Printer services and no <code>channel</code>, so the Printer keeps its own channel; it sends <code>channel</code> only when the owner changes it through the Cloud, and relays the command only from the owner. A Printer ignores <code>enabled</code>. Unless implemented, answer 2147500034, optionally with <code>\"unsupported command\"</code> as the reason.",
    "level": "7",
    "levelName": "7 · Cloud",
    "gate": "",

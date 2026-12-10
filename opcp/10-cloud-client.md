@@ -21,6 +21,8 @@ The payloads themselves are defined in [Message envelope](03-message-envelope.md
 11. SHOULD, on REST errors, refresh once after a 401 and wait `Retry-After` when present, and MUST NOT sign out on a 503 ([Limits and errors](#limits-and-errors)).
 12. SHOULD, after a `504 CONNECTOR_TIMEOUT`, read the Printer's status before repeating the command: it may have run ([Command deadline](#command-deadline)).
 13. SHOULD, to show a Printer's console over REST, pass back the last `console.cursor` as `console_after`, and SHOULD show a gap marker when `console.gap` is `true` ([Console stream](#console-stream)).
+14. MUST, when it cannot set headers on the WebSocket upgrade, open the account session with a relay ticket requested for that upgrade, and MUST NOT store the ticket ([Relay ticket](#relay-ticket)).
+15. MAY ask for relay replies with `relay_replies=1`, and then MUST take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command ([Relay replies](#relay-replies)).
 
 ## Overview
 
@@ -79,7 +81,7 @@ The Cloud is a relay, not a general MQTT broker. It authenticates the WebSocket 
 | Command answers | To every subscriber ([Multiple clients](02-lan-connection.md#multiple-clients-and-flow-control)) | Only to the publishing session |
 | Telemetry | Always flows ([Handshake](02-lan-connection.md#handshake)) | With `hibernate`, flows from the start of each session, then only while watched; the Cloud alone sends `pushing.hibernate` / `pushing.awake`. Without it, always flows ([Status flow](#status-flow)) |
 | Packet limit | 16 MiB in the Slicer ([Multiple clients](02-lan-connection.md#multiple-clients-and-flow-control)) | 64 KiB; command payloads 32 KiB |
-| Offline Printer | No connection | Commands dropped silently; REST answers `409 CONNECTOR_OFFLINE` |
+| Offline Printer | No connection | Commands dropped silently, or answered by the Cloud on a session that asked for relay replies ([Relay replies](#relay-replies)); REST answers `409 CONNECTOR_OFFLINE` |
 | File list, metadata, delete | `files.*` over MQTT | `files.*` over the relay (gcodes and timelapse roots only) |
 | Thumbnails | HTTP from the Printer | `files.thumbnails` over the relay, base64 inline: image data at most `max_bytes` (at most 40960 bytes) per reply, the whole reply under 56 KiB |
 | Upload and print | HTTP upload to the Printer, then `print.gcode_file` | Print-job REST flow ([Printing through the Cloud](#printing-through-the-cloud)); the Cloud sends `print.project_file` |
@@ -393,7 +395,7 @@ sequenceDiagram
 }
 ```
 
-Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `409` with `2264940565` (`PRINTER_LIMIT_REACHED`, 100 printers per owner), `429` with `2264940567` (`PAIRING_CODE_LIMIT_REACHED`, 20 live codes), and `404` with `2147500045` (`NOT_FOUND`, status of an unknown code). At the live-code limit, replace an unclaimed code with `replaces_code` or wait for one to expire.
+Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `403` with `2147500044` (`PRINTERS_BETA_REQUIRED`, an account that may not pair printers; show the message and do not retry automatically), `409` with `2264940565` (`PRINTER_LIMIT_REACHED`, 100 printers per owner), `429` with `2264940567` (`PAIRING_CODE_LIMIT_REACHED`, 20 live codes), and `404` with `2147500045` (`NOT_FOUND`, status of an unknown code). At the live-code limit, replace an unclaimed code with `replaces_code` or wait for one to expire.
 
 ### Remove and share
 
@@ -404,7 +406,7 @@ Codes are 64 bits shown as four groups of four hex digits; case and separators a
 | `GET /api/v1/printers/{printer_id}/members` | owner | none | `200 {"members":[…]}` | |
 | `DELETE /api/v1/printers/{printer_id}/members/{user_id}` | owner, or the member | none | `200 {"ok":true}` | Closes the member's open sessions for that printer |
 
-`viewer` may read state and send read commands; `operator` may also control the printer and start prints.
+`viewer` may read state and send read commands; `operator` may also control the printer and start prints; only `owner` may update the printer or change its update channel ([Publishing commands](#publishing-commands)).
 
 ## The relay session
 
@@ -412,10 +414,31 @@ Codes are 64 bits shown as four groups of four hex digits; case and separators a
 
 | Session | Route | Authentication | Covers | Allowed |
 |---|---|---|---|---|
-| Account session | `GET /api/v1/printers/mqtt` | `Authorization: Bearer <access-token>` | Every printer the account can access at upgrade time | Subscribe to report topics; publish commands |
+| Account session | `GET /api/v1/printers/mqtt` | `Authorization: Bearer <access-token>`, or `?token=<relay-ticket>` | Every printer the account can access at upgrade time | Subscribe to report topics; publish commands |
 | Printer session | `GET /api/v1/printers/{printer_id}/mqtt` | Bearer, or `?token=<live-token>` | That printer | Subscribe to its report topic only; any PUBLISH closes the session with 4403 |
 
 A live token comes from `POST /api/v1/printers/{printer_id}/live-token` (`200 {"token","expires_at"}`, plus `ice_servers` for the camera; valid 12 h; viewer-class whatever the caller's role; [Live token](#live-token) gives the full call). It exists for clients, such as browsers, that cannot set headers on a WebSocket upgrade.
+
+### Relay ticket
+
+A relay ticket opens the account session for the same kind of client. The client requests one with its access token and passes it in the upgrade's query string.
+
+```http
+POST /api/v1/printers/mqtt-ticket HTTP/1.1
+Host: api.example.com
+Authorization: Bearer <access-token>
+```
+
+```json
+{ "token": "<relay-ticket>", "expires_at": 1796700060 }
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `token` | string | yes | The ticket. Opaque to the client. |
+| `expires_at` | integer | yes | Unix time in seconds. The Cloud refuses an upgrade that presents the ticket later. |
+
+A ticket is valid for 60 s and names the account, nothing else. The session it opens covers the printers the account can access at upgrade time, and the Cloud checks every command against the account's role when the command is published, as on a session opened with the access token. A client SHOULD request a new ticket for each upgrade, so for each reconnect too, and MUST NOT store one. The route answers `401`, `403` (`MFA_REQUIRED`, `OAUTH_CLIENT_API_ACCESS_DENIED`) and `429 RATE_LIMITED` as in [Errors](#errors). An upgrade whose ticket is missing, unreadable or expired answers `401`.
 
 ### Upgrade
 
@@ -438,6 +461,13 @@ Connection: Upgrade
 Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
 Sec-WebSocket-Protocol: mqtt
 ```
+
+The account-session upgrade takes two optional query parameters, as in `GET /api/v1/printers/mqtt?token=<relay-ticket>&relay_replies=1`:
+
+| Parameter | Value | Meaning |
+|---|---|---|
+| `token` | A relay ticket | Authenticates the upgrade in place of the `Authorization` header ([Relay ticket](#relay-ticket)) |
+| `relay_replies` | `1` | Asks the Cloud to answer the commands it does not pass on ([Relay replies](#relay-replies)). Without it, or with any other value, the session gets no such answers |
 
 The client SHOULD offer the `mqtt` subprotocol; the Cloud echoes it when it is offered and upgrades without the header when it is not. MQTT packets travel in binary WebSocket frames; a text frame closes the session with 1002. A packet may span frames and a frame may hold several packets, so both sides reassemble the byte stream; a frame that completes more than 64 packets closes the session with 1002. Answers before the upgrade: `426 WEBSOCKET_REQUIRED`, `401`, `403` (`MFA_REQUIRED`, `OAUTH_CLIENT_API_ACCESS_DENIED`), `404` (printer session, printer not accessible), `429` (`RATE_LIMITED`; on the printer session also `VIEWER_LIMIT` or `PRINTER_VIEWER_LIMIT`), `503` with `Retry-After`.
 
@@ -510,7 +540,7 @@ The Cloud runs every PUBLISH on a request topic through the same policy as [`POS
 | Envelope | A JSON object with exactly one key, the namespace: `pushing`, `print`, `system`, `info`, `upgrade`, `camera`, `xcam` or `files` |
 | `command` | String, 1–80 characters, on the catalogue below |
 | `sequence_id` | Optional; when present a string of 1 to 16 decimal digits (an empty string fails). The relay does not add one |
-| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; all others need `operator` or `owner` |
+| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; the update commands (`upgrade.start`, `upgrade.upgrade_confirm`, `upgrade.consistency_confirm`, `system.set_update_policy`) need `owner`; all others need `operator` or `owner` |
 | `print.project_file` | `url` must be the Cloud's own print-job download URL for this printer, in canonical form (`{api}/api/v1/printers/{printer_id}/print-jobs/{job_id}/download`, optional `?token=`) |
 | `upgrade.start` | Only `{"command":"start","module":"orcasonar"}` plus an optional `sequence_id` |
 | `files.*` roots | `list`, `metadata`: `gcodes` or `timelapse`; `delete`, `move`, `mkdir`, `rmdir`: `gcodes`; an absent or empty root means `gcodes` |
@@ -529,9 +559,32 @@ The Cloud runs every PUBLISH on a request topic through the same policy as [`POS
 
 `pushing.hibernate` and `pushing.awake` are not on the catalogue: they are the Cloud's own ([Status flow](#status-flow)).
 
-A PUBLISH that fails a check is dropped (a QoS 1 PUBLISH is still acknowledged) and counts as a strike; 8 strikes within 60 s close the session with 4403. A PUBLISH for a printer that the account could access when the session was upgraded, but that the session does not cover, is dropped without a strike; one for a printer paired or shared later fails the topic check and counts as a strike. Accepted commands are forwarded at QoS 0, unchanged except for the `deadline_ms` that the Cloud adds for a Printer that asked for it ([Command deadline](#command-deadline)). There is no negative acknowledgement: a command for a Printer without a session is dropped silently, and the client learns of it only from the missing answer. Commands for one printer from one session keep their order. A client SHOULD put a `sequence_id` on every command: without one the answer cannot be routed back to it (see [Receiving reports](#receiving-reports)), and a Printer drops a command that has none ([Malformed requests](03-message-envelope.md#malformed-requests)).
+A PUBLISH that fails a check is dropped (a QoS 1 PUBLISH is still acknowledged) and counts as a strike; 8 strikes within 60 s close the session with 4403. A PUBLISH for a printer that the account could access when the session was upgraded, but that the session does not cover, is dropped without a strike; one for a printer paired or shared later fails the topic check and counts as a strike. Accepted commands are forwarded at QoS 0, unchanged except for the `deadline_ms` that the Cloud adds for a Printer that asked for it ([Command deadline](#command-deadline)). A session that did not ask for [relay replies](#relay-replies) gets no negative acknowledgement: a command for a Printer without a session is dropped silently, and the client learns of it only from the missing answer. Commands for one printer from one session keep their order. A client SHOULD put a `sequence_id` on every command: without one the answer cannot be routed back to it (see [Receiving reports](#receiving-reports)), and a Printer drops a command that has none ([Malformed requests](03-message-envelope.md#malformed-requests)).
 
 Producers keep their `sequence_id` values in separate bands, so a Printer can tell the Cloud's own commands from relayed ones; a client takes its ids from its own band ([`sequence_id`](03-message-envelope.md#sequence_id)).
+
+### Relay replies
+
+A session upgraded with `relay_replies=1` ([Upgrade](#upgrade)) is told when the Cloud does not pass a command on. The Cloud then answers in the Printer's place, with an error reply in the command's namespace that carries its `command` and `sequence_id`:
+
+| Case | `relay_code` | `errno` |
+|---|---|---|
+| The command fails a check of [Publishing commands](#publishing-commands) other than the role | `VALIDATION_ERROR` | `2147500036` |
+| The account's role does not allow the command | `FORBIDDEN` | `2147500044` |
+| A `files.thumbnails` request above its rate | `RATE_LIMITED` | `2264940558` |
+| The Printer has no session with the Cloud | `CONNECTOR_OFFLINE` | `2264940555` |
+
+```json
+{"print":{"command":"pause","sequence_id":"1000000042","result":"fail","errno":2264940555,"reason":"Printer is offline.","relay_code":"CONNECTOR_OFFLINE"}}
+```
+
+- The reply has the [reply fields](03-message-envelope.md#reply-fields) of a Printer's error reply and one more, `relay_code`. Its value is the Cloud condition label for the numeric `error.code` that [`POST /commands`](#commands-over-rest) answers in the same case; `errno` carries that numeric code. `reason` is optional text for a person, and its wording may change.
+- A Printer never sends `relay_code`. A reply that carries it therefore means that the Printer did not receive the command, and the client may send the command again once the cause is gone. A missing answer means what it meant before: the Printer may have run the command ([Command deadline](#command-deadline)).
+- A command that a Printer answers without an ack is answered the same way. A refused `pushing.pushall` gets its reply in the `pushing` namespace, although a Printer answers that command with a full status report ([Reply fields](03-message-envelope.md#reply-fields)), so a client that waits for the report takes the relay reply as the answer to its request.
+- The Cloud publishes the reply on `device/{printer_id}/report` at QoS 0, to the session that published the command and to no other, and only while that session is subscribed to that topic, as for a Printer's answer ([Receiving reports](#receiving-reports)). It sends nothing to the Printer.
+- The Cloud answers only a PUBLISH that it can read as a command: a JSON object of at most 32 KiB with exactly one of the namespace keys, a string `command` and a `sequence_id` of 1 to 16 digits, on the request topic of a printer the session covers. Any other refused PUBLISH is dropped without a reply, as on a session without relay replies.
+- Strikes are counted as before. A refused PUBLISH counts as one whether or not the Cloud answered it, and a `files.thumbnails` request above its rate counts as none.
+- The Cloud does not answer a command that it passed on, nor one for a Printer that has connected but not yet subscribed to its request topic, which `POST /commands` answers `504` and not `409`. When the Printer's session ends before the Printer answers, or the Printer stays silent, the client learns of it only from the missing answer.
 
 ### Receiving reports
 
@@ -859,6 +912,7 @@ condition label, not a wire value.
 | 400 | `2147500036` | `VALIDATION_ERROR` (optional `details[]` of `{field, issue}`) | Fix the request |
 | 401 | `2264940546`, or the auth-provider string form | `UNAUTHORIZED`, or `missing_authorization`, `invalid_token`, `invalid_token_claims`, `invalid_token_stale`, `invalid_token_revoked`, `user_banned` | Refresh once and retry; sign out only if the refresh is rejected |
 | 403 | `2147500044` | `FORBIDDEN`, `OAUTH_CLIENT_API_ACCESS_DENIED` | Stop; do not sign out |
+| 403 | `2147500044` | `PRINTERS_BETA_REQUIRED` | Show the message; do not retry automatically |
 | 403 | `2264940566` | `MFA_REQUIRED` | Complete the second factor and retry; do not sign out |
 | 404 | `2147500045` | `NOT_FOUND` (also for a printer the caller cannot see), `USER_NOT_FOUND` | Stop |
 | 409 | `2147500037` | `PRINTER_BUSY` | Wait for the printer to be ready |
@@ -866,12 +920,12 @@ condition label, not a wire value.
 | 409 | `2264940565` | `PRINTER_LIMIT_REACHED`, `MEMBER_LIMIT_REACHED` | Remove a resource before adding another |
 | 409 | `2214608915` | `AUDIT_WARNINGS` | Review the audit before acknowledging a start |
 | 413 | `2147500046` | `PAYLOAD_TOO_LARGE` | Reduce the request or file size |
-| 426 | `2147500036` | `WEBSOCKET_REQUIRED` | Retry as a WebSocket upgrade |
+| 426 | `2147500036` | `WEBSOCKET_REQUIRED` (a relay route called without `Upgrade: websocket`) | Retry as a WebSocket upgrade |
 | 429 | `2264940558` | `RATE_LIMITED` | Wait `Retry-After` when present |
 | 429 | `2264940567` | `PAIRING_CODE_LIMIT_REACHED` | Replace an unclaimed code or wait for expiry |
-| 429 | `2248163333` | `VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT` | Close another view first |
+| 429 | `2248163333` | `VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT` (printer-session upgrade; see [MQTT session rules](#mqtt-session-rules)) | Close another view first |
 | 502 | `2264940557` | `RELAY_ERROR` | Retry |
-| 503 | `2264940545` | `TEMPORARILY_UNAVAILABLE`, `MAINTENANCE_MODE`, `VIEWER_CAPACITY` | Retry after `Retry-After`; never sign out |
+| 503 | `2264940545` | `TEMPORARILY_UNAVAILABLE` (`Retry-After: 30`), `MAINTENANCE_MODE` (`Retry-After: 60`), `VIEWER_CAPACITY` | Retry after `Retry-After`; never sign out |
 | 503 | `2147500041` | `PRINTER_RELAY_NOT_CONFIGURED` | The relay needs configuration; do not sign out |
 | 503 | `2264940568` | `PRINT_JOB_UPLOAD_NOT_CONFIGURED` | Use the single-request upload route; do not sign out |
 | 504 | `2264940556` | `CONNECTOR_TIMEOUT` | No echo within the wait. A Printer that sends the clock request does not start a command after its deadline (10 s), but any Printer may still have run one it received in time: read the status before retrying ([Command deadline](#command-deadline)) |
@@ -885,6 +939,7 @@ Limits are counted over 60 s windows per account (per account and printer for co
 | Relay WebSocket upgrades (`/printers/mqtt`, `/printers/{id}/mqtt`, camera, timelapse) | 120 |
 | `POST /printers/{id}/commands` | 120 per printer |
 | `POST /printers/{id}/live-token` | 60 |
+| `POST /printers/mqtt-ticket` | 60 |
 | `POST /printers/pairing-codes` | 20 |
 | `POST /printers/pairing-codes/status` | 120 |
 | Print-job uploads; print-job starts | 120 each |
@@ -906,6 +961,8 @@ For a client:
 - [ ] Turn the camera's frames upright, on screen and in saved images, with `status_snapshot.status.camera` (`flip_horizontal`, `flip_vertical`, `rotation`).
 - [ ] On REST errors, refresh once after a 401, wait `Retry-After` when present, and never sign out on a 503; after a 504, read the status before retrying.
 - [ ] To show a console, poll `?watch=1&console=1`, pass the last cursor back as `console_after`, and mark a gap when `gap` is `true` or `n` jumps.
+- [ ] Where the upgrade cannot carry headers, request a relay ticket before each upgrade and pass it as `?token=`; never store it.
+- [ ] With `relay_replies=1`, take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command. Handle `errno` as the corresponding REST `error.code`.
 
 For a Printer that is reached through the Cloud (each item is specified in [Cloud relay: printer side](09-cloud-printer.md) or in the chapter it links to):
 

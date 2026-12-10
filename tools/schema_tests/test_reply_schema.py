@@ -35,6 +35,7 @@ class ReplySchemaTests(unittest.TestCase):
             {"result": "success", "errno": 0},
             {"result": "success", "errno": 0, "running": True},
             {"result": "fail", "errno": 2147500034},
+            {"result": "fail", "errno": 2264940555, "relay_code": "CONNECTOR_OFFLINE"},
             {"result": "fail", "errno": 4294967295},
         ):
             with self.subTest(fields=fields):
@@ -50,6 +51,7 @@ class ReplySchemaTests(unittest.TestCase):
             {"result": "success", "errno": 1},
             {"result": "fail", "errno": 0},
             {"result": "fail", "errno": -1},
+            {"result": "fail", "errno": 2264940555, "relay_code": 1},
             {"result": "fail", "errno": 4294967296},
             {"result": "success", "errno": 0, "running": "yes"},
             {"result": "fail", "errno": 1, "running": True},

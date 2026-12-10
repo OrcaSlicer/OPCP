@@ -34,8 +34,10 @@ class CloudActionCodeTests(unittest.TestCase):
         cases = (
             (PRINTER, 400, "PAIRING_CODE_INVALID", 0x87004014),
             (PRINTER, 400, "VALIDATION_ERROR", 0x80004004),
+            (PRINTER, 403, "PRINTERS_BETA_REQUIRED", 0x8000400C),
             (PRINTER, 409, "PRINTER_LIMIT_REACHED", 0x87004015),
             (CLIENT, 403, "FORBIDDEN", 0x8000400C),
+            (CLIENT, 403, "PRINTERS_BETA_REQUIRED", 0x8000400C),
             (CLIENT, 403, "MFA_REQUIRED", 0x87004016),
             (CLIENT, 409, "PRINTER_BUSY", 0x80004005),
             (CLIENT, 409, "CONNECTOR_OFFLINE", 0x8700400B),
@@ -68,6 +70,18 @@ class CloudActionCodeTests(unittest.TestCase):
 
     def test_invalid_file_export_root_has_an_explicit_mapping(self):
         self.assertIn("| File export `invalid_root` | `80004004` |", CATALOGUE)
+
+    def test_relay_reply_codes_match_rest_conditions(self):
+        rows = documented_rows(CLIENT)
+        for status, condition, code in (
+            (400, "VALIDATION_ERROR", 0x80004004),
+            (403, "FORBIDDEN", 0x8000400C),
+            (429, "RATE_LIMITED", 0x8700400E),
+            (409, "CONNECTOR_OFFLINE", 0x8700400B),
+        ):
+            with self.subTest(condition=condition):
+                self.assertEqual(codes_for(rows, status, condition), {code})
+                self.assertRegex(CLIENT, rf"\| `{condition}` \| `{code}` \|")
 
 
 if __name__ == "__main__":

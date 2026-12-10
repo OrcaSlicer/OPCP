@@ -49,7 +49,7 @@ The message schema also defines optional top-level metadata (`protocol_version`,
 
 Within protocol major version 1, the protocol only grows:
 
-- New commands, fields, namespaces, manifest keys and Cloud frames MAY be added. The `files` namespace, per-print `filament_mapping`, the `camera.hello` handshake and the [console stream](09-cloud-printer.md#console-stream) are such additions, and they share `protocol_version` `"1.1.0"` with the base set: the value marks the major and minor level, not a revision. Clients MUST NOT require an exact match on it.
+- New commands, fields, namespaces, manifest keys and Cloud frames MAY be added. The `files` namespace, per-print `filament_mapping`, the `camera.hello` handshake, the [console stream](09-cloud-printer.md#console-stream) and [relay replies](10-cloud-client.md#relay-replies) are such additions, and they share `protocol_version` `"1.1.0"` with the base set: the value marks the major and minor level, not a revision. Clients MUST NOT require an exact match on it.
 - Existing command names, field names, field types and meanings MUST NOT change or disappear. The Slicer reads most known fields without type checks: a known field with an unexpected JSON type can stop it from processing the rest of that message.
 - A receiver MUST ignore fields it does not know, in every namespace object and in the manifest.
 - A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `errno` `2147500034`, rather than staying silent; `reason` is optional, for example `"unsupported command"`:

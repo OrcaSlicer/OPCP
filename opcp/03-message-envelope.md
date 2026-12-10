@@ -121,6 +121,7 @@ A Printer MUST send exactly one reply per accepted request, on the report topic 
 | `reason` | string | No, except pause/resume/stop/gcode_line running ack | Human-readable cause or progress text. For an error it is optional, and it MAY be present on success; MAY be empty. An ack for a `print.pause`, `print.resume`, `print.stop` or `print.gcode_line` that the firmware has not finished within the reply time requires a `reason` saying so ([Ordering and timeouts](#ordering-and-timeouts)). When present, MUST NOT contain an absolute path on the Printer's host, whoever produced the text. For external-software text, also remove filesystem path details, retaining only the base name where possible. Every LAN subscriber, and through the Cloud the requesting client, reads it. |
 | `running` | boolean | No | `true` in an ack for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished. |
 | `err_code` | unsigned 32-bit integer | No | Additional device error code for a dialog; `0` means no additional error. It may accompany success or failure and does not determine the request outcome. See [What travels on the wire](14-error-identifiers.md#what-travels-on-the-wire). |
+| `relay_code` | string | No | Only on an error reply that the Cloud makes itself, on a client session that asked for such replies ([Relay replies](10-cloud-client.md#relay-replies)). A Printer MUST NOT send it. |
 | command data | any | Per command | Result data (`module`, `access_code`, `entries`, …) as listed in the [Command reference](05-commands.md). |
 
 Success reply:
@@ -151,6 +152,9 @@ code, such as `reason` in a reply or `message` in a status report, is
 optional; the numeric code identifies the condition. The
 [error catalogue](14-error-identifiers.md)
 defines code selection, external text and retry precautions.
+
+An error reply that the Cloud makes itself selects `errno` by condition and
+names the case in `relay_code` ([Relay replies](10-cloud-client.md#relay-replies)).
 
 ### Malformed requests
 

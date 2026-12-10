@@ -79,7 +79,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`xcam.xcam_control_set`](#camera-and-ai-detection) | 6 | S→P | Yes | per module (manifest or status): `printing_monitor` `support_ai_monitoring`, `first_layer_inspector` `support_first_layer_inspect`, `buildplate_marker_detector` `support_build_plate_marker_detect` or status `xcam.buildplate_marker_detector`; the other detectors have no OPCP signal |
 | [`pushing.hibernate`](#pushinghibernate--pushingawake) | 7 | C→P | Yes | Sent by the Cloud only, to a Printer whose connector capability map sets `hibernate` |
 | [`pushing.awake`](#pushinghibernate--pushingawake) | 7 | C→P | Yes | Sent by the Cloud only, to a Printer whose connector capability map sets `hibernate` |
-| [`upgrade.start`](#upgradestart) | 7 | S/C→P | Yes | Cloud: only `module: "orcasonar"` |
+| [`upgrade.start`](#upgradestart) | 7 | S/C→P | Yes | Cloud: only `module: "orcasonar"`, from the owner |
 | [`print.project_file`](#printproject_file) | 7 | C→P | Yes | — |
 | [`files.thumbnails`](#files) | 7 | C→P | — | connector capability `file_thumbnails` |
 | [`files.move`](#files) | 7 | C→P | — | connector capability `files` |
@@ -857,7 +857,7 @@ Slicer or Cloud → Printer · Level 7 (Cloud form only)
 
 **Errors:** `2147500037` when the Printer cannot start its own update now, because an update or a print is running, or because its build cannot update itself; `2147500041` when its update manager failed; `2147500034` (optional `reason` such as `"unsupported command"`) for a `module` the Printer does not update. `reason`, when present, gives the cause, and the Cloud shows it to the owner. A check or an install that fails after the ack shows only in the update fields of [`system.get_settings`](#systemget_settings).
 
-Through the Cloud only `{"command":"start","module":"orcasonar"}` (plus `sequence_id`) is relayed; it means "update the Printer service to the owner's update channel". A Printer that cannot update its own service answers it `2147500034`, optionally with `reason` `"unsupported command"`.
+Through the Cloud only `{"command":"start","module":"orcasonar"}` (plus `sequence_id`) is relayed, and only from the printer's owner ([Publishing commands](10-cloud-client.md#publishing-commands)); it means "update the Printer service to the owner's update channel". A Printer that cannot update its own service answers it `2147500034`, optionally with `reason` `"unsupported command"`.
 
 The Cloud form, and the reply of a Printer that does not implement it:
 
@@ -878,7 +878,7 @@ Slicer → Printer · Level 3, gated
 |---|---|---|---|
 | `src_id` | integer | Yes | `1` = Slicer. |
 
-A client sends `upgrade_confirm` after its user agrees to an update the Printer offers (status `upgrade_state.new_version_state` `1`, or `upgrade_state.force_upgrade` `true`), and `consistency_confirm` after its user agrees to the repair that `upgrade_state.consistency_request` `true` asks for ([Firmware and upgrade](#firmware-and-upgrade)).
+A client sends `upgrade_confirm` after its user agrees to an update the Printer offers (status `upgrade_state.new_version_state` `1`, or `upgrade_state.force_upgrade` `true`), and `consistency_confirm` after its user agrees to the repair that `upgrade_state.consistency_request` `true` asks for ([Firmware and upgrade](#firmware-and-upgrade)). The Cloud relays both only from the printer's owner ([Publishing commands](10-cloud-client.md#publishing-commands)).
 
 **Reply:** plain ack.
 
@@ -1063,7 +1063,7 @@ A Printer service updates itself only when a person asks for it, through [`upgra
 | `channel` | string | No | Release channel, for example `"beta"`. Absent keeps the current channel. |
 | `enabled` | boolean | No | Ignored. The Cloud sends `false`, because Printer services from before this version read it as an automatic-updates switch, and `false` stops them installing updates by themselves. |
 
-The channel belongs to the Printer, which may also let its owner choose it on the Printer itself. The Cloud sends `channel` only when the owner changes it through the Cloud, and the policy it sends on every connect ([Connecting](09-cloud-printer.md#connecting)) has none, so a reconnect never undoes a choice made on the Printer. A Printer applies and keeps the channel it is sent, and reports its current one as `update_channel` in the `local` block of [`system.get_settings`](#systemget_settings).
+The channel belongs to the Printer, which may also let its owner choose it on the Printer itself. The Cloud sends `channel` only when the owner changes it through the Cloud, and the policy it sends on every connect ([Connecting](09-cloud-printer.md#connecting)) has none, so a reconnect never undoes a choice made on the Printer. The Cloud relays the command only from the printer's owner ([Publishing commands](10-cloud-client.md#publishing-commands)). A Printer applies and keeps the channel it is sent, and reports its current one as `update_channel` in the `local` block of [`system.get_settings`](#systemget_settings).
 
 **Reply:** plain ack. **Errors:** `2147500034` (optional `reason` `"unsupported command"`) from a Printer that does not implement it; select an error by condition from the [catalogue](14-error-identifiers.md#catalogue) when it cannot apply or persist.
 
