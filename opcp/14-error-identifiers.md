@@ -132,10 +132,10 @@ and must be rendered as text.
 **Active printer fault:**
 
 ```json
-{"print":{"command":"push_status","msg":1,"gcode_state":"FAILED","print_error":2281717760,"message":"Heater extruder not heating at expected rate"}}
+{"print":{"command":"push_status","msg":1,"gcode_state":"FAILED","print_error":2281717761,"message":"Heater extruder not heating at expected rate"}}
 ```
 
-Here `print_error` is `0x88004000`, an external software error. In this
+Here `print_error` is `0x88004001`: the firmware has shut down. In this
 example the sibling `message` describes that `print_error`. When `print_error`
 changes, an omitted `message` means no text for the new error; clients MUST
 discard any previous message. A status update that changes only the message
@@ -220,7 +220,8 @@ message or a translation. If the code is unknown or the catalogue is
 unavailable, it MUST display a generic message and the complete code rather
 than treating the nonzero code as success or silently discarding the item. For
 any code, the client can display supplemental text as diagnostic detail.
-For module `88`, use a generic fallback when external text is absent or empty.
+For `88004000`, use a generic fallback when external text is absent or empty;
+`88004001` has its own catalogued message.
 
 Status reports describe current state, not occurrence history. A repeated full
 snapshot carrying the same error does not necessarily report a new failure.
@@ -332,10 +333,15 @@ and an external failure may be related without being the same error.
 | `8000400E` | The request is too large. |
 | `8000400F` | The command arrived after its deadline and was not run. |
 | `80004010` | The printer service could not determine the printer's current state. |
+| `80004011` | The request conflicts with the current state. |
 
 Validation, state refusals and timeouts here are the service's own
 determinations. A rejection or timeout reported by firmware uses module `88`
 instead. An accepted command that is still running is not a timeout error.
+`80004011` refuses a request that the resource's current state does not
+allow, often because it changed since the client last read it; the client
+reads it again before retrying. A refusal because of the printer's state uses
+`80004005`.
 
 ### Print job and files - module `84`
 
@@ -362,12 +368,19 @@ instead. An accepted command that is still running is not a timeout error.
 | `84004012` | The received file did not match its expected size. |
 | `84004013` | The pre-flight audit needs review and the print was not started. Review it before acknowledging a start. |
 | `84004014` | The file export was cancelled. |
+| `84004015` | The sliced file is not ready to print. Slice it again. |
+| `84004016` | The sliced file was not made for this printer or its nozzle. Slice it again. |
 
 Do not automatically retry a print start for `84004005` or start another
 print for `84004006` until the printer's actual state has been checked.
 These codes describe service-side file access and print coordination, not
 errors forwarded from firmware. In particular, a failed job reported by
-firmware uses module `88` with the available firmware message.
+firmware uses module `88` with the available firmware message. The Cloud
+also uses this module for its own checks of a print or a file transfer:
+`84004014` when a person cancelled a file export, and `84004015` or `84004016`
+when it refuses to print a file it sliced, because the slicing did not
+finish, failed or is about to expire, or was made for another printer or
+nozzle.
 
 ### Filament - module `85`
 
@@ -379,11 +392,16 @@ firmware uses module `88` with the available firmware message.
 | `85004004` | The printer service's filament mapping is unavailable or invalid. |
 | `85004005` | The printer service could not verify the filament mapping. Check the printer before starting a print. |
 | `85004006` | The filament record could not be saved. |
+| `85004007` | The chosen slot does not hold the material this file was sliced for. Pick another slot or slice again. |
+| `85004008` | The filament mapping does not cover every filament this print uses. |
 
 These entries describe the service's own filament records, validation and
-mapping checks. Runout detection comes from external printer software, not
-the printer service's slot database; an error reported by that software uses module
-`88`. A runout state or pause is not necessarily an error report.
+mapping checks. `85004007` and `85004008` are the Cloud's checks of a
+filament mapping that a client asks it to send with a print; a printer that
+cannot apply a mapping at all is still `85004004`. Runout detection comes
+from external printer software, not the printer service's slot database; an
+error reported by that software uses module `88`. A runout state or pause is
+not necessarily an error report.
 
 ### Camera - module `86`
 
@@ -433,12 +451,29 @@ external camera software such as Crowsnest or FFmpeg use module `88`.
 | `87004019` | The account may not pair printers. |
 | `8700401A` | The timelapse viewer is still connecting to the printer. Retry the timelapse. |
 | `8700401B` | No account has that username. |
+| `8700401C` | Beta access for this account has ended. It cannot apply again. |
+| `8700401D` | The account already owns this printer. |
+| `8700401E` | This team already holds the most printers allowed. |
+| `8700401F` | This team has too many members to share a printer with. |
+| `87004020` | The account has reached its daily limit for cloud prints. Try again after the limit resets. |
+| `87004021` | The cloud did not accept the command. It was not sent to the printer. |
+| `87004022` | The account has this printer through a team. Leave the team to give it up. |
+| `87004023` | This printer is already shared with the most teams allowed. |
 
 Do not automatically retry a print start for `87004008` until the printer's
 actual state has been checked.
 These entries describe OPCP service, Cloud and transfer conditions, not
 errors forwarded from external printer software. Specific Cloud error
 envelopes and mappings use the rules above.
+
+`8700401A` is transient: the printer is online but the connection that a
+timelapse needs is still being opened, so the client retries after a moment.
+`87004021` is sent only by the Cloud, in a relay reply for a command that
+failed one of its checks before it was sent; a Printer refusing a command it
+received uses the code of the check that failed, such as `80004002`,
+`80004003` or `80004004`. `87004019`, `8700401B` to `87004020`, `87004022` and
+`87004023` are account, sharing, team and quota conditions of the Cloud's own routes. A
+Printer never sends them.
 
 #### Provisional mappings for file exports and Cloud errors
 
@@ -454,7 +489,7 @@ message text.
 | Cloud `CONNECTOR_OFFLINE`, `CONNECTOR_TIMEOUT`, `RELAY_ERROR` or `RATE_LIMITED` | `8700400B`, `8700400C`, `8700400D` or `8700400E`, respectively |
 | Cloud `CONNECTOR_UNKNOWN` | `87004003` |
 | Cloud `CONNECTOR_REVOKED` | `87004004` |
-| Cloud `PRINTERS_BETA_REQUIRED` | `87004019` |
+| Cloud `PRINTERS_BETA_REQUIRED` or `PRINTERS_BETA_REVOKED` | `87004019` or `8700401C`, respectively |
 | Cloud `PAIRING_CODE_INVALID`, resource limit or `MFA_REQUIRED` | `87004014`, `87004015` or `87004016`, respectively |
 | Cloud `PAIRING_CODE_LIMIT_REACHED` or `PRINT_JOB_UPLOAD_NOT_CONFIGURED` | `87004017` or `87004018`, respectively |
 | Cloud `AUDIT_WARNINGS` | `84004013` |
@@ -466,16 +501,32 @@ message text.
 | Cloud `FILE_TOO_LARGE` | `8400400A` |
 | Cloud `FILE_DOWNLOAD_DISABLED`, `FILE_DOWNLOAD_NOT_CONFIGURED`, `FILE_EXPORT_DISABLED` or `FILE_EXPORT_NOT_CONFIGURED` | `80004009` |
 | Cloud `FILE_DOWNLOAD_TOKEN_INVALID`, `FILE_DOWNLOAD_EXPIRED`, `FILE_EXPORT_TICKET_INVALID` or a print-job download `401` | `87004012` |
-| Cloud `FILE_EXPORT_CANCELLED` | `84004014` |
+| Cloud `FILE_EXPORT_CANCELLED`, or file export status `failed` with reason `cancelled` | `84004014` |
 | Cloud `FILES_OP_FAILED` on file-download initiation | `87004005` |
 | Cloud `UNAUTHORIZED` for an account bearer on a gateway OPCP route | `87004002` |
 | Cloud live-view token, relay ticket or timelapse viewer token invalid or expired | `87004010` |
 | Cloud `USER_NOT_FOUND` while sharing a printer | `8700401B` |
-| Cloud `TEAM_GRANTED` while removing a member | `8000400C` |
+| A share of a printer with its own owner | `8700401D` |
 | Camera viewer limit, disabled streaming or failed stream start detected by the service | `86004005`, `86004006` or `86004007`, respectively |
 | Cloud camera relay unavailable, or live-view token, relay ticket or timelapse viewer token invalid | `8700400F` or `87004010`, respectively |
 | Cloud timelapse viewer connecting while the command session is live but no timelapse socket is attached | `8700401A` |
 | Cloud timelapse viewer without a timelapse socket or a live command session | `8700400B` |
+| The Cloud's own `webrtc.unavailable`: Printer without a session with the Cloud, or Printer connected without a signaling path or offer not delivered | `8700400B` or `8700400F`, respectively |
+| Cloud `TEAM_SHARED_LIMIT_REACHED` when a printer is shared into a team, `TEAM_TOO_LARGE`, `TEAM_GRANTED` or `PRINTER_TEAM_LIMIT_REACHED` | `8700401E`, `8700401F`, `87004022` or `87004023`, respectively |
+| Cloud `CONFLICT` for a resource that changed since the client read it, or `INVALID_TRANSITION` | `80004011` |
+| Cloud relay reply `VALIDATION_ERROR` | `87004021` |
+| Cloud `MACROS_UNSUPPORTED` or `FILE_THUMBNAILS_UNSUPPORTED`, or a refusal of a printer-administration request the Printer does not support | `80004002` |
+| Print of a sliced file: `NOT_READY`, `PRINTER_MISMATCH`, `PRINT_IN_PROGRESS` or `QUOTA_EXCEEDED` | `84004015`, `84004016`, `87004008` or `87004020`, respectively |
+| Print of a sliced file: `MAPPING_MISMATCH` for a slot, or for a malformed mapping | `85004007` or `80004004`, respectively |
+| Print of a sliced file: `MULTI_FILAMENT` for a mapping that is missing or incomplete, for a printer that cannot apply one, or for a slice that the Cloud cannot send with a per-filament mapping | `85004008`, `85004004` or `80004009`, respectively |
+| Print of a sliced file: `CONNECTOR_OFFLINE` after a connected printer did not answer the capability check in time | `8700400C` |
+| Firmware shut down, or failed to start, as reported in the firmware's state | `88004001` |
+
+`PRINT_IN_PROGRESS` answers a repeated request whose earlier attempt is still
+being sent, so its outcome is unknown; it is not `80004005`, which means the
+printer is busy with another print. `NOT_READY` maps to `84004015` only when
+the Cloud refuses to print a sliced file; the same label for a sliced file's
+output that is not available is not mapped here.
 
 The legacy file-export reason `invalid_path` may also accompany a malformed
 identifier or another invalid request field. In that case select `errno` for
@@ -485,8 +536,8 @@ These mappings are operation-specific. Select a code from the operation's own
 condition, not from its HTTP status alone, and never from message text. A `404`
 for a printer the caller cannot see is `8000400D` (`NOT_FOUND`); a `404` for an
 unknown username while sharing is `8700401B` (`USER_NOT_FOUND`). A `409`
-`TEAM_GRANTED` while removing a member is `8000400C` (`FORBIDDEN`) and the
-member leaves the team instead; the same status from a file download names one
+`TEAM_GRANTED` while removing a member is `87004022`, and the member leaves
+the team instead; the same status from a file download names one
 of the file conditions above and its own action. A revoked connector stays
 `87004004` (`CONNECTOR_REVOKED`); an invalid or expired export ticket or
 transfer credential is `87004012` and does not revoke the pairing.
@@ -514,22 +565,32 @@ metadata.
 
 ### External printer firmware and software - module `88`
 
-No condition numbers are allocated for module `88` yet. Send reserved bits
-`00` and condition `000`, with the appropriate dialog level. For an error-level
-report this gives `88004000` (decimal `2281717760`). The level
+One condition number is allocated for module `88`: `001`, the firmware has
+shut down or failed to start. For any other external error, send reserved
+bits `00` and condition `000`, with the appropriate dialog level. For an
+error-level report this gives `88004000` (decimal `2281717760`). The level
 describes severity, not the external software or the particular error. Status
 may carry available external error text in `message`; no catalogue of its
 messages is required. Source identification and more detailed allocations are
 future work. For example, a firmware command rejection uses reply `errno`, while a
-firmware-reported failed job or shutdown requiring attention can use
-`print_error`. Do not infer a shutdown or failed job from a rejected command.
+firmware-reported failed job requiring attention can use `print_error`
+`88004000`. Do not infer a shutdown or failed job from a rejected command.
 External health warnings may use HMS where appropriate.
 
-Clients may use this generic message when external text is unavailable:
+Send `88004001` (decimal `2281717761`) in `print_error` while the firmware's
+own state, read from a structured field such as Klipper's `webhooks.state`,
+says that it has shut down or failed to start, and `88004000` for a failed
+job while the firmware keeps running. Never derive `88004001` from the text
+of a message. The two codes let a client tell a stopped firmware from a
+failed print without parsing text.
 
 | Code | Message |
 |---|---|
 | `88004000` | The printer firmware or software reported an error. |
+| `88004001` | The printer firmware has shut down or failed to start. Check the printer, then restart the firmware. |
+
+Clients may use the `88004000` message for an `88004000` report when
+external text is unavailable.
 
 ## HMS codes
 

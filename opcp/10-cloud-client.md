@@ -22,7 +22,7 @@ The payloads themselves are defined in [Message envelope](03-message-envelope.md
 12. SHOULD, after a `504 CONNECTOR_TIMEOUT`, read the Printer's status before repeating the command: it may have run ([Command deadline](#command-deadline)).
 13. SHOULD, to show a Printer's console, read `event.console.output` on a relay session subscribed to the report topic, drop a line whose `run` and `n` it already holds, and show a gap marker where `n` jumps ([Console stream](#console-stream)).
 14. MUST, when it cannot set headers on the WebSocket upgrade, open the account session with a relay ticket requested for that upgrade, and MUST NOT store the ticket ([Relay ticket](#relay-ticket)).
-15. MAY ask for relay replies with `relay_replies=1`, and then MUST take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command ([Relay replies](#relay-replies)).
+15. MAY ask for relay replies with `relay_replies=1`, and then MUST take a reply that carries `relay_code`, or `errno` `2264940577`, as the Cloud's own: the Printer did not receive the command ([Relay replies](#relay-replies)).
 
 ## Overview
 
@@ -542,7 +542,7 @@ A session upgraded with `relay_replies=1` ([Upgrade](#upgrade)) is told when the
 
 | Case | `relay_code` | `errno` |
 |---|---|---|
-| The command fails a check of [Publishing commands](#publishing-commands) other than the role | `VALIDATION_ERROR` | `2147500036` |
+| The command fails a check of [Publishing commands](#publishing-commands) other than the role | `VALIDATION_ERROR` | `2264940577` |
 | The account's role does not allow the command | `FORBIDDEN` | `2147500044` |
 | A `files.thumbnails` request above its rate | `RATE_LIMITED` | `2264940558` |
 | The Printer has no session with the Cloud | `CONNECTOR_OFFLINE` | `2264940555` |
@@ -551,8 +551,8 @@ A session upgraded with `relay_replies=1` ([Upgrade](#upgrade)) is told when the
 {"print":{"command":"pause","sequence_id":"1000000042","result":"fail","errno":2264940555,"reason":"Printer is offline.","relay_code":"CONNECTOR_OFFLINE"}}
 ```
 
-- The reply has the [reply fields](03-message-envelope.md#reply-fields) of a Printer's error reply and one more, `relay_code`. Its value is the Cloud condition label for the numeric `error.code` that [`POST /commands`](#commands-over-rest) answers in the same case; `errno` carries that numeric code. `reason` is optional text for a person, and its wording may change.
-- A Printer never sends `relay_code`. A reply that carries it therefore means that the Printer did not receive the command, and the client may send the command again once the cause is gone. A missing answer means what it meant before: the Printer may have run the command ([Command deadline](#command-deadline)).
+- The reply has the [reply fields](03-message-envelope.md#reply-fields) of a Printer's error reply and one more, `relay_code`. Its value is the Cloud condition label for the case. `errno` carries the numeric `error.code` that [`POST /commands`](#commands-over-rest) answers in the same case, except for a command that fails a check: a Printer can answer `2147500036` itself to a command with an invalid value, so the relay reply carries `2264940577` (`0x87004021`) where `POST /commands` answers `400` with `2147500036`. `reason` is optional text for a person, and its wording may change.
+- A Printer never sends `relay_code`. A reply that carries it therefore means that the Printer did not receive the command, and the client may send the command again once the cause is gone. Like every fixed-value token on an error surface, `relay_code` is optional for a receiver ([Error identifiers](14-error-identifiers.md#what-travels-on-the-wire)); a Printer never sends `errno` `2264940577`, so that code alone also says the command was not sent. For `2147500044` the code alone does not say who refused, and the client does not need to know: the command is not allowed either way. A missing answer means what it meant before: the Printer may have run the command ([Command deadline](#command-deadline)).
 - A command that a Printer answers without an ack is answered the same way. A refused `pushing.pushall` gets its reply in the `pushing` namespace, although a Printer answers that command with a full status report ([Reply fields](03-message-envelope.md#reply-fields)), so a client that waits for the report takes the relay reply as the answer to its request.
 - The Cloud publishes the reply on `device/{printer_id}/report` at QoS 0, to the session that published the command and to no other, and only while that session is subscribed to that topic, as for a Printer's answer ([Receiving reports](#receiving-reports)). It sends nothing to the Printer.
 - The Cloud answers only a PUBLISH that it can read as a command: a JSON object of at most 32 KiB with exactly one of the namespace keys, a string `command` and a `sequence_id` of 1 to 16 digits, on the request topic of a printer the session covers. Any other refused PUBLISH is dropped without a reply, as on a session without relay replies.
@@ -807,14 +807,14 @@ Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
 | Upgrade answer | Meaning |
 |---|---|
 | `101` | Accepted. The viewer now counts toward demand. |
-| `426 WEBSOCKET_REQUIRED` | Not a WebSocket upgrade |
-| `401` with `2264940560` (`87004010`) | Live token or timelapse viewer token invalid or expired |
-| `404 NOT_FOUND` | No access to the printer |
+| `426` with `2147500036` (`WEBSOCKET_REQUIRED`) | Not a WebSocket upgrade |
+| `401` with `2264940560` (`87004010`) | Live token or timelapse viewer token invalid or expired. Mint a new token and reopen; this is not a session failure, so do not refresh the session or sign out. |
+| `404` with `2147500045` (`NOT_FOUND`) | No access to the printer |
 | `429` with `2248163333` (`VIEWER_LIMIT`, `PRINTER_VIEWER_LIMIT`) | Too many open viewer sockets for this user or this printer (32 per printer by default). Every kind of viewer socket counts, not only camera ones; close another view. |
 | `429` with `2264940558` (`RATE_LIMITED`) | Too many upgrades; retry after `Retry-After: 60`. |
 | `503` with `2264940545` (`VIEWER_CAPACITY`, `TEMPORARILY_UNAVAILABLE`) | Try again after `Retry-After`. |
 | `503` with `2147500041` (`PRINTER_RELAY_NOT_CONFIGURED`) | The relay is not configured. |
-| `500 PRINTER_LIVE_TOKEN_CONFIG_ERROR` | Cloud misconfiguration |
+| `500` with `2147500041` (`PRINTER_LIVE_TOKEN_CONFIG_ERROR`) | Cloud misconfiguration |
 
 ### Signaling frames
 
@@ -838,7 +838,7 @@ An example `webrtc.offer` frame:
 |---|---|---|
 | `webrtc.answer` | `viewer_id`, `sdp` | Printer's answer |
 | `webrtc.ice` | `viewer_id`, `candidate`: object | Printer candidate |
-| `webrtc.unavailable` | unsigned OPCP `code`; optional `reason`: string; `viewer_id` when the Printer sent it | An optional `reason` is `busy`, `disabled` or `error` from the Printer. The Cloud may use `connecting` while it wakes the Printer, `offline` when the Printer has no signaling path, or `error` when it could not deliver the offer. The Cloud adds no `viewer_id` to a refusal it originates. Receivers must handle an omitted `reason`. |
+| `webrtc.unavailable` | unsigned OPCP `code`; optional `reason`: string; `viewer_id` when the Printer sent it | An optional `reason` is `busy`, `disabled` or `error` from the Printer. The Cloud MUST pass a Printer's frame on with its `code` unchanged and MUST NOT add a `reason` that the Printer left out. The Cloud's own frames carry `2264940555` (`0x8700400B`) with an optional `reason` `offline` when the Printer has no session with the Cloud, `2264940559` (`0x8700400F`) with `error` when the Printer is connected but has no camera signaling path or the Cloud could not deliver the offer, and, for a timelapse offer while the Printer's timelapse socket is not open yet, `2264940570` (`0x8700401A`) with `connecting`: the Cloud has asked the Printer to open it, and the viewer offers again after a moment. The Cloud adds no `viewer_id` to a refusal it originates. Receivers must handle an omitted `reason`. |
 | `camera.started` | — | The Printer's camera source started (sent to every viewer of the printer) |
 | `camera.error` | `error`: `{code: uint32, message?: string}` | The Printer's camera source failed (sent to every viewer) |
 | `pong` | — | Keepalive reply |
@@ -931,7 +931,7 @@ signs in, not as a gateway OPCP error envelope.
 | 404 | `2214608897` | `FILE_NOT_FOUND` | Refresh the listing; stop |
 | 409 | `2147500037` | `PRINTER_BUSY` | Wait for the printer to be ready |
 | 409 | `2264940555` | `CONNECTOR_OFFLINE` | Wait for the printer to reconnect |
-| 409 | `2147500044` | `TEAM_GRANTED` (member removal) | Leave the team to give up the printer; do not retry the removal |
+| 409 | `2264940578` | `TEAM_GRANTED` (member removal) | Leave the team to give up the printer; do not retry the removal |
 | 409 | `2264940565` | `PRINTER_LIMIT_REACHED`, `MEMBER_LIMIT_REACHED` | Remove a resource before adding another |
 | 409 | `2214608915` | `AUDIT_WARNINGS` | Review the audit before acknowledging a start |
 | 409 | `2214608911` | `FILE_DOWNLOAD_BUSY` | Retry after the running export finishes |
@@ -987,7 +987,7 @@ For a client:
 - [ ] On REST errors, distinguish the `401` codes: refresh once for `2264940546` (`87004002`), remint the live-view token or relay ticket for `2264940560` (`87004010`), and stop or restart the transfer for `2264940562` (`87004012`). Wait `Retry-After` when present, never sign out on a 503, and after a 504 read the status before retrying.
 - [ ] To show a console, read `event.console.output` on a subscribed relay session, drop lines whose `run` and `n` you already hold, and mark a gap where `n` jumps.
 - [ ] Where the upgrade cannot carry headers, request a relay ticket before each upgrade and pass it as `?token=`; never store it.
-- [ ] With `relay_replies=1`, take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command. Handle `errno` as the corresponding REST `error.code`.
+- [ ] With `relay_replies=1`, take a reply that carries `relay_code`, or `errno` `2264940577`, as the Cloud's own: the Printer did not receive the command. Handle `errno` as the corresponding REST `error.code`; `2264940577` is the relay form of `400` `VALIDATION_ERROR`.
 
 For a Printer that is reached through the Cloud (each item is specified in [Cloud relay: printer side](09-cloud-printer.md) or in the chapter it links to):
 

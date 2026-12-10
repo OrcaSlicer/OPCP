@@ -26,8 +26,9 @@ HMS arrays replace the previous list in full. Full state snapshots contain
 the complete list, including `[]`.
 
 Module `88` represents external software. Its error-level dialog code is
-`0x88004000`, or `2281717760` in JSON. Status or HMS may carry external
-text in `message`. Filesystem path details must be removed; broadcast camera
+`0x88004000`, or `2281717760` in JSON; `0x88004001`, or `2281717761`, says
+that the firmware has shut down or failed to start. Status or HMS may carry
+external text in `message`. Filesystem path details must be removed; broadcast camera
 errors must also omit source URLs and credentials.
 
 Status and HMS describe current conditions, not a history of occurrences.

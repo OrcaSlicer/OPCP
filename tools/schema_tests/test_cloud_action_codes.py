@@ -101,7 +101,7 @@ NEW_CLOUD_CONDITION_CODES = {
     "FILES_OP_FAILED": 0x87004005,
     "UNAUTHORIZED": 0x87004002,
     "USER_NOT_FOUND": 0x8700401B,
-    "TEAM_GRANTED": 0x8000400C,
+    "TEAM_GRANTED": 0x87004022,
 }
 
 
@@ -117,11 +117,12 @@ class CloudActionCodeTests(unittest.TestCase):
             (CLIENT, 403, "MFA_REQUIRED", 0x87004016),
             (CLIENT, 403, "FILE_DOWNLOAD_TOKEN_INVALID", 0x87004012),
             (CLIENT, 403, "FILE_EXPORT_TICKET_INVALID", 0x87004012),
+            (CLIENT, 404, "NOT_FOUND", 0x8000400D),
             (CLIENT, 404, "USER_NOT_FOUND", 0x8700401B),
             (CLIENT, 404, "FILE_NOT_FOUND", 0x84004001),
             (CLIENT, 409, "PRINTER_BUSY", 0x80004005),
             (CLIENT, 409, "CONNECTOR_OFFLINE", 0x8700400B),
-            (CLIENT, 409, "TEAM_GRANTED", 0x8000400C),
+            (CLIENT, 409, "TEAM_GRANTED", 0x87004022),
             (CLIENT, 409, "AUDIT_WARNINGS", 0x84004013),
             (CLIENT, 409, "FILE_DOWNLOAD_BUSY", 0x8400400F),
             (CLIENT, 409, "FILE_CHANGED", 0x8400400B),
@@ -225,15 +226,20 @@ class CloudActionCodeTests(unittest.TestCase):
 
     def test_relay_reply_codes_match_rest_conditions(self):
         rows = documented_rows(CLIENT)
-        for status, condition, code in (
-            (400, "VALIDATION_ERROR", 0x80004004),
-            (403, "FORBIDDEN", 0x8000400C),
-            (429, "RATE_LIMITED", 0x8700400E),
-            (409, "CONNECTOR_OFFLINE", 0x8700400B),
+        for status, condition, rest_code, relay_code in (
+            (400, "VALIDATION_ERROR", 0x80004004, 0x87004021),
+            (403, "FORBIDDEN", 0x8000400C, 0x8000400C),
+            (429, "RATE_LIMITED", 0x8700400E, 0x8700400E),
+            (409, "CONNECTOR_OFFLINE", 0x8700400B, 0x8700400B),
         ):
             with self.subTest(condition=condition):
-                self.assertEqual(codes_for(rows, status, condition), {code})
-                self.assertRegex(CLIENT, rf"\| `{condition}` \| `{code}` \|")
+                self.assertEqual(codes_for(rows, status, condition), {rest_code})
+                self.assertRegex(CLIENT, rf"\| `{condition}` \| `{relay_code}` \|")
+                self.assertRegex(CATALOGUE, rf"(?m)^\| `{relay_code:08X}` \|")
+
+    def test_relay_validation_code_differs_from_a_printer_refusal(self):
+        self.assertIn("| Cloud relay reply `VALIDATION_ERROR` | `87004021` |", CATALOGUE)
+        self.assertNotRegex(CLIENT, r"\| `VALIDATION_ERROR` \| `2147500036` \|")
 
 
 if __name__ == "__main__":
