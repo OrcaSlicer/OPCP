@@ -109,6 +109,11 @@
       },
       "additionalProperties": true
     },
+    "SlotAmsId": {
+      "description": "A slot's ams_id: a unit id 0-239, or 255 - n for tool n's spool holder, 241-255. 240 is never a slot (OPCP, Filament system: Slot identity).",
+      "type": "integer",
+      "anyOf": [{ "minimum": 0, "maximum": 239 }, { "minimum": 241, "maximum": 255 }]
+    },
     "FilamentMapping": {
       "description": "Per-print filament map (OPCP, Filament system: Per-print filament mapping), shared by print.gcode_file and print.project_file.",
       "type": "array",
@@ -117,7 +122,7 @@
         "required": ["filament_index", "ams_id", "slot_id"],
         "properties": {
           "filament_index": { "type": "integer", "minimum": 0 },
-          "ams_id": { "type": "integer", "minimum": 0, "maximum": 255, "description": "A unit id 0-239, or 255 - n for tool n's spool holder." },
+          "ams_id": { "$ref": "#/$defs/SlotAmsId" },
           "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit; 0 for a spool holder." },
           "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool that prints this filament. Required for a slot that reaches more than one tool; whenever present, the Printer refuses the start with -19 if the slot cannot reach it." }
         },
@@ -128,7 +133,7 @@
       "description": "A calibration entry (OPCP, Command reference: Calibration). A slot is named by ams_id and slot_id, which replace tray_id; extruder_id, and nozzle_id where the entry carries it, say on which tool the calibration runs or for which tool and nozzle its result is stored.",
       "type": "object",
       "properties": {
-        "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "ams_id": { "$ref": "#/$defs/SlotAmsId" },
         "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 },
         "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14 },
         "nozzle_id": { "type": "string" },
@@ -831,7 +836,7 @@
           "properties": {
             "command": { "const": "ams_change_filament" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Load: the unit, or 255 - n for tool n's spool holder. Unload: no meaning." },
+            "ams_id": { "$ref": "#/$defs/SlotAmsId", "description": "Load: the unit, or 255 - n for tool n's spool holder. Unload: no meaning." },
             "slot_id": {
               "type": "integer",
               "anyOf": [{ "minimum": 0, "maximum": 63 }, { "const": 255 }],
@@ -879,13 +884,13 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id"],
+          "required": ["command", "sequence_id", "ams_id", "slot_id"],
           "properties": {
             "command": { "const": "ams_filament_setting" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "ams_id": { "type": "integer" },
-            "slot_id": { "type": "integer" },
-            "tray_id": { "type": "integer" },
+            "ams_id": { "$ref": "#/$defs/SlotAmsId" },
+            "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit; 0 for a spool holder." },
+            "tray_id": { "type": "integer", "description": "No meaning in this protocol. A Printer ignores it, and a reply need not carry it." },
             "setting_id": { "type": "string" },
             "tray_info_idx": { "type": "string" },
             "tray_type": { "type": "string" },
@@ -912,7 +917,7 @@
           "properties": {
             "command": { "const": "ams_get_rfid" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "ams_id": { "$ref": "#/$defs/SlotAmsId" },
             "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 }
           },
           "additionalProperties": true
@@ -991,7 +996,7 @@
           "properties": {
             "command": { "const": "extrusion_cali_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "ams_id": { "$ref": "#/$defs/SlotAmsId" },
             "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 },
             "k_value": { "type": ["string", "number"] },
             "n_coef": { "type": ["string", "number"] },
@@ -1080,7 +1085,7 @@
           "properties": {
             "command": { "const": "extrusion_cali_sel" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "ams_id": { "$ref": "#/$defs/SlotAmsId" },
             "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 },
             "filament_id": { "type": "string" },
             "cali_idx": { "type": "integer" },
@@ -1103,7 +1108,7 @@
           "properties": {
             "command": { "const": "flowrate_cali" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "ams_id": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "ams_id": { "$ref": "#/$defs/SlotAmsId" },
             "slot_id": { "type": "integer", "minimum": 0, "maximum": 63 },
             "nozzle_diameter": { "type": ["string", "number"] },
             "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }

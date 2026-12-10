@@ -753,6 +753,8 @@ Host: api.example.com
 Authorization: Bearer <access-token>
 ```
 
+The example lists the root: on the list route an omitted or empty `path` names it, while every other route refuses an empty `path` ([The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root)).
+
 | Route | Role |
 |---|---|
 | `GET /files/space`, `GET /files/list`, `GET /files/metadata`; `GET /files/download` with `part=thumbnail` or from the `timelapse` root | Any role: these describe the printer's storage, and a timelapse records the printer's own activity |

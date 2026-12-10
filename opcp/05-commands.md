@@ -26,7 +26,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 18. MUST, when you advertise the connector capability `macros`, answer `info.get_macros` within its count and length limits and 48 KiB, and set `truncated` when you cut anything ([`info.get_macros`](#infoget_macros)).
 19. MUST refuse [`print.home`](#printhome), [`print.xyz_ctrl`](#printxyz_ctrl), [`print.set_extrusion_length`](#printset_extrusion_length) and [`print.motors_off`](#printmotors_off) with `errno -19` in the job states their entries name, and report how a homing ends in `home_state`.
 20. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
-21. MUST, with more than 15 tools, leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `errno -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id` ([Tool status](04-status-reporting.md#tool-status)).
+21. MUST, with more than 15 tools, leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `errno -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
 
 ## Summary
 
@@ -1480,7 +1480,7 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `er
 - [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `errno -19`.
 - [ ] If you advertise `console_stream`: set `hibernate` too, send `event.console.output` on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, with every line the firmware prints and none of the commands, at most 50 lines and 8 KiB per message and 10 messages in any 10 s, dropping the oldest unsent lines over that.
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is printing or paused and for a tool you cannot switch to.
-- [ ] With more than 15 tools: leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0.
+- [ ] With more than 15 tools: leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.
 - [ ] Address every slot in a command, a reply or a calibration entry by `ams_id` and `slot_id`, ignore `tray_id` and `target`, and keep `extruder_id` and `nozzle_id` where an entry carries them.
 - [ ] If you advertise the connector capability `macros`: answer `info.get_macros` with the macros a person can run, sorted by name, at most 200, with names, descriptions, parameters and defaults within their limits, the whole reply within 48 KiB, and `truncated` when anything was cut.
 - [ ] If the Printer uses the Cloud: implement `system.set_update_policy` and `system.get_settings`, or answer them `-19` `"unsupported command"`.

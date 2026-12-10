@@ -486,7 +486,7 @@ A download, whose bytes the Printer then `PUT`s to `body_url`:
 
 - **Inline answers.** A JSON answer comes inline in `body`, and its frame is at most 64 KiB. No image or file ever does: the Cloud names a `body_url` for every download, a picture included, and for every upload.
 - **Downloads.** The `api.response` comes first, and its headers give the total, `content-length` or the `content-range` of a range, so the Cloud knows the last byte. The Printer then `PUT`s the bytes to `body_url` in parts no larger than `max_part_bytes`, in order. Each part carries `Content-Range` in the file's own byte offsets, for the range the client asked or for the whole file, and a body exactly as long as that range. The Cloud refuses a part out of order or overlapping with `409`, and a part of another length with `400`, and the Printer then sends no more. When a part fails, or the file changes (its `ETag`), the Printer sends no more either.
-- **Uploads.** The Cloud answers the client's `POST /files/uploads` itself, with a URL on its own storage, and sends the Printer one request, at the commit: `POST /files/uploads/{upload_id}/commit` with `body` `{root, path, size}` and a `body_url` to `GET` the bytes from. The Printer stores them atomically, as for a LAN upload ([Uploading a file](07-files-and-print-jobs.md#uploading-a-file)), then answers `201`.
+- **Uploads.** The Cloud answers the client's `POST /files/uploads` itself, with a URL on its own storage, and sends the Printer one delivery request, at the commit: `POST /files/uploads/{upload_id}/commit` with `body` `{root, path, size}` and a `body_url` to `GET` the bytes from. The Printer stores them atomically, as for a LAN upload ([Uploading a file](07-files-and-print-jobs.md#uploading-a-file)), then answers `201`. The delivery request is idempotent by upload id: when its answer is lost, the Cloud may send it again with the same upload id, and a Printer that already stored the file for that upload id answers `201` again for the same file and does not store it twice. A commit the client repeats therefore reports the real outcome.
 - **Cancel.** `{"type":"api.cancel","id":"r9"}` from the Cloud stops a running transfer: the Printer sends no more parts.
 - **Busy.** A Printer busy with another transfer answers `503` with a `retry-after` header.
 
@@ -620,7 +620,7 @@ Accept: application/json
 | `status.job.progress` | number | no | 0.0 to 1.0. |
 | `status.job.elapsed_seconds` | integer | no | Print time so far. |
 | `status.job.remaining_seconds`, `status.job.total_seconds` | integer | no | Omit when unknown. |
-| `status.errors` | array of `{code, message}` | no | Printer-reported errors; each new non-empty set raises a `printer.error` event. The Cloud reads no `print_error` or `hms`, so a Printer derives the list from its own error state, for example one entry with `code` set to `print_error` while that is non-zero; the Cloud checks no element shape. |
+| `status.errors` | array of `{code, message}` | no | Printer-reported errors; each new non-empty set raises a `printer.error` event. The Cloud reads no `print_error` or `hms`, so a Printer derives the list from its own error state, for example one entry with `code` set to `print_error` while that is a fault's code: positive and not the cancel code `0x0300400C` ([Print state machine](04-status-reporting.md#print-state-machine)). A cancel adds no entry. The Cloud checks no element shape. |
 | `status.connection` | object `{state, message}` | no | `state`: `online`, `printing`, `paused` or `error` (a job-level state, not presence; see [Job and connection state](#job-and-connection-state)). `message`: short text for the owner. |
 | `status.temperatures` | object | no | `extruder` (tool 0), `heater_bed` and optionally `chamber`, each `{actual, target}` in °C. Version 1.1 defines no key for further tools; a Printer MAY add them as `extruder1`, `extruder2`, …, which the Cloud stores as sent. |
 | `status.camera` | object | no | The camera's orientation as the Printer reports it in `ipcam`: `flip_horizontal` (boolean), `flip_vertical` (boolean) and `rotation` (integer, `0`, `90`, `180` or `270`). A Printer with its camera enabled sends all three, the defaults included; a camera viewer applies them ([Camera orientation](08-camera.md#camera-orientation)). Other keys of the object are stored as sent. |
@@ -629,7 +629,7 @@ Accept: application/json
 | `status.system` | object | no | Host readings, for display only: `host_temp_c` (number, °C), `host_load` (number, 1-minute load average) and `mcu_load` (number, percent). |
 | `status.device` | object | no | `{"extruder": …}`: the Printer's `device.extruder` as its status reports it ([Tool status](04-status-reporting.md#tool-status)). |
 | `status.home_state` | string | no | The `home_state` its status reports ([`print.home`](05-commands.md#printhome)). |
-| `status.ams`, `status.vir_slot`, `status.structure_hash`, `status.filament_state` | object, array, string, object | no | The slot group, as its status holds it. A checkpoint carries the group whole under the rule of [The slot group](06-filament.md#the-slot-group): one that carries any of these keys carries all of them, `filament_state` from a Printer that reports inventory, and a reader replaces each key whole. |
+| `status.ams`, `status.vir_slot`, `status.structure_hash`, `status.filament_state` | object, array, string, object | no | The slot group, as its status holds it. A checkpoint from a level-5 Printer carries the group whole under the rule of [The slot group](06-filament.md#the-slot-group): one that carries any of these keys carries all of them, `filament_state` from a Printer that reports inventory, and a reader replaces each key whole. Below level 5 a checkpoint may carry `structure_hash` alone. |
 | other keys | any | no | Stored and shown as sent (for example `fans`, `motion`). |
 | `recorded_at` | integer ≥ 0 | no | Unix seconds on the Printer's clock. Clamped by the Cloud to [now − 1 day, now + 5 min]; server time when absent. |
 
@@ -645,10 +645,10 @@ A Printer derives `job.state` and `connection.state` from its `push_status` stat
 | `RUNNING` | `printing` | `printing` |
 | `PAUSE` | `paused` | `paused` |
 | `FINISH` | `complete` | `online` |
-| `FAILED` with `print_error` `0` (cancelled by the user) | `cancelled` | `online` |
-| `FAILED` with a non-zero `print_error` (fault) | `error` | `error` |
+| `FAILED` with `print_error` `0x0300400C` (50348044), the cancel code (cancelled by the user) | `cancelled` | `online` |
+| `FAILED` with any other `print_error` (fault) | `error` | `error` |
 
-`connection.state` is `error` whenever `print_error` is non-zero, whatever the `gcode_state`.
+`connection.state` is `error` whenever `print_error` is a fault's code, positive and not the cancel code, whatever the `gcode_state`.
 
 A Printer SHOULD NOT bend `connection.state` to suit a client: presence is `relay.connector_online` ([List printers](10-cloud-client.md#list-printers)).
 
@@ -842,7 +842,7 @@ A REST client sending a command while no session has completed CONNECT gets `409
 - [ ] Send `{"type":"ping"}` every 120 s (never silent for 420 s); reconnect when nothing, a pong included, has arrived for 360 s.
 - [ ] Reconnect after any close with jittered exponential backoff (1 s to 32 s), a spread first retry after a healthy session, `Retry-After` as a floor, and a uniform [150 s, 300 s) wait after a credential failure.
 - [ ] On token-authenticated routes, treat only `401 CONNECTOR_UNKNOWN` and `403 CONNECTOR_REVOKED` as definitive; treat `410`, other `403`s and 5xx as transient.
-- [ ] Post `orca.printer_state.v1` checkpoints on every job-state change, in order, unmerged, and at least every 15 min, and on a change of `home_state`, of a slot or of `structure_hash`, carrying the slot group whole; map `gcode_state` to `job.state` and `connection.state` as in the table; back off on failure, re-send after a `503`, and do not re-send a body answered `400` or `413` unchanged.
+- [ ] Post `orca.printer_state.v1` checkpoints on every job-state change, in order, unmerged, and at least every 15 min, and on a change of `home_state`, of a slot or of `structure_hash`, carrying the slot group whole at level 5 and `structure_hash` alone below it; map `gcode_state` to `job.state` and `connection.state` as in the table; back off on failure, re-send after a `503`, and do not re-send a body answered `400` or `413` unchanged.
 - [ ] Optionally post the capability map when it changes.
 - [ ] To carry the file API through the Cloud, list `file_api`; answer each `api.request` with one `api.response`, a JSON answer inline and under 64 KiB; `PUT` a download to `body_url` in ordered parts of at most `max_part_bytes`, each with `Content-Range`; `GET` an upload from `body_url` at its commit; stop on `api.cancel`; and keep to 100 `api.response` frames per 10 s.
 - [ ] Self-deauth only after 24 h of watched definitive rejections plus a confirming `verify`; persist the run per connector id.

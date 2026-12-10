@@ -92,7 +92,7 @@ The Printer exposes one print storage area, the `gcodes` root. Every path in thi
 A Printer MUST confine every client path to its root:
 
 - never resolve a path outside the root: a path whose `..` segments would leave the root, or that is still absolute after the leading `/` is removed, is rejected or clamped inside the root, and symbolic links that point outside the root are not followed;
-- reject an empty path, `.` or a path that contains NUL, CR or LF;
+- reject `.` and a path that contains NUL, CR or LF, and reject an empty path on every route but the list, where an omitted or empty `path` names the root ([Listing a directory](#listing-a-directory));
 - reject a file whose base name starts with `.` when starting a print (dotfiles are the Printer's own temporary and staging files);
 - keep in-flight upload temporaries out of listings.
 
@@ -183,7 +183,7 @@ X-Api-Key: <access-code>
 | Parameter | Required | Description |
 |---|---|---|
 | `root` | no | `gcodes` (default) or `timelapse` |
-| `path` | no | Directory relative to the root. Default: the root itself. |
+| `path` | no | Directory relative to the root. Omitted or empty: the root itself. |
 
 ```json
 {
@@ -209,7 +209,7 @@ X-Api-Key: <access-code>
 | `entries[].modified` | number | yes | Unix seconds; a fraction is allowed |
 | `truncated` | boolean | yes | `true` when entries were left out to fit the answer. |
 
-The serialized `entries` array MUST stay under 56 KiB, so that the answer also fits the Cloud's 64 KiB frame ([File API frames](09-cloud-printer.md#file-api-frames)). A Printer drops entries from the end until it fits, and sets `truncated: true`. Version 1.1 defines no paging.
+The whole serialized answer MUST stay within 56 KiB, so that it also fits the Cloud's 64 KiB frame ([File API frames](09-cloud-printer.md#file-api-frames)). A Printer drops entries from the end of `entries`, and sets `truncated: true`, until the whole answer fits. Version 1.1 defines no paging.
 
 ### File metadata
 
@@ -338,6 +338,7 @@ Content-Type: application/json
 - The `PUT` carries exactly `size` bytes. The Printer answers it with a `2xx` once it holds them all, and `400` to another length. It keeps the bytes in a temporary file, out of listings, until the commit.
 - At the commit the Printer atomically replaces the destination, then answers `201 {path, size}`. It MUST NOT answer `201` before the file is in place. An upload that fails before its commit MUST leave any existing destination intact.
 - The commit is idempotent. Repeated after a lost answer, or after a `202` at the Cloud, it returns the upload's outcome: `201` once the file is in place, `202` while the Cloud still delivers it, `410` when it failed or expired. A client that loses the answer repeats the commit to learn the outcome, and never resends the bytes for it.
+- At the Printer the commit is idempotent by upload id. When the answer to the Cloud's delivery request is lost, the Cloud may send the request again with the same upload id, and a Printer that already stored the file for that upload id answers `201` again for the same file without storing it twice ([File API frames](09-cloud-printer.md#file-api-frames)). A repeated commit at the Cloud therefore reports the real outcome.
 - An upload does not start a print. The Slicer starts it separately with `print.gcode_file`, and only after a `201`.
 
 ### Deleting and moving files
@@ -479,7 +480,7 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 | `subtask_name` | string | Name of the printing file, shown verbatim as the task name |
 | `gcode_file` | string | Path of the printing file |
 | `layer_num`, `total_layer_num` | integer | Current and total layer |
-| `print_error` | integer | Non-zero on a print fault |
+| `print_error` | integer | The fault's positive code on a print fault, and the cancel code `0x0300400C` after a cancel ([Print state machine](04-status-reporting.md#print-state-machine)) |
 | `gcode_file_prepare_percent` | string | Optional download/prepare progress. The Slicer reads it only as a string (`"42"`); a JSON number makes it throw while parsing the report, so it MUST NOT be sent as a number. Read while `gcode_state` is `PREPARE`. |
 
 `gcode_file` SHOULD be the path, relative to the `gcodes` root, of the file the job was started from, not a private staging copy, and MUST resolve in the [download](#downloading-a-file) and [metadata](#file-metadata) routes while the job is loaded: a client fetches the job's picture by it. `subtask_name` SHOULD be that file's name.
@@ -708,7 +709,7 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 - [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `errno -19` for a missing file, refuse while printing or paused, print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `errno -19` and let it affect nothing, and never replay cached replies across sessions.
-- [ ] List one directory level with `entries` under 56 KiB and `truncated`, answer metadata, and delete only in the `gcodes` root, with no host path in an error `message`.
+- [ ] List one directory level within 56 KiB for the whole answer, with `truncated` when entries were left out, answer metadata, and delete only in the `gcodes` root, with no host path in an error `message`.
 - [ ] Serve downloads from the `gcodes` and `timelapse` roots with `Range`, `ETag` and `If-Range`; with `part=thumbnail`, serve the file's picture (a QOI image converted to PNG), and `204` when it has none.
 - [ ] For Cloud printers, implement `print.project_file`: download with `Authorization: Bearer` (the `?token=` form only on the documented `401`), store under the base name of `param`, honour `start`, recognize repeats by the `job_id` in the URL and `size`, and reply once with `filename` and `size` or a failure with `reason`.
 - [ ] Keep every reply under 64 KiB, and keep the MQTT session serviced during long downloads and uploads.

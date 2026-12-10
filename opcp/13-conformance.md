@@ -93,7 +93,7 @@ The schemas, traces and checklist are published in this specification's reposito
 | Trace | Flow | Key expectation |
 |---|---|---|
 | `golden/01_connect_initial_sync` | Connect, `pushall`, `get_version`, `get_access_code` over the Cloud | First report is a full snapshot (`msg` `0`) |
-| `golden/02_print_lifecycle_pause_resume_cancel` | `gcode_file`, pause, resume, stop | `gcode_state` walks `PREPARE`, `RUNNING`, `PAUSE`, then `FAILED` with `print_error` `0x0300400C` for the cancel |
+| `golden/02_print_lifecycle_pause_resume_cancel` | `gcode_file`, pause, resume, stop, and the cancel's [status checkpoint](09-cloud-printer.md#job-and-connection-state) | `gcode_state` walks `PREPARE`, `RUNNING`, `PAUSE`, then `FAILED` with `print_error` `0x0300400C` for the cancel; the checkpoint carries `job.state` `cancelled`, and the Cloud derives `job.cancelled` |
 | `golden/03_filament_change` | `ams_change_filament` into tool 1 of a two-tool Printer | `ams_status` and the loading bits of `device.extruder.state` while the change runs; the tool's `star`, then its `snow`, name the slot |
 | `golden/04_camera_control` | `ipcam_timelapse`, `xcam_control_set` | Status reflects the settings and lists stream URLs |
 | `golden/05_upgrade_flow` | An offered firmware update, `upgrade.upgrade_confirm` | `upgrade_state` from the offer through `DOWNLOADING` and `FLASHING` to `UPGRADE_SUCCESS`, then the new `sw_ver` in `info.get_version` |
@@ -110,7 +110,7 @@ The schemas, traces and checklist are published in this specification's reposito
 | `negative/06_filament_mapping_errors` | Mapping refusals and ambiguous starts | No start on refusal; retryable vs non-retryable errors |
 | `negative/07_console_stream` | Bad and irregular [`event.console.output`](05-commands.md#eventconsoleoutput) | Schema rejects over 50 lines, over 512 characters, a line break and an unknown `level`; a gap in `n` is shown, not an error; a new `run` starts a new epoch; a message without `run` is rejected; a schema-valid batch sent after the Cloud's `pushing.hibernate` breaks the Printer's rule; the Cloud still relays it as telemetry |
 | `negative/08_slot_tool_reach` | Mappings and loads naming a tool a slot cannot reach, or none for a slot that reaches two | Refused with `errno` `-19`, nothing starts or moves; a load without `ams_id` and `extruder_id` fails the schema; a load to another tool of the unit's `feeds` is accepted |
-| `negative/09_more_than_15_tools` | A Printer with 16 tools | The manifest lists every tool and status reports tool 0 alone; any other tool in a mapping, a load or `set_nozzle_temp`, and every `select_extruder`, refused with `-19`; an absent `extruder_index` means tool 0 |
+| `negative/09_more_than_15_tools` | A Printer with 16 tools | The manifest lists every tool and status reports tool 0 alone; any other tool in a mapping, a load or `set_nozzle_temp`, every `select_extruder`, and a mapping entry whose slot cannot reach tool 0, named tool or not, refused with `-19`; an absent `extruder_index` means tool 0; a unit behind a switch leaves `tool_now` out while it feeds another tool, and a client then offers none of its lanes for loading |
 
 ### Trace record format
 

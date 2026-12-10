@@ -167,7 +167,7 @@
    },
    {
     "id": "printable-7",
-    "text": "Answer <code>GET /files/list</code> (one level, <code>entries</code> under 56 KiB), <code>GET /files/metadata</code> and <code>POST /files/delete</code>."
+    "text": "Answer <code>GET /files/list</code> (one level, the whole answer within 56 KiB), <code>GET /files/metadata</code> and <code>POST /files/delete</code>."
    },
    {
     "id": "printable-8",

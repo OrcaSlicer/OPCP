@@ -40,11 +40,11 @@ Every slot has a two-part address `(ams_id, slot_id)`. The same address is used 
 
 `device.extruder`'s `snow`, `star` and `spre` pack the same pair as `(ams_id << 8) | slot_id` ([Active slot](#active-slot)). No field numbers a slot with a single flat index, and no bit mask lists units or slots: a unit or tray listed in status is present. A Printer sends no `ams_exist_bits`, `tray_exist_bits`, `tray_read_done_bits`, `tray_reading_bits`, `tray_is_bbl_bits`, `ams.ams[].info`, `ams.tray_now` or `ams.tray_tar`, and it ignores `target` and `tray_id` wherever a client sends them, addressing the slot by `ams_id` and `slot_id`.
 
-A unit has 1 to 64 lanes, so `slot_id` never reaches the 255 that marks an unload or the `0xFF` that means "nothing" in `snow`. A Printer reports at most 64 box slots in all. The cap keeps the full report of a 15-tool Printer with 64 box slots, its spool inventory included, below 46 KiB, inside the 64 KiB that every report must fit ([`print.push_status`](04-status-reporting.md#printpush_status)).
+A unit has 1 to 64 lanes, so `slot_id` never reaches the 255 that marks an unload or the `0xFF` that means "nothing" in `snow`. A Printer reports at most 64 box slots in all. The cap is sized by an estimate, not a bound: with typical tray fields, the full report of a 15-tool Printer with 64 box slots, its spool inventory included, comes to about 38–46 KiB. What binds a Printer is that every report fits 64 KiB ([`print.push_status`](04-status-reporting.md#printpush_status)), whatever its trays carry.
 
 An address that names no configured slot (an unknown `ams_id`, a `slot_id` beyond the box's slot count, or a tool the Printer does not have) is invalid everywhere and is refused with `errno` −19.
 
-A Printer with more than 15 tools reports as a single-tool Printer ([Tool status](04-status-reporting.md#tool-status)): one `vir_slot` entry, `"255"`, and in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays. Its manifest still lists every tool and every unit, because the manifest describes the hardware, and a client offers only the slots that reach tool 0. It refuses with `errno` −19 any `extruder_id` other than 0, in a load, an unload or a mapping entry.
+A Printer with more than 15 tools reports as a single-tool Printer ([Tool status](04-status-reporting.md#tool-status)): one `vir_slot` entry, `"255"`, and in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays. Its manifest still lists every tool and every unit, because the manifest describes the hardware, and a client offers only the slots that reach tool 0. A unit it reports that sits behind a switch carries `tool_now` only while the switch routes it to tool 0, and leaves `tool_now` out while it feeds another tool; a client offers that unit's lanes for loading only while its `tool_now` is 0. The Printer refuses with `errno` −19 any `extruder_id` other than 0, in a load, an unload or a mapping entry, and a mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
 
 ## Status model
 
@@ -61,7 +61,7 @@ The simplest Printer has one tool and a spool holder. It still takes part:
 ### Delivery rules
 
 - A Printer that reports any filament slot, its spool holder included, implements level 5, and every full snapshot it sends (`msg` 0, for example the reply to `pushing.pushall`) MUST carry the slot group ([The slot group](#the-slot-group)). A Printer below level 5 sends no `ams`, `vir_slot` or `filament_state`.
-- A differential frame (`msg` 1) carries the slot group only when something inside it changed, and then MUST carry the whole group: every unit with every tray, every external slot, `structure_hash`, and `filament_state` from a Printer that reports inventory. The Slicer deletes units and trays that are missing from a received `ams.ams[]`, but keeps an external slot it has seen until it reconnects, so a Printer cannot withdraw one within a session.
+- A differential frame (`msg` 1) carries the slot group only when something inside it changed, and then MUST carry the whole group: every unit with every tray, every external slot, `structure_hash`, and `filament_state` from a Printer that reports inventory. A receiver replaces `ams` and `vir_slot` whole ([The slot group](#the-slot-group)), so a unit, a tray or a spool holder missing from a report of the group is gone, also when a Printer moves to the one-tool report of more than 15 tools ([Slot identity](#slot-identity)).
 - After a slot record changes (by any means) the Printer SHOULD publish the new slot group promptly; the Slicer relies on the status frame, not on the command ack, to update the slot.
 - A Slicer reads these fields with strict JSON types and silently stops parsing at a field of the wrong type (a number where a string is expected, or the reverse), so the rest of the report is lost on every frame until the field is fixed. The types in the tables below are therefore REQUIRED, including the numbers-as-strings quirks.
 
@@ -87,7 +87,7 @@ sequenceDiagram
     Printer-->>Slicer: reply with features and topology (material_units, structure_hash)
     Note over Printer: a slot record changes
     Printer-->>Slicer: print.push_status msg=1 (the whole slot group)
-    Note over Slicer: units/trays missing from ams.ams[] are deleted,<br/>external slots are kept until reconnect
+    Note over Slicer: each key of the group replaced whole:<br/>units, trays and spool holders it leaves out are gone
     Note over Printer: a unit is plugged in
     Printer-->>Slicer: print.push_status msg=1 (slot group, new structure_hash)
     Note over Slicer: slot controls held until the matching manifest
@@ -136,7 +136,7 @@ A Printer with one hotend and a spool of PETG on its holder. Its manifest's `mat
     "msg": 0,
     "sequence_id": "30001",
     "gcode_state": "IDLE",
-    "structure_hash": "sha256:29d4151b94ecaa72",
+    "structure_hash": "sha256:9fa93c6f58764cfe",
     "ams": {
       "ams": []
     },
@@ -178,7 +178,7 @@ A tray that lacks either `tray_type` or `tray_info_idx` is treated as "no materi
 
 ### Units
 
-A unit is described in two places, linked by its `ams_id`. Status lists in `ams.ams[]` the units present now, with what is in them; the manifest's `capabilities.topology.material_units[]` ([Topology](#topology)) says what each unit is and which tools it can feed. Every unit in `ams.ams[]` has a manifest entry with the same `ams_id`. A unit the manifest lists and status does not is absent now.
+A unit is described in two places, linked by its `ams_id`. Status lists in `ams.ams[]` the units present now, with what is in them; the manifest's `capabilities.topology.material_units[]` ([Topology](#topology)) says what each unit is and which tools it can feed. Every unit in `ams.ams[]` has a manifest entry with the same `ams_id`. A unit the manifest lists and status does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its lanes reaches tool 0 ([Slot identity](#slot-identity)).
 
 Each unit in `ams.ams[]`:
 
@@ -186,7 +186,7 @@ Each unit in `ams.ams[]`:
 |---|---|---|---|
 | `id` | string (decimal) | yes | The box's `ams_id`, e.g. `"0"`, the same as its manifest entry's. |
 | `tray` | array of tray objects | yes | One entry per configured slot of the box, `id` the `slot_id`, below the unit's `lane_count`, each id once. A slot that is not configured is not listed ([Empty, unknown and unconfigured slots](#empty-unknown-and-unconfigured-slots)). |
-| `tool_now` | integer | no | For a unit behind a switch, the tool the switch routes it to now. |
+| `tool_now` | integer | no | For a unit behind a switch, the tool the switch routes it to now. On a Printer with more than 15 tools, sent only while that tool is 0 ([Slot identity](#slot-identity)). |
 | `temp` | string (decimal °C) | no | Box temperature. |
 | `humidity` | string | no | Humidity level, `"1"` (wettest) to `"5"` (driest). A Printer that measures relative humidity reports the level as 5 below 20 %, 4 below 40 %, 3 below 60 %, 2 below 80 %, else 1. |
 | `humidity_raw` | string | no | Relative humidity, percent. |
@@ -209,7 +209,7 @@ Each entry of `material_units[]`:
 | `rfid` | boolean | yes | The unit reads spool tags. |
 | `environment.humidity_sensor` | boolean | no | The unit measures humidity; absent means unknown. |
 
-A box slot reaches the tool of its lane's `lane_feeds` entry, or, when the unit has no `lane_feeds`, every tool in `feeds`. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now in status, as `tool_now`. Loads, unloads and mapping entries name their tool, and a Printer refuses with `errno` −19 a slot that cannot reach it ([Loading, unloading and box control](#loading-unloading-and-box-control), [Mapping rules](#mapping-rules)).
+A box slot reaches the tool of its lane's `lane_feeds` entry, or, when the unit has no `lane_feeds`, every tool in `feeds`. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now in status, as `tool_now`, which a Printer with more than 15 tools sends only for tool 0 ([Slot identity](#slot-identity)). Loads, unloads and mapping entries name their tool, and a Printer refuses with `errno` −19 a slot that cannot reach it ([Loading, unloading and box control](#loading-unloading-and-box-control), [Mapping rules](#mapping-rules)).
 
 The Printer assigns the ids:
 
@@ -225,7 +225,7 @@ A four-tool toolchanger: unit 0 is a 4-slot box on tool 0, unit 1 a 9-slot box o
 {
   "topology": {
     "topology_schema": "orca.topology.v1",
-    "structure_hash": "sha256:5f0c2e9a41d7b386",
+    "structure_hash": "sha256:5f6e6acba3afbb17",
     "tools": [ { "id": "T0" }, { "id": "T1" }, { "id": "T2" }, { "id": "T3" } ],
     "motion": { "kind": "toolchanger" },
     "material_units": [
@@ -250,7 +250,7 @@ One tool fed by box 0, which its manifest entry describes with `lane_count` 4 an
     "msg": 0,
     "sequence_id": "30002",
     "gcode_state": "IDLE",
-    "structure_hash": "sha256:7c1e04b9d2a85f36",
+    "structure_hash": "sha256:22ab478ca601cb4c",
     "ams": {
       "ams": [
         {
@@ -313,7 +313,7 @@ Which slot feeds each tool is reported in `device.extruder`, from the Printer's 
 
 - Per tool, `info[]`'s `snow` (loaded now), `star` (being loaded) and `spre` (loaded before) are integers packed as `(ams_id << 8) | slot_id`. The external spool of tool *n* is `ams_id` `255 − n` with slot `0`, so tool 0's external spool loaded is `65280`. Nothing loaded, or unknown, is `((255 − n) << 8) | 0xFF` (65535 for tool 0, 65279 for tool 1).
 - Bit 1 of `info[].info` means "filament present in the tool", and is valid only while bit 16 is set, which says the Printer has a current reading.
-- While a load or an unload runs, `state` bits 15–18 name the tool it runs on and bit 19 is set, and that tool's `star` names the slot being loaded. The step the change is on is in `ams_status` ([Filament change progress](04-status-reporting.md#filament-change-progress)).
+- While a load or an unload runs, `state` bits 15–18 name the tool it runs on and bit 19 is set. During a load that tool's `star` names the slot being loaded, and during an unload it is the none value, `((255 − n) << 8) | 0xFF`. On a tool where no change runs, `star` equals `snow`. The step the change is on is in `ams_status` ([Filament change progress](04-status-reporting.md#filament-change-progress)).
 
 ### Example: two tools, a box on each
 
@@ -352,7 +352,7 @@ Status, with other `push_status` fields trimmed. `state` 2 says two tools, tool 
         ]
       }
     },
-    "structure_hash": "sha256:b04e7d19c3a6f285",
+    "structure_hash": "sha256:e17b77025e0400bd",
     "ams": {
       "ams": [
         {
@@ -512,7 +512,7 @@ Records what is loaded in one slot. It changes stored metadata only; it never mo
 | `sequence_id` | string | yes | Echoed in the reply. |
 | `ams_id` | integer | yes | Box id, or `255 − tool` for an external slot. |
 | `slot_id` | integer | yes | Slot within the box; `0` for an external slot (ignored there). |
-| `tray_id` | integer | no | Field with no meaning in this protocol. The Slicer sends `254` for `ams_id` 255 and 254, and the `slot_id` for every other slot. The Printer MUST address the slot by `ams_id`/`slot_id` and MUST ignore `tray_id`. |
+| `tray_id` | integer | no | Field with no meaning in this protocol. The Printer MUST address the slot by `ams_id`/`slot_id` and MUST ignore a `tray_id` it receives. |
 | `tray_info_idx` | string | yes | Filament id; `""` together with an empty `tray_type` clears the slot. |
 | `tray_type` | string | yes | Material type. |
 | `tray_color` | string | yes | `RRGGBBAA`, 8 hex digits. The Slicer sends uppercase, normally with alpha `FF`; on a clear it sends `"FFFFFF00"`. |
@@ -526,8 +526,8 @@ Semantics:
 - Any other write replaces the slot's material, colour, id and temperatures with the request's values.
 - The record MUST persist across Printer restarts and SHOULD be accepted while the motion firmware is busy or disconnected — it is metadata.
 - A Printer MUST accept a `tray_type`, `tray_info_idx` or `setting_id` of up to 32 characters made of ASCII letters, digits, space, `-`, `_`, `.` and `+`, and MAY refuse a longer one. It MUST refuse a string holding a control character rather than store it.
-- On success the Printer SHOULD reply with the complete slot as it is now stored, in the shape of an echo of the request: `ams_id` and `slot_id` of the stored address; `tray_id` as the Slicer sends it, `254` for `ams_id` 255 and 254 and the `slot_id` otherwise; and `tray_type`, `tray_info_idx`, `setting_id`, `tray_color`, `nozzle_temp_min` and `nozzle_temp_max` with the values the slot now holds, so a cleared slot replies with empty strings, `"00000000"` and `0`. The temperatures are JSON numbers, as in the request. The Printer then publishes the updated `ams` (box slot) or `vir_slot` (external slot) when the record changed.
-- A reply MUST NOT carry `ams_id` unless it carries the complete slot, and a failure reply MUST NOT carry `ams_id`. The Slicer copies any `ams_filament_setting` reply that carries `ams_id` into its view of a box slot, whatever its `result`, and a reply naming a box slot that lacks `tray_id`, `tray_type`, `tray_info_idx`, `tray_color` or a temperature aborts its parse.
+- On success the Printer SHOULD reply with the complete slot as it is now stored, in the shape of an echo of the request: `ams_id` and `slot_id` of the stored address, which name the slot alone, so the reply need not echo `tray_id`; and `tray_type`, `tray_info_idx`, `setting_id`, `tray_color`, `nozzle_temp_min` and `nozzle_temp_max` with the values the slot now holds, so a cleared slot replies with empty strings, `"00000000"` and `0`. The temperatures are JSON numbers, as in the request. The Printer then publishes the updated `ams` (box slot) or `vir_slot` (external slot) when the record changed.
+- A reply MUST NOT carry `ams_id` unless it carries the complete slot, and a failure reply MUST NOT carry `ams_id`. The Slicer copies any `ams_filament_setting` reply that carries `ams_id` into its view of a box slot, whatever its `result`, and a reply naming a box slot that lacks `tray_type`, `tray_info_idx`, `tray_color` or a temperature aborts its parse.
 - A Slicer shows an edited box slot from the reply; after a plain ack it shows the new record only from a later status frame, which publishing at least every 10 s ([Cadence and liveness](04-status-reporting.md#cadence-and-liveness)) keeps prompt.
 
 | Condition | Result |
@@ -548,7 +548,6 @@ Request from the Slicer for box 0, slot 2:
     "sequence_id": "20044",
     "ams_id": 0,
     "slot_id": 2,
-    "tray_id": 2,
     "tray_info_idx": "OFY9muEs",
     "tray_type": "ABS",
     "tray_color": "F72323FF",
@@ -567,7 +566,6 @@ Request for tool 1's external slot, and a clear of tool 0's external slot:
     "sequence_id": "20046",
     "ams_id": 254,
     "slot_id": 0,
-    "tray_id": 254,
     "tray_info_idx": "OFYPdQJh",
     "tray_type": "PETG",
     "tray_color": "161616FF",
@@ -584,7 +582,6 @@ Request for tool 1's external slot, and a clear of tool 0's external slot:
     "sequence_id": "20047",
     "ams_id": 255,
     "slot_id": 0,
-    "tray_id": 254,
     "tray_info_idx": "",
     "tray_type": "",
     "tray_color": "FFFFFF00",
@@ -605,7 +602,6 @@ Reply to the request for box 0, slot 2, and an error:
     "errno": 0,
     "ams_id": 0,
     "slot_id": 2,
-    "tray_id": 2,
     "tray_info_idx": "OFY9muEs",
     "setting_id": "",
     "tray_type": "ABS",
@@ -670,7 +666,7 @@ When a print starts, the Slicer can tell the Printer which slot to use for each 
 
 - The Slicer leaves out only filaments the job does not use. "Unmapped" is never encoded as an address.
 - Entries may arrive in any order (the Slicer sends them in ascending `filament_index`). When the job changes to filament *n*, the Printer feeds from the slot mapped to *n*, and filament *n* prints with the entry's `extruder_id`, or, without one, with the one tool its slot reaches ([Units](#units)); how the Printer's tool-change handling achieves that is its own.
-- Whenever an entry names a tool, the Printer refuses it with `errno` −19 if its slot cannot reach that tool, so a start chosen before a unit moved to another tool is refused rather than printed there. It also refuses an entry for a slot that reaches several tools without naming one, and, on a Printer with more than 15 tools, an entry that names a tool other than 0.
+- Whenever an entry names a tool, the Printer refuses it with `errno` −19 if its slot cannot reach that tool, so a start chosen before a unit moved to another tool is refused rather than printed there. It also refuses an entry for a slot that reaches several tools without naming one, and, on a Printer with more than 15 tools, an entry that names a tool other than 0 or whose slot cannot reach tool 0, whether or not it names a tool.
 - The map is job-scoped: the Printer MUST NOT write it into slot records and MUST NOT report it in status. It replaces any map of a previous job and ends when the job reaches a terminal state (finished, cancelled, failed). A later unmapped start MUST NOT inherit a previous map.
 - The Printer MUST apply the map atomically with the start: either the whole map is in force and the print starts, or the request fails and no print starts. A request refused before the Printer begins to install the map leaves the map state as it was. After that point a failed request leaves no usable map behind: the Printer clears the map it installed, and when it cannot clear it, or cannot tell whether it is installed, it treats the map as possibly in force until it has cleared it ([Errors](#errors)). A Printer MUST NOT start a mapped print with the map partly applied or silently dropped.
 - A Printer that does not advertise `filament_mapping` MUST refuse a request that carries a non-empty `filament_mapping` rather than ignore it.
@@ -689,6 +685,7 @@ What the Slicer sends:
 | `filament_mapping` not an array, an entry not an object, a field missing, of the wrong type or out of range, or a duplicate `filament_index` | `errno` −19, no start |
 | An address does not resolve to a configured slot | `errno` −19, no start |
 | An entry names a tool its slot cannot reach, or none for a slot that reaches several tools | `errno` −19, no start |
+| On a Printer with more than 15 tools, an entry names a tool other than 0, or its slot cannot reach tool 0 | `errno` −19, no start |
 | Mapping requested but not available on this Printer | `errno` −19 (`"filament mapping is not configured"`), no start |
 | A print is already running or paused | `errno` −19, no start, map unchanged |
 | The Printer cannot determine whether it is idle, or cannot verify that mapping is available | `errno` −4, no start, map unchanged |
@@ -749,7 +746,7 @@ Asks the Printer to physically load a slot into a tool, or to unload a tool. Gat
 
 So "unload" is `slot_id` 255 with the tool in `extruder_id`, whichever slot fed it, and "load tool *n*'s external spool" is `ams_id` 255 − *n*, `slot_id` 0, `extruder_id` *n*. The Printer refuses with `errno` −19 a load whose slot cannot reach the named tool ([Units](#units)), an `extruder_id` that names no tool, and, on a Printer with more than 15 tools, any `extruder_id` other than 0. For a unit behind a switch, a load to another tool in its `feeds` makes the Printer route the unit to that tool first, and the unit's `tool_now` then names it.
 
-The Printer acknowledges acceptance of the request, then reports progress through status: `ams_status` and the loading bits of `device.extruder.state` while the change runs, the tool's `star` naming the slot being loaded, and its `snow` once the load is done ([Filament change progress](04-status-reporting.md#filament-change-progress), [Active slot](#active-slot)). Errors −2 and −4 with `soft_temp` have the meanings of [Error model](03-message-envelope.md#error-model); a Printer SHOULD NOT use −2 for other failures of this command.
+The Printer acknowledges acceptance of the request, then reports progress through status: `ams_status` and the loading bits of `device.extruder.state` while the change runs, the tool's `star` naming the slot being loaded, or the none value during an unload, and its `snow` once the load is done ([Filament change progress](04-status-reporting.md#filament-change-progress), [Active slot](#active-slot)). Errors −2 and −4 with `soft_temp` have the meanings of [Error model](03-message-envelope.md#error-model); a Printer SHOULD NOT use −2 for other failures of this command.
 
 Load box 0's slot 2 into tool 0, unload tool 0, and load tool 1's external spool:
 
@@ -915,10 +912,10 @@ The hash covers `capabilities.topology` only: a change elsewhere in the manifest
 - [ ] Send the topology's `structure_hash` in status, and change it whenever the topology changes.
 - [ ] Store and echo back `tray_info_idx` verbatim; report Orca `filament_id`s (or an empty id plus `tray_type`) for materials learned on the Printer.
 - [ ] Advertise `filament_slots`, `fms` and `filament_mapping` truthfully in `info.get_capabilities`, and list only commands you accept.
-- [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored (`tray_id` `254` for `ams_id` 255 and 254, the `slot_id` otherwise), then publish status; `errno` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
+- [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `errno` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
 - [ ] If you advertise `filament_mapping`: validate every entry, refuse one whose slot cannot reach its `extruder_id` or that names no tool for a slot that reaches several, refuse while printing, apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped — on `print.project_file` from the Cloud as well as on `print.gcode_file`.
 - [ ] If you implement loading: accept `print.ams_change_filament` with `extruder_id` (`slot_id` 255 = unload of that tool; `ams_id` 255 − *n* + `slot_id` 0 = tool *n*'s external spool), refuse a slot that cannot reach the tool, and keep each tool's `snow`, `star` and `spre` in `device.extruder` current.
 - [ ] If you report `ams_status`: `main` 1 and the loading bits of `device.extruder.state` from accepting a load or an unload until it ends; a step's `sub` only when you can see it, else `0x09`.
-- [ ] With more than 15 tools: report tool 0's external slot alone and only the units that reach tool 0, list every tool and unit in the manifest, and refuse any `extruder_id` other than 0.
+- [ ] With more than 15 tools: report tool 0's external slot alone and only the units that reach tool 0, with a switched unit's `tool_now` only while it is 0; list every tool and unit in the manifest; refuse any `extruder_id` other than 0, and any mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
 - [ ] Refuse with `errno` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise.
 - [ ] If you report spool inventory: send `filament_state` in every report of the slot group, with an empty `slots[]` when no slot has any.
