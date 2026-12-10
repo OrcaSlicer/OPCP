@@ -13,7 +13,8 @@ codes in `errno`, with an optional `reason` field. Status can
 carry supplemental text beside any error code. Clients look up
 catalogued codes and display their corresponding text. The tables are a
 human-readable reference, not a drop-in
-`hms_en_opcp.json` or action file.
+`hms_en_opcp.json` or action file. The repository also provides an English
+JSON catalogue derived from these tables; its root README links to it.
 
 ## Error code
 
@@ -486,6 +487,12 @@ future work. For example, a firmware command rejection uses reply `errno`, while
 firmware-reported failed job or shutdown requiring attention can use
 `print_error`. Do not infer a shutdown or failed job from a rejected command.
 External health warnings may use HMS where appropriate.
+
+Clients may use this generic message when external text is unavailable:
+
+| Code | Message |
+|---|---|
+| `88004000` | The printer firmware or software reported an error. |
 
 ## HMS codes
 

@@ -8,6 +8,8 @@ This repository holds the Orca Printing Communication Protocol (OPCP) and the fi
 
 The [error identifier format](opcp/14-error-identifiers.md) defines command and status error codes. The schemas and traces below help check an implementation but do not establish full conformance.
 
+The [English error catalogue](catalogs/opcp_errors_en.json) provides the chapter's codes and messages in machine-readable form. The chapter is authoritative; update the catalogue when its tables change.
+
 ## Conformance artifacts
 
 - `orca_printer_comm_v1_1.schema.json`: the message schema
