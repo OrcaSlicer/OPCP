@@ -82,6 +82,7 @@
     { "key": "87004016", "message": "A second authentication factor is required. Complete the step-up and retry." },
     { "key": "87004017", "message": "The account has too many active pairing codes. Replace one or wait for one to expire." },
     { "key": "87004018", "message": "Pre-signed print job uploads are unavailable. Use a single-request upload instead." },
+    { "key": "87004019", "message": "The account may not pair printers." },
     { "key": "88004000", "message": "The printer firmware or software reported an error." }
   ],
   "hms": [

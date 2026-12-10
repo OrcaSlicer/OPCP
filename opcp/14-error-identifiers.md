@@ -429,6 +429,7 @@ external camera software such as Crowsnest or FFmpeg use module `88`.
 | `87004016` | A second authentication factor is required. Complete the step-up and retry. |
 | `87004017` | The account has too many active pairing codes. Replace one or wait for one to expire. |
 | `87004018` | Pre-signed print job uploads are unavailable. Use a single-request upload instead. |
+| `87004019` | The account may not pair printers. |
 
 Do not automatically retry a print start for `87004008` until the printer's
 actual state has been checked.
@@ -450,7 +451,7 @@ message text.
 | Cloud `CONNECTOR_OFFLINE`, `CONNECTOR_TIMEOUT`, `RELAY_ERROR` or `RATE_LIMITED` | `8700400B`, `8700400C`, `8700400D` or `8700400E`, respectively |
 | Cloud `CONNECTOR_UNKNOWN` | `87004003` |
 | Cloud `CONNECTOR_REVOKED` | `87004004` |
-| Cloud `PRINTERS_BETA_REQUIRED` | `8000400C` |
+| Cloud `PRINTERS_BETA_REQUIRED` | `87004019` |
 | Cloud `PAIRING_CODE_INVALID`, resource limit or `MFA_REQUIRED` | `87004014`, `87004015` or `87004016`, respectively |
 | Cloud `PAIRING_CODE_LIMIT_REACHED` or `PRINT_JOB_UPLOAD_NOT_CONFIGURED` | `87004017` or `87004018`, respectively |
 | Cloud `AUDIT_WARNINGS` | `84004013` |

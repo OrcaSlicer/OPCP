@@ -34,10 +34,10 @@ class CloudActionCodeTests(unittest.TestCase):
         cases = (
             (PRINTER, 400, "PAIRING_CODE_INVALID", 0x87004014),
             (PRINTER, 400, "VALIDATION_ERROR", 0x80004004),
-            (PRINTER, 403, "PRINTERS_BETA_REQUIRED", 0x8000400C),
+            (PRINTER, 403, "PRINTERS_BETA_REQUIRED", 0x87004019),
             (PRINTER, 409, "PRINTER_LIMIT_REACHED", 0x87004015),
             (CLIENT, 403, "FORBIDDEN", 0x8000400C),
-            (CLIENT, 403, "PRINTERS_BETA_REQUIRED", 0x8000400C),
+            (CLIENT, 403, "PRINTERS_BETA_REQUIRED", 0x87004019),
             (CLIENT, 403, "MFA_REQUIRED", 0x87004016),
             (CLIENT, 409, "PRINTER_BUSY", 0x80004005),
             (CLIENT, 409, "CONNECTOR_OFFLINE", 0x8700400B),
@@ -57,7 +57,7 @@ class CloudActionCodeTests(unittest.TestCase):
     def test_different_actions_have_distinct_codes_for_the_same_status(self):
         for document, status, conditions in (
             (PRINTER, 400, ("PAIRING_CODE_INVALID", "VALIDATION_ERROR")),
-            (CLIENT, 403, ("FORBIDDEN", "MFA_REQUIRED")),
+            (CLIENT, 403, ("FORBIDDEN", "PRINTERS_BETA_REQUIRED", "MFA_REQUIRED")),
             (CLIENT, 409, ("PRINTER_BUSY", "CONNECTOR_OFFLINE", "AUDIT_WARNINGS")),
             (CLIENT, 429, ("RATE_LIMITED", "PAIRING_CODE_LIMIT_REACHED", "VIEWER_LIMIT")),
             (CLIENT, 503, ("TEMPORARILY_UNAVAILABLE", "PRINTER_RELAY_NOT_CONFIGURED",

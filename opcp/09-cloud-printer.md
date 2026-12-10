@@ -219,7 +219,7 @@ A registration can take tens of seconds on a slow backend, and giving up early c
 |---|---|---|---|---|
 | 400 | `2264940564` | `PAIRING_CODE_INVALID` | Unknown, expired or already claimed code | Stop; ask for a new code |
 | 400 | `2147500036` | `VALIDATION_ERROR` | Malformed body | Stop |
-| 403 | `2147500044` | `PRINTERS_BETA_REQUIRED` | The owner's account may not pair printers; nothing was created and the code was handed back, so it stays usable until it expires | Stop and show the message |
+| 403 | `2264940569` | `PRINTERS_BETA_REQUIRED` | The owner's account may not pair printers; nothing was created and the code was handed back, so it stays usable until it expires | Stop and show the message |
 | 409 | `2264940565` | `PRINTER_LIMIT_REACHED` | The owner already has 100 printers; the code stays usable until it expires | Stop and show the message |
 | 413 | `2147500046` | `PAYLOAD_TOO_LARGE` | Body over 16 KiB | Stop |
 | 429 | `2264940558` | `RATE_LIMITED` | More than 30 registrations per minute from this client network (IPv4 address, or IPv6 /48); `Retry-After: 60` | Retry with the same code after `Retry-After` |

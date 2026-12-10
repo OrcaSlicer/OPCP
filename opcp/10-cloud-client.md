@@ -395,7 +395,7 @@ sequenceDiagram
 }
 ```
 
-Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `403` with `2147500044` (`PRINTERS_BETA_REQUIRED`, an account that may not pair printers; show the message and do not retry automatically), `409` with `2264940565` (`PRINTER_LIMIT_REACHED`, 100 printers per owner), `429` with `2264940567` (`PAIRING_CODE_LIMIT_REACHED`, 20 live codes), and `404` with `2147500045` (`NOT_FOUND`, status of an unknown code). At the live-code limit, replace an unclaimed code with `replaces_code` or wait for one to expire.
+Codes are 64 bits shown as four groups of four hex digits; case and separators are ignored. Clients decide expiry from `status`, not from their clock (a claim in progress reads `pending` for up to 120 s past `expires_at`). Errors: `403` with `2264940569` (`PRINTERS_BETA_REQUIRED`, an account that may not pair printers; show the message and do not retry automatically), `409` with `2264940565` (`PRINTER_LIMIT_REACHED`, 100 printers per owner), `429` with `2264940567` (`PAIRING_CODE_LIMIT_REACHED`, 20 live codes), and `404` with `2147500045` (`NOT_FOUND`, status of an unknown code). At the live-code limit, replace an unclaimed code with `replaces_code` or wait for one to expire.
 
 ### Remove and share
 
@@ -912,7 +912,7 @@ condition label, not a wire value.
 | 400 | `2147500036` | `VALIDATION_ERROR` (optional `details[]` of `{field, issue}`) | Fix the request |
 | 401 | `2264940546`, or the auth-provider string form | `UNAUTHORIZED`, or `missing_authorization`, `invalid_token`, `invalid_token_claims`, `invalid_token_stale`, `invalid_token_revoked`, `user_banned` | Refresh once and retry; sign out only if the refresh is rejected |
 | 403 | `2147500044` | `FORBIDDEN`, `OAUTH_CLIENT_API_ACCESS_DENIED` | Stop; do not sign out |
-| 403 | `2147500044` | `PRINTERS_BETA_REQUIRED` | Show the message; do not retry automatically |
+| 403 | `2264940569` | `PRINTERS_BETA_REQUIRED` | Show the message; do not retry automatically |
 | 403 | `2264940566` | `MFA_REQUIRED` | Complete the second factor and retry; do not sign out |
 | 404 | `2147500045` | `NOT_FOUND` (also for a printer the caller cannot see), `USER_NOT_FOUND` | Stop |
 | 409 | `2147500037` | `PRINTER_BUSY` | Wait for the printer to be ready |
