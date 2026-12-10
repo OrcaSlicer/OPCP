@@ -2,6 +2,8 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
+The schemas check parts of the [error model](14-error-identifiers.md). They do not establish full conformance: code selection and behavior still need to be checked against the specification.
+
 This part defines what a Printer has to do to claim OPCP conformance and the smallest set of behaviours with which a Slicer connects to a Printer and shows its live status. It says where the published artifacts are (schemas, traces, the conformance checklist) and how to test an implementation with them, step by step. Use it to plan an implementation and to check it before release.
 
 ## In brief
@@ -80,7 +82,7 @@ The schemas, traces and checklist are published in this specification's reposito
 
 | Artifact | Path | Kind | Content |
 |---|---|---|---|
-| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`; numeric-string `sequence_id`; ack fields `result`, `errno`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries |
+| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | The root describes known requests, `print.push_status` and events. `$defs/Reply` validates reply envelopes, including required `result` and `errno` and optional `running`, `err_code` and `reason`. Unknown fields are allowed except inside `filament_mapping` entries |
 | Manifest schema | `orca_capability_manifest_v1_1.schema.json` | JSON Schema 2020-12 | Required manifest fields, the command-name pattern, the Core minimum per profile, the `capabilities` block |
 | Topology schema | `orca_topology_v1.schema.json` | JSON Schema 2020-12 | `orca.topology.v1` structure (manifest) and state (reports) |
 | Filament schema | `orca_filament_v1.schema.json` | JSON Schema 2020-12 | `orca.filament.v1` spool inventory carried in `filament_state` |
@@ -100,12 +102,12 @@ The schemas, traces and checklist are published in this specification's reposito
 | `golden/06_filament_slots` | `ams_filament_setting` | One virtual tray per tool; box trays; `filament_state` |
 | `golden/07_filament_mapping` | Mapped and unmapped `gcode_file` | Mapping committed before start; never echoed in status |
 | `golden/08_console_stream` | [Console stream](09-cloud-printer.md#console-stream) from the Cloud's `pushing.awake` to its `pushing.hibernate` | The backlog right after the `awake` echo, then new lines with consecutive `n`; the Cloud's `pushing.pushall` answered with a full report; nothing after the Cloud's `hibernate` |
-| `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `errno` `-19` |
-| `negative/02_unsupported_command` | Unknown command | Reply `errno` `-19`, `"unsupported command"`, not retried |
+| `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `errno` `2147500036` |
+| `negative/02_unsupported_command` | Unknown command | Reply `errno` `2147500034`; the trace carries `reason` `"unsupported command"`; not retried |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |
-| `negative/04_auth_failure` | Cloud connector rejections | Classification of each answer; pairing cleared only after the definitive window |
+| `negative/04_auth_failure` | Cloud connector rejections | Classification of each unsigned numeric answer; except on the route-scoped file-export `upload-urls` route, only `401` with `2264940547` (`CONNECTOR_UNKNOWN`) and `403` with `2264940548` (`CONNECTOR_REVOKED`) are definitive. On other routes any other `401` is ambiguous with slow retry, while other `403`s are transient; a string code is not definitive. On `upload-urls`, `401`, `403` and `404` end only that export and never count toward self-deauth. Pairing is cleared only after the definitive window and a confirming `verify` |
 | `negative/05_reconnect_storm` | Lost connection | Exponential backoff capped at 32 s, as on the Cloud leg ([Reconnection](09-cloud-printer.md#reconnection)) |
-| `negative/06_filament_mapping_errors` | Mapping refusals and ambiguous starts | No start on refusal; retryable vs non-retryable errors |
+| `negative/06_filament_mapping_errors` | Mapping refusals and ambiguous starts | Refusals start nothing; refusal and ambiguous start outcomes, and map cleanup, are checked; an unknown start outcome answers `2214608901` and is reconciled before another start |
 | `negative/07_console_stream` | Bad and irregular [`event.console.output`](05-commands.md#eventconsoleoutput) | Schema rejects over 50 lines, over 512 characters, a line break and an unknown `level`; a gap in `n` is shown, not an error; a new `run` starts a new epoch; a message without `run` is rejected; a schema-valid batch sent after the Cloud's `pushing.hibernate` breaks the Printer's rule; the Cloud still relays it as telemetry |
 
 ### Trace record format
@@ -121,6 +123,7 @@ Each line of a trace file is one JSON object:
 | `expectation` | string | golden traces | Human-readable description of the step |
 | `expected_result` | string | negative traces | Short label of the required outcome, such as `reject_schema`, `error_response`, `request_full_snapshot`, `transient` |
 | `message` | object | yes | The OPCP message exactly as on the wire. For `client_internal` steps, a description object (`http`, `retry_delay_ms`, `internal`, `cloud_pairing`) that is not an OPCP message |
+| `message_class` | string | no | For the validation example below, annotate `printer_to_client` records as `reply`, `status` or `event`. This is trace metadata, not a wire field |
 | `t_utc` | integer | no | Unix milliseconds. Appears only on two records of `golden/06_filament_slots`, beside `message` rather than inside it; a reader of trace files must tolerate it |
 
 ```text
@@ -134,8 +137,8 @@ Reading the example: step 5 is the Slicer's request as published on `device/{dev
 ### Limits of the artifacts
 
 - The traces are examples of correct and incorrect exchanges. They are not scripts that drive a Printer: no published tool replays them against an implementation and checks the answers.
-- The message schema describes requests. Replies are validated only partly: a reply to a command whose request has required fields (for example the `print.gcode_file` reply, which has no `param`) does not validate. Check replies for `command`, `sequence_id`, `result`, `errno` and `reason` only.
-- The message schema has no definition for `info.get_capabilities`, the `files.*` commands, `timelapse.wake`, `system.get_settings`, `system.set_settings` or `system.set_update_policy` (the Schema column of the [command summary](05-commands.md#summary)), so it rejects the Slicer's own `info.get_capabilities` request and a Printer's replies to these commands. Validate the manifest with the manifest schema, and validate the other messages by hand against their chapters.
+- The message schema's reply entry point checks the common envelope, not command-specific reply data or whether an error code matches its cause. Validate those against the command reference and error catalogue.
+- The message schema has no request definition for `info.get_capabilities`, the `files.*` commands, `timelapse.wake`, `system.get_settings`, `system.set_settings` or `system.set_update_policy` (the Schema column of the [command summary](05-commands.md#summary)). Validate the manifest with the manifest schema, and validate these requests by hand against their chapters.
 
 ## Validating an implementation
 
@@ -143,13 +146,19 @@ The steps go from offline checks to a live session with the Printer, and end wit
 
 ### Step 1: Validate the manifest and your messages
 
-Use any JSON Schema 2020-12 validator. The script below, which needs Python's `jsonschema` package 4.0 or later, reads records in the trace format, so the same file can hold captured traffic and hand-written cases:
+Use any JSON Schema 2020-12 validator. The script below, which needs Python's `jsonschema` package 4.0 or later, reads records in the trace format. Annotate every `printer_to_client` record with `message_class` set to `reply`, `status` or `event` before running it. Existing traces do not carry these annotations. Classify using the capture context, including outstanding requests; do not infer that a message without `result` is a request or status, because it might be a malformed reply.
 
 ```python
 import json, sys
 from jsonschema import Draft202012Validator
 
-msg = Draft202012Validator(json.load(open("orca_printer_comm_v1_1.schema.json")))
+schema = json.load(open("orca_printer_comm_v1_1.schema.json"))
+msg = Draft202012Validator(schema)
+reply = Draft202012Validator({
+    "$schema": schema["$schema"],
+    "$defs": schema["$defs"],
+    "$ref": "#/$defs/Reply",
+})
 man = Draft202012Validator(json.load(open("orca_capability_manifest_v1_1.schema.json")))
 
 for err in man.iter_errors(json.load(open("my_manifest.json"))):
@@ -159,14 +168,18 @@ for n, line in enumerate(open(sys.argv[1]), 1):
     rec = json.loads(line)
     if rec["direction"] == "client_internal":
         continue
-    body = next(iter(rec["message"].values()))
-    if isinstance(body, dict) and "result" in body:
-        continue  # replies: check command, sequence_id, result, errno by hand
-    for err in msg.iter_errors(rec["message"]):
+    if rec["direction"] == "printer_to_client":
+        kind = rec.get("message_class")
+        if kind not in ("reply", "status", "event"):
+            raise ValueError(f"line {n}: annotate message_class")
+        validator = reply if kind == "reply" else msg
+    else:
+        validator = msg
+    for err in validator.iter_errors(rec["message"]):
         print(f"line {n}:", err.json_path, err.message)
 ```
 
-Every `push_status` you emit, your manifest, and every canonical request you accept that the schema defines SHOULD validate. The schemas are a machine-readable aid published with this specification; the text is normative, and where a schema and the text differ, the text wins.
+Every reply envelope, `push_status` you emit, your manifest, and every canonical request you accept that the schema defines SHOULD validate. A malformed reply missing both `result` and `errno` has the same shape as some valid requests, so it can be rejected only when it is validated as a reply. The schemas are a machine-readable aid published with this specification; the text is normative, and where a schema and the text differ, the text wins.
 
 ### Step 2: Capture real traffic
 
@@ -174,7 +187,7 @@ Record what your Printer publishes during the flows of the golden traces (connec
 
 ### Step 3: Probe the WebSocket endpoint
 
-The Slicer reaches a Printer only through `/mqtt` on port 8280, so check that path first. This script connects there with the Slicer's user name and subprotocol, sends the Slicer's connect sequence, validates the `push_status`, `get_version` and manifest answers with the schemas, and reports the longest silence on the report topic in 40 s (the liveness rule asks for at most 10 s). It needs Python with `paho-mqtt` 2.0 or later and `jsonschema` 4.0 or later; run it from the root of this specification's repository, or copy the two schema files next to it:
+The Slicer reaches a Printer only through `/mqtt` on port 8280, so check that path first. This script connects there with the Slicer's user name and subprotocol, sends the Slicer's connect sequence, validates `push_status`, the `get_version` and `get_capabilities` reply envelopes, and the manifest with the schemas, and reports the longest silence on the report topic in 40 s (the liveness rule asks for at most 10 s). It does not validate `get_version` reply data. It needs Python with `paho-mqtt` 2.0 or later and `jsonschema` 4.0 or later; run it from the root of this specification's repository, or copy the two schema files next to it:
 
 ```python
 import json, sys, time
@@ -182,7 +195,13 @@ import paho.mqtt.client as mqtt
 from jsonschema import Draft202012Validator
 
 host, port, device_id, code = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
-msg = Draft202012Validator(json.load(open("orca_printer_comm_v1_1.schema.json")))
+schema = json.load(open("orca_printer_comm_v1_1.schema.json"))
+msg = Draft202012Validator(schema)
+reply = Draft202012Validator({
+    "$schema": schema["$schema"],
+    "$defs": schema["$defs"],
+    "$ref": "#/$defs/Reply",
+})
 man = Draft202012Validator(json.load(open("orca_capability_manifest_v1_1.schema.json")))
 report, request = f"device/{device_id}/report", f"device/{device_id}/request"
 seen = [time.monotonic()]
@@ -192,8 +211,10 @@ def on_message(client, userdata, m):
     body = json.loads(m.payload)
     inner = next(iter(body.values()))
     if inner.get("command") == "get_capabilities":
-        errors = list(man.iter_errors(inner))
-    elif inner.get("command") in ("push_status", "get_version"):
+        errors = list(reply.iter_errors(body)) + list(man.iter_errors(inner))
+    elif inner.get("command") == "get_version":
+        errors = list(reply.iter_errors(body))
+    elif inner.get("command") == "push_status":
         errors = list(msg.iter_errors(body))
     else:
         errors = []
@@ -249,7 +270,7 @@ The checklist records the outcome. What to build is in the implementation checkl
 **Versioning and extensions** ([Versioning and extensions](12-versioning.md))
 
 - [ ] Send `protocol_version` `"1.1.0"`, `schema_version`, `profile` and `conformance_level` in the manifest only; add no top-level keys to messages.
-- [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `errno` `-19`, `"unsupported command"`.
+- [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `errno` `2147500034`, optionally with a `reason` such as `"unsupported command"`.
 - [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
 - [ ] If you send `capabilities.protocol`, give it the same commands and features as the top level.
 - [ ] Put vendor fields under `ext.{vendor}`, name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}`.

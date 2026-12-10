@@ -74,15 +74,15 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `SUBSCRIBE device/{device_id}/report` | `SUBACK` `0x00` or `0x01` | MUST | [Topics and QoS](02-lan-connection.md#topics-and-qos) |
 | QoS 0 `PUBLISH` on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after the `SUBACK` | Each request answered on its own merits | MUST | [Handshake](02-lan-connection.md#handshake) |
 | `PINGREQ` | `PINGRESP`; a session that sends nothing for 90 s is closed (SHOULD) | MUST | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
-| `pushing.hibernate`, `pushing.awake` | `errno -19` `"unsupported command"`, without involving the firmware; the stream keeps flowing | MUST | [`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake) |
+| `pushing.hibernate`, `pushing.awake` | `errno 2147500034`, optionally with `reason` `"unsupported command"`, without involving the firmware; the stream keeps flowing | MUST | [`pushing.hibernate` / `pushing.awake`](05-commands.md#pushinghibernate--pushingawake) |
 | `pushing.pushall` | A full `print.push_status` (`msg` `0`) with the Printer's own `sequence_id`, never from a cache, within a few seconds (SHOULD) | MUST | [`pushing.pushall`](04-status-reporting.md#pushingpushall) |
 | `info.get_version` | `module[]` with at least one entry, the main firmware as `ota`, a non-empty `sw_ver` on every entry | MUST | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | The same | An `sn` on every module other than `ota` and `xm` | SHOULD | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | `info.get_capabilities` | The capability manifest (**Declare** below), never from a cache | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| Every accepted request | Exactly one reply on the report topic with the namespace, `command` and `sequence_id` unchanged, `result`, `errno` and, on failure, `reason` without an absolute host path; request parameters not echoed (SHOULD NOT), except the fields a command's reply defines, such as the stored slot in a `print.ams_filament_setting` reply | MUST | [Reply fields](03-message-envelope.md#reply-fields) |
-| A failure | `result` `"fail"`, `errno` `-19`, `-4`, `-1` or `-6020` | MUST | [Error model](03-message-envelope.md#error-model) |
-| An unknown command in a known namespace; an inbound `print.push_status` | `-19` `"unsupported command"`; `-19` `"push_status is outbound-only"` | MUST | [Malformed requests](03-message-envelope.md#malformed-requests) |
-| A message without one known namespace, `command` or `sequence_id`; a `sequence_id` that is not a digit string | Dropped; `-19` `"sequence_id must be numeric string"` | SHOULD | [Malformed requests](03-message-envelope.md#malformed-requests) |
+| Every accepted request | Exactly one reply on the report topic with the namespace, `command` and `sequence_id` unchanged, `result`, `errno` and an optional `reason` (no absolute host path when present); request parameters not echoed (SHOULD NOT), except the fields a command's reply defines, such as the stored slot in a `print.ams_filament_setting` reply | MUST | [Reply fields](03-message-envelope.md#reply-fields) |
+| A failure | `result` `"fail"`, nonzero unsigned 32-bit `errno` selected from the [error catalogue](14-error-identifiers.md#catalogue), with an optional `reason` retained | MUST | [Error identifiers](14-error-identifiers.md) |
+| An unknown command in a known namespace; an inbound `print.push_status` | `2147500034` (optional `reason` `"unsupported command"`); `2147500034` (optional `reason` `"push_status is outbound-only"`) | MUST | [Malformed requests](03-message-envelope.md#malformed-requests) |
+| A message without one known namespace, `command` or `sequence_id`; a `sequence_id` that is not a digit string | Dropped; `2147500036` (optional `reason` `"sequence_id must be numeric string"`) | SHOULD | [Malformed requests](03-message-envelope.md#malformed-requests) |
 | A repeated `sequence_id` | Executed again; an exact repeat of an Action or Job-start command MAY be replayed on the same LAN session within a few seconds, never more than 10 s after the first | MUST | [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency) |
 | An abrupt close | A normal end of session; nothing carried into the next one | MUST | [Disconnect](02-lan-connection.md#disconnect), [Reconnection and backoff](02-lan-connection.md#reconnection-and-backoff) |
 
@@ -147,23 +147,23 @@ Nothing beyond level 2: every command arrives on the LAN session.
 
 | Message | What the Printer sends back | Keyword | Specified in |
 |---|---|---|---|
-| `print.pause`, `print.resume`, `print.stop` | Plain ack once the firmware acted, then the status (`PAUSE`, `RUNNING`, `FAILED`); `-4` with the firmware's reason when it refuses | MUST | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
-| The same with nothing to act on | No change to the job or the state (MUST); `fail` `-19` with a `reason` | SHOULD | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
+| `print.pause`, `print.resume`, `print.stop` | Plain ack once the firmware acted, then the status (`PAUSE`, `RUNNING`, `FAILED`); `2281717760` when it refuses, with an optional `reason` carrying the firmware's text | MUST | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
+| The same with nothing to act on | No change to the job or the state (MUST); `fail` `2147500037`, with an optional `reason` | SHOULD | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
 | `print.set_bed_temp` `{temp}`, `print.set_nozzle_temp` `{target_temp, extruder_index}` | Plain ack | MUST | [`print.set_bed_temp`](05-commands.md#printset_bed_temp), [`print.set_nozzle_temp`](05-commands.md#printset_nozzle_temp) |
-| `print.xyz_ctrl` `{axis, dir, distance}` | Plain ack; `-19` for an invalid value or while printing | MUST | [`print.xyz_ctrl`](05-commands.md#printxyz_ctrl) |
+| `print.xyz_ctrl` `{axis, dir, distance}` | Plain ack; `2147500036` for an invalid value, `2147500037` while printing | MUST | [`print.xyz_ctrl`](05-commands.md#printxyz_ctrl) |
 | `print.gcode_line` `{param}`: `G28\n`, `G28 X\n`, `G29\n`, `G90\n`, `M106 P1\|P2\|P3 S0–255` | Reply once the firmware finished the script | MUST | [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.pause`, `print.resume`, `print.stop` or `print.gcode_line` that the firmware has not finished within 10 s | Ack with `"running": true` and a `reason`; never a failure while the command keeps running | MUST | [Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts) |
-| The same, `M106 P<n>` | `P1` part, `P2` auxiliary, `P3` chamber fan, unless the status uses the bit-field status form; `-19` for a fan the Printer does not report, never handed to a firmware `M106` that ignores `P` | SHOULD | [`print.gcode_line`](05-commands.md#printgcode_line) |
-| `print.set_fan` `{fan_index, speed}`, to a Printer whose status uses the bit-field status form | `fan_index` `1` part, `2` auxiliary, `3` chamber fan, `speed` in percent; plain ack, `-19` for a fan the Printer does not report | SHOULD | [`print.set_fan`](05-commands.md#printset_fan) |
+| The same, `M106 P<n>` | `P1` part, `P2` auxiliary, `P3` chamber fan, unless the status uses the bit-field status form; `2147500036` for a fan the Printer does not report, never handed to a firmware `M106` that ignores `P` | SHOULD | [`print.gcode_line`](05-commands.md#printgcode_line) |
+| `print.set_fan` `{fan_index, speed}`, to a Printer whose status uses the bit-field status form | `fan_index` `1` part, `2` auxiliary, `3` chamber fan, `speed` in percent; plain ack, `2147500036` for a fan the Printer does not report | SHOULD | [`print.set_fan`](05-commands.md#printset_fan) |
 | `print.gcode_line` containing `M112` | Emergency stop ahead of queued work and of the rest of the script, past any command rate limit | SHOULD | [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.print_speed` `{param}`: `"1"` to `"4"` | Plain ack | MUST | [`print.print_speed`](05-commands.md#printprint_speed) |
-| `system.ledctrl` `{led_node, led_mode}`, twice per lamp toggle (`chamber_light`, `chamber_light2`), and from the Cloud once per light in `lights_report`, `toolhead_light` included | Plain ack; `-19` for a node without a light, such as `work_light` on a Printer without one; `-1` while the Printer cannot yet tell which light is which | MUST | [`system.ledctrl`](05-commands.md#systemledctrl) |
+| `system.ledctrl` `{led_node, led_mode}`, twice per lamp toggle (`chamber_light`, `chamber_light2`), and from the Cloud once per light in `lights_report`, `toolhead_light` included | Plain ack; `2147500036` for a node without a light, such as `work_light` on a Printer without one; `2147500041` while the Printer cannot yet tell which light is which | MUST | [`system.ledctrl`](05-commands.md#systemledctrl) |
 | `system.uiop` `{name, action: "close", source, type, err}`, when the user closes the error dialog | Plain ack | MUST | [`system.uiop`](05-commands.md#systemuiop) |
-| `print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.buzzer_ctrl`, `print.resume` and `print.stop` with `err` | Plain ack; `print.buzzer_ctrl` `-19` without a buzzer. Sent only for a code whose meaning and actions the client knows ([Errors](04-status-reporting.md#errors)) | MUST | [Error dialog](05-commands.md#error-dialog) |
+| `print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.buzzer_ctrl`, `print.resume` and `print.stop` with `err` | Plain ack; `print.buzzer_ctrl` `2147500034` without a buzzer. Sent only for a code whose meaning and actions the client knows ([Errors](04-status-reporting.md#errors)) | MUST | [Error dialog](05-commands.md#error-dialog) |
 | A gated command whose gate signal the Printer reports (**Optional** below) | Implemented as its entry defines | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do) |
-| A level-3 command for hardware the Printer does not have (chamber heater, light, buzzer, calibration routine) | `-19`; the command left out of `supported_commands` | MUST | [Summary](05-commands.md#summary) |
-| A command outside the levels, or another command OPCP does not define | `-19` `"unsupported command"` | MUST | [Commands outside the levels](05-commands.md#commands-outside-the-levels) |
-| `print.set_ctt` failing | `-2` and `-4` only with the meanings the error model gives them; a firmware failure `-1` | SHOULD | [Error model](03-message-envelope.md#error-model) |
+| A level-3 command for hardware the Printer does not have (chamber heater, light, buzzer, calibration routine) | `2147500034`; the command left out of `supported_commands` | MUST | [Summary](05-commands.md#summary) |
+| A command outside the levels, or another command OPCP does not define | `2147500034` (optional `reason` `"unsupported command"`) | MUST | [Commands outside the levels](05-commands.md#commands-outside-the-levels) |
+| `print.set_ctt` failing | Select `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue) | SHOULD | [Error identifiers](14-error-identifiers.md) |
 
 **Report**
 
@@ -173,7 +173,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `spd_lvl`, `1` to `4` | integer | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
 | `fan_gear`, or `cooling_fan_speed`, `big_fan1_speed`, `big_fan2_speed` on the 0–15 scale | integer; strings | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
 | `lights_report`, with the nodes `chamber_light`, `chamber_light2` and `toolhead_light` in that order, and `[]` once a reported light is gone | array of `{node, mode}` | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
-| `print_error` kept while the condition lasts, back to `0` when it clears, `0` before the same code is raised again; a new fault under a different code than the fault before it; codes that keep the level in bits 12–15 | integer | SHOULD | [Errors](04-status-reporting.md#errors) |
+| `print_error` kept while the condition lasts, back to `0` when it clears, `0` before the same code is raised again; codes that keep the level in bits 12–15 | integer | SHOULD | [Errors](04-status-reporting.md#errors) |
 | `ctt`, `chamber_temper` | number | optional | [Temperatures](04-status-reporting.md#temperatures) |
 | `cali_version`, at the top level of `print`, changed with every change of the pressure-advance table | integer | optional | [Fields defined in other chapters](04-status-reporting.md#fields-defined-in-other-chapters) |
 | `upgrade_state`: `new_version_state`, `status`, `progress`, `new_ver_list`, `force_upgrade`, `consistency_request` | object; `progress` a string (MUST) | optional | [Firmware update state](04-status-reporting.md#firmware-update-state) |
@@ -205,15 +205,15 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Mandatory update | `upgrade_state.force_upgrade` `true` (status) | `upgrade.upgrade_confirm` | `upgrade_state.status`, `progress` |
 | Firmware consistency | `upgrade_state.consistency_request` `true` (status) | `upgrade.consistency_confirm` | `upgrade_state.status`, `progress` |
 
-No OPCP status field reports the state of the print-option switches ([`print.print_option`](05-commands.md#printprint_option)). While `upgrade_state.status` is an in-progress value, the Printer SHOULD refuse a print start with `-19` ([Firmware and upgrade](05-commands.md#firmware-and-upgrade)). [Capability flags](04-status-reporting.md#capability-flags) defines every flag.
+No OPCP status field reports the state of the print-option switches ([`print.print_option`](05-commands.md#printprint_option)). While `upgrade_state.status` is an in-progress value, the Printer SHOULD refuse a print start with `2147500037` ([Firmware and upgrade](05-commands.md#firmware-and-upgrade)). [Capability flags](04-status-reporting.md#capability-flags) defines every flag.
 
 **Check it**
 
 1. Pause, resume and stop a print (from a Slicer, or by publishing the commands): each reply precedes its status report, and `gcode_state` goes `PAUSE`, `RUNNING`, then `FAILED` with `print_error` `0`.
-2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `fail` `-19`, and the first pause of the next print still works.
+2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `fail` `2147500037`, and the first pause of the next print still works.
 3. Send `print.gcode_line` `G28`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `success`, and the targets, `spd_lvl` and `spd_mag` follow in status.
-4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `-19`, and `lights_report` follows.
-5. Publish a command outside the levels, such as `print.back_to_center`: the reply is `-19` `"unsupported command"`.
+4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `2147500036`, and `lights_report` follows.
+5. Publish a command outside the levels, such as `print.back_to_center`: the reply is `2147500034`, optionally with `reason` `"unsupported command"`.
 
 ## Level 4: Printable
 
@@ -233,7 +233,7 @@ A Slicer uploads jobs over the LAN and starts them, and lists, previews, prints 
 | `GET /files/space`, with access code | `200` with a JSON body carrying `free_bytes` | MUST | [Native LAN upload](07-files-and-print-jobs.md#native-lan-upload) |
 | `POST /files/upload`, one multipart `file`, with access code | The file stored atomically under the part's name, replacing an existing one; `201` after commit; a partial upload discarded | MUST | [Native LAN upload](07-files-and-print-jobs.md#native-lan-upload) |
 | The upload of `verify_job.gcode` before a print or send | Accepted like any upload | MUST | [Connectivity check upload](07-files-and-print-jobs.md#connectivity-check-upload) |
-| `print.gcode_file` `{param}` | The named file in `gcodes` started (plate 1 of a `.gcode.3mf`), then the reply; refused with `-19` while `PREPARE`, `RUNNING`, `PAUSE` or `SLICING`, or for a missing or unsafe file; `-4` when the outcome is ambiguous | MUST | [Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file) |
+| `print.gcode_file` `{param}` | Start the named file in `gcodes` (plate 1 of a `.gcode.3mf`), then reply; refuse invalid or unsafe files and while a job is active. Select errors by condition from the [error catalogue](14-error-identifiers.md#catalogue); check printer state before retrying an unknown start outcome | MUST | [Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file) |
 | Every client path | Confined to the `gcodes` root; names the firmware cannot quote safely refused | MUST | [The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root) |
 | A `sequence_id` of any number of digits on the LAN | Read and echoed like any other | MUST | [`sequence_id`](03-message-envelope.md#sequence_id) |
 | `files.list` `{root, path}` | One level of `entries`, under 56 KiB, and `truncated`; within 10 s (SHOULD) | MUST | [`files.list`](07-files-and-print-jobs.md#fileslist) |
@@ -272,7 +272,7 @@ A Slicer uploads jobs over the LAN and starts them, and lists, previews, prints 
 
 1. `curl -s -H 'X-Api-Key: <access-code>' 'http://192.0.2.10:8280/files/space'` returns `{"free_bytes": …}`, and the same request without the header returns `401`.
 2. `curl -i 'http://192.0.2.10:8280/files/thumbnail?root=gcodes&path=Cube.gcode'` returns `200` with `image/png`, and `204` for a file without a thumbnail.
-3. Publish `print.gcode_file` for a missing file, and again while a print runs: both replies are `-19` and nothing starts.
+3. Publish `print.gcode_file` for a missing file, and again while a print runs: the replies are `2214608897` and `2147500037`, respectively, and nothing starts.
 4. Capture a print with pause, resume and stop and compare it with `golden/02_print_lifecycle_pause_resume_cancel` ([step 2](13-conformance.md#step-2-capture-real-traffic)).
 
 ## Level 5: Multi-material
@@ -289,11 +289,11 @@ Nothing beyond levels 2 and 4.
 |---|---|---|---|
 | `print.ams_filament_setting` `{ams_id, slot_id, tray_id, tray_type, tray_info_idx, tray_color, nozzle_temp_min, nozzle_temp_max}`, with `filament_slots` advertised | The slot addressed by `ams_id`/`slot_id` (`tray_id` ignored), the record persisted, a reply (SHOULD) carrying the complete slot as stored, then the new status; a failure reply without slot fields | MUST | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) |
 | `print.gcode_file` with `filament_mapping` `[{filament_index, ams_id, slot_id}]`, with `filament_mapping` advertised | Every entry validated, the map applied atomically with the start, for that job only, never written to slot records or status | MUST | [Mapping rules](06-filament.md#mapping-rules) |
-| A non-empty `filament_mapping` without `filament_mapping` advertised; an address that names no configured slot | `-19`, no start | MUST | [Mapping rules](06-filament.md#mapping-rules), [Slot identity](06-filament.md#slot-identity) |
+| A non-empty `filament_mapping` without `filament_mapping` advertised; an address that names no configured slot | Select the error by condition from the [catalogue](14-error-identifiers.md#catalogue), no start | MUST | [Mapping rules](06-filament.md#mapping-rules), [Slot identity](06-filament.md#slot-identity) |
 | `print.ams_change_filament` `{target, ams_id, slot_id, curr_temp, tar_temp}`, with `fms` and the command listed | Ack on acceptance, then `tray_tar` and `tray_now` in status | MUST, if the Printer loads filament | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) |
-| The same on a multi-tool Printer, for an external spool without `extruder_id` | `-19` | SHOULD | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) |
-| `print.ams_control` `{param}`, `print.ams_user_setting` `{ams_id: -1, …}`, `print.ams_get_rfid` `{tray_id}` (flat index), `print.auto_stop_ams_dry`, with `fms` and the command listed | Plain ack; `-19`, never `success`, for one the Printer does not support | MUST | [Box control](06-filament.md#box-control-and-maintenance-commands) |
-| `print.ams_change_filament` failing | `-2` and `-4` (with `soft_temp`) only with the meanings the error model gives them | SHOULD | [Error model](03-message-envelope.md#error-model) |
+| The same on a multi-tool Printer, for an external spool without `extruder_id` | `2147500035` | SHOULD | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) |
+| `print.ams_control` `{param}`, `print.ams_user_setting` `{ams_id: -1, …}`, `print.ams_get_rfid` `{tray_id}` (flat index), `print.auto_stop_ams_dry`, with `fms` and the command listed | Plain ack; `2147500034`, never `success`, for one the Printer does not support | MUST | [Box control](06-filament.md#box-control-and-maintenance-commands) |
+| `print.ams_change_filament` failing | Select `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue) | SHOULD | [Error identifiers](14-error-identifiers.md) |
 
 **Report**
 
@@ -336,7 +336,7 @@ Nothing beyond levels 2 and 4.
 1. Write a slot with `print.ams_filament_setting`: the ack, then a status report with the new record; the record survives a restart of the Printer.
 2. Load and unload with `print.ams_change_filament`: `tray_tar` names the slot being loaded, then `tray_now` equals it.
 3. Start a print with `print.gcode_file` and a two-entry `filament_mapping`: the job feeds from the mapped slots, and no status report carries the map.
-4. Publish a mapped `print.gcode_file` naming an unconfigured slot: `-19`, and nothing starts.
+4. Publish a mapped `print.gcode_file` naming an unconfigured slot: `2231386114`, and nothing starts.
 5. Compare captured traffic with `golden/03_filament_change`, `golden/06_filament_slots`, `golden/07_filament_mapping` and `negative/06_filament_mapping_errors` ([What each trace covers](13-conformance.md#what-each-trace-covers)).
 
 ## Level 6: Camera
@@ -356,7 +356,7 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 | `GET` of an `http` stream URL | A continuous `multipart/x-mixed-replace` MJPEG stream at least 320 px wide, never stalling for more than 5 s | MUST | [LAN playback](08-camera.md#lan-playback) |
 | `GET` of an `http_snapshot` URL with `_orca_frame=<epoch-ms>` appended, every 200 ms | One fresh, complete image per request | MUST | [LAN playback](08-camera.md#lan-playback) |
 | `camera.ipcam_record_set`, `camera.ipcam_timelapse` `{control}`, `camera.ipcam_resolution_set` `{resolution}`, for a setting the camera has | Plain ack, then the new value in `ipcam` | SHOULD | [Camera control commands](08-camera.md#camera-control-commands) |
-| The same, for a setting the camera does not have | `-19` `"unsupported command"` | MUST | [Camera control commands](08-camera.md#camera-control-commands) |
+| The same, for a setting the camera does not have | `2147500034` (optional `reason` `"unsupported command"`) | MUST | [Camera control commands](08-camera.md#camera-control-commands) |
 | `xcam.xcam_control_set` `{module_name, control, enable, print_halt, halt_print_sensitivity}`, with AI detection | Plain ack, then the module state under its canonical name in `xcam` | MUST | [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
 
 **Report**
@@ -425,7 +425,7 @@ The Printer only dials out at this level.
 |---|---|---|---|
 | `201` to `POST /register` | `api_url`, `connector_id`, `connector_token`, `printer_id` persisted together before the first connect; the token never logged | MUST | [Identities and credentials](09-cloud-printer.md#identities-and-credentials) |
 | `POST /register` in flight, or answered `429` or `503` | At least 45 s waited for the answer; after a `429` or `503`, the same code retried after `Retry-After`, as the error table says | SHOULD (the wait) | [Register errors and retries](09-cloud-printer.md#register-errors-and-retries) |
-| `401 CONNECTOR_UNKNOWN` or `403 CONNECTOR_REVOKED` on a connector route | The only answers taken as evidence that the pairing is gone; a wait in [150 s, 300 s) before the next dial | MUST | [Connector authentication](09-cloud-printer.md#connector-authentication), [Reconnection](09-cloud-printer.md#reconnection) |
+| `401` with `2264940547` (`CONNECTOR_UNKNOWN`) or `403` with `2264940548` (`CONNECTOR_REVOKED`) on a connector route, except the route-scoped file-export `upload-urls` route | The only answers taken as evidence that the pairing is gone; a mismatched status/code pair, a string code or any other answer is not definitive; a wait in [150 s, 300 s) before the next dial. On `upload-urls`, `401`, `403` and `404` end only that export and never count toward self-deauth | MUST | [Connector authentication](09-cloud-printer.md#connector-authentication), [Reconnection](09-cloud-printer.md#reconnection) |
 | `101` on `/mqtt` | `CONNECT` (MQTT 3.1.1, clean session) within 30 s; `SUBSCRIBE device/{printer_id}/request` right after `CONNACK`; publishing only to `device/{printer_id}/report` | MUST | [MQTT session rules](09-cloud-printer.md#mqtt-session-rules), [Connecting](09-cloud-printer.md#connecting) |
 | A close, or a failed dial | A redial with jittered exponential backoff (SHOULD), never before a `Retry-After` (MUST NOT) | MUST add jitter | [Reconnection](09-cloud-printer.md#reconnection) |
 | No frame, a pong included, for 360 s | The link treated as dead and redialed | SHOULD | [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness) |
@@ -435,7 +435,7 @@ The Printer only dials out at this level.
 | `print.project_file` `{url, param, subtask_name, size, expires_at, start, filament_mapping}` | Download with the token as a bearer header, store atomically, start unless `start` is `false` with any mapping applied, reply once with `filename` and `size` | MUST, to print through the Cloud | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
 | `system.get_access_code` | `access_code` | MAY; SHOULD with `vendor_backend` at `Core` | [`system.get_access_code`](05-commands.md#systemget_access_code) |
 | `files.thumbnails`, `files.move`, `files.mkdir`, `files.rmdir`, `files.upload`, `files.upload_cancel`, `timelapse.wake`, `system.set_update_policy`, `system.get_settings`, `system.set_settings`, `upgrade.start` `{module: "orcasonar"}` | As each entry defines | MAY | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Files](05-commands.md#files) |
-| The same, not implemented | `-19` `"unsupported command"`; `timelapse.wake` implemented but unable to serve a transfer `-1` | MUST | [Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility), [Timelapse](07-files-and-print-jobs.md#timelapse) |
+| The same, not implemented | `2147500034` (optional `reason` `"unsupported command"`); `timelapse.wake` implemented but unable to serve a transfer selects an error by condition from the [catalogue](14-error-identifiers.md#catalogue) | MUST | [Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility), [Timelapse](07-files-and-print-jobs.md#timelapse) |
 | `camera.start`, `camera.stop` `{viewer_count}` | The camera source running while `viewer_count` > 0 or any peer is open; `camera.started` or `camera.error`; peers kept when signaling is lost | MUST | [Demand](08-camera.md#demand) |
 | `webrtc.offer` `{viewer_id, sdp}` | The peer created before the next signaling frame is handled; `webrtc.answer` and trickled `webrtc.ice`, or `webrtc.unavailable` | MUST | [Printer side: frames](08-camera.md#printer-side-frames) |
 | `webrtc.ice` `{viewer_id, candidate}`, `candidate` an RTCIceCandidateInit object | The candidate added to that viewer's peer; one for an unknown peer, or one that is not an object, ignored | MUST | [Printer side: frames](08-camera.md#printer-side-frames) |
@@ -499,4 +499,4 @@ The Printer only dials out at this level.
 
 ## The minimal conforming Printer
 
-The [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) of chapter 4 (its idle full snapshot, `info.get_version` reply and capability manifest) is exactly levels 1 to 4 of this guide for a single-tool printer, plus `system.get_access_code`, which its `vendor_backend` profile's Core minimum requires. Its manifest lists the level 2 to 4 commands such a printer accepts and leaves out the level-3 commands for hardware it does not have, which it answers `-19`. [Minimal conforming Printer: requirements](13-conformance.md#minimal-conforming-printer-requirements) and [Validating an implementation](13-conformance.md#validating-an-implementation) say how to check it.
+The [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) of chapter 4 (its idle full snapshot, `info.get_version` reply and capability manifest) is exactly levels 1 to 4 of this guide for a single-tool printer, plus `system.get_access_code`, which its `vendor_backend` profile's Core minimum requires. Its manifest lists the level 2 to 4 commands such a printer accepts and leaves out the level-3 commands for hardware it does not have, which it answers `2147500034`. [Minimal conforming Printer: requirements](13-conformance.md#minimal-conforming-printer-requirements) and [Validating an implementation](13-conformance.md#validating-an-implementation) say how to check it.

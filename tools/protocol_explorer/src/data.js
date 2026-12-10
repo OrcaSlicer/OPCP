@@ -165,7 +165,7 @@
         { id: 'RUNNING', x: 520, y: 96, note: 'Printing. Progress, remaining time and layers follow in status.' },
         { id: 'FINISH', x: 760, y: 96, note: 'The job completed. The printer accepts a new job.' },
         { id: 'PAUSE', x: 520, y: 252, note: 'Paused by the user or by the printer, for example on filament runout. print.resume continues the job.' },
-        { id: 'FAILED', x: 300, y: 252, note: 'The job ended early. A user stop reports print_error 0, a fault a positive print_error.' },
+        { id: 'FAILED', x: 300, y: 252, note: 'The job ended early. A user stop reports print_error 0, a fault a nonzero print_error.' },
       ],
       edges: [
         { from: 'IDLE', to: 'PREPARE', label: 'accepted', action: 'Start a print (file must be prepared)',

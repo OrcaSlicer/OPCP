@@ -6,6 +6,10 @@ This repository holds the Orca Printing Communication Protocol (OPCP) and the fi
 
 [`opcp/`](opcp/README.md) is the protocol specification: discovery, the LAN session, the message format, status reporting, every command, files, camera and the cloud relay. Start at [`opcp/README.md`](opcp/README.md). The folder stands alone: it links to no file outside itself, so it can be read or shared as a unit.
 
+The [error identifier format](opcp/14-error-identifiers.md) defines command and status error codes. The schemas and traces below help check an implementation but do not establish full conformance.
+
+The [English error catalogue](catalogs/opcp_errors_en.json) provides the chapter's codes and messages in machine-readable form. The chapter is authoritative; update the catalogue when its tables change.
+
 ## Conformance artifacts
 
 - `orca_printer_comm_v1_1.schema.json`: the message schema
@@ -37,7 +41,10 @@ The continuous integration of this repository runs the checks below. Run them be
 ```bash
 python3 -m unittest discover -s tools/spec_lint -p 'test_*.py'
 python3 tools/spec_lint/lint_spec.py opcp --also README.md conformance_checklist.md
+python3 -m unittest discover -s tools/schema_tests -p 'test_*.py'
 ```
+
+The reply schema checks require Python's `jsonschema` package version 4 or later.
 
 The [Orca Protocol Explorer](opcp/orca-protocol-explorer.html) is built from `tools/protocol_explorer/`. After changing the command summary of [Commands](opcp/05-commands.md) or the explorer's sources, rebuild it:
 

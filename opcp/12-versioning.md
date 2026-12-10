@@ -2,13 +2,17 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
+The revised values and meanings of [error identifiers](14-error-identifiers.md),
+including command `errno` and Cloud HTTP `error.code`, are an exception to this
+chapter's 1.x compatibility rules. Existing implementations need changes.
+
 This chapter explains how OPCP evolves without breaking deployed Slicers and Printers: which version identifiers exist on the wire, how each side learns what the other supports, and how a manufacturer adds data or commands of its own without colliding with future protocol additions. A Printer implementer needs it before adding anything that is not in the command and field catalogues.
 
 ## In brief
 
 - Messages carry no version: the capability manifest's `protocol_version` `"1.1.0"` marks the protocol level, and clients do not require an exact match on it ([Version identifiers](#version-identifiers), [Compatibility within 1.x](#compatibility-within-1x)).
 - Within 1.x the protocol only grows: never rename, retype or remove a command or field, and ignore every field you do not know ([Compatibility within 1.x](#compatibility-within-1x)).
-- Answer a command you do not implement, in a namespace you know, with `-19` `"unsupported command"` ([Compatibility within 1.x](#compatibility-within-1x)).
+- Answer a command you do not implement, in a namespace you know, with OPCP code `2147500034` (`0x80004002`) ([Compatibility within 1.x](#compatibility-within-1x)).
 - Send capability flags as a tristate, with `null` or an absent key for unknown, never `false` ([Compatibility within 1.x](#compatibility-within-1x)).
 - Advertise your commands and features in the capability manifest, with the same values at the top level and under `capabilities.protocol` ([Feature negotiation](#feature-negotiation)).
 - Keep a replaced field, command or route accepted for at least two minor protocol versions ([Deprecation](#deprecation)).
@@ -48,10 +52,10 @@ Within protocol major version 1, the protocol only grows:
 - New commands, fields, namespaces, manifest keys and Cloud frames MAY be added. The `files` namespace, per-print `filament_mapping`, the `camera.hello` handshake, the [console stream](09-cloud-printer.md#console-stream) and [relay replies](10-cloud-client.md#relay-replies) are such additions, and they share `protocol_version` `"1.1.0"` with the base set: the value marks the major and minor level, not a revision. Clients MUST NOT require an exact match on it.
 - Existing command names, field names, field types and meanings MUST NOT change or disappear. The Slicer reads most known fields without type checks: a known field with an unexpected JSON type can stop it from processing the rest of that message.
 - A receiver MUST ignore fields it does not know, in every namespace object and in the manifest.
-- A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `errno` `-19` and `reason` `"unsupported command"`, rather than staying silent:
+- A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `errno` `2147500034`, rather than staying silent; `reason` is optional, for example `"unsupported command"`:
 
   ```json
-  {"print":{"command":"buzzer_ctrl","sequence_id":"20044","result":"fail","errno":-19,"reason":"unsupported command"}}
+  {"print":{"command":"buzzer_ctrl","sequence_id":"20044","result":"fail","errno":2147500034,"reason":"unsupported command"}}
   ```
 
 - A request in a namespace the Printer does not know is dropped without a reply ([Malformed requests](03-message-envelope.md#malformed-requests)), so a client cannot tell it from a lost message.
@@ -77,7 +81,7 @@ sequenceDiagram
         Note over Slicer: a client may withhold a command the manifest does not list
     end
     Slicer->>Printer: command the Printer does not implement
-    Printer-->>Slicer: result fail, errno -19, unsupported command
+    Printer-->>Slicer: result fail, errno 2147500034, unsupported command
 ```
 
 The manifest carries features and commands in two places: at the top level (`supported_features`, `supported_commands`) and under `capabilities.protocol` (`features`, `supported_commands`). Clients may read either place, so a Printer SHOULD send identical values in both.

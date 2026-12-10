@@ -2,6 +2,10 @@
 
 **Protocol version:** 1.1 &nbsp;·&nbsp; **Status:** draft
 
+The [error protocol](14-error-identifiers.md) retains Bambu-shaped error fields
+with OPCP catalogue codes. Existing implementations and test tooling may still
+use legacy error values.
+
 The Orca Printing Communication Protocol (OPCP) is how a slicer finds a 3D printer, connects to it, watches its status, sends it jobs and controls it, either directly on the local network or through a cloud relay. Any printer can implement it, whatever its firmware.
 
 This specification is written for printer manufacturers and community developers who want a printer to work with the programs that speak OPCP, such as OrcaSlicer's built-in **Orca** printer agent. Everything a printer has to do on the wire is described here: discovery, the connection handshake, the message format, status reporting, every command, file transfer, camera, and the cloud relay. Nothing but this document is needed to implement the protocol; the JSON Schemas and reference traces that help to check an implementation are published with it ([Conformance artifacts](13-conformance.md#conformance-artifacts)). [Implementations](#implementations) names the programs that implement the roles; nothing in the protocol depends on any of them.
@@ -145,6 +149,8 @@ A printer engineer keeps the [Implementation guide](implementation-guide.md) ope
 | 11 | [Security](11-security.md) | Trust model, credentials, transport security, what an implementation must protect |
 | 12 | [Versioning and extensions](12-versioning.md) | Version numbers, compatibility rules, vendor extensions |
 | 13 | [Conformance and testing](13-conformance.md) | Conformance levels, schemas, reference traces, how to validate an implementation |
+| 14 | [Error identifiers](14-error-identifiers.md) | Error ID layout, wire representation and client catalogue |
+| E | [Error protocol reference](appendix-e-error-reference.md) | Single-page overview of the error format, reporting and catalogue |
 | | [Glossary](glossary.md) | Every term the specification uses, with a link to the section that defines it |
 
 ## Conventions

@@ -92,7 +92,7 @@
    },
    {
     "id": "controllable-2",
-    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> -19."
+    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> 2147500037."
    },
    {
     "id": "controllable-3",
@@ -116,11 +116,11 @@
    },
    {
     "id": "controllable-8",
-    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with -19 and leave it out of <code>supported_commands</code>."
+    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with 2147500034 and leave it out of <code>supported_commands</code>."
    },
    {
     "id": "controllable-9",
-    "text": "Fail with <code>errno</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
+    "text": "Fail with a nonzero OPCP catalogue code: 2147500034 for an unsupported command, 2147500036 for an invalid value, 2147500037 for a state refusal, 2147500033 when the printer control interface is unreachable, 2147500041 when a needed feature is unavailable, and 2281717760 (<code>0x88004000</code>) for a firmware-originated failure."
    },
    {
     "id": "controllable-10",
@@ -233,7 +233,7 @@
    },
    {
     "id": "camera-5",
-    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code> and <code>ipcam_resolution_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer -19 for the rest."
+    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code> and <code>ipcam_resolution_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer 2147500034 for the rest."
    },
    {
     "id": "camera-6",
@@ -284,7 +284,7 @@
    },
    {
     "id": "cloud-9",
-    "text": "Treat only <code>401 CONNECTOR_UNKNOWN</code> and <code>403 CONNECTOR_REVOKED</code> as a lost pairing, and self-deauth only after 24 h and a <code>verify</code>."
+    "text": "Treat only <code>401</code> with <code>2264940547</code> (<code>CONNECTOR_UNKNOWN</code>) and <code>403</code> with <code>2264940548</code> (<code>CONNECTOR_REVOKED</code>) as a lost pairing; a mismatched status/code pair or string code is not definitive. Self-deauth only after 24 h and a <code>verify</code> that repeats a definitive pair."
    }
   ]
  }

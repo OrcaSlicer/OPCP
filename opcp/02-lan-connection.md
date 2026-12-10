@@ -163,7 +163,7 @@ The Printer answers on the report topic:
 Example replies:
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"print_error":0,"nozzle_temper":24.8,"bed_temper":23.9,"sdcard":true}}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"print_error":0,"hms":[],"nozzle_temper":24.8,"bed_temper":23.9,"sdcard":true}}
 ```
 
 ```json
@@ -182,14 +182,14 @@ Timing:
 - On the LAN nothing gates the report stream: the Printer publishes reports for every subscriber.
 - A Slicer may send `pushing.pushall` again at any time, for example when it cannot apply a diff ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
 
-A Slicer may probe a silent Printer with `pushing.start`, a command this protocol does not define. A Printer answers it `errno -19` `"unsupported command"`, like any command it does not implement, and the reply counts as a sign of life. A Printer that reports `support_mqtt_alive: true` is not probed.
+A Slicer may probe a silent Printer with `pushing.start`, a command this protocol does not define. A Printer answers it `errno 2147500034` `"unsupported command"`, like any command it does not implement, and the reply counts as a sign of life. A Printer that reports `support_mqtt_alive: true` is not probed.
 
 ```json
 {"pushing":{"command":"start","sequence_id":"20031"}}
 ```
 
 ```json
-{"pushing":{"command":"start","sequence_id":"20031","result":"fail","errno":-19,"reason":"unsupported command"}}
+{"pushing":{"command":"start","sequence_id":"20031","result":"fail","errno":2147500034,"reason":"unsupported command"}}
 ```
 
 ```mermaid
@@ -235,7 +235,7 @@ This walkthrough uses the example device id `printer-0a1b2c3d4e` (18 bytes), the
 | 8 | S→P | `30 5B` `00 21 "device/…/request"` `{"info":{"command":"get_version","sequence_id":"20003"}}` | PUBLISH QoS 0, 93 bytes |
 | 9 | S→P | `30 60` `00 21 "device/…/request"` `{"info":{"command":"get_capabilities","sequence_id":"20004"}}` | PUBLISH QoS 0, 98 bytes |
 
-The Printer's first reply then follows: the full `push_status` that answers `pushing.pushall`. With the 170-byte example snapshot above and delivered at QoS 0 it is `30 CC 01 00 20 "device/printer-0a1b2c3d4e/report" {"print":{"command":"push_status","msg":0,…}}` (207 bytes); the remaining length takes two bytes, as it does for every payload that brings it past 127. Delivered at QoS 1, it carries packet identifier 1 after the topic: `32 CE 01 00 20 "device/…/report" 00 01 {…}` (209 bytes).
+The Printer's first reply then follows: the full `push_status` that answers `pushing.pushall`. With the 179-byte example snapshot above and delivered at QoS 0 it is `30 D5 01 00 20 "device/printer-0a1b2c3d4e/report" {"print":{"command":"push_status","msg":0,…}}` (216 bytes); the remaining length takes two bytes, as it does for every payload that brings it past 127. Delivered at QoS 1, it carries packet identifier 1 after the topic: `32 D7 01 00 20 "device/…/report" 00 01 {…}` (218 bytes).
 
 </details>
 
@@ -350,7 +350,7 @@ Version 1.1 defines no LAN TLS: a Printer MUST serve plain `ws://` on `/mqtt` at
 - [ ] Grant SUBSCRIBE `device/{device_id}/report` with return code `0x00` or `0x01`. Deliver reports to the Slicer never retained and preferably at QoS 0; at QoS 1, keep delivering when PUBACKs do not arrive.
 - [ ] Use a device id without `/`, `+` or `#`, at most 82 bytes, identical to the id advertised in discovery.
 - [ ] Accept QoS 0 PUBLISH on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after SUBACK.
-- [ ] Answer `pushing.pushall` with a full `push_status` (`msg: 0`) within a few seconds. Answer `info.get_version` and `info.get_capabilities` echoing `sequence_id`. Answer a command you do not implement, the Slicer's `pushing.start` probe included, with `-19`.
+- [ ] Answer `pushing.pushall` with a full `push_status` (`msg: 0`) within a few seconds. Answer `info.get_version` and `info.get_capabilities` echoing `sequence_id`. Answer a command you do not implement, the Slicer's `pushing.start` probe included, with `2147500034`.
 - [ ] On the LAN, publish on the report topic at least every 10 s (an empty diff will do); after 30 s of silence a Slicer treats the printer as disconnected. When you keep that cadence on the Cloud leg too while awake, report `support_mqtt_alive: true` in the manifest.
 - [ ] Answer PINGREQ, and close sessions that stay silent for 90 s.
 - [ ] Publish `{"event":{"event":"client.disconnected"}}` before an orderly shutdown.

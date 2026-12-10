@@ -2,6 +2,8 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
+[Error identifiers](14-error-identifiers.md) defines the error fields and catalogue. Existing implementation observations below describe legacy behavior.
+
 This part of the protocol tells the Slicer what the Printer is doing: job state, progress, temperatures, fans, lights, errors, firmware versions and the features the Printer supports. The Printer streams its state as `print.push_status` reports (a full snapshot on request, diffs in between) and answers two queries, `info.get_version` and `info.get_capabilities`. Every Printer needs this chapter: the Slicer treats the Printer as ready, and sends it a print, only once it has a full snapshot and an `info.get_version` reply ([Initial synchronisation](#initial-synchronisation)). Filament slots (`ams`, `vir_slot`) and camera fields (`ipcam`, `xcam`) travel in the same reports and are defined in [Filament system](06-filament.md) and [Camera](08-camera.md).
 
 ## What a Printer must do
@@ -207,10 +209,10 @@ A Printer MUST send only the values in the table below. A user cancel is `FAILED
 | `RUNNING` | Printing | yes |
 | `PAUSE` | Paused | yes |
 | `FINISH` | Job completed | no |
-| `FAILED` | Job ended by a fault (`print_error` > 0) or by a cancel (`print_error` `0`) | no |
+| `FAILED` | Job ended by a fault (`print_error` nonzero) or by a cancel (`print_error` `0`) | no |
 | `SLICING` | Cloud slicing; position in `queue_number` | yes |
 
-A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file)). A client reports a fault for `FAILED` only when `print_error` is positive.
+A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file)). A client reports a fault for `FAILED` only when `print_error` is nonzero.
 
 A Printer MAY stay in `FINISH` or `FAILED` until the next job starts, or return to `IDLE` when the job is cleared on the printer (for example when the user dismisses it on the touchscreen). A Printer accepts a print start in all three states ([Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file)).
 
@@ -252,6 +254,7 @@ The full snapshot that answers `pushing.pushall` while idle:
     "mc_percent": 0,
     "mc_remaining_time": 0,
     "print_error": 0,
+    "hms": [],
     "nozzle_temper": 24.5,
     "nozzle_target_temper": 0,
     "bed_temper": 23.8,
@@ -331,7 +334,7 @@ The `info.get_capabilities` reply:
 |---|---|
 | `protocol_version`, `schema_version` | Required by the schema |
 | `profile` `vendor_backend`, `conformance_level` `Core` | Firmware that implements OPCP itself; at `Core` the schema checks the minimum command list, which includes `system.get_access_code` |
-| `supported_commands` | Every command the Printer accepts from levels 2 to 4 of the [command summary](05-commands.md#summary), plus `system.get_access_code` (level 7), which the `vendor_backend` Core minimum requires. The level-3 commands for hardware it does not have (chamber heater, light, buzzer, calibration routines) and the gated ones whose signal it does not report are left out and answered `-19` |
+| `supported_commands` | Every command the Printer accepts from levels 2 to 4 of the [command summary](05-commands.md#summary), plus `system.get_access_code` (level 7), which the `vendor_backend` Core minimum requires. The level-3 commands for hardware it does not have (chamber heater, light, buzzer, calibration routines) and the gated ones whose signal it does not report are left out and answered `2147500034` |
 | `required_status_fields` | The fields the `vendor_backend` Core minimum requires |
 | `supported_features` | `lan`, `cloud` and `diff_updates` are required; the three filament gates are `false` because the Printer has no slots to edit |
 | `capabilities.flags` | `support_send_to_sd`, matching the snapshot; unknown flags are left out (absent means unknown) |
@@ -473,12 +476,29 @@ A Printer leaves out the string field of a fan it does not have or does not show
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `print_error` | integer | **yes** | Active job error code, `0` (or any value ≤ 0) = none. Each change to a new positive value reports a new fault. Bits 12–15 give the level: `0x4` error, `0x8` warning, `0xC` info |
-| `hms` | array of object | no | Health items `{"attr": uint32, "code": uint32}`. `attr` bits 24–31 = module, 16–23 = module number, 8–15 = part. `code` bits 16–31 = level, 0–15 = message code. Other keys are ignored. The list replaces the stored one; send `[]` to clear |
+| `print_error` | unsigned 32-bit integer | **yes** | Current error requiring attention; `0` means none. Bits 12–15 give the level: `0x4` error, `0x8` warning, `0xC` info |
+| `message` | string | no | Optional supplemental text for the current `print_error`, including external-software or vendor detail; see [Error identifiers](14-error-identifiers.md) |
+| `hms` | array of object | full snapshot | Complete current health list, with `{"attr": uint32, "code": uint32}` and optional supplemental `message` per item. A present list replaces the stored list; `[]` clears it |
 
-OPCP 1.1 defines no field that carries the text of a Printer's error and allocates no `print_error` or `hms` codes to vendors. A client may look up the text and follow-up actions of a code by the first three characters of the device id, which on other vendors' printers are a serial-number prefix, so a Printer whose device id begins with such a prefix gets that vendor's texts and actions for its codes. Until 1.1 defines them, a Printer SHOULD keep `print_error` codes in the bit layout above, SHOULD use a device id that does not begin with another vendor's serial-number prefix, for example one that begins with a letter as `printer-0a1b2c3d4e` does ([Device identity](01-discovery.md#device-identity)), and MAY carry its own text under `ext` ([Vendor fields](12-versioning.md#vendor-fields)).
+The [OPCP error catalogue](14-error-identifiers.md) specifies codes and
+message handling. Printer agents translate printer-specific error semantics.
+Some existing clients select error text by device-ID prefix, so they need
+changes to display OPCP codes and external messages.
 
-A client presents each change of `print_error` to a new positive value once: the same value sent again is not a new fault, and `0` or below means no fault. When its user dismisses the error, the client sends `system.uiop` with `action` `"close"`. It sends the other error-handling commands (`print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.resume` and `print.stop` with `err`, `print.buzzer_ctrl`) only for a code whose meaning and actions it knows ([Error dialog](05-commands.md#error-dialog)), so a Printer whose codes no client knows receives only `system.uiop`. A Printer SHOULD keep `print_error` at its code while the condition lasts, SHOULD return it to `0` when the condition clears, when the next job starts or on `print.clean_print_error`, and SHOULD report `0` before it raises the same code again. A client may read `print_error` only about once a second, and only while it shows the Printer, so a `0` between two faults can go unseen. A Printer SHOULD therefore raise a new fault with a different `print_error` than the fault before it, for example by alternating between two codes of the same meaning. A `system.uiop` close tells it the user has seen the error; it MAY close its own dialog then.
+The dialog follows `print_error`; `0` clears it. Repeated unchanged status
+does not itself report a new occurrence. When the user dismisses the dialog,
+the client sends `system.uiop` with `action` `"close"`. It sends the other
+error-handling commands (`print.clean_print_error`, `print.idle_ignore`,
+`print.ignore`, `print.resume` and `print.stop` with `err`,
+`print.buzzer_ctrl`) only for a code whose meaning and actions it knows
+([Error dialog](05-commands.md#error-dialog)). A Printer SHOULD keep
+`print_error` at its code while the condition lasts, SHOULD return it to `0`
+when the condition clears, when the next job starts or on
+`print.clean_print_error`, and SHOULD report `0` before it raises the same code
+again. If a clear is missed, a recurrence with the same code may not reopen the
+dialog; do not alternate codes to represent occurrences. Closing a dialog
+acknowledges display, not recovery. The sender decides when its condition
+clears.
 
 ### Connectivity
 
@@ -555,7 +575,7 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
 | `command` | string | yes | `"get_version"` |
 | `sequence_id` | string | yes | Echo of the request |
 | `result` | string | yes | `"success"` or `"fail"`, as on every reply ([Reply fields](03-message-envelope.md#reply-fields)). The Cloud does not route a reply without `result` as an echo |
-| `errno` | integer | yes | `0` on success |
+| `errno` | unsigned 32-bit integer | yes | `0` on success; a nonzero OPCP catalogue code on failure ([Error identifiers](14-error-identifiers.md)) |
 | `module` | array of object | yes | At least one entry. Each reply replaces the previous list |
 | `module[].name` | string | yes | Module id, unique within the list. `ota` is the main firmware: its `sw_ver` is the Printer's firmware version |
 | `module[].sw_ver` | string | yes | Version string. An empty value can make a client request the version again (below) |
@@ -677,7 +697,7 @@ The Slicer gates these commands on the manifest:
 | `filament_mapping` on `print.gcode_file` | `supported_features.filament_mapping` is `true` |
 | `print.set_bed_temp` | The command is listed, or no manifest has arrived yet. Otherwise the Slicer sets the bed target with `print.gcode_line` `M140 S<t>` |
 
-It may send any other command whether or not it is listed, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 11).
+It may send any other command whether or not it is listed, so a Printer answers a command it does not implement `2147500034` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 11).
 
 A client requests the manifest once per connection and uses it until that connection ends. A Printer cannot change it within a session; a change takes effect at the next connection. A reply with `result: "fail"` advertises nothing, so no gated command is sent.
 
@@ -713,7 +733,14 @@ A Printer sends `support_tool_select: true` only when it has two to fifteen tool
 
 ## Health and self-diagnosis
 
-Printer health diagnostics (socket, authentication and camera faults) are not part of the LAN protocol, and the Slicer reads no health diagnostics. A Printer reports a job-affecting fault through `gcode_state: "FAILED"` and `print_error`. On the Cloud leg a Printer MAY report its health issues in its status checkpoints, as `status.health` ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). A Printer MAY expose richer diagnostics elsewhere.
+The Printer MAY report active health conditions, including socket,
+authentication and camera faults, in `hms`. The sender decides how to detect
+and clear each condition. A job-affecting fault is reported through
+`gcode_state: "FAILED"` and `print_error`. Absence of an HMS item does not
+prove the corresponding component was checked or is healthy. On the Cloud leg
+a Printer MAY also report its health issues in its status checkpoints, as
+`status.health` ([Status checkpoints](09-cloud-printer.md#status-checkpoints)).
+A Printer MAY expose richer diagnostics elsewhere.
 
 ## Implementation checklist
 

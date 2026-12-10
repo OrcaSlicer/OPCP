@@ -20,7 +20,7 @@ Filament state travels in the `ams` and `vir_slot` objects of `print.push_status
 10. MUST, when you advertise `filament_slots`, accept slot edits through `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, persist the record, reply (SHOULD) with the complete slot as stored, then publish the new status ([Slot editing](#slot-editing)).
 11. MUST, if you advertise `filament_mapping`, apply the map atomically with the start and for that job only, on `print.gcode_file` and `print.project_file` alike ([Per-print filament mapping](#per-print-filament-mapping)).
 12. MUST, if you load filament, accept `print.ams_change_filament` as the Slicer sends it and keep the active-slot fields current ([Loading, unloading and box control](#loading-unloading-and-box-control), [Active slot](#active-slot)).
-13. MUST refuse with `errno` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
+13. MUST refuse an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise, selecting `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue) ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
 14. MUST set `project_file_mapping` to `true` when you honour `filament_mapping` on `print.project_file`, and leave it out or `false` otherwise ([Capability advertisement](#capability-advertisement)).
 15. SHOULD, when you pair with a Cloud, report `filament_state` in `push_status` and in your status checkpoints ([Vendor-neutral views](#vendor-neutral-views-optional)).
 
@@ -37,7 +37,7 @@ Every slot has a two-part address `(ams_id, slot_id)`. The same address is used 
 | Box slot | `(ams_id, slot_id)` with `slot_id` = 0 .. slots − 1 inside the box. |
 | Flat index | `4 × ams_id + slot_id` for a box slot. Used for the bit positions in `tray_exist_bits`. |
 
-An address that names no configured slot (an unknown `ams_id`, a `slot_id` beyond the box's slot count, or a tool the Printer does not have) is invalid everywhere and is refused with `errno` −19.
+An address that names no configured slot (an unknown `ams_id`, a `slot_id` beyond the box's slot count, or a tool the Printer does not have) is invalid everywhere and is refused with `errno` 2231386114.
 
 ## Status model
 
@@ -113,6 +113,7 @@ A Printer with one hotend and a spool of PETG on its holder. Other `push_status`
     "msg": 0,
     "sequence_id": "30001",
     "gcode_state": "IDLE",
+    "hms": [],
     "ams": {
       "ams": [],
       "ams_exist_bits": "0",
@@ -202,6 +203,7 @@ One tool fed by box 0. Slots 0 and 1 hold filament, slot 2 is empty, slot 3 has 
     "msg": 0,
     "sequence_id": "30002",
     "gcode_state": "IDLE",
+    "hms": [],
     "ams": {
       "ams": [
         {
@@ -279,6 +281,7 @@ Tool 0 is fed by a 4-slot box with `ams_id` 0; tool 1 by a 2-slot box with `ams_
     "msg": 0,
     "sequence_id": "30003",
     "gcode_state": "IDLE",
+    "hms": [],
     "cfg": "",
     "fun": "",
     "aux": "",
@@ -441,7 +444,7 @@ The example lists only the commands this chapter is about; a real manifest lists
 
 ## Slot editing
 
-All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Errors use `result: "fail"`, a numeric `errno` and a `reason` string; `errno` −19 is a validation or capability refusal (do not retry unchanged), −4 is a backend failure that MAY succeed on retry ([Error model](03-message-envelope.md#error-model)).
+All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Errors use `result: "fail"`, an unsigned numeric `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), and an optional `reason` string. Retry depends on the condition, not the code level.
 
 ### `print.ams_filament_setting` — write a slot record
 
@@ -473,12 +476,12 @@ Semantics:
 
 | Condition | Result |
 |---|---|
-| `filament_slots` not available on this Printer | `errno` −19, `reason` `"unsupported command"` |
-| `ams_id` or `slot_id` missing or not an integer | `errno` −19 |
-| Address resolves to no configured slot | `errno` −19 |
-| `tray_color` not 8 hex digits; a temperature not an integer; a string field not a string | `errno` −19 |
-| A string field longer than the Printer accepts, or containing a control character (U+0000–U+001F, U+007F) | `errno` −19 |
-| The record could not be stored | `errno` −4; the slot keeps its previous content |
+| `filament_slots` not available on this Printer | `errno` 2147500034, optionally `reason` `"unsupported command"` |
+| `ams_id` or `slot_id` missing or not an integer | Select `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue) |
+| Address resolves to no configured slot | `errno` 2231386114 |
+| `tray_color` not 8 hex digits; a temperature not an integer; a string field not a string | `errno` 2231386115 |
+| A string field longer than the Printer accepts, or containing a control character (U+0000–U+001F, U+007F) | `errno` 2231386115 |
+| The record could not be stored | `errno` 2231386118; the slot keeps its previous content |
 
 Request from the Slicer for box 0, slot 2:
 
@@ -558,7 +561,7 @@ Reply to the request for box 0, slot 2, and an error:
 ```
 
 ```json
-{ "print": { "command": "ams_filament_setting", "sequence_id": "20048", "result": "fail", "errno": -19, "reason": "address does not resolve to a configured slot" } }
+{ "print": { "command": "ams_filament_setting", "sequence_id": "20048", "result": "fail", "errno": 2231386114, "reason": "address does not resolve to a configured slot" } }
 ```
 
 ```mermaid
@@ -573,9 +576,9 @@ sequenceDiagram
         Printer-->>Slicer: reply result=success with the stored slot
         Printer-->>Slicer: print.push_status msg=1 with complete ams / vir_slot
     else invalid address or bad field
-        Printer-->>Slicer: reply result=fail errno=-19, no slot fields
+        Printer-->>Slicer: reply result=fail with errno selected by condition, no slot fields
     else storage failure
-        Printer-->>Slicer: reply result=fail errno=-4, no slot fields
+        Printer-->>Slicer: reply result=fail with errno selected by condition, no slot fields
     end
 ```
 
@@ -619,27 +622,28 @@ What the Slicer sends:
 - It sends one entry per filament the plate uses, keyed by the filament's position in the project's filament list; filaments the plate does not use are left out and nothing is renumbered. When no used filament has a slot, the field is omitted.
 - It sends nothing when the Printer reports no box at all (no `ams.ams[]` units): on such a Printer every filament is on an external spool and the tool numbers already decide where filament comes from.
 - It never sends a mapped start to a Printer that does not advertise `filament_mapping`, and never a map that covers only some of the used filaments.
-- It publishes the start and does not wait for the ack; a refused start is visible to the user only because the job never begins. A Printer SHOULD therefore keep its failure `reason` strings meaningful for logs and remote views.
+- It publishes the start and does not wait for the ack; a refused start is visible to the user only because the job never begins. If a Printer sends failure `reason` strings, it SHOULD keep them meaningful for logs and remote views.
 
 ### Errors
 
 | Condition | Result |
 |---|---|
-| `filament_mapping` not an array, an entry not an object, a field missing, of the wrong type or out of range, or a duplicate `filament_index` | `errno` −19, no start |
-| An address does not resolve to a configured slot | `errno` −19, no start |
-| Mapping requested but not available on this Printer | `errno` −19 (`"filament mapping is not configured"`), no start |
-| A print is already running or paused | `errno` −19, no start, map unchanged |
-| The Printer cannot determine whether it is idle, or cannot verify that mapping is available | `errno` −4, no start, map unchanged |
-| The map could not be applied | `errno` −4, no start |
-| An unmapped start arrives while a map of an earlier job may still be in force, and the Printer cannot clear it or cannot verify that it is cleared | `errno` −4, no start |
-| The start was sent to the firmware but its outcome is unknown | `errno` −4; the Printer resolves the outcome itself. Until it has, it refuses with `errno` −4 every further mapped start, and every unmapped start while a map may still be in force |
+| `filament_mapping` not an array, an entry not an object, a field missing, of the wrong type or out of range, or a duplicate `filament_index` | `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), no start |
+| An address does not resolve to a configured slot | `errno` 2231386114, no start |
+| Mapping requested but not available on this Printer | `errno` 2231386116 (`"filament mapping is not configured"`), no start |
+| A print is already running or paused | `errno` 2147500037, no start, map unchanged |
+| The Printer cannot determine whether it is idle | `errno` 2147500048, no start, map unchanged |
+| The Printer cannot verify that mapping is available | `errno` 2231386117, no start, map unchanged |
+| The map could not be applied | `errno` 2281717760 when the firmware reports the failure; otherwise an existing suitable catalogue code selected by condition, no start |
+| An unmapped start arrives while a map of an earlier job may still be in force, and the Printer cannot clear it or cannot verify that it is cleared | `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue), no start |
+| The start was sent to the firmware but its outcome is unknown | `errno` 2214608901; the Printer resolves the outcome itself. Until it has, every further mapped start, and every unmapped start while a map may still be in force, is refused with `errno` 2214608901 while the outcome is unknown. A failure to clear the map is a cleanup failure, not an unknown start outcome; it selects an existing suitable catalogue code when it is the service's own, or `2281717760` when the firmware reports it |
 
 ```json
 { "print": { "command": "gcode_file", "sequence_id": "1763012345678901234", "result": "success", "errno": 0 } }
 ```
 
 ```json
-{ "print": { "command": "gcode_file", "sequence_id": "1763012345678901235", "result": "fail", "errno": -19, "reason": "filament_mapping address does not resolve to a configured slot" } }
+{ "print": { "command": "gcode_file", "sequence_id": "1763012345678901235", "result": "fail", "errno": 2231386114, "reason": "filament_mapping address does not resolve to a configured slot" } }
 ```
 
 ```mermaid
@@ -661,7 +665,7 @@ sequenceDiagram
         Printer-->>Slicer: push_status FINISH / FAILED
         Printer->>Firmware: clear map
     else invalid / unavailable / busy
-        Printer-->>Slicer: ack result=fail errno=-19 (or -4), nothing started
+        Printer-->>Slicer: ack result=fail with errno selected by condition, nothing started
     end
 ```
 
@@ -686,9 +690,9 @@ Asks the Printer to physically load a slot into its tool, or to unload the tool.
 
 So "unload" is `slot_id` 255 and "load the external spool" is `ams_id` 255 + `slot_id` 0; both carry `target` 255. The Slicer also sends this command with `target` (the flat index of a box slot) as its only field.
 
-On a Printer with more than one tool, `ams_id` 255 does not say whose external spool is meant, and `extruder_id` comes only with a filament-track switch. Version 1.1 does not define how to tell. Such a Printer SHOULD refuse an external-spool load that names no `extruder_id` with `errno` −19 rather than guess, because loading the wrong spool is worse than refusing.
+On a Printer with more than one tool, `ams_id` 255 does not say whose external spool is meant, and `extruder_id` comes only with a filament-track switch. Version 1.1 does not define how to tell. Such a Printer SHOULD refuse an external-spool load that names no `extruder_id` with `errno` 2147500035 rather than guess, because loading the wrong spool is worse than refusing.
 
-The Printer acknowledges acceptance of the request, then reports progress through status (`tray_tar`/`tray_now` on single-tool printers, `device.extruder` on multi-tool printers). Status uses its own encoding (see [Active slot](#active-slot)): loading the external spool is `tray_tar` `"254"`, not the command's `target` 255. Errors −2 and −4 with `soft_temp` have the meanings of [Error model](03-message-envelope.md#error-model); a Printer SHOULD NOT use −2 for other failures of this command.
+The Printer acknowledges acceptance of the request, then reports progress through status (`tray_tar`/`tray_now` on single-tool printers, `device.extruder` on multi-tool printers). Status uses its own encoding (see [Active slot](#active-slot)): loading the external spool is `tray_tar` `"254"`, not the command's `target` 255. Earlier clients interpret negative `errno` values as temperature notifications for this command; OPCP uses the [error catalogue](14-error-identifiers.md#catalogue) instead, so such a client needs a compatibility translation.
 
 ```json
 {
@@ -724,7 +728,7 @@ sequenceDiagram
     participant Printer
     participant Firmware
     Slicer->>Printer: print.ams_change_filament {target, ams_id, slot_id, curr_temp, tar_temp}
-    Printer-->>Slicer: ack result=success (or fail errno=-19 / -4)
+    Printer-->>Slicer: ack result=success (or fail with errno selected by condition)
     Printer->>Firmware: heat, unload current filament, load target slot
     Printer-->>Slicer: push_status with tray_tar = slot being loaded
     Firmware-->>Printer: load complete
@@ -733,13 +737,13 @@ sequenceDiagram
 
 ### Box control and maintenance commands
 
-All are gated by `fms` and the command listing, and are acknowledged with the plain ack. A Printer that receives one of these commands without supporting it MUST answer `errno` −19 and MUST NOT acknowledge success. It MUST NOT list a command in `supported_commands` that it would refuse as unsupported.
+All are gated by `fms` and the command listing, and are acknowledged with the plain ack. A Printer that receives one of these commands without supporting it MUST answer `errno` 2147500034 and MUST NOT acknowledge success. It MUST NOT list a command in `supported_commands` that it would refuse as unsupported.
 
 | Command | Fields the Slicer sends | Meaning |
 |---|---|---|
 | `print.ams_control` | `param`: `"resume"`, `"reset"`, `"pause"`, `"done"` or `"abort"` (string) | Continue, retry or abort a stalled filament change. |
 | `print.ams_user_setting` | `ams_id`: `-1` (integer, meaning all boxes); `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` (booleans) | Box behaviour settings: read RFID at power-on, read RFID on insertion, estimate remaining filament. The Printer reports the current values back as `ams.power_on_flag`, `ams.insert_flag` and `ams.calibrate_remain_flag`. |
-| `print.ams_get_rfid` | `tray_id` (integer): the flat index `4 × ams_id + slot_id` | Re-read the RFID tag of a slot. A client may send a Printer that uses the bit-field status form the slot index within its box instead, with no `ams_id`, which is ambiguous with several boxes; such a Printer SHOULD refuse an ambiguous request with `errno` −19. |
+| `print.ams_get_rfid` | `tray_id` (integer): the flat index `4 × ams_id + slot_id` | Re-read the RFID tag of a slot. A client may send a Printer that uses the bit-field status form the slot index within its box instead, with no `ams_id`, which is ambiguous with several boxes; such a Printer SHOULD refuse an ambiguous request with `errno` 2147500036. |
 | `print.auto_stop_ams_dry` | none | Stop box drying. |
 
 ```json
@@ -829,8 +833,8 @@ The Slicer reads only `capabilities.topology.tools[].nozzle.diameter_mm` (the fi
 - [ ] Set `info` to type 1 with the fed tool in bits 8–11; never use extruder nibble `0xE`.
 - [ ] Store and echo back `tray_info_idx` verbatim; report Orca `filament_id`s (or an empty id plus `tray_type`) for materials learned on the Printer.
 - [ ] Advertise `filament_slots`, `fms` and `filament_mapping` truthfully in `info.get_capabilities`, and list only commands you accept.
-- [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored (`tray_id` `254` for `ams_id` 255 and 254, the `slot_id` otherwise), then publish status; `errno` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
+- [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored (`tray_id` `254` for `ams_id` 255 and 254, the `slot_id` otherwise), then publish status; `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue) for bad input or storage failure, with no slot fields in a failure reply.
 - [ ] If you advertise `filament_mapping`: validate every entry, refuse while printing, apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped — on `print.project_file` from the Cloud as well as on `print.gcode_file`.
 - [ ] If you implement loading: accept `print.ams_change_filament` as the Slicer sends it (`slot_id` 255 = unload; `ams_id` 255 + `slot_id` 0 = external spool) and keep `tray_now`/`tray_tar` current (a multi-tool Printer reports as a single tool, [Multi-tool Printers](04-status-reporting.md#temperatures)).
-- [ ] Refuse with `errno` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise.
+- [ ] Refuse an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise, selecting `errno` by condition from the [error catalogue](14-error-identifiers.md#catalogue).
 - [ ] If the Printer pairs with a Cloud: report `filament_state` in `push_status` and in the status checkpoints.

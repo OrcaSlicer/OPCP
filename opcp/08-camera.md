@@ -20,7 +20,7 @@ On the LAN (level 6):
 3. MUST NOT advertise a URL that carries credentials, points at a loopback or unspecified host, or is relative ([`stream_mode` entries](#stream_mode-entries)).
 4. SHOULD probe a URL you only inferred before advertising it ([`stream_mode` entries](#stream_mode-entries)).
 5. MUST serve every advertised stream without authentication: MJPEG at least 320 px wide with no stall over 5 s, and snapshots as one fresh image per request ([LAN playback](#lan-playback)).
-6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
+6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set`), and MUST answer the others `2147500034` (`0x80004002`) ([Camera control commands](#camera-control-commands)).
 7. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
 8. SHOULD report the camera's orientation in `ipcam`, and send the frames as the camera captures them ([Camera orientation](#camera-orientation)).
 9. MUST, with AI detection, implement `xcam.xcam_control_set` and report the module states under their canonical names in `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
@@ -233,9 +233,9 @@ Camera settings use the `camera` namespace, wrapped in the standard request/ack 
 | `control` | string | For `ipcam_record_set`, `ipcam_timelapse` | `enable` or `disable` |
 | `resolution` | string | For `ipcam_resolution_set` | `720p` or `1080p` |
 
-On success the Printer replies with `result: "success"` and `errno: 0`, and publishes the new value in `ipcam`. An invalid value is answered `result: "fail"` with a non-zero `errno` and a `reason`. The reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)); a client then takes the value from it.
+On success the Printer replies with `result: "success"` and `errno: 0`, and publishes the new value in `ipcam`. An invalid value is answered `result: "fail"` with a non-zero `errno` and an optional `reason`. The reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)); a client then takes the value from it.
 
-A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` `"unsupported command"` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent, so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
+A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `2147500034` (`0x80004002`) `"unsupported command"` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent, so a Printer whose camera cannot record answers it `2147500034` and keeps reporting `ipcam_record` `"disable"`. A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
 
 ```json
 {"camera":{"command":"ipcam_timelapse","sequence_id":"23001","control":"enable"}}
@@ -246,7 +246,7 @@ A Printer with a camera SHOULD implement the command of each setting its camera 
 ```
 
 ```json
-{"camera":{"command":"ipcam_resolution_set","sequence_id":"23003","result":"fail","errno":-19,"reason":"resolution must be 720p or 1080p"}}
+{"camera":{"command":"ipcam_resolution_set","sequence_id":"23003","result":"fail","errno":2248163331,"reason":"resolution must be 720p or 1080p"}}
 ```
 
 ### Camera AI modules (`xcam`)
@@ -381,10 +381,10 @@ sequenceDiagram
 
 The `/timelapse` socket carries the signaling of a timelapse file transfer ([Timelapse](07-files-and-print-jobs.md#timelapse)). It is opened on demand, not held.
 
-1. A browser offers on its own viewer socket. When the Printer has no `/timelapse` socket, the Cloud sends `{"timelapse":{"command":"wake","sequence_id":"90000"}}` on the command session, at most once per 3 s per printer, and tells the browser to retry. The Printer answers the command and dials the socket.
-2. The Printer dials `GET /api/v1/printer-connectors/{connector_id}/timelapse` with the same upgrade, credentials, answers and close codes as `/camera`, and sends `{"type":"ping"}` at least every 30 s while the socket is open. The Cloud closes it after 180 s of silence (`4408`). A newer `/timelapse` socket replaces an older one.
+1. A browser offers on its own viewer socket. If the Printer has a `/timelapse` socket, the Cloud forwards the offer even when the Printer has no live command session. Otherwise, when a command session is live, the Cloud sends `{"timelapse":{"command":"wake","sequence_id":"90000"}}` at most once per 3 s per printer and answers the viewer with `webrtc.unavailable` carrying `code` `2264940570` (`8700401A`), with optional `reason` `connecting`. When neither a `/timelapse` socket nor a live command session exists, the Cloud answers `code` `2264940555` (`8700400B`), with optional `reason` `offline`. The viewer retries only on `2264940570` (`8700401A`) and stops on `2264940555` (`8700400B`), regardless of optional `reason`, with a new offer after a bounded delay; the Cloud does not buffer the original offer or candidates. A Printer that can serve the transfer answers the wake and dials the socket; one that cannot answers with a non-zero `errno` selected by condition (or `2147500034` when it does not implement `timelapse.wake`) and does not dial.
+2. A capable Printer dials `GET /api/v1/printer-connectors/{connector_id}/timelapse` with the same upgrade, credentials, answers and close codes as `/camera`, and sends `{"type":"ping"}` at least every 30 s while the socket is open. The Cloud closes it after 180 s of silence (`4408`). A newer `/timelapse` socket replaces an older one.
 3. The Cloud sends `webrtc.offer` (`viewer_id`, `sdp`), `webrtc.ice` (`viewer_id`, `candidate`) and, when a browser leaves, `webrtc.closed` (`viewer_id`), with the meanings of the [frame table](#printer-side-frames). There are no demand frames (`camera.start`, `camera.stop`).
-4. Besides its `{"type":"ping"}` keepalive, the Printer sends only `webrtc.answer` (`viewer_id`, `sdp`), `webrtc.ice` (`viewer_id`, `candidate`) and `webrtc.unavailable` (`viewer_id`, `reason`); the Cloud drops every other frame.
+4. Besides its `{"type":"ping"}` keepalive, the Printer sends only `webrtc.answer` (`viewer_id`, `sdp`), `webrtc.ice` (`viewer_id`, `candidate`) and `webrtc.unavailable` (`viewer_id`, `code`, optional `reason`); the Cloud drops every other frame.
 5. The Printer MAY close the socket once no peer and no offer has been active for a while.
 
 ### Printer side: frames
@@ -404,9 +404,9 @@ The `/timelapse` socket carries the signaling of a timelapse file transfer ([Tim
 | `camera.hello` | `versions`: array of integer | Once per MQTT session, after the SUBACK |
 | `webrtc.answer` | `viewer_id`; `sdp` | After applying an offer |
 | `webrtc.ice` | `viewer_id`; `candidate`: object | For each local candidate gathered |
-| `webrtc.unavailable` | `viewer_id`; `reason`: `busy` \| `disabled` \| `error` | The offer cannot be served |
+| `webrtc.unavailable` | `viewer_id`; unsigned OPCP `code`; optional `reason`: `busy` \| `disabled` \| `error` | The offer cannot be served |
 | `camera.started` | — | The camera source started |
-| `camera.error` | `error`: `{message: string}` | The camera source failed to start or stopped with an error |
+| `camera.error` | `error`: `{code: uint32, message?: string}` | The camera source failed to start or stopped with an error |
 | `ping` | — | Keepalive (`/camera` socket, and `/mqtt` per [Keepalive and liveness](09-cloud-printer.md#keepalive-and-liveness)) |
 
 The Printer never sends `webrtc.closed` and ignores unknown types.
@@ -441,7 +441,7 @@ Every viewer, the Slicer included, trickles its candidates in this form, which i
 ```
 
 ```json
-{"type":"webrtc.unavailable","viewer_id":"8d3e1c52-7a4b-4f0e-9c1d-2b6a5f4e3d21","reason":"busy"}
+{"type":"webrtc.unavailable","viewer_id":"8d3e1c52-7a4b-4f0e-9c1d-2b6a5f4e3d21","reason":"busy","code":2248163333}
 ```
 
 ```json
@@ -449,7 +449,7 @@ Every viewer, the Slicer included, trickles its candidates in this form, which i
 ```
 
 ```json
-{"type":"camera.error","error":{"message":"mjpeg source returned 503"}}
+{"type":"camera.error","error":{"code":2281717760,"message":"mjpeg source returned 503"}}
 ```
 
 ### Demand
@@ -466,8 +466,8 @@ Every viewer, the Slicer included, trickles its candidates in this form, which i
 **Answering.** For each `webrtc.offer` the Printer:
 
 1. Closes any existing peer with the same `viewer_id`, because a repeat offer replaces it.
-2. Refuses with `webrtc.unavailable {reason:"busy"}` when it already holds its maximum number of peers.
-3. Refuses with `webrtc.unavailable {reason:"disabled"}` when WebRTC is turned off, and with `{reason:"error"}` when the offer cannot be applied or answered.
+2. Refuses with `webrtc.unavailable` when it already holds its maximum number of peers; an optional `reason` is `"busy"`.
+3. Refuses with `webrtc.unavailable` when WebRTC is turned off or the offer cannot be applied or answered; an optional `reason` is `"disabled"` or `"error"`, respectively.
 4. Otherwise creates a PeerConnection with its STUN servers, applies the offer, creates and sets the answer, sends `webrtc.answer`, and trickles its candidates as `webrtc.ice`. No end-of-candidates frame is sent. A Printer SHOULD send the answer before its first candidate. Viewers hold candidates that arrive before the answer until they have applied it.
 
 **DataChannel.** The viewer creates the channel. The Printer accepts the label `camera` and closes channels with any other label. (`timelapse` is a separate file-transfer channel, specified in [Timelapse](07-files-and-print-jobs.md#timelapse).) The channel's `protocol` property selects the framing:

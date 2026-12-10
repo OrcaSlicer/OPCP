@@ -68,7 +68,7 @@
     },
     "Result": {
       "type": "string",
-      "enum": ["success", "fail", "SUCCESS", "FAIL", "failed"]
+      "enum": ["success", "fail"]
     },
     "EnvelopeMetadata": {
       "type": "object",
@@ -124,12 +124,92 @@
       "properties": {
         "result": { "$ref": "#/$defs/Result" },
         "reason": { "type": "string" },
-        "errno": { "type": "integer" },
-        "err_code": { "type": "integer" },
+        "errno": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "err_code": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "running": { "type": "boolean" },
         "relay_code": { "type": "string" },
         "is_from_mqtt": { "type": "boolean" }
       },
+      "dependentRequired": {
+        "result": ["errno"],
+        "errno": ["result"]
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["result"],
+            "properties": { "result": { "const": "success" } }
+          },
+          "then": {
+            "required": ["errno"],
+            "properties": { "errno": { "const": 0 } }
+          }
+        },
+        {
+          "if": {
+            "required": ["result"],
+            "properties": { "result": { "const": "fail" } }
+          },
+          "then": {
+            "required": ["errno"],
+            "properties": { "errno": { "minimum": 1 } }
+          }
+        },
+        {
+          "if": {
+            "required": ["running"],
+            "properties": { "running": { "const": true } }
+          },
+          "then": {
+            "required": ["result"],
+            "properties": { "result": { "const": "success" } }
+          }
+        }
+      ],
       "additionalProperties": true
+    },
+    "ReplyEnvelope": {
+      "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+      "type": "object",
+      "required": ["command", "sequence_id", "result", "errno"],
+      "properties": {
+        "command": { "type": "string", "minLength": 1 },
+        "sequence_id": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "Reply": {
+      "allOf": [
+        { "$ref": "#/$defs/EnvelopeMetadata" },
+        {
+          "type": "object",
+          "properties": {
+            "pushing": { "$ref": "#/$defs/ReplyEnvelope" },
+            "info": { "$ref": "#/$defs/ReplyEnvelope" },
+            "print": { "$ref": "#/$defs/ReplyEnvelope" },
+            "system": { "$ref": "#/$defs/ReplyEnvelope" },
+            "camera": { "$ref": "#/$defs/ReplyEnvelope" },
+            "xcam": { "$ref": "#/$defs/ReplyEnvelope" },
+            "upgrade": { "$ref": "#/$defs/ReplyEnvelope" },
+            "files": { "$ref": "#/$defs/ReplyEnvelope" },
+            "timelapse": { "$ref": "#/$defs/ReplyEnvelope" },
+            "event": { "$ref": "#/$defs/ReplyEnvelope" }
+          },
+          "oneOf": [
+            { "required": ["pushing"] },
+            { "required": ["info"] },
+            { "required": ["print"] },
+            { "required": ["system"] },
+            { "required": ["camera"] },
+            { "required": ["xcam"] },
+            { "required": ["upgrade"] },
+            { "required": ["files"] },
+            { "required": ["timelapse"] },
+            { "required": ["event"] }
+          ],
+          "additionalProperties": true
+        }
+      ]
     },
     "PushingPushall": {
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
@@ -226,7 +306,8 @@
                 { "type": "string", "pattern": "^-?[0-9]+$" }
               ]
             },
-            "print_error": { "type": "integer" },
+            "print_error": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+            "message": { "type": "string" },
             "ams": { "type": "object", "additionalProperties": true },
             "vir_slot": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
             "ipcam": {
@@ -252,7 +333,19 @@
               }
             },
             "xcam": { "type": "object", "additionalProperties": true },
-            "hms": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+            "hms": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["attr", "code"],
+                "properties": {
+                  "attr": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+                  "code": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+                  "message": { "type": "string" }
+                },
+                "additionalProperties": true
+              }
+            },
             "lights_report": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
           },
           "additionalProperties": true
@@ -867,7 +960,7 @@
             "command": { "const": "clean_print_error" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "subtask_id": { "type": ["string", "integer"] },
-            "print_error": { "type": "integer" }
+            "print_error": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
           },
           "additionalProperties": true
         }
