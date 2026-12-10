@@ -492,7 +492,7 @@ The Printer only dials out at this level.
 **Check it**
 
 1. Pair with a code from a Cloud account: `register` answers `201`, and the printer is listed (`GET /api/v1/printers`) under its `connector_name`.
-2. Watch the printer from a Cloud client (subscribe to its report topic, or poll `?watch=1`): the Cloud's `pushing.awake` is acked and brings no snapshot, the Cloud's `pushing.pushall` brings a full one, and when the watching ends, its `pushing.hibernate` stops the reports while echoes still flow.
+2. Watch the printer from a Cloud client (subscribe to its report topic): the Cloud's `pushing.awake` is acked and brings no snapshot, the Cloud's `pushing.pushall` brings a full one, and when the watching ends, its `pushing.hibernate` stops the reports while echoes still flow.
 3. Pause and resume with `POST /api/v1/printers/{printer_id}/commands` ([Commands over REST](10-cloud-client.md#commands-over-rest)): the answer is `200` with the echo.
 4. Start a print with the print-job routes ([Printing through the Cloud](10-cloud-client.md#printing-through-the-cloud)): `print.project_file` arrives, the download succeeds with the bearer token, one reply follows, status reaches `RUNNING`, and the printer's events show `job.started`.
 5. Open a camera viewer (live token, then the signaling socket): the `/camera` socket receives `camera.start` and an offer, the answer is sent, and frames appear.
