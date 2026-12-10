@@ -536,7 +536,7 @@ The Printer handles the command in the background, because a download can take m
    Cache-Control: no-store
    ```
 
-   The Cloud also accepts the token as the `?token=` query parameter. A Printer MAY retry once with the URL exactly as received, but only when the header attempt answers `401` with a body containing `missing print job token`. Any other `401` (`{"error":{"code":2264940546,"message":"Invalid or expired print job token."}}`) or a `404` (`2147500045`, `Print job not found.`) is final. Anything but `200` fails the job.
+   The Cloud also accepts the token as the `?token=` query parameter, but the Printer MUST send the bearer header. Classify a failure by its numeric `error.code`, never by message text: a `401` is `2264940562` (`87004012`, invalid or expired transfer credentials) and is final; a `404` is `2214608897` (`84004001`, file not found) and is final. Anything but `200` fails the job.
 2. **Store** the body under `param`'s base name in `gcodes`, atomically, replacing a file of the same name. The Printer MUST refuse an empty body and SHOULD cap the size; 512 MiB (above the Cloud's 200 MiB job limit) and a 10-minute download timeout are suitable.
 3. **Start** it when `start` is true, exactly as `print.gcode_file` would.
 4. **Reply once**, after the download and the start (or after the store when `start` is false):
@@ -546,7 +546,7 @@ The Printer handles the command in the background, because a download can take m
 ```
 
 ```json
-{"print":{"command":"project_file","sequence_id":"2004211337","result":"fail","errno":2264940549,"reason":"download gcode: unexpected status 401"}}
+{"print":{"command":"project_file","sequence_id":"2004211337","result":"fail","errno":2264940562,"reason":"download gcode: unexpected status 401"}}
 ```
 
 A failure answers with an `errno` selected by condition from the [error catalogue](14-error-identifiers.md#catalogue). A start refused in step 3 carries the same `errno` as `print.gcode_file` for that refusal ([Reply](#reply)).
@@ -638,7 +638,7 @@ The Printer answers within the Cloud's 8 s request timeout:
 
 The transfer:
 
-1. `POST /api/v1/printer-connectors/{connector_id}/file-exports/{export_id}/upload-urls` with `Authorization: Bearer <connector-token>` and `{"ticket":"<opaque>"}`. The answer is `{"data_url","status_url","expires_at"}`. `410` means cancelled. `401`, `403` and `404` here end only this export and never affect the pairing.
+1. `POST /api/v1/printer-connectors/{connector_id}/file-exports/{export_id}/upload-urls` with `Authorization: Bearer <connector-token>` and `{"ticket":"<opaque>"}`. The answer is `{"data_url","status_url","expires_at"}`. `410` means cancelled, with `84004014` (`FILE_EXPORT_CANCELLED`). `401`, `403` and `404` here end only this export and never affect the pairing, even when a status and code otherwise match a definitive pairing rejection; they never count toward self-deauthentication. An invalid or expired export ticket selects `2264940562` (`87004012`), distinct from `2264940548` (`87004004`, `CONNECTOR_REVOKED`).
 2. `PUT data_url` with the file and its exact `Content-Length`. Network errors, `5xx`, `408` and `429` are retried; another `4xx` is final.
 3. Every 30 s, `PUT status_url` with exactly 256 bytes: valid UTF-8 compact JSON padded with spaces, for example `{"v":1,"state":"uploading","bytes":4194304,"size":12345678,"throttled":false,"reason":""}`. On a final failure the Printer writes `state: "failed"` and the primary numeric `errno` selected from the [error catalogue](14-error-identifiers.md#catalogue). An optional `reason` is `timeout`, `restart`, `printing`, `changed`, `read_error`, `upload_rejected` or `upload_unreachable`. Omit optional details if needed to fit; never truncate serialized JSON. If that write fails as well, it repeats step 1 with a report such as `{"ticket":"…","report":{"errno":2214608907}}`, carrying the same primary `errno` and, if included, the same `reason`.
 
@@ -673,6 +673,6 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 - [ ] Implement `files.list` (one level, string `sequence_id`, `entries` under 56 KiB, `truncated`), `files.metadata` and `files.delete` on the `gcodes` root, with path-free error reasons.
 - [ ] Serve `GET /files/thumbnail?root=gcodes&path=…` on the MQTT session's host and port: `200` image, `204` none, `404` missing.
 - [ ] For Cloud printers, implement `files.thumbnails` within the 40-path, 40960-byte and 56 KiB limits, answering `too_large` for an image whose data alone exceeds `max_bytes`, and `busy` instead of queueing.
-- [ ] For Cloud printers, implement `print.project_file`: download with `Authorization: Bearer` (the `?token=` form only on the documented `401`), store under the base name of `param`, honour `start`, recognize repeats by the `job_id` in the URL and `size`, and reply once with `filename` and `size` or a failure with `errno`.
+- [ ] For Cloud printers, implement `print.project_file`: download with `Authorization: Bearer` only, store under the base name of `param`, honour `start`, recognize repeats by the `job_id` in the URL and `size`, and reply once with `filename` and `size` or a failure with `errno`.
 - [ ] Keep every reply under 64 KiB, and keep the MQTT session serviced during long downloads and uploads.
 - [ ] Optional: `files.move`, `files.mkdir`, `files.rmdir`, `files.upload`/`files.upload_cancel`, `camera.ipcam_timelapse`, `timelapse.wake` with the `timelapse` data channel, and `gcode_file_prepare_percent` with `PREPARE` while downloading.

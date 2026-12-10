@@ -361,6 +361,7 @@ instead. An accepted command that is still running is not a timeout error.
 | `84004011` | The printer service does not support this file transfer. |
 | `84004012` | The received file did not match its expected size. |
 | `84004013` | The pre-flight audit needs review and the print was not started. Review it before acknowledging a start. |
+| `84004014` | The file export was cancelled. |
 
 Do not automatically retry a print start for `84004005` or start another
 print for `84004006` until the printer's actual state has been checked.
@@ -420,7 +421,7 @@ external camera software such as Crowsnest or FFmpeg use module `88`.
 | `8700400D` | The cloud could not relay the request to the printer. |
 | `8700400E` | The cloud is limiting requests. Try again later. |
 | `8700400F` | The cloud could not relay the camera operation. |
-| `87004010` | The camera view token is invalid or expired. Reopen the camera. |
+| `87004010` | The live-view token or relay ticket is invalid or expired. Reopen the view or relay session. |
 | `87004011` | The file transfer did not start in time. |
 | `87004012` | The file transfer link or authorization has expired or is invalid. |
 | `87004013` | The remote storage service rejected the file upload. |
@@ -430,6 +431,8 @@ external camera software such as Crowsnest or FFmpeg use module `88`.
 | `87004017` | The account has too many active pairing codes. Replace one or wait for one to expire. |
 | `87004018` | Pre-signed print job uploads are unavailable. Use a single-request upload instead. |
 | `87004019` | The account may not pair printers. |
+| `8700401A` | The timelapse viewer is still connecting to the printer. Retry the timelapse. |
+| `8700401B` | No account has that username. |
 
 Do not automatically retry a print start for `87004008` until the printer's
 actual state has been checked.
@@ -455,12 +458,42 @@ message text.
 | Cloud `PAIRING_CODE_INVALID`, resource limit or `MFA_REQUIRED` | `87004014`, `87004015` or `87004016`, respectively |
 | Cloud `PAIRING_CODE_LIMIT_REACHED` or `PRINT_JOB_UPLOAD_NOT_CONFIGURED` | `87004017` or `87004018`, respectively |
 | Cloud `AUDIT_WARNINGS` | `84004013` |
+| Cloud `FILE_DOWNLOAD_BUSY` | `8400400F` |
+| Cloud `FILE_CHANGED` | `8400400B` |
+| Cloud `FILE_DOWNLOAD_PRINTING` | `84004010` |
+| Cloud `FILE_DOWNLOAD_UNSUPPORTED` | `84004011` |
+| Cloud `FILE_NOT_FOUND` | `84004001` |
+| Cloud `FILE_TOO_LARGE` | `8400400A` |
+| Cloud `FILE_DOWNLOAD_DISABLED`, `FILE_DOWNLOAD_NOT_CONFIGURED`, `FILE_EXPORT_DISABLED` or `FILE_EXPORT_NOT_CONFIGURED` | `80004009` |
+| Cloud `FILE_DOWNLOAD_TOKEN_INVALID`, `FILE_DOWNLOAD_EXPIRED`, `FILE_EXPORT_TICKET_INVALID` or a print-job download `401` | `87004012` |
+| Cloud `FILE_EXPORT_CANCELLED` | `84004014` |
+| Cloud `FILES_OP_FAILED` on file-download initiation | `87004005` |
+| Cloud `UNAUTHORIZED` for an account bearer on a gateway OPCP route | `87004002` |
+| Cloud live-view token, relay ticket or timelapse viewer token invalid or expired | `87004010` |
+| Cloud `USER_NOT_FOUND` while sharing a printer | `8700401B` |
+| Cloud `TEAM_GRANTED` while removing a member | `8000400C` |
 | Camera viewer limit, disabled streaming or failed stream start detected by the service | `86004005`, `86004006` or `86004007`, respectively |
-| Cloud camera relay unavailable or camera view token invalid | `8700400F` or `87004010`, respectively |
+| Cloud camera relay unavailable, or live-view token, relay ticket or timelapse viewer token invalid | `8700400F` or `87004010`, respectively |
+| Cloud timelapse viewer connecting while the command session is live but no timelapse socket is attached | `8700401A` |
+| Cloud timelapse viewer without a timelapse socket or a live command session | `8700400B` |
 
 The legacy file-export reason `invalid_path` may also accompany a malformed
 identifier or another invalid request field. In that case select `errno` for
 the actual validation failure rather than treating the reason as a file path.
+
+These mappings are operation-specific. Select a code from the operation's own
+condition, not from its HTTP status alone, and never from message text. A `404`
+for a printer the caller cannot see is `8000400D` (`NOT_FOUND`); a `404` for an
+unknown username while sharing is `8700401B` (`USER_NOT_FOUND`). A `409`
+`TEAM_GRANTED` while removing a member is `8000400C` (`FORBIDDEN`) and the
+member leaves the team instead; the same status from a file download names one
+of the file conditions above and its own action. A revoked connector stays
+`87004004` (`CONNECTOR_REVOKED`); an invalid or expired export ticket or
+transfer credential is `87004012` and does not revoke the pairing.
+`FILE_EXPORT_CANCELLED` uses the dedicated `84004014`, because cancellation is
+neither a credential failure nor a file conflict. `FILES_OP_FAILED` maps to
+`87004005` only when it reports a file-download start, not to other file-browser
+routes.
 
 Map a definitive connector rejection only when the HTTP status and OPCP code
 pair as `401` with `87004003` (`CONNECTOR_UNKNOWN`) or `403` with `87004004`
@@ -469,10 +502,13 @@ example `403` with `87004003` or `401` with `87004004`), a string `error.code`,
 a missing envelope, a `410`, a 5xx or any other code is not evidence that
 pairing is invalid. On connector authentication and verification endpoints,
 only those exact pairs identify a definitive rejection; retain the existing
-verification, timing and self-deauthentication safeguards. File-export upload
-URL authorization failures remain scoped to the export and MUST NOT be treated
-as pairing failures. Unknown or malformed errors are not evidence that pairing
-is invalid. HTTP status remains an outcome, not an error-code or severity
+verification, timing and self-deauthentication safeguards. The file-export
+`upload-urls` route is always route-scoped: its `401`, `403` and `404` answers
+end only that export and MUST NOT be treated as pairing failures, even when a
+status and code otherwise match a definitive pair, and they never count toward
+self-deauthentication. An invalid or expired export ticket selects `87004012`,
+distinct from `87004004` (`CONNECTOR_REVOKED`). Unknown or malformed errors are
+not evidence that pairing is invalid. HTTP status remains an outcome, not an error-code or severity
 allocation. Keep retry timing such as `Retry-After` as separate operation
 metadata.
 

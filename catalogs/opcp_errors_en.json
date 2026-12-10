@@ -43,6 +43,7 @@
     { "key": "84004011", "message": "The printer service does not support this file transfer." },
     { "key": "84004012", "message": "The received file did not match its expected size." },
     { "key": "84004013", "message": "The pre-flight audit needs review and the print was not started. Review it before acknowledging a start." },
+    { "key": "84004014", "message": "The file export was cancelled." },
     { "key": "85004000", "message": "The printer service's filament operation failed." },
     { "key": "85004002", "message": "The requested filament slot is not configured." },
     { "key": "85004003", "message": "The filament slot settings are invalid." },
@@ -73,7 +74,7 @@
     { "key": "8700400D", "message": "The cloud could not relay the request to the printer." },
     { "key": "8700400E", "message": "The cloud is limiting requests. Try again later." },
     { "key": "8700400F", "message": "The cloud could not relay the camera operation." },
-    { "key": "87004010", "message": "The camera view token is invalid or expired. Reopen the camera." },
+    { "key": "87004010", "message": "The live-view token or relay ticket is invalid or expired. Reopen the view or relay session." },
     { "key": "87004011", "message": "The file transfer did not start in time." },
     { "key": "87004012", "message": "The file transfer link or authorization has expired or is invalid." },
     { "key": "87004013", "message": "The remote storage service rejected the file upload." },
@@ -83,6 +84,8 @@
     { "key": "87004017", "message": "The account has too many active pairing codes. Replace one or wait for one to expire." },
     { "key": "87004018", "message": "Pre-signed print job uploads are unavailable. Use a single-request upload instead." },
     { "key": "87004019", "message": "The account may not pair printers." },
+    { "key": "8700401A", "message": "The timelapse viewer is still connecting to the printer. Retry the timelapse." },
+    { "key": "8700401B", "message": "No account has that username." },
     { "key": "88004000", "message": "The printer firmware or software reported an error." }
   ],
   "hms": [

@@ -8,7 +8,7 @@ The Cloud lets a Slicer reach a Printer that is not on its LAN. The Printer acce
 
 1. MUST redeem the owner's pairing code with one `POST /register`, then persist `api_url`, `connector_id`, `connector_token` and `printer_id` together before the first connect, and MUST NOT log the token ([Pairing](#pairing), [Identities and credentials](#identities-and-credentials)).
 2. SHOULD, when already paired, `verify` the old pairing before redeeming a new code, and refuse the new code unless the old pairing is gone or the owner forces the re-pair ([Re-pairing an already paired Printer](#re-pairing-an-already-paired-printer)).
-3. MUST send the connector token as a Bearer credential on every connector route except `register`, and MUST treat only `401` with `2264940547` (`CONNECTOR_UNKNOWN`) and `403` with `2264940548` (`CONNECTOR_REVOKED`) as evidence that the pairing is gone ([Connector authentication](#connector-authentication)).
+3. MUST send the connector token as a Bearer credential on every connector route except `register`, and, except on the route-scoped file-export `upload-urls` route, MUST treat only `401` with `2264940547` (`CONNECTOR_UNKNOWN`) and `403` with `2264940548` (`CONNECTOR_REVOKED`) as evidence that the pairing is gone ([Connector authentication](#connector-authentication)).
 4. MUST hold one MQTT 3.1.1 session over the `/mqtt` WebSocket: CONNECT with clean session within 30 s, subscribe to `device/{printer_id}/request` right after CONNACK, and publish only to `device/{printer_id}/report` ([The command session](#the-command-session)).
 5. MUST execute every command, except one a deadline-capable Printer receives after its `deadline_ms`, which it refuses with errno `2147500047` (`0x8000400F`) ([Command deadline](10-cloud-client.md#command-deadline)), and echo it with its namespace and `sequence_id` unchanged, with no duplicate suppression, and keep `result` and Cloud-minted `sequence_id`s out of `push_status` reports ([Commands the Printer receives](#commands-the-printer-receives)).
 6. MUST, when it sets `hibernate` in its capability map, start every session awake, honour every `pushing.hibernate` and `pushing.awake` that arrives on a session, whatever band its `sequence_id` is in, publish no snapshot of its own on `pushing.awake`, and answer every `pushing.pushall`, awake or hibernating ([Hibernation](#hibernation)).
@@ -46,7 +46,8 @@ condition names in the tables below are labels, not wire values.
 `CONNECTOR_UNKNOWN` uses `2264940547` (`0x87004003`) only with HTTP `401`;
 `CONNECTOR_REVOKED` uses `2264940548` (`0x87004004`) only with HTTP `403`.
 Both are definitive pairing rejections and are subject to the same verification
-and re-pairing safeguards. A bare `401` or `403`, a mismatched status and code,
+and re-pairing safeguards, except on the route-scoped file-export `upload-urls`
+route ([Connector authentication](#connector-authentication)). A bare `401` or `403`, a mismatched status and code,
 a string `error.code`, or any other code is never definitive. The codes in the
 tables below are catalogue entries
 ([Error identifiers](14-error-identifiers.md#catalogue)); where a Cloud
@@ -248,12 +249,19 @@ Authorization: Bearer <connector-token>
 
 The Cloud checks the token's shape first, then checks the token against the pairing on every request (nothing is cached), so a removal or revocation takes effect on the very next request.
 
-A Printer MUST only treat `401` with `2264940547` (`CONNECTOR_UNKNOWN`) or `403` with `2264940548` (`CONNECTOR_REVOKED`) as evidence that its pairing is gone, and SHOULD NOT clear a pairing on a single such answer (see [Self-deauth](#self-deauth)). Both are definitive pairing rejections and are subject to the same verification and re-pairing safeguards. A response with any other status or code, a mismatched status and code, a string `error.code` or no JSON envelope is never definitive. While its token is rejected, a Printer SHOULD hold its status checkpoints until the next slow retry instead of sending requests that are certain to fail.
+Except on the route-scoped file-export `upload-urls` route, a Printer MUST only treat `401` with `2264940547` (`CONNECTOR_UNKNOWN`) or `403` with `2264940548` (`CONNECTOR_REVOKED`) as evidence that its pairing is gone, and SHOULD NOT clear a pairing on a single such answer (see [Self-deauth](#self-deauth)). On those other routes, both are definitive pairing rejections and are subject to the same verification and re-pairing safeguards. A response with any other status or code, a mismatched status and code, a string `error.code` or no JSON envelope is never definitive. While its token is rejected, a Printer SHOULD hold its status checkpoints until the next slow retry instead of sending requests that are certain to fail.
 
-The answers below apply to every token-authenticated route, HTTP call and WebSocket upgrade alike. The waits they lead to are in [Reconnection](#reconnection).
+The answers below apply to every token-authenticated route, HTTP call and WebSocket upgrade alike, except for the route-scoped exemption for file-export upload URLs stated below. The waits they lead to are in [Reconnection](#reconnection).
+
+The `/{connector_id}/file-exports/{export_id}/upload-urls` route is always
+route-scoped: its `401`, `403` and `404` answers end only that export and MUST
+NOT be classified as a pairing failure or counted toward self-deauthentication,
+even when a status and code otherwise match a definitive pair. An invalid or
+expired export ticket selects `2264940562` (`87004012`), distinct from
+`2264940548` (`87004004`, `CONNECTOR_REVOKED`).
 
 <details>
-<summary>Every answer to a token-authenticated request (10 statuses)</summary>
+<summary>Every answer to a token-authenticated request (11 statuses)</summary>
 
 | Status | `error.code` | Cloud condition | Meaning | Classification | Printer action |
 |---|---|---|---|---|---|
@@ -266,14 +274,18 @@ The answers below apply to every token-authenticated route, HTTP call and WebSoc
 | 410 | `2264940544` | `PRINTER_GONE` | WebSocket upgrades only: the printer was removed or the connector revoked within the last 60 s and this upgrade raced the close | Transient | Redial with normal backoff; the next answer is authoritative |
 | 426 | `2147500036` | `WEBSOCKET_REQUIRED` | A plain GET reached a WebSocket route | — | Fix the request |
 | 429 | `2264940558` | `RATE_LIMITED` | More than 30 upgrades per minute for this connector and socket type; `Retry-After: 60` | Slow-down | Wait at least `Retry-After` |
-| 503 | `2264940545` | `TEMPORARILY_UNAVAILABLE`, `SHARD_FULL`, `CONNECTOR_SESSIONS_CLOSING`, `PRINTER_RELAY_NOT_CONFIGURED`, `MAINTENANCE_MODE` | Busy or degraded; `Retry-After` is 15 to 45 s | Slow-down | Wait at least `Retry-After` |
+| 503 | `2264940545` | `TEMPORARILY_UNAVAILABLE`, `SHARD_FULL`, `CONNECTOR_SESSIONS_CLOSING`, `MAINTENANCE_MODE` | Busy or degraded; `Retry-After` is 15 to 45 s | Slow-down | Wait at least `Retry-After` |
+| 503 | `2147500041` | `PRINTER_RELAY_NOT_CONFIGURED` | The relay is not configured | Configuration error | Wait at least `Retry-After`; this is not a credential failure |
 
 Only the two definitive rows need both parts: `401` with `2264940547` or `403`
 with `2264940548`. Any other `401` is ambiguous and gets the slow retry; a
 `401` with `2264940548` is not definitive. Any other `403` is transient and gets
 normal backoff; a `403` with `2264940547` is not definitive. A string
 `error.code`, a missing envelope or any other code is never definitive. None of
-these counts toward self-deauth, on a connector route or on `verify`.
+these counts toward self-deauth, on a connector route or on `verify`. On
+`upload-urls`, no classification in this table makes a pairing failure: its
+`401`, `403` and `404` remain scoped to that export, even for the two exact
+pairs.
 
 </details>
 
@@ -512,7 +524,7 @@ A Printer MUST NOT redial sooner than a server `Retry-After` and MUST add jitter
 |---|---|
 | Dial, handshake or CONNECT failed, or the session lasted under 60 s | Exponential: 1, 2, 4, 8, 16, 32 s, then 32 s; each wait drawn uniformly from [d/2, d) |
 | Session lasted 60 s or more, then dropped | Backoff resets; first wait uniform in [1 s, 45 s) |
-| Credential failure (any 401, or `403` with `2264940548`, `CONNECTOR_REVOKED`) | Uniform in [150 s, 300 s); the exponential backoff is left unchanged |
+| Credential failure (a 401 outside the route-scoped `upload-urls` route, or a `403` with `2264940548` (`CONNECTOR_REVOKED`) outside that route) | Uniform in [150 s, 300 s); the exponential backoff is left unchanged |
 | 429 or 503 with `Retry-After` R | Never less than R; uniform in [R, 1.5 R), the extra capped at 5 min. R is clamped to [1 s, 10 min]; a 429 without `Retry-After` counts as 60 s |
 | 410 `PRINTER_GONE`, other 4xx, 5xx without `Retry-After`, network error | The exponential backoff |
 
@@ -715,7 +727,7 @@ A pairing ends in one of four ways. Only the Printer's own unpair tells the Clou
 | Printer factory reset (`unpair`) | Record marked `orphaned_reason: "reset"`, connector revoked, sockets closed `4410` | The Printer has already dropped the credentials |
 | Printer self-deauth | Nothing (the pairing is already gone) | — |
 
-Only these exact status-and-code pairs are definitive; a mismatched status and code, a string `error.code` or any other answer is not.
+Except on the route-scoped file-export `upload-urls` route, only these exact status-and-code pairs are definitive; a mismatched status and code, a string `error.code` or any other answer is not.
 
 ### Verify
 
@@ -839,7 +851,7 @@ A REST client sending a command while no session has completed CONNECT gets `409
 - [ ] Keep every MQTT packet's remaining length under 64 KiB.
 - [ ] Send `{"type":"ping"}` every 120 s (never silent for 420 s); reconnect when nothing, a pong included, has arrived for 360 s.
 - [ ] Reconnect after any close with jittered exponential backoff (1 s to 32 s), a spread first retry after a healthy session, `Retry-After` as a floor, and a uniform [150 s, 300 s) wait after a credential failure.
-- [ ] On token-authenticated routes, treat only `401` with `2264940547` (`CONNECTOR_UNKNOWN`) and `403` with `2264940548` (`CONNECTOR_REVOKED`) as definitive. Any other `401`, including `401` with `2264940548`, is ambiguous and gets the slow retry; other `403`s, including `403` with `2264940547`, `410` and 5xx are transient. A string code is never definitive.
+- [ ] On token-authenticated routes other than the route-scoped file-export `upload-urls` route, treat only `401` with `2264940547` (`CONNECTOR_UNKNOWN`) and `403` with `2264940548` (`CONNECTOR_REVOKED`) as definitive. Any other `401`, including `401` with `2264940548`, is ambiguous and gets the slow retry; other `403`s, including `403` with `2264940547`, `410` and 5xx are transient. A string code is never definitive. On `upload-urls`, `401`, `403` and `404` end only that export and never count toward self-deauth, even for those exact pairs.
 - [ ] Post `orca.printer_state.v1` checkpoints on every job-state change, in order, unmerged, and at least every 15 min; map `gcode_state` to `job.state` and `connection.state` as in the table; back off on failure, re-send after a `503`, and do not re-send a body answered `400` or `413` unchanged.
 - [ ] Optionally post the capability map when it changes.
 - [ ] Self-deauth only after 24 h of watched definitive rejections plus a confirming `verify`; persist the run per connector id.
