@@ -3,6 +3,7 @@
 These checks compare specification tables, not a Cloud implementation.
 """
 
+import json
 from pathlib import Path
 import re
 import unittest
@@ -12,6 +13,24 @@ ROOT = Path(__file__).resolve().parents[2]
 PRINTER = (ROOT / "opcp/09-cloud-printer.md").read_text(encoding="utf-8")
 CLIENT = (ROOT / "opcp/10-cloud-client.md").read_text(encoding="utf-8")
 CATALOGUE = (ROOT / "opcp/14-error-identifiers.md").read_text(encoding="utf-8")
+CATALOG_JSON = ROOT / "catalogs/opcp_errors_en.json"
+DIALOG_ROW = re.compile(r"^\|\s*`([0-9A-F]{8})`\s*\|", re.MULTILINE)
+INLINE_403 = re.compile(r"`403` with `(\d+)` \(`([A-Z0-9_]+)`")
+
+
+def dialog_catalogue_keys():
+    """Return the codes of chapter 14's dialog tables, not mapping rows."""
+    return set(DIALOG_ROW.findall(CATALOGUE))
+
+
+def catalogue_json_keys():
+    catalogue = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))
+    return {entry["key"] for entry in catalogue["dialog"]}
+
+
+def inline_client_errors():
+    """Return the condition-to-code pairs of inline `403` client sentences."""
+    return {condition: int(code) for code, condition in INLINE_403.findall(CLIENT)}
 
 
 def documented_rows(text):
@@ -52,7 +71,8 @@ class CloudActionCodeTests(unittest.TestCase):
         for document, status, condition, code in cases:
             with self.subTest(status=status, condition=condition):
                 self.assertEqual(codes_for(documented_rows(document), status, condition), {code})
-                self.assertIn(f"| `{code:08X}` |", CATALOGUE)
+                self.assertIn(f"{code:08X}", dialog_catalogue_keys())
+                self.assertIn(f"{code:08X}", catalogue_json_keys())
 
     def test_different_actions_have_distinct_codes_for_the_same_status(self):
         for document, status, conditions in (
@@ -67,6 +87,13 @@ class CloudActionCodeTests(unittest.TestCase):
                 rows = documented_rows(document)
                 codes = [next(iter(codes_for(rows, status, condition))) for condition in conditions]
                 self.assertEqual(len(codes), len(set(codes)))
+
+    def test_beta_required_inline_client_mapping_is_consistent(self):
+        self.assertEqual(inline_client_errors().get("PRINTERS_BETA_REQUIRED"), 0x87004019)
+        self.assertEqual(codes_for(documented_rows(CLIENT), 403, "PRINTERS_BETA_REQUIRED"),
+                         {0x87004019})
+        self.assertEqual(codes_for(documented_rows(CLIENT), 403, "FORBIDDEN"), {0x8000400C})
+        self.assertNotEqual(inline_client_errors().get("PRINTERS_BETA_REQUIRED"), 0x8000400C)
 
     def test_invalid_file_export_root_has_an_explicit_mapping(self):
         self.assertIn("| File export `invalid_root` | `80004004` |", CATALOGUE)

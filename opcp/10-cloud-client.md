@@ -20,7 +20,7 @@ The payloads themselves are defined in [Message envelope](03-message-envelope.md
 10. MUST, to watch a camera, mint a live token, open the signaling socket and exchange WebRTC signaling frames with the Printer through it, and MUST trickle each of its ICE candidates as an RTCIceCandidateInit object; SHOULD use STUN servers of its own when the live token's answer carries no `ice_servers` ([Live token](#live-token)); SHOULD show the frames turned upright with the checkpoint's `camera` orientation ([Camera through the Cloud](#camera-through-the-cloud), [Signaling frames](#signaling-frames)).
 11. SHOULD, on REST errors, refresh once after a 401 and wait `Retry-After` when present, and MUST NOT sign out on a 503 ([Limits and errors](#limits-and-errors)).
 12. SHOULD, after a `504 CONNECTOR_TIMEOUT`, read the Printer's status before repeating the command: it may have run ([Command deadline](#command-deadline)).
-13. SHOULD, to show a Printer's console over REST, pass back the last `console.cursor` as `console_after`, and SHOULD show a gap marker when `console.gap` is `true` ([Console stream](#console-stream)).
+13. SHOULD, to show a Printer's console, read `event.console.output` on a relay session subscribed to the report topic, drop a line whose `run` and `n` it already holds, and show a gap marker where `n` jumps ([Console stream](#console-stream)).
 14. MUST, when it cannot set headers on the WebSocket upgrade, open the account session with a relay ticket requested for that upgrade, and MUST NOT store the ticket ([Relay ticket](#relay-ticket)).
 15. MAY ask for relay replies with `relay_replies=1`, and then MUST take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command ([Relay replies](#relay-replies)).
 
@@ -48,7 +48,7 @@ sequenceDiagram
     Cloud-->>Client: SUBACK [0x00]
     Cloud->>Printer: PUBLISH device/{printer_id}/request {"pushing":{"command":"awake",...}} (first watcher)
     Printer-->>Cloud: pushing.awake ack (consumed by the Cloud)
-    Cloud->>Printer: PUBLISH device/{printer_id}/request {"pushing":{"command":"pushall",...}} (a full frame for its live view)
+    Cloud->>Printer: PUBLISH device/{printer_id}/request {"pushing":{"command":"pushall",...}} (a full frame for the watchers)
     Printer-->>Cloud: full print.push_status (msg 0)
     Cloud-->>Client: PUBLISH report: print.push_status (msg 0)
     Client->>Cloud: PUBLISH device/{printer_id}/request pushing.pushall, info.get_version, info.get_capabilities
@@ -305,44 +305,17 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
 
 ### One printer
 
-`GET /api/v1/printers/{printer_id}/status` returns one list entry. With `?watch=1` the call also keeps the Printer's live status flowing for about 20 s and adds `live`, a merged view of the latest `push_status` frames (`null` until one full frame arrived). A printer the caller cannot access answers `404 NOT_FOUND`.
+`GET /api/v1/printers/{printer_id}/status` returns one list entry. It carries no live status and does not count as watching: a client reads live status from a relay session subscribed to the printer's report topic ([Receiving reports](#receiving-reports)). The Cloud ignores a `watch` query parameter, which earlier clients send. A printer the caller cannot access answers `404 NOT_FOUND`.
 
 `GET /api/v1/printers/{printer_id}/info` returns identity, firmware modules and the capability manifest. `identity.access_code` (the Printer's LAN credential) is present only for `owner` and `operator` sessions.
 
 ### Console stream
 
-A Printer whose capability map sets `console_stream`, and with it `hibernate` (`connectors[].capabilities`), sends its firmware console lines to the Cloud while its status is watched ([Console stream](09-cloud-printer.md#console-stream)). A relay session subscribed to the report topic receives each [`event.console.output`](05-commands.md#eventconsoleoutput) message as telemetry ([Receiving reports](#receiving-reports)). Each backlog resends lines the session may already have; a client drops a line whose `run` and `n` it already holds, and starts afresh when `run` changes. A REST client adds `console=1` to the `?watch=1` status call of [One printer](#one-printer); `console=1` without `watch=1` is ignored.
+A Printer whose capability map sets `console_stream`, and with it `hibernate` (`connectors[].capabilities`), sends its firmware console lines to the Cloud while its status is watched ([Console stream](09-cloud-printer.md#console-stream)). A relay session subscribed to the report topic receives each [`event.console.output`](05-commands.md#eventconsoleoutput) message as telemetry ([Receiving reports](#receiving-reports)). That session is the only way to read the console: the Cloud keeps no lines and serves none over REST.
 
-```http
-GET /api/v1/printers/11111111-1111-4111-8111-111111111111/status?watch=1&console=1&console_after=<cursor> HTTP/1.1
-Host: api.example.com
-Authorization: Bearer <access-token>
-```
+A client sees the backlog the Printer sends when the stream starts, then each line as it arrives. Each backlog resends lines the session may already have; a client drops a line whose `run` and `n` it already holds, and starts afresh when `run` changes. A jump in `n` means the Printer dropped lines, and a client SHOULD show a gap marker there. A session that subscribes while the Printer is already watched gets no backlog, because the stream is already running: it sees the lines from then on.
 
-The answer is the list entry with `console` added beside `live`:
-
-```json
-{
-  "console": {
-    "cursor": "<cursor>",
-    "lines": [
-      { "n": 1042, "t": 1794816000120, "text": "// Run Current: 0.90A Hold Current: 0.90A" },
-      { "n": 1043, "t": 1794816000480, "text": "!! No trigger on x after full movement", "level": "error" }
-    ],
-    "gap": false
-  }
-}
-```
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `console.cursor` | string | yes | Opaque position after the last line the Cloud holds, in the current epoch. A client passes it back unchanged as `console_after`. |
-| `console.lines` | array | yes | Line objects exactly as the Printer sent them ([`event.console.output`](05-commands.md#eventconsoleoutput)), oldest first. Without `console_after`, every line the Cloud holds (at most 200); with it, only the lines after the cursor. |
-| `console.gap` | boolean | yes | `true` when lines between the cursor and the first returned line are missing: dropped by the Printer, aged out of the Cloud's 200 lines, or lost on a restart of the Printer or the Cloud. Also `true` for a cursor of an earlier epoch or one the Cloud cannot read; every line held is then returned. `false` without `console_after`. |
-
-`console` is absent when the Printer's capability map does not set `console_stream` or the caller may not read the console. Any caller that may read the printer's status may read its console. A Cloud MAY restrict it to `owner` and `operator`, as an owner's choice; it then also withholds `event.console.output` from relay sessions of other roles.
-
-A client keeps polling as it does for `live`; each `?watch=1` call renews the watch of about 20 s. It keeps the last `cursor` and sends it as `console_after`, and shows a gap marker before the new lines when `gap` is `true`. A jump in `n` inside `lines` is a gap too. The first poll after nobody watched may hold no new line: the stream starts with the Cloud's `pushing.awake`, which the first `?watch=1` poll causes, and the backlog arrives after that poll. The stream does not replace the `output` of a [`print.gcode_line`](05-commands.md#printgcode_line) reply.
+Any session that may read the printer's status receives its console. A Cloud MAY restrict it to `owner` and `operator`, as an owner's choice; it then withholds `event.console.output` from relay sessions of other roles. The stream does not replace the `output` of a [`print.gcode_line`](05-commands.md#printgcode_line) reply.
 
 ### LAN and Cloud entries
 
@@ -607,7 +580,7 @@ A client therefore MUST subscribe to the report topic and wait for the SUBACK be
 
 ### Status flow
 
-A Printer whose capability map sets `hibernate` sends live telemetry to the Cloud from the start of each session and then only while someone watches; a Printer without `hibernate` sends it whenever its session is up. A session subscribed to the report topic counts as watching, as does a `?watch=1` status poll. When watching starts, the Cloud publishes `pushing.awake` (sequence id 90000–99999) to a Printer whose capability map sets `hibernate`; when the last watcher leaves, it publishes `pushing.hibernate`. Besides those two moments, it sends whichever of the two is current right after the SUBACK of each of the Printer's sessions, and when the Printer's first `hibernate: true` arrives during a session, whether or not the number of watchers changed. `awake` brings no full frame: the Cloud sends `pushing.pushall` when it needs one for a status poll, and a client sends its own ([Hibernation](09-cloud-printer.md#hibernation)).
+A Printer whose capability map sets `hibernate` sends live telemetry to the Cloud from the start of each session and then only while someone watches; a Printer without `hibernate` sends it whenever its session is up. A session subscribed to the report topic counts as watching; nothing else does. When watching starts, the Cloud publishes `pushing.awake` (sequence id 90000–99999) to a Printer whose capability map sets `hibernate`; when the last watcher leaves, it publishes `pushing.hibernate`. Besides those two moments, it sends whichever of the two is current right after the SUBACK of each of the Printer's sessions, and when the Printer's first `hibernate: true` arrives during a session, whether or not the number of watchers changed. `awake` brings no full frame: the Cloud sends `pushing.pushall` when watching starts, and a client sends its own ([Hibernation](09-cloud-printer.md#hibernation)).
 
 `pushing.hibernate` and `pushing.awake` are the Cloud's own. A client MUST NOT send either of them, and SHOULD use `pushing.pushall` to obtain a full state: subscribing to the report topic is what starts a client's watch, and unsubscribing or closing the session is what ends it. The Cloud refuses both commands from clients and passes none on to the Printer. [`POST /commands`](#commands-over-rest) answers `400 VALIDATION_ERROR`, as for any command that is not on the catalogue, and a PUBLISH on a relay session is dropped and counts as a strike, as every refused publish does ([Publishing commands](#publishing-commands)). The refusal is the only guard: a Printer applies every `pushing.hibernate` and `pushing.awake` that reaches it on its Cloud session, whatever band the `sequence_id` is in ([Hibernation](09-cloud-printer.md#hibernation)).
 
@@ -960,7 +933,7 @@ For a client:
 - [ ] Watch a camera with a live token and the signaling socket, trickling candidates as RTCIceCandidateInit objects; the Cloud closes a socket that sends nothing for 180 s. Bring STUN servers of your own for an answer without `ice_servers`.
 - [ ] Turn the camera's frames upright, on screen and in saved images, with `status_snapshot.status.camera` (`flip_horizontal`, `flip_vertical`, `rotation`).
 - [ ] On REST errors, refresh once after a 401, wait `Retry-After` when present, and never sign out on a 503; after a 504, read the status before retrying.
-- [ ] To show a console, poll `?watch=1&console=1`, pass the last cursor back as `console_after`, and mark a gap when `gap` is `true` or `n` jumps.
+- [ ] To show a console, read `event.console.output` on a subscribed relay session, drop lines whose `run` and `n` you already hold, and mark a gap where `n` jumps.
 - [ ] Where the upgrade cannot carry headers, request a relay ticket before each upgrade and pass it as `?token=`; never store it.
 - [ ] With `relay_replies=1`, take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command. Handle `errno` as the corresponding REST `error.code`.
 
