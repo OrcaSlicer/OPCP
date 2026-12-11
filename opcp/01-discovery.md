@@ -23,9 +23,9 @@ Items 2, 4 and 5 are the minimum for a Slicer to find the Printer, item 8 to add
 
 | Mechanism | Transport | Used by a Slicer | Printer requirement |
 |---|---|---|---|
-| SSDP search: `M-SEARCH`, then a unicast response that carries the identity | UDP, IPv4 multicast `239.255.255.250:1900` | Yes: identity, the only automatic discovery | REQUIRED for automatic discovery |
+| SSDP search: `M-SEARCH`, then a unicast response that carries the identity | UDP, IPv4 multicast `239.255.255.250:1900` | Yes: identity, the main automatic discovery | REQUIRED for automatic discovery |
 | Identity page `GET /` | HTTP `GET` | Yes: identity, add-by-address path | REQUIRED for add-by-IP |
-| SSDP `ssdp:alive` / `ssdp:byebye` announcements | UDP multicast | No | OPTIONAL |
+| SSDP `ssdp:alive` announcements | UDP, IPv4 multicast `239.255.255.250:1900` | Yes: identity, on a network that drops the Slicer's search; `ssdp:byebye` is not read | OPTIONAL |
 | mDNS / DNS-SD | UDP `224.0.0.251:5353` | No | OPTIONAL |
 
 The SSDP search follows the shape of UPnP. The device type and the two identity headers are this protocol's own; the headers take UPnP's form for a vendor's header, `name.domain`.
@@ -96,7 +96,7 @@ ST: urn:orcaslicer-org:device:orcasonar
 
 ### Search response (Printer → Slicer)
 
-The Printer answers with one unicast datagram sent to the request's source address and source port. The Slicer never reads from port 1900. The response SHOULD arrive within `MX` (2 s). A Slicer stops collecting responses shortly after `MX`, 3 s after its request, so a later response is lost. The response MUST fit in 4096 bytes: a Slicer reads no more of a datagram, so a larger response is truncated.
+The Printer answers with one unicast datagram sent to the request's source address and source port. The Slicer reads search responses only on that port; it reads port 1900 only for [announcements](#announcements-optional). The response SHOULD arrive within `MX` (2 s). A Slicer stops collecting responses shortly after `MX`, 3 s after its request, so a later response is lost. The response MUST fit in 4096 bytes: a Slicer reads no more of a datagram, so a larger response is truncated.
 
 A search response from a Printer that has a name and model set:
 
@@ -126,7 +126,9 @@ Header names are case-insensitive. The values of the two identity headers follow
 
 ### Announcements (optional)
 
-A Slicer does not listen for `NOTIFY` messages, `ssdp:alive` or `ssdp:byebye`. A Printer MAY send them, with the same `USN`, `LOCATION` and identity headers as its search response.
+A Printer MAY send `ssdp:alive` announcements: a `NOTIFY` to `239.255.255.250:1900` with the same `USN`, `LOCATION` and identity headers as its search response, within the same 4096 bytes. They let a Slicer find the Printer on a network that drops the Slicer's multicast search but carries the Printer's multicast.
+
+Between its searches a Slicer listens on UDP 1900, joined to `239.255.255.250`, when its host lets it bind that port. It takes a datagram whose `NTS` is `ssdp:alive` and that carries a `LOCATION` as a discovery answer, read like a search response: the `USN` must name the OPCP device type, and the Slicer uses the datagram's source address and the port of `LOCATION` ([Search response](#search-response-printer--slicer), [Network scope](#network-scope)). It reads at most one announcement a minute from the same source address and `LOCATION`. It does not read `NT` or `CACHE-CONTROL`, and ignores `ssdp:byebye`.
 
 ```http
 NOTIFY * HTTP/1.1
@@ -159,18 +161,18 @@ An identity page from a Printer that has a name and model set:
 
 ```text
 device_id=printer-0a1b2c3d4e
-device_name=Workshop Q1 Pro
 model_id=Qidi-Q1Pro
+device_name=Workshop Q1 Pro
 ```
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `device_id=` | string | Yes | The `device_id`. It MUST equal the id in the `USN`, so that discovery and add-by-IP refer to the same record. |
-| `device_name=` | string | No | The display name. |
 | `model_id=` | string | No | The model id. |
+| `device_name=` | string | No | The display name. |
 | Other lines | — | No | The Slicer ignores lines it does not look for, subject to the first-occurrence rule below. |
 
-The body has one `key=value` per line, and the Slicer does not check `Content-Type`. For each key, the Slicer finds the **first occurrence of the key text anywhere in the body** and takes the value up to the end of that line, trimmed. A Printer MUST NOT place another key that ends in the same text, such as `vendor_device_id=`, before the real one, and MUST keep each value on one line.
+The body has one `key=value` per line, and the Slicer does not check `Content-Type`. For each key, the Slicer finds the **first occurrence of the key text anywhere in the body** and takes the value up to the end of that line, trimmed. The text before a key's own line MUST NOT contain that key's text: neither another key that ends in it, such as `vendor_device_id=`, nor a value that holds it, such as a `device_name` that contains `model_id=` on a line before the `model_id=` line. A Printer meets this for an owner's name, the value most likely to hold such text, by sending `device_id=` and `model_id=` first and `device_name=` after them. It MUST keep each value on one line.
 
 A Printer MAY also serve a web page for people at this address, and tells the two kinds of request apart by their `Accept` header. A request whose `Accept` names the media type `text/html` itself, as a browser's does, MAY get the web page. Every other request MUST get the identity page, including one with no `Accept` and one whose `Accept` holds only wildcards such as `*/*` or `text/*`. A Printer that serves both SHOULD send `Vary: Accept` with each answer. A Slicer MUST NOT name `text/html` in the `Accept` of its probe.
 
@@ -182,14 +184,14 @@ sequenceDiagram
     participant Printer
     Note over Slicer: user enters 192.0.2.10 and the access code
     Slicer->>Printer: GET http://192.0.2.10:8280/
-    Printer-->>Slicer: 200 text/plain (device_id=…, device_name=…, model_id=…)
+    Printer-->>Slicer: 200 text/plain (device_id=…, model_id=…, device_name=…)
     Slicer->>Printer: WebSocket upgrade GET /mqtt, MQTT CONNECT (port 8280)
     Printer-->>Slicer: CONNACK
 ```
 
 ## Ports and the LAN connection
 
-A Printer MUST serve `/mqtt` on TCP 8280. A Slicer takes a port from the search response's `LOCATION`, probes the identity page on the port the user typed (8280 when none is typed), and may open the LAN connection either on 8280 or on the port of the address it reached the Printer through. A Printer SHOULD therefore serve the identity page on 8280 as well and name 8280 in `LOCATION`, so that every Slicer reaches `/mqtt`.
+A Printer MUST serve `/mqtt` on TCP 8280. A Slicer takes a port from the `LOCATION` of a search response or an announcement, probes the identity page on the port the user typed (8280 when none is typed), and may open the LAN connection either on 8280 or on the port of the address it reached the Printer through. A Printer SHOULD therefore serve the identity page on 8280 as well and name 8280 in `LOCATION`, so that every Slicer reaches `/mqtt`.
 
 The LAN connection is MQTT over WebSocket at `ws://<host>:8280/mqtt`, with user name `orcasonar` and the access code as the password ([Addressing](02-lan-connection.md#addressing), [LAN connection and handshake](02-lan-connection.md)).
 
@@ -206,9 +208,9 @@ sequenceDiagram
 
 ## Network scope
 
-The Slicer always uses the **source address of the response datagram** and never the `LOCATION` host, so the Printer MUST send its response from an address at which its HTTP endpoint is reachable.
+The Slicer always uses the **source address of the datagram**, a search response or an announcement, and never the `LOCATION` host, so the Printer MUST send its response, and every announcement, from an address at which its HTTP endpoint is reachable.
 
-Discovery is IPv4 multicast on one network segment: a Slicer's search does not cross a router. Printers on other subnets, across a VPN or in a container network without multicast forwarding are added by address.
+Discovery is IPv4 multicast on one network segment: neither a Slicer's search nor a Printer's announcement crosses a router. Printers on other subnets, across a VPN or in a container network without multicast forwarding are added by address.
 
 ## mDNS / DNS-SD advertisements (optional)
 
@@ -222,6 +224,6 @@ A Slicer does not use mDNS for OPCP discovery. A Printer MAY advertise DNS-SD se
 - [ ] Send `USN: uuid:<device_id>::urn:orcaslicer-org:device:orcasonar`, the identity page's URL with an explicit port as `LOCATION`, and the `DEVICE-NAME.ORCASLICER.ORG` and `MODEL-ID.ORCASLICER.ORG` headers.
 - [ ] Send each response from the address that serves HTTP. Do not rely on the `LOCATION` host.
 - [ ] Set `MODEL-ID.ORCASLICER.ORG` and `model_id=` to the printer's OrcaSlicer profile `model_id`. Set `DEVICE-NAME.ORCASLICER.ORG` and `device_name=` to a human name, in UTF-8 without control characters.
-- [ ] Return `text/plain` from `GET /` with single-line `device_id=`, `device_name=` and `model_id=` entries, with no other key ending in those names placed before them. If you serve a web page there too, serve it only to a request whose `Accept` names `text/html`.
+- [ ] Return `text/plain` from `GET /` with single-line `device_id=`, `model_id=` and `device_name=` entries, in that order, with no text before an entry that contains its key, neither another key ending in it nor a value holding it. If you serve a web page there too, serve it only to a request whose `Accept` names `text/html`.
 - [ ] Generate an access code of 8 to 12 ASCII letters and digits (the codes a Slicer accepts), show it to the user, and accept it as the LAN MQTT password.
-- [ ] Optionally send `ssdp:alive` announcements and advertise DNS-SD services for other tools. A Slicer uses neither.
+- [ ] Optionally send `ssdp:alive` announcements, from the address that serves HTTP, so that a Slicer finds the Printer on a network that drops its search. Optionally advertise DNS-SD services for other tools; a Slicer does not use them.

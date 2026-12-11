@@ -37,7 +37,7 @@ The `vN` suffix of the dotted schema identifiers (`orca.topology.v1` and the oth
 
 The manifest's optional `agent_id` names the implementation (for example `"example-firmware"`); no client reads it. Beyond that, the protocol carries a Printer's software version only in `sw_ver` and a client's only in `User-Agent`.
 
-The message schema also defines optional top-level metadata (`protocol_version`, `schema_version`, `sent_at_utc_ms`, `source`) next to the namespace object. A receiver MUST ignore top-level keys it does not recognise.
+The message schema also defines optional top-level metadata (`protocol_version`, `schema_version`, `sent_at_utc_ms`, `source`) next to the namespace object, and a status report may carry its timestamp `t_utc` there ([Timestamps](03-message-envelope.md#timestamps)). A receiver MUST ignore top-level keys it does not recognise.
 
 ## Compatibility within 1.x
 
@@ -59,7 +59,7 @@ A breaking change requires protocol major version 2. Version 1 has no in-band wa
 
 ## Feature negotiation
 
-The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when the manifest advertises them. A client requests it when it connects and keeps it until the connection ends, except that it requests it again when status advertises another `structure_hash` for the hardware topology ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). The protocol defines no notice of any other manifest change, so a Printer cannot count on such a change reaching a live session before the next connection.
+The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when the manifest advertises them. A client requests it when it connects, and again until it has a usable reply. It keeps that reply until the connection ends, except that it requests the manifest again when status advertises another `structure_hash` for the hardware topology ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). The protocol defines no notice of any other manifest change, so a Printer cannot count on such a change reaching a live session before the next connection.
 
 ```mermaid
 sequenceDiagram

@@ -14,7 +14,7 @@ This part of the protocol lets the Slicer show a printer's live camera and chang
 6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
 7. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
 8. SHOULD report the camera's orientation in `ipcam` beside its stream entries, and send the frames as the camera captures them ([Camera orientation](#camera-orientation)).
-9. MUST, with AI detection, implement `xcam.xcam_control_set` and report the module states under their canonical names in `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
+9. MUST, with AI detection, implement `xcam.xcam_control_set` and report each module's state in `xcam` under its module name, and, with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
 
 ## Advertising the camera in status
 
@@ -33,7 +33,7 @@ The Printer describes its camera in the `ipcam` object of the `print` body of `p
 | `flip_vertical` | boolean | Optional | Mirror the picture top to bottom ([Camera orientation](#camera-orientation)). |
 | `rotation` | integer | Optional | Turn the picture clockwise by `0`, `90`, `180` or `270` degrees ([Camera orientation](#camera-orientation)). |
 
-A Printer MUST send each of these fields it reports with exactly the JSON type the table gives. A Slicer stops reading these fields at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) hides the fields after it; `stream_mode` is read separately.
+A Printer MUST send each of these fields it reports with exactly the JSON type the table gives. A Slicer stops reading the fields above at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) can hide others; it reads `stream_mode` and the orientation fields separately.
 
 ### `stream_mode` entries
 
@@ -211,7 +211,7 @@ Camera settings use the `camera` namespace, wrapped in the standard request/ack 
 
 On success the Printer replies with `result: "success"` and `errno: 0`, and publishes the new value in `ipcam`. An invalid value is answered `result: "fail"` with a non-zero `errno` and a `reason`. The reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)); a client then takes the value from it.
 
-A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` `"unsupported command"` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent, so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
+A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` `"unsupported command"` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent and `sdcard` is `true` ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)), so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
 
 ```json
 {"camera":{"command":"ipcam_timelapse","sequence_id":"23001","control":"enable"}}
@@ -231,24 +231,28 @@ AI detection settings use `xcam.xcam_control_set`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `module_name` | string | Yes | Module name, canonical or alias (table below) |
+| `module_name` | string | Yes | The detector, by its module name (table below) |
 | `control` | boolean | Yes (or `enable`) | Desired state |
-| `enable` | boolean | No | Legacy duplicate of `control`, which wins when both are present |
-| `print_halt` | boolean | No | Halt the print on detection |
+| `enable` | boolean | No | Legacy duplicate of `control`, which wins when both are present. The Slicer sends both, with the same value |
+| `print_halt` | boolean | No | Legacy. The Slicer always sends `true`, for older firmware; it carries no choice of the user's, and a Printer MAY ignore it |
 | `halt_print_sensitivity` | string | No | `low`, `medium` or `high` |
 
-The Printer MAY accept aliases but MUST report canonical names in status.
+The module names are the ones Bambu Studio and the Slicer send. A Printer reports each module's state in `xcam` under its module name.
 
-| Canonical | Accepted alias |
+| Module name | Detector |
 |---|---|
-| `printing_monitor` | — (when only `spaghetti_detector` is reported, its value is also reported as `printing_monitor`) |
-| `spaghetti_detector`, `first_layer_inspector`, `buildplate_marker_detector` | — |
-| `purgechutepileup_detector` | `pileup_detector` |
-| `nozzleclumping_detector` | `clump_detector` |
-| `airprinting_detector` | `airprint_detector` |
+| `printing_monitor` | AI print monitoring |
+| `spaghetti_detector` | Spaghetti detection |
+| `first_layer_inspector` | First-layer inspection |
+| `buildplate_marker_detector` | Build-plate marker detection |
+| `pileup_detector` | Purge-chute pile-up detection |
+| `clump_detector` | Nozzle-clumping detection |
+| `airprint_detector` | Air-printing detection |
+
+The Slicer sends `printing_monitor`, `first_layer_inspector` and `buildplate_marker_detector` to a Printer whose flags or status offer them ([Summary](05-commands.md#summary)); no OPCP signal offers the others.
 
 ```json
-{"xcam":{"command":"xcam_control_set","sequence_id":"23002","module_name":"spaghetti_detector","control":true,"enable":true,"print_halt":true,"halt_print_sensitivity":"medium"}}
+{"xcam":{"command":"xcam_control_set","sequence_id":"23002","module_name":"printing_monitor","control":true,"enable":true,"print_halt":true,"halt_print_sensitivity":"medium"}}
 ```
 
 The Printer reports the module states in the `xcam` object of `push_status`. All fields are optional; the Slicer reads these:
@@ -260,10 +264,10 @@ The Printer reports the module states in the `xcam` object of `push_status`. All
 | `print_halt` | boolean | No | Legacy: with `spaghetti_detector`, `true` shows the sensitivity as `medium` |
 | `halt_print_sensitivity` | string | No | `low`, `medium` or `high` |
 | `first_layer_inspector` | boolean | No | First-layer inspection on or off |
-| `buildplate_marker_detector` | boolean | No | Build-plate marker detection on or off. Its presence also tells the Slicer the Printer has this detector |
-| `cfg` | integer | No | A bit field of detector states. A Slicer that finds it decodes it instead of the fields above, so a Printer SHOULD omit it |
+| `buildplate_marker_detector` | boolean | No | Build-plate marker detection on or off. Its presence also tells the Slicer the Printer has this detector: an `xcam` without it hides the option, so a Printer with the detector MUST send it in every `xcam` it sends |
+| `cfg` | integer | No | Bambu's bit field of detector states. The Slicer does not read it, and reads the fields above whatever it says; a client built on Bambu Studio's parser takes AI print monitoring from it instead of `printing_monitor`, so a Printer SHOULD omit it |
 
-A Printer MUST send each of these fields it reports with exactly the JSON type the table gives: a field of the wrong JSON type stops a Slicer from reading the rest of the object.
+A Printer MUST send each of these fields it reports with exactly the JSON type the table gives: a field of the wrong JSON type can stop a Slicer from reading the others.
 
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31008","xcam":{"printing_monitor":true,"halt_print_sensitivity":"medium","first_layer_inspector":false}}}
@@ -280,6 +284,6 @@ LAN endpoints are open. Anything that can reach a `stream_mode` URL can watch th
 - [ ] Serve MJPEG as `multipart/x-mixed-replace` without authentication, at least 320 px wide, with the first frame within 5 s and no stall over 5 s.
 - [ ] Serve snapshots as one fresh image per request, tolerating an extra `_orca_frame` query parameter, at up to 5 requests per second.
 - [ ] Implement `camera.ipcam_record_set`, `camera.ipcam_timelapse` and `camera.ipcam_resolution_set` with standard acks and errors, and reflect the values in `ipcam`. Publish `ipcam.resolution_supported` if resolution can change.
-- [ ] Accept `xcam.xcam_control_set` aliases and report canonical module names.
+- [ ] Implement `xcam.xcam_control_set` for your detectors and report each one's state in `xcam` under its module name; with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam`, and leave out `cfg`.
 - [ ] Send every `ipcam` and `xcam` field with exactly the JSON type its table gives, for example `ipcam_dev` as the string `"1"`, never the number.
 - [ ] Report the camera's orientation as `ipcam.flip_horizontal`, `ipcam.flip_vertical` and `ipcam.rotation`, defaults included, beside `stream_mode` in every report that carries it and in a diff when it changes, and send the frames unturned.

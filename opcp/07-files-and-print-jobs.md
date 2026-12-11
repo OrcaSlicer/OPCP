@@ -76,7 +76,7 @@ A Printer stores whatever path an upload names. The Slicer's upload paths are ba
 
 ### Connectivity check upload
 
-Before a LAN print or store-only send, and when a Printer is added by address, the Slicer verifies the LAN path by uploading a 16-byte text file named `verify_job.gcode`, with the same requests and headers as a real upload. This upload is the whole check: the Slicer reads free space separately, with `files.space`, before the job's own upload ([Free space](#free-space)). A Printer MUST accept the upload, and MAY hide or remove `verify_job.gcode`; the Slicer leaves it in storage.
+Before a LAN print or store-only send, and when the user re-enters a Printer's address after a failed send, the Slicer verifies the LAN path by uploading a 16-byte text file named `verify_job.gcode`, with the same requests and headers as a real upload. This upload is the whole check: the Slicer reads free space separately, with `files.space`, before the job's own upload ([Free space](#free-space)). A Printer MUST accept the upload, and MAY hide or remove `verify_job.gcode`; the Slicer leaves it in storage.
 
 ## Printer storage
 
@@ -190,7 +190,7 @@ The request carries no field but `command` and `sequence_id`.
 
 | Reply field | Type | Required | Description |
 |---|---|---|---|
-| `free_bytes` | integer | yes | Bytes available to the service in the `gcodes` root |
+| `free_bytes` | integer | yes | Bytes the Printer can still store in the `gcodes` root |
 
 `free_bytes` is nonnegative and representable as an unsigned 64-bit integer. The value is advisory and MUST NOT be truncated to 32 bits. The Printer MUST fail the command with `errno -4` if it cannot determine available space. The Slicer sends `files.space` before it uploads a job, and MUST fail closed if the command fails, the reply is malformed, or the available space is smaller than the file.
 
@@ -357,7 +357,7 @@ With `part=thumbnail` the answer is the file's picture, `image/png` or `image/jp
 - a G-code file's largest embedded image: the comment blocks that open with `; thumbnail begin WxH len` (PNG), `; thumbnail_JPG begin WxH len` (JPEG) or `; thumbnail_QOI begin WxH len` (QOI) and close with the matching `; thumbnail end`, `; thumbnail_JPG end` or `; thumbnail_QOI end`, with the base64 image on the comment lines between. PNG and JPEG are served as they are. The Slicer cannot decode QOI, so a QOI image MUST be converted to PNG;
 - a video's picture, stored beside it: `<name>.jpg` beside `<name>.mp4`.
 
-A Printer answers `204` when the file has none. A client fetches pictures for the tiles on screen and caches them by printer, root, path and `ETag`.
+A Printer answers `204` when the file has none. A client fetches pictures only for the tiles on screen, and SHOULD fetch them again when it lists the directory again, since a file can change under the same path.
 
 ### Uploading a file
 
@@ -440,7 +440,7 @@ sequenceDiagram
 ### What the Printer does
 
 1. Resolve `param` inside `gcodes` under the [confinement rules](#the-gcodes-root). If the file does not exist, answer an error. The Printer MUST NOT fall back to whatever file the firmware might find under that name.
-2. Refuse the start while a job is loaded: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING`. The Slicer itself counts these states as printing and sends no print in them, but other clients may.
+2. Refuse the start while a job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)). The Slicer's print dialog counts these states as printing and starts no print in them, but other clients may.
 3. If the file is a `.gcode.3mf`, extract plate 1's G-code ([File types](#file-types)).
 4. Apply `filament_mapping`, if present, before the start ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)).
 5. Start the print, then answer.
@@ -491,7 +491,7 @@ The success reply means the firmware accepted the start:
 | `param` missing or empty | -19 | no |
 | Name escapes the root, is a dotfile, or contains control or reserved characters | -19 | no |
 | File not in the `gcodes` root, or staging/extraction failed | -19 | no |
-| A job is preparing, running or paused | -19 | no |
+| A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` | -19 | no |
 | Mapping invalid, or not supported by the Printer | -19 | no |
 | Print state unknown, firmware refusal or error, or start outcome ambiguous | -4 | yes |
 | Command not supported | -19 (`reason: "unsupported command"`) | no |
@@ -513,7 +513,7 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 | `print_error` | integer | The fault's positive code on a print fault, and the cancel code `0x0300400C` after a cancel ([Print state machine](04-status-reporting.md#print-state-machine)) |
 | `gcode_file_prepare_percent` | string | Optional progress while the Printer prepares the job. The Slicer reads it only as a string (`"42"`); a JSON number makes it throw while parsing the report, so it MUST NOT be sent as a number. Read while `gcode_state` is `PREPARE`. |
 
-`gcode_file` SHOULD be the path, relative to the `gcodes` root, of the file the job was started from, not a private staging copy, and MUST resolve in the [download](#downloading-a-file) and in [`files.metadata`](#file-metadata) while the job is loaded: a client fetches the job's picture by it. `subtask_name` SHOULD be that file's name.
+`gcode_file` names the file the job runs. It SHOULD be the path, relative to the `gcodes` root, of the file the job was started from, not a private staging copy, so that a client finds that file in [the list](#listing-a-directory), in [`files.metadata`](#file-metadata) and in the [download](#downloading-a-file). `subtask_name` SHOULD be that file's name. A client fetches the job's picture from `thumbnail_url` ([Job and progress](04-status-reporting.md#job-and-progress)), not by `gcode_file`.
 
 | Event | `gcode_state` sequence |
 |---|---|
@@ -559,7 +559,8 @@ The reply comes before the status change: send the reply, then the status report
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `command` | string | yes | `pause`, `resume` or `stop` |
-| `param` | string | no | Always `""`; ignore it. |
+| `param` | string | no | `""`, or `"reserve"` when sent to handle a device error. |
+| `err` | string | no | Device error code as a decimal string ([Value conventions](03-message-envelope.md#value-conventions)) when sent to handle a device error (`resume`, `stop`). |
 | `sequence_id` | string | yes | Decimal digits |
 | `job_id` | string | no | Sent with `resume` and `stop` after a device error, as status `job_id` or `""` ([Error dialog](05-commands.md#error-dialog)); ignore it. |
 
@@ -606,7 +607,7 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 - [ ] Answer `files.space` with `free_bytes` as a nonnegative integer.
 - [ ] Take an upload in three requests: create, a `PUT` of exactly `size` bytes, commit. Accept at least 1 GiB, store the file atomically at the commit, replacing an existing file, answer `201` only once it is in place, and answer a repeated commit with the upload's outcome.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
-- [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `errno -19` for a missing file, refuse while printing or paused, print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
+- [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `errno -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `errno -19` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Answer `files.list` with one directory level within 56 KiB for the whole reply, with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` only in the `gcodes` root, with no host path in a `reason` or an error `message`.

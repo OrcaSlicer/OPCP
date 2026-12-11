@@ -48,7 +48,6 @@ The **access code** is the only LAN secret the Slicer knows. The Slicer sends it
 |---|---|---|
 | `device/{device_id}/request` | publish only | Commands enter here |
 | `device/{device_id}/report` | subscribe only | Only the Printer publishes reports. A client that could publish here could forge status or another client's replies, for example a report that shows a hot nozzle as cold, or a `print.stop` reply for a print that keeps running |
-| `device/{device_id}/capability` | subscribe only | Retained capability manifest, if the Printer publishes one. Not part of the protocol; no client reads it |
 
 A Printer SHOULD enforce this table in its broker.
 
@@ -81,7 +80,7 @@ Treat every `push_status` and every reply as visible to every connected client: 
 
 A Printer receives commands from every authenticated client. It MUST validate each command before acting on it:
 
-- **Envelope.** Drop a message without exactly one known namespace, a `command` or a `sequence_id`; answer a `sequence_id` that is not a digit string, and a command the Printer does not implement, with an error reply. Never accept `print.push_status` as an inbound command ([Malformed requests](03-message-envelope.md#malformed-requests)).
+- **Envelope.** Execute no malformed request. Drop a message without exactly one known namespace, a `command` or a `sequence_id` of digits, except that a `sequence_id` sent as a whole number gets an error reply; answer a command the Printer does not implement with an error reply. Never accept `print.push_status` as an inbound command ([Malformed requests](03-message-envelope.md#malformed-requests)).
 - **Paths.** Interpret every file path received on the wire relative to a fixed root, and never let it leave that root: ignore a leading `/`, and reject a path whose `..` segments would leave the root or clamp it inside the root ([The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root)). Reject NUL, CR and LF. Resolve the path without following a symbolic link out of the root.
 - **G-code composition.** Never interpolate a string from the wire into a firmware command line. Reject control characters and any character the firmware treats as a separator or comment (`;` and `#` on Klipper-style firmware), then quote and escape. A file name that contains a newline is a G-code injection.
 - **Sizes.** Cap every upload and download. Keep every reply and report under 64 KiB ([Size limits](03-message-envelope.md#size-limits)).

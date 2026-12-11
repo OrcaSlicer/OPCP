@@ -7,12 +7,12 @@ The LAN transport carries every OPCP message between the Slicer and a Printer on
 ## What a Printer must do
 
 1. MUST accept plain `ws://` WebSocket upgrades at `/mqtt` on TCP port 8280, answering `101` with `Sec-WebSocket-Protocol: mqtt` exactly ([Addressing](#addressing), [WebSocket upgrade](#websocket-upgrade)).
-2. MUST send the CONNACK as the first four bytes of the first WebSocket message, within 10 s of the client opening the TCP connection ([WebSocket upgrade](#websocket-upgrade), [CONNACK](#connack)).
+2. MUST answer the CONNECT with a CONNACK within 10 s of the client opening the TCP connection ([CONNACK](#connack)).
 3. MUST accept an MQTT 3.1.1 CONNECT with a clean session, a keep-alive of 60 s, no Will and a client id of up to 106 characters, and let a new CONNECT take over a session with the same client id ([MQTT CONNECT](#mqtt-connect)).
 4. MUST authenticate the user name `orcasonar` with an access code of 8 to 12 ASCII letters and digits as the password, and refuse a wrong code at CONNECT ([LAN authentication and the access code](#lan-authentication-and-the-access-code)).
 5. SHOULD refuse every authentication failure with return code `5` ([CONNACK](#connack)).
 6. MUST grant the subscription to `device/{device_id}/report` ([Topics and QoS](#topics-and-qos)).
-7. SHOULD deliver to the Slicer at QoS 0, and MUST, when delivering at QoS 1, keep delivering without PUBACKs ([Topics and QoS](#topics-and-qos)).
+7. SHOULD deliver to the Slicer at QoS 0, and MUST, when delivering at QoS 1, keep delivering when PUBACKs come late or never ([Topics and QoS](#topics-and-qos)).
 8. MUST accept QoS 0 commands on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after the SUBACK ([Handshake](#handshake)).
 9. MUST answer `pushing.pushall` with a full `push_status`, and answer `info.get_version` and `info.get_capabilities` ([Handshake](#handshake)).
 10. SHOULD send that full `push_status` within a few seconds ([Handshake](#handshake)).
@@ -49,8 +49,7 @@ ws://{host}:8280/mqtt
 ## WebSocket upgrade
 
 - The Printer MUST answer `101` and MUST return `Sec-WebSocket-Protocol: mqtt` exactly. The Slicer abandons the attempt when the header is missing or carries any other value, such as `mqttv3.1.1`.
-- The Printer MAY split one MQTT packet across several WebSocket messages and MAY pack several packets into one message. The Slicer reassembles the byte stream. It accepts WebSocket messages up to 16 MiB and MQTT packets with a declared size up to 16 MiB. A larger declared size, or a Remaining Length field longer than four bytes, makes the Slicer drop the connection.
-- The CONNACK is the exception: it MUST be the first four bytes of the first WebSocket message the Printer sends. The Slicer reads the CONNACK from that message alone: it requires at least four bytes and a first byte of `0x20`, takes the return code from the fourth byte, and treats any bytes after it as the start of the MQTT stream.
+- The Printer MAY split one MQTT packet across several WebSocket messages and MAY pack several packets into one message, the CONNACK included. The Slicer reassembles the byte stream. It accepts WebSocket messages up to 16 MiB and MQTT packets with a declared size up to 16 MiB. A larger declared size, or a Remaining Length field longer than four bytes, makes the Slicer drop the connection.
 
 ```http
 GET /mqtt HTTP/1.1
@@ -99,7 +98,7 @@ A Printer SHOULD refuse a wrong access code, a wrong user name and a missing pas
 | `rc` | What a Slicer does |
 |---|---|
 | `0` | session accepted; the Slicer subscribes and starts the handshake |
-| `1`, `2`, `3`, or a first message that is not a CONNACK | failed attempt, retried |
+| `1`, `2`, `3`, or a first packet that is not a CONNACK | failed attempt, retried |
 | `4`, `5` | terminal: retries stop |
 | no CONNACK within 10 s of the start of the TCP connect | failed attempt: the Slicer closes the socket and retries |
 
@@ -123,7 +122,7 @@ A Slicer subscribes to no other topic under `device/{device_id}/`.
 - `{device_id}` is the id the printer advertises in discovery, byte for byte. It MUST NOT contain `/`, `+` or `#`. A Slicer does not subscribe to a report topic longer than 96 bytes.
 - A Slicer subscribes to the report topic right after the CONNACK, one topic per SUBSCRIBE, and sends no request before its SUBACK, so no reply goes out before the Slicer can receive it.
 - A Slicer cannot use a session whose report subscription is refused, so the Printer MUST grant it with `0x00` or `0x01`. A Printer MAY refuse a SUBSCRIBE to another device's report topic.
-- A Slicer accepts QoS 0 and QoS 1 deliveries and may leave QoS 1 ones unacknowledged, so a Printer SHOULD deliver to the Slicer at QoS 0, either by granting QoS 0 in the SUBACK or by publishing at QoS 0. A Printer that delivers at QoS 1 MUST keep delivering to the session although no PUBACK ever arrives: it MUST NOT retransmit without end, disconnect the Slicer, or stop delivery once some number of messages is unacknowledged.
+- A Slicer accepts QoS 0 and QoS 1 deliveries and acknowledges every QoS 1 delivery with a PUBACK. The protocol relies on no redelivery: it is built for QoS 0, where a lost diff leaves a field stale until the field changes again or a full snapshot arrives ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)). A Printer SHOULD therefore deliver to the Slicer at QoS 0, either by granting QoS 0 in the SUBACK or by publishing at QoS 0. A Printer that delivers at QoS 1 MUST keep delivering to a session whose PUBACKs come late or never: it MUST NOT retransmit without end, disconnect the client, or stop delivery once some number of messages is unacknowledged. Other MQTT clients on the report topic ([Multiple clients and flow control](#multiple-clients-and-flow-control)) may acknowledge late or not at all, and a Printer that held reports back for their PUBACKs would leave them without status.
 
 ## Handshake
 
@@ -154,7 +153,7 @@ The Printer answers on the report topic:
 Example replies:
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"print_error":0,"nozzle_temper":24.8,"bed_temper":23.9,"sdcard":true}}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"mc_remaining_time":0,"print_error":0,"nozzle_temper":24.3,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"HS01"}]}},"sdcard":true,"support_send_to_sd":true}}
 ```
 
 ```json
@@ -162,14 +161,14 @@ Example replies:
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":"success","errno":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["files.delete","files.list","files.metadata","files.space","info.get_capabilities","info.get_version","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true,"fms":false,"filament_slots":false,"filament_mapping":false}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":"success","errno":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["files.delete","files.list","files.metadata","files.space","info.get_capabilities","info.get_version","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true,"fms":false,"filament_slots":false,"filament_mapping":false},"capabilities":{"flags_schema":"orca.capabilities.v1","flags":{"support_send_to_sd":true,"support_mqtt_alive":true}}}}
 ```
 
-The status snapshot fields and the capability manifest are defined in [Status reporting](04-status-reporting.md); the examples show only the shape. [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives the three answers complete.
+The three answers come from an idle single-tool Printer that takes prints but lists no axis commands, such as `print.home` and `print.xyz_ctrl`. The snapshot carries every field the [field registry](04-status-reporting.md#field-registry) requires of such a Printer: while idle it may leave out `subtask_name`, and with no `print.home` in its manifest and no topology it sends no `home_state` and no `structure_hash`. The trace `golden/01_connect_initial_sync` records this exchange ([What each trace covers](13-conformance.md#what-each-trace-covers)), and [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives the three answers of a Printer that also lists the axis commands.
 
 Timing:
 
-- No individual handshake reply has a timeout, but a Slicer treats a Printer that has published nothing for 30 s as disconnected ([Keep-alive and liveness](#keep-alive-and-liveness)). The Printer SHOULD send the full `push_status` within a few seconds.
+- A Slicer sends `info.get_capabilities` again once 10 s have passed since its last request while it still has no usable manifest ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). No other handshake reply has a timeout, but a Slicer treats a Printer that has published nothing for 30 s as disconnected ([Keep-alive and liveness](#keep-alive-and-liveness)). The Printer SHOULD send the full `push_status` within a few seconds.
 - On the LAN nothing gates the report stream: the Printer publishes reports for every subscriber.
 - A Slicer may send `pushing.pushall` again at any time, for example when it cannot apply a diff ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
 
@@ -226,13 +225,13 @@ This walkthrough uses the example device id `printer-0a1b2c3d4e` (18 bytes), the
 | 8 | S→P | `30 5B` `00 21 "device/…/request"` `{"info":{"command":"get_version","sequence_id":"20003"}}` | PUBLISH QoS 0, 93 bytes |
 | 9 | S→P | `30 60` `00 21 "device/…/request"` `{"info":{"command":"get_capabilities","sequence_id":"20004"}}` | PUBLISH QoS 0, 98 bytes |
 
-The Printer's first reply then follows: the full `push_status` that answers `pushing.pushall`. With the 170-byte example snapshot above and delivered at QoS 0 it is `30 CC 01 00 20 "device/printer-0a1b2c3d4e/report" {"print":{"command":"push_status","msg":0,…}}` (207 bytes); the remaining length takes two bytes, as it does for every payload that brings it past 127. Delivered at QoS 1, it carries packet identifier 1 after the topic: `32 CE 01 00 20 "device/…/report" 00 01 {…}` (209 bytes).
+The Printer's first reply then follows: the full `push_status` that answers `pushing.pushall`. With the 442-byte example snapshot above and delivered at QoS 0 it is `30 DC 03 00 20 "device/printer-0a1b2c3d4e/report" {"print":{"command":"push_status","msg":0,…}}` (479 bytes); the remaining length takes two bytes, as it does whenever it is from 128 to 16383. Delivered at QoS 1, it carries packet identifier 1 after the topic: `32 DE 03 00 20 "device/…/report" 00 01 {…}` (481 bytes).
 
 </details>
 
 ## Keep-alive and liveness
 
-On the LAN session a Printer SHOULD publish on the report topic at least every 10 s, whether or not anything changed. Every message the Slicer counts as a sign of life (below) restarts those 10 s, so a Printer that is sending status reports, replies or events sends nothing extra. One that has had nothing else to send publishes a diff that carries only `command`, `msg` and, optionally, `t_utc`, which changes no state the Printer reports. It carries no `sequence_id`: the idle report says that nothing has changed since the last report, so it is not a report of state and takes no value from the Printer's counter. When processing an otherwise valid keep-alive as telemetry, a receiver MUST accept one that carries a decimal-string `sequence_id`, as Printers built to earlier versions of this specification send ([`sequence_id`](03-message-envelope.md#sequence_id)). The idle keep-alive:
+On the LAN session a Printer SHOULD publish on the report topic at least every 10 s, whether or not anything changed. Every message the Slicer counts as a sign of life (below) restarts those 10 s, so a Printer that is sending status reports, events or replies other than `files.*` ones sends nothing extra. One that has had nothing else to send publishes a diff whose `print` object carries only `command` and `msg`, which changes no state the Printer reports; the message may carry `t_utc` beside `print` ([Timestamps](03-message-envelope.md#timestamps)). It carries no `sequence_id`: the idle report says that nothing has changed since the last report, so it is not a report of state and takes no value from the Printer's counter. When processing an otherwise valid keep-alive as telemetry, a receiver MUST accept one that carries a decimal-string `sequence_id`, as Printers built to earlier versions of this specification send ([`sequence_id`](03-message-envelope.md#sequence_id)). The idle keep-alive:
 
 ```json
 {"print":{"command":"push_status","msg":1}}
@@ -240,7 +239,7 @@ On the LAN session a Printer SHOULD publish on the report topic at least every 1
 
 A Printer that publishes at least every 10 s SHOULD report `support_mqtt_alive: true` in its manifest ([Capability flags](04-status-reporting.md#capability-flags)). A client that reads the flag relies on that cadence for liveness and sends no silence probe of its own.
 
-Application liveness is separate from the MQTT link. A Slicer treats a Printer that has published nothing on the report topic for 30 s as disconnected until its next message, even while the session stays open; it keeps the session and re-sends nothing. Every message on the report topic counts, command replies and events included.
+Application liveness is separate from the MQTT link. A Slicer treats a Printer that has published nothing on the report topic for 30 s as disconnected until its next message, even while the session stays open; it keeps the session and re-sends nothing. Every message on the report topic counts, command replies and events included, except a `files.*` reply to the Slicer's own file command, which the Slicer hands to the request waiting for it.
 
 On the MQTT link:
 
@@ -333,15 +332,15 @@ Version 1.1 defines no LAN TLS: a Printer MUST serve plain `ws://` on `/mqtt` at
 ## Implementation checklist
 
 - [ ] Listen on TCP port 8280 and accept WebSocket upgrades at `/mqtt`, answering `101` with `Sec-WebSocket-Protocol: mqtt`.
-- [ ] Speak MQTT 3.1.1 (level 4) over binary WebSocket messages. Accept one packet per client message, and put the CONNACK at the start of the first message you send, within 10 s of the TCP connect.
+- [ ] Speak MQTT 3.1.1 (level 4) over binary WebSocket messages. Accept one packet per client message, and send the CONNACK within 10 s of the TCP connect.
 - [ ] Accept clean sessions, a keep-alive of 60 s, no Will and client ids of up to 106 characters, and let a new CONNECT replace an existing session with the same client id.
 - [ ] Authenticate CONNECT with user name `orcasonar` and password equal to the access code. Refuse a wrong code with return code 5.
 - [ ] Use an access code of 8 to 12 ASCII letters and digits.
-- [ ] Grant SUBSCRIBE `device/{device_id}/report` with return code `0x00` or `0x01`. Deliver reports to the Slicer never retained and preferably at QoS 0; at QoS 1, keep delivering when PUBACKs do not arrive.
+- [ ] Grant SUBSCRIBE `device/{device_id}/report` with return code `0x00` or `0x01`. Deliver reports to the Slicer never retained and preferably at QoS 0; at QoS 1, keep delivering when PUBACKs come late or never.
 - [ ] Use a device id without `/`, `+` or `#`, at most 82 bytes, identical to the id advertised in discovery.
 - [ ] Accept QoS 0 PUBLISH on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after SUBACK.
 - [ ] Answer `pushing.pushall` with a full `push_status` (`msg: 0`) within a few seconds. Answer `info.get_version` and `info.get_capabilities` echoing `sequence_id`. Answer a command you do not implement, the Slicer's `pushing.start` probe included, with `-19`.
-- [ ] On the LAN, publish on the report topic at least every 10 s (an empty diff will do); after 30 s of silence a Slicer treats the printer as disconnected. When you keep that cadence, report `support_mqtt_alive: true` in the manifest.
+- [ ] On the LAN, publish on the report topic at least every 10 s (an empty diff will do; a `files.*` reply does not count); after 30 s of silence a Slicer treats the printer as disconnected. When you keep that cadence, report `support_mqtt_alive: true` in the manifest.
 - [ ] Answer PINGREQ, and close sessions that stay silent for 90 s.
 - [ ] Publish `{"event":{"event":"client.disconnected"}}` before an orderly shutdown.
 - [ ] Treat an abrupt TCP close as a normal disconnect. Do not depend on UNSUBSCRIBE.

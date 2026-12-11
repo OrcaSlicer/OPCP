@@ -38,7 +38,7 @@ On the LAN every subscribed client receives every report and reply, including ot
 | `pushing.pushall` | Slicer → Printer | Asks for a full snapshot. The answer is a `push_status` with `msg: 0`, not an ack |
 | `info.get_version` | Slicer → Printer, reply | Firmware module list |
 | `info.get_capabilities` | Slicer → Printer, reply | Capability manifest |
-| `event` (`client.connected`, `client.disconnected`) | Printer → Slicer | `client.disconnected` marks the device offline. Any other message marks it online |
+| `event` (`client.connected`, `client.disconnected`) | Printer → Slicer | `client.disconnected` marks the device offline. Any other message marks it online, except a `files.*` reply to the client's own file command ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) |
 
 ### Initial synchronisation
 
@@ -61,7 +61,8 @@ A `push_status` MUST NOT carry a `result` field, which belongs to replies ([Mess
 | `command` | string | yes | `"push_status"` |
 | `msg` | integer | yes | `0` = full snapshot, `1` = diff, always as an integer. A client may discard a report with any other value, `"0"` and `"1"` included |
 | `sequence_id` | string | SHOULD | Numeric string from the Printer's one counter for a report of state, normally its next value, in the Printer band `30000`–`999999999`. The idle keep-alive carries none ([`sequence_id`](03-message-envelope.md#sequence_id)) |
-| `t_utc` | integer | no | Time the Printer captured this state, UTC milliseconds, sent inside `print`. Informational ([Timestamps](03-message-envelope.md#timestamps)) |
+
+A report MAY carry `t_utc` at the top level of the message, beside `print` and not inside it: an integer, the time the Printer captured the state, in UTC milliseconds. It is informational ([Timestamps](03-message-envelope.md#timestamps)).
 
 ### Full snapshots and diffs
 
@@ -98,15 +99,15 @@ sequenceDiagram
 
 ### Example: full snapshot
 
-A single-tool Printer mid-print, with one external spool and an MJPEG camera.
+A single-tool Printer mid-print, with one external spool and an MJPEG camera. Its manifest is the example in [Capability reporting](#capability-reporting-infoget_capabilities): the snapshot carries that manifest's `structure_hash` and repeats each flag to which the manifest gives a value.
 
 ```json
 {
+  "t_utc": 1763020800000,
   "print": {
     "command": "push_status",
     "msg": 0,
     "sequence_id": "31001",
-    "t_utc": 1763020800000,
     "gcode_state": "RUNNING",
     "mc_percent": 25,
     "mc_remaining_time": 30,
@@ -129,7 +130,6 @@ A single-tool Printer mid-print, with one external spool and an MJPEG camera.
     "fan_gear": 128,
     "cooling_fan_speed": "8",
     "big_fan1_speed": "0",
-    "big_fan2_speed": "0",
     "heatbreak_fan_speed": "15",
     "spd_lvl": 2,
     "spd_mag": 100,
@@ -137,6 +137,11 @@ A single-tool Printer mid-print, with one external spool and an MJPEG camera.
     "sdcard": true,
     "support_send_to_sd": true,
     "support_bed_leveling": 2,
+    "support_chamber": true,
+    "support_chamber_temp_edit": true,
+    "support_chamber_temp_edit_range": [0, 60],
+    "support_aux_fan": true,
+    "support_chamber_fan": false,
     "hms": [],
     "wifi_signal": "-52dBm",
     "structure_hash": "sha256:9fa93c6f58764cfe",
@@ -159,7 +164,7 @@ A single-tool Printer mid-print, with one external spool and an MJPEG camera.
 }
 ```
 
-In `device.extruder`, `temp` packs 210 °C as both the current and the target temperature, `info` says that a nozzle is mounted and that filament is present (bits 1, 3 and 16), and `snow` names the external slot `(255, 0)` as the slot loaded now ([Tool status](#tool-status)).
+In `device.extruder`, `temp` packs 210 °C as both the current and the target temperature, `info` says that a nozzle is mounted and that filament is present (bits 1, 3 and 16), and `snow` names the external slot `(255, 0)` as the slot loaded now ([Tool status](#tool-status)). The Printer has no chamber fan (`support_chamber_fan` `false`), so it leaves out `big_fan2_speed` ([Fans, speed and lights](#fans-speed-and-lights)).
 
 ### Example: diffs
 
@@ -167,11 +172,11 @@ Progress two seconds later. The tool's whole-degree temperature has not changed,
 
 ```json
 {
+  "t_utc": 1763020802000,
   "print": {
     "command": "push_status",
     "msg": 1,
     "sequence_id": "31002",
-    "t_utc": 1763020802000,
     "mc_percent": 26,
     "mc_remaining_time": 29,
     "layer_num": 139,
@@ -190,7 +195,7 @@ A light switched off. The array is sent complete:
 
 The Printer pushes on change; the Slicer asks for no report rate. A Printer SHOULD report a `gcode_state` change immediately and other changes within a few seconds. Progress, layer and temperature updates every 1–2 s while printing are enough. Temperature jitter below 0.1 °C SHOULD NOT trigger reports.
 
-The liveness rule is stated once, in [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness): a Printer SHOULD publish on the report topic at least every 10 s whether or not anything changed, and a client treats a Printer that is silent for 30 s as disconnected until its next message. When nothing changed, a diff carrying only `command` and `msg` (and optionally `t_utc`) is a valid keep-alive. It carries no `sequence_id` and takes no value from the Printer's counter.
+The liveness rule is stated once, in [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness): a Printer SHOULD publish on the report topic at least every 10 s whether or not anything changed, and a client treats a Printer that is silent for 30 s as disconnected until its next message. When nothing changed, a diff whose `print` carries only `command` and `msg` is a valid keep-alive, with or without `t_utc` beside `print`. It carries no `sequence_id` and takes no value from the Printer's counter.
 
 ## `pushing.pushall`
 
@@ -279,6 +284,8 @@ The full snapshot that answers `pushing.pushall` while idle:
     "structure_hash": "sha256:5f73bad75fc93ce5",
     "sdcard": true,
     "support_send_to_sd": true,
+    "homed_axes": "",
+    "home_state": "idle",
     "fan_gear": 0,
     "spd_lvl": 2,
     "spd_mag": 100
@@ -300,6 +307,7 @@ The full snapshot that answers `pushing.pushall` while idle:
 | `structure_hash` | The manifest's `capabilities.topology.structure_hash`; a Printer below level 5 sends it alone |
 | `sdcard` | Storage is usable; without it the Slicer refuses to print over the LAN |
 | `support_send_to_sd` | The Printer accepts files sent to its storage |
+| `homed_axes`, `home_state` | No axis homed yet, and no homing run: `home_state` is required because the Printer accepts `print.home`, and `homed_axes` is recommended ([Homed axes and print options](#homed-axes-and-print-options)) |
 | `fan_gear` | Optional: fan readings (all off) |
 | `spd_lvl`, `spd_mag` | Optional: the selected speed level and its percentage |
 
@@ -424,7 +432,7 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 `stg_cur` ids map to the labels below.
 
 <details>
-<summary>All <code>stg_cur</code> labels (66 ids)</summary>
+<summary>All <code>stg_cur</code> labels (60 ids)</summary>
 
 | Id | Label | Id | Label | Id | Label |
 |---|---|---|---|---|---|
@@ -478,7 +486,7 @@ Every Printer reports its tools in `device.extruder`, a single-tool Printer incl
 | `device.extruder.info` | array of object | **yes** | One entry per tool, in ascending `id` order, `id` 0 to n − 1 with no gap. A Printer sends no other key in an entry than those below |
 | `info[].id` | integer | **yes** | The tool's number |
 | `info[].temp` | integer | **yes** | Current °C in bits 0–15 and target °C in bits 16–31, both in whole degrees |
-| `info[].info` | integer | **yes** | Bit 1: filament is present in the tool. Bit 16: the Printer has a current reading for bit 1, which is valid only while bit 16 is set. Bit 3: a nozzle is mounted. A Printer sends every other bit as `0`, and a client ignores them |
+| `info[].info` | integer | **yes** | Bit 16: the Printer has a current reading of whether filament is present in the tool. Bit 1: filament is present in the tool; `0` while bit 16 is `0`, because a client may read bit 1 alone. Bit 3: a nozzle is mounted. A Printer sends every other bit as `0`, and a client ignores them |
 | `info[].snow`, `info[].star`, `info[].spre` | integer | **yes** | The slot loaded now, the slot being loaded, and the slot loaded before, each as `(ams_id << 8) \| slot_id`, from the Printer's own load and unload state. Tool n's external slot is `ams_id` 255 − n, slot 0 ([Slot identity](06-filament.md#slot-identity)). None, or unknown, is `((255 − n) << 8) \| 0xFF`. While a load runs on the tool, its `star` names the slot being loaded; while an unload runs on it, `star` is the none value `((255 − n) << 8) \| 0xFF`; while no change runs on it, `star` equals `snow` |
 | `info[].hnow` | integer | **yes** | n, the tool's own number: tool n's nozzle is the `device.nozzle` entry whose `id` is n ([Nozzle status](#nozzle-status)) |
 | `info[].filam_bak` | array of integer | no | `[]` or absent |
@@ -497,10 +505,12 @@ Every Printer reports its tools in `device.extruder`, a single-tool Printer incl
 |---|---|---|---|
 | `device.nozzle.info` | array of object | **yes**, with `device.extruder` | One entry per tool; from a Printer with more than 15 tools, tool 0's alone. The entries need not be in `id` order |
 | `info[].id` | integer | **yes** | The tool's number, 0 to 14. Other ids are reserved |
-| `info[].diameter` | number | **yes** | Millimetres, such as `0.4` |
+| `info[].diameter` | number | **yes** | Millimetres, greater than 0, such as `0.4` |
 | `info[].type` | string | **yes** | A four-character code such as `HS01`, whose second character is the flow (`S` standard, `H` high flow) and whose last two are the material (`00` stainless steel, `01` hardened steel, `05` tungsten carbide); the material's name, `"brass"`, `"stainless_steel"`, `"hardened_steel"` or `"tungsten_carbide"`, when the flow is not known; `"N/A"` when the Printer does not know the nozzle |
 
 A Printer sends `device.nozzle` whole in every full snapshot and in every diff in which any entry changes, so a swapped nozzle shows at once, and withdraws it together with `device.extruder`.
+
+A Printer that does not know a tool's nozzle sends its `type` as `"N/A"` with the diameter its firmware is configured for. It never sends a diameter of `0` or less for an unknown nozzle: a client ignores a `device.nozzle` block in which any diameter is not greater than 0, and keeps the nozzles it had before. A Printer that knows no diameter for a tool leaves `device.nozzle` out until it does, and sends `device.extruder` without it; a client then shows no nozzle.
 
 A diff from a two-tool Printer after a 0.6 mm brass nozzle was fitted to tool 1:
 
@@ -510,11 +520,11 @@ A diff from a two-tool Printer after a 0.6 mm brass nozzle was fitted to tool 1:
 
 ### Filament change progress
 
-`ams_status` tells a client that a load or an unload runs, and which step it is on.
+A client learns that a load or an unload runs, and on which tool, from bits 15–19 of `device.extruder.state` ([Tool status](#tool-status)). `ams_status` tells it which step the change is on.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `ams_status` | integer | no | `main << 8 \| sub`. `main` `0`: no filament change runs; `1`: a load or an unload runs, on any tool. Other `main` values are reserved. Absent means the Printer does not report it, and a client then shows no loading progress on a single-tool Printer |
+| `ams_status` | integer | no | `main << 8 \| sub`. `main` `0`: no filament change runs; `1`: a load or an unload runs, on any tool. Other `main` values are reserved. Absent means the Printer does not report it, and a client then shows no step of a change |
 
 While `main` is `1`, `sub` names the step that runs:
 
@@ -623,7 +633,7 @@ A diff after homing, from a Printer whose prompt sound was just turned off:
 | `ams`, `vir_slot`, `filament_state` | object, array, object | no | Level 5, the slot group with `structure_hash` ([The slot group](06-filament.md#the-slot-group)). `ams.ams[]` lists the units present with their trays, `vir_slot[]` holds one spool holder per tool, and `filament_state` the spool inventory of a Printer that reports one. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit |
 | `structure_hash` | string | no | The `structure_hash` of the manifest's `capabilities.topology`, at the top level of `print` ([Capability reporting](#capability-reporting-infoget_capabilities)). A Printer whose manifest carries the topology MUST send it in every full snapshot and in a diff when it changes; a client requests the manifest again when the two differ ([Manifest lifetime](#manifest-lifetime)). At level 5 it is part of the slot group |
 | `ipcam`, `xcam` | object | no | Defined in [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status) and [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
-| `s_obj` | array of integer | no | Skipped objects, defined with the print-control commands |
+| `s_obj` | array of integer | no | The objects of the current job that the Printer skips, by the object ids [`print.skip_objects`](05-commands.md#printskip_objects) takes, the whole list each time; `[]` when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped |
 | `cali_version` | integer | no | Version of the Printer's pressure-advance table, at the top level of the `print` object, changed whenever the table changes. `0` or more: the Printer keeps a table and accepts `print.extrusion_cali_get`, `print.extrusion_cali_set` and `print.extrusion_cali_del`; a client reads the table again on each change. Absent means no table ([Calibration](05-commands.md#calibration)) |
 
 ### Additional job and motion fields (optional)
@@ -707,9 +717,9 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
     "agent_id": "example-firmware",
     "supported_commands": [
       "files.delete", "files.list", "files.metadata", "files.space",
-      "info.get_capabilities", "info.get_version", "print.ams_filament_setting",
+      "info.get_capabilities", "info.get_version", "print.ams_filament_setting", "print.calibration",
       "print.gcode_file", "print.gcode_line", "print.pause", "print.push_status",
-      "print.resume", "print.set_bed_temp", "print.set_fan", "print.set_nozzle_temp", "print.stop",
+      "print.resume", "print.set_bed_temp", "print.set_ctt", "print.set_fan", "print.set_nozzle_temp", "print.stop",
       "pushing.pushall"
     ],
     "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
@@ -723,9 +733,9 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
       "protocol": {
         "supported_commands": [
           "files.delete", "files.list", "files.metadata", "files.space",
-          "info.get_capabilities", "info.get_version", "print.ams_filament_setting",
+          "info.get_capabilities", "info.get_version", "print.ams_filament_setting", "print.calibration",
           "print.gcode_file", "print.gcode_line", "print.pause", "print.push_status",
-          "print.resume", "print.set_bed_temp", "print.set_fan", "print.set_nozzle_temp", "print.stop",
+          "print.resume", "print.set_bed_temp", "print.set_ctt", "print.set_fan", "print.set_nozzle_temp", "print.stop",
           "pushing.pushall"
         ],
         "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
@@ -772,15 +782,15 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
 | `capabilities.flags_schema` | string | no | `"orca.capabilities.v1"` |
 | `capabilities.protocol.supported_commands`, `.features` | array, object | no | Same meaning as the top-level fields. The command lists add up; for a feature in both, the `protocol` copy wins |
 | `capabilities.flags` | object | no | Hardware flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag |
-| `capabilities.fan_indexes` | array of integer | no | The printer-wide fans that [`print.set_fan`](05-commands.md#printset_fan) sets, by `fan_index`: `2` the auxiliary fan, `3` the chamber fan. `[]` means neither. Absent means unknown, and a client then goes by `support_aux_fan` and `support_chamber_fan`. Each tool's part-cooling fan, `fan_index` `1`, is described by the tool's topology entry, `part_fan`, where absent means unknown: a client offers `fan_index` `1` unless the current tool's `part_fan` is `false` ([Topology](06-filament.md#topology)) |
-| `capabilities.topology` | object | no | The hardware: the tools, the material units, and which tools each unit can feed ([Topology](06-filament.md#topology)). When present it carries `topology_schema` `"orca.topology.v1"` and `structure_hash`: `"sha256:"` followed by the first 16 lower-case hex digits of the SHA-256 of the block without `structure_hash`, serialised as compact JSON (no spaces) with the keys sorted at every level and numbers in their shortest form (`0.4`, `1`). Status carries the same hash, and a client requests the manifest again when the two differ ([Manifest lifetime](#manifest-lifetime)) |
-| `capabilities.machine_model` | object | no | `{name, model_id}` declared by the operator. Informational |
+| `capabilities.fan_indexes` | array of integer | no | The printer-wide fans that [`print.set_fan`](05-commands.md#printset_fan) sets, by `fan_index`: `2` the auxiliary fan, `3` the chamber fan. `[]` means neither. Absent means unknown, and a client then goes by `support_aux_fan` and `support_chamber_fan` in the manifest's `capabilities.flags`. Each tool's part-cooling fan, `fan_index` `1`, is described by the tool's topology entry, `part_fan`, where absent means unknown: a client offers `fan_index` `1` unless the current tool's `part_fan` is `false` ([Topology](06-filament.md#topology)) |
+| `capabilities.topology` | object | no | The hardware: the tools, the material units, and which tools each unit can feed ([Topology](06-filament.md#topology)). When present it carries `topology_schema` `"orca.topology.v1"` and `structure_hash`: `"sha256:"` followed by the first 16 lower-case hex digits of the SHA-256 of the block without `structure_hash`, serialised as compact JSON (no spaces) with the keys sorted at every level, numbers in their shortest form (`0.4`, `1`), and the text encoded as UTF-8 with every non-ASCII character written as itself, not as a `\u` escape. Status carries the same hash, and a client requests the manifest again when the two differ ([Manifest lifetime](#manifest-lifetime)) |
+| `capabilities.machine_model` | object | no | `{name, model_id}`, the printer's model as its operator declared it. A client takes the Printer's model from a non-empty `model_id`, which follows the rules for `model_id` in [Device identity](01-discovery.md#device-identity) and SHOULD equal the one discovery carries: it looks the value up among the models it knows, and one it does not recognise leaves the Printer's model unknown, even when discovery named a known one, so the client makes no model check before a print. An absent or empty `model_id` leaves the model as it was. `name` is informational |
 
 Flags follow a tristate contract. `true`, `false`, an integer or an object is authoritative. `null` or an absent key means unknown, and a receiver keeps what it knew. A Printer MUST NOT send `false` to mean "unknown".
 
 ### Command gating
 
-The Slicer gates these commands on the manifest:
+A client gates these commands on the manifest:
 
 | Command | Sent only when |
 |---|---|
@@ -788,7 +798,7 @@ The Slicer gates these commands on the manifest:
 | `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.ams_get_rfid`, `print.auto_stop_ams_dry` | `supported_features.fms` is `true` and the command is listed |
 | Any other `print.ams_*` command | The command is listed |
 | `filament_mapping` on `print.gcode_file` | `supported_features.filament_mapping` is `true` |
-| `print.emergency_stop` | The command is listed. Otherwise, without a manifest, or without a success reply within 2 s, a client sends `print.gcode_line` `M112` ([`print.emergency_stop`](05-commands.md#printemergency_stop)) |
+| `print.emergency_stop` | The command is listed. Otherwise a client that offers an emergency stop sends `print.gcode_line` `M112` ([`print.emergency_stop`](05-commands.md#printemergency_stop)) |
 
 It may send any other command whether or not it is listed, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 8). While a client waits for a manifest that matches the status's `structure_hash`, it sends no load, unload, RFID read, calibration or slot mapping ([Manifest lifetime](#manifest-lifetime)).
 
@@ -812,7 +822,7 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_bed_leveling` | integer | `0` none, `1` on/off, `2` automatic. Non-zero: `print.calibration` bit 1 levels the bed |
 | `support_chamber` | boolean | The build space is enclosed |
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest; in `push_status` with `support_chamber_temp_edit_range` `[min, max]` | Accepts `print.set_ctt` within the range |
-| `support_aux_fan`, `support_chamber_fan` | boolean | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3`. A client goes by these flags only when the manifest has no `capabilities.fan_indexes` ([Capability reporting](#capability-reporting-infoget_capabilities)) |
+| `support_aux_fan`, `support_chamber_fan` | boolean | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3`. A client goes by these flags only when the manifest has no `capabilities.fan_indexes`, and then by the manifest's values, not by status ([Capability reporting](#capability-reporting-infoget_capabilities)) |
 | `support_mqtt_alive` | boolean | Publishes at least every 10 s, so a client needs no silence probe ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) |
 | `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse` |
 | `support_first_layer_inspect`, `support_ai_monitoring`, `support_build_plate_marker_detect` | boolean | Accepts `xcam.xcam_control_set` for `first_layer_inspector`, `printing_monitor` and `buildplate_marker_detector` respectively |

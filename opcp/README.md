@@ -47,7 +47,7 @@ Everything a Printer listens on, answers or sends. The downloads and uploads use
 | Endpoint | Transport and port | Direction | Needed for | Defined in |
 |---|---|---|---|---|
 | SSDP search: `M-SEARCH` to `239.255.255.250:1900`, unicast `200 OK` with the identity back | UDP 1900 | Printer listens | Level 1, automatic discovery | [SSDP search](01-discovery.md#ssdp-search) |
-| SSDP announcements, mDNS / DNS-SD | UDP multicast 1900; UDP `224.0.0.251:5353` | Printer sends | Optional; a Slicer needs neither | [Discovery](01-discovery.md#mechanisms-at-a-glance) |
+| SSDP announcements, mDNS / DNS-SD | UDP multicast 1900; UDP `224.0.0.251:5353` | Printer sends | Optional; a Slicer takes an `ssdp:alive` announcement as a discovery answer and uses no mDNS | [Discovery](01-discovery.md#mechanisms-at-a-glance) |
 | Identity page `GET /` | HTTP, TCP 8280 or the port the user types | Printer listens | Level 1, add by IP | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
 | LAN session `GET /mqtt`: WebSocket, MQTT 3.1.1 | Plain `ws://`, TCP 8280 (MUST) | Printer listens | Level 2 | [Addressing](02-lan-connection.md#addressing) |
 | File commands: `files.space`, `files.list`, `files.metadata`, `files.delete` and the optional `files.move`, `files.mkdir`, `files.rmdir` | MQTT on the LAN session | Printer answers | Level 4, the free-space check and the file browser | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
@@ -159,7 +159,7 @@ The terms a first-time reader needs are below. The [Glossary](glossary.md) defin
 | Device id | The Printer's stable identifier on the LAN. It appears in discovery and in the topic names. |
 | Diff | A `print.push_status` report with `msg` 1 that carries only changed fields. |
 | Full snapshot | A `print.push_status` report with `msg` 0 that carries the complete state. |
-| Namespace | The single top-level key of a message (`print`, `pushing`, `info`, `system`, `camera`, …) that groups related commands. |
+| Namespace | The one namespace key at the top level of a message (`print`, `pushing`, `info`, `system`, `camera`, …), which groups related commands; only optional metadata, such as a status report's `t_utc`, rides beside it. |
 | Report topic | `device/{id}/report`. The Printer publishes replies, status reports and events here. |
 | Request topic | `device/{id}/request`. Clients publish commands here. |
 | `sequence_id` | A string of digits chosen by the sender of a request and echoed in the reply. |

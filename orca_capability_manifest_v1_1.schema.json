@@ -117,7 +117,7 @@
           "items": { "type": "integer", "enum": [2, 3] }
         },
         "machine_model": {
-          "description": "Optional. The printer's OrcaSlicer machine_model as its operator declared it. Absent = unknown; identity is the (name, model_id) pair \u2014 model_id alone is not unique across vendors.",
+          "description": "Optional. The printer's model as its operator declared it. A client takes the Printer's model from a non-empty model_id, the model_id of an OrcaSlicer system profile as discovery carries it; one it does not recognise leaves the model unknown. name is informational (OPCP, Status reporting: Capability reporting).",
           "type": "object",
           "properties": {
             "name": { "type": "string" },

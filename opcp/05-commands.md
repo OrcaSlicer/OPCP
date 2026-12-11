@@ -17,7 +17,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 9. SHOULD treat `print.emergency_stop`, and a `print.gcode_line` script that contains `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running ([`print.emergency_stop`](#printemergency_stop), [`print.gcode_line`](#printgcode_line)).
 10. SHOULD report which fans `print.set_fan` sets: the printer-wide ones, `fan_index` `2` and `3`, in `capabilities.fan_indexes`, and whether each tool has a part-cooling fan, `fan_index` `1`, in its topology entry's `part_fan` ([`print.set_fan`](#printset_fan)).
 11. SHOULD use `errno -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
-12. MUST, when you implement `print.select_extruder`, refuse it while a job is printing or paused and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
+12. MUST, when you implement `print.select_extruder`, refuse it while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
 13. MUST refuse [`print.home`](#printhome), [`print.xyz_ctrl`](#printxyz_ctrl), [`print.set_extrusion_length`](#printset_extrusion_length) and [`print.motors_off`](#printmotors_off) with `errno -19` in the job states their entries name, and report how a homing ends in `home_state`.
 14. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
 15. MUST, with more than 15 tools, leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `errno -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
@@ -38,12 +38,12 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.pause`](#printpause--printresume--printstop) | 3 | S→P | Yes | — |
 | [`print.resume`](#printpause--printresume--printstop) | 3 | S→P | Yes | — |
 | [`print.stop`](#printpause--printresume--printstop) | 3 | S→P | Yes | — |
-| [`print.emergency_stop`](#printemergency_stop) | 3 | S→P | Yes | — |
-| [`print.clean_print_error`](#printclean_print_error) | 3 | S→P | Yes | status `print_error` > 0, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
-| [`print.idle_ignore`](#printidle_ignore--printignore) | 3 | S→P | Yes | status `print_error` > 0, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
-| [`print.ignore`](#printidle_ignore--printignore) | 3 | S→P | Yes | status `print_error` > 0, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
-| [`system.uiop`](#systemuiop) | 3 | S→P | Yes | status `print_error` > 0: sent when the user dismisses the error |
-| [`print.buzzer_ctrl`](#printbuzzer_ctrl) | 3 | S→P | Yes | status `print_error` > 0, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
+| [`print.emergency_stop`](#printemergency_stop) | 3 | S→P | Yes | listed in `supported_commands`; otherwise a client sends `print.gcode_line` `M112` ([`print.emergency_stop`](#printemergency_stop)) |
+| [`print.clean_print_error`](#printclean_print_error) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
+| [`print.idle_ignore`](#printidle_ignore--printignore) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
+| [`print.ignore`](#printidle_ignore--printignore) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
+| [`system.uiop`](#systemuiop) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`: sent when the user dismisses the error |
+| [`print.buzzer_ctrl`](#printbuzzer_ctrl) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
 | [`print.set_bed_temp`](#printset_bed_temp) | 3 | S→P | Yes | — |
 | [`print.set_nozzle_temp`](#printset_nozzle_temp) | 3 | S→P | Yes | — |
 | [`print.set_ctt`](#printset_ctt) | 3 | S→P | Yes | `support_chamber_temp_edit` `true` or `{min, max}` (manifest or status) |
@@ -54,7 +54,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.gcode_line`](#printgcode_line) | 3 | S→P | Yes | — |
 | [`print.print_speed`](#printprint_speed) | 3 | S→P | Yes | — |
 | [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field (manifest or status): `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup`; the other fields have no OPCP signal ([`print.print_option`](#printprint_option)) |
-| [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `capabilities.topology.tools[]` is `false`; `2` and `3` in the manifest's `capabilities.fan_indexes`, or, without that field, `support_aux_fan` and `support_chamber_fan` (manifest or status) ([`print.set_fan`](#printset_fan)) |
+| [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `capabilities.topology.tools[]` is `false`; `2` and `3` in the manifest's `capabilities.fan_indexes`, or, without that field, `support_aux_fan` and `support_chamber_fan` (manifest) ([`print.set_fan`](#printset_fan)) |
 | [`system.ledctrl`](#systemledctrl) | 3 | S→P | Yes | — |
 | [`print.calibration`](#printcalibration) | 3 | S→P | Yes | — (each `option` bit has its own flag, [`print.calibration`](#printcalibration)) |
 | [`print.extrusion_cali_set`](#printextrusion_cali_set) | 3 | S→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
@@ -86,7 +86,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | — |
 | [`print.back_to_center`](#printback_to_center) | — | S→P | Yes | — |
 | [`print.select_extruder`](#printselect_extruder) | — | S→P | Yes | manifest flag `support_tool_select` `true` |
-| [`print.project_prepare`](#printproject_prepare) | — | S→P | Yes | — |
+| [`print.project_prepare`](#printproject_prepare) | — | →P | Yes | — |
 | [`print.extrusion_cali`](#printextrusion_cali) | — | S→P | Yes | — |
 | [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) | — | S→P | Yes | — |
 | [`print.extrusion_cali_sel`](#printextrusion_cali_sel) | — | S→P | Yes | — |
@@ -126,8 +126,10 @@ Slicer → Printer · Level 2
 {"pushing":{"command":"pushall","sequence_id":"20002","version":1,"push_target":1}}
 ```
 
+The full snapshot of an idle single-tool Printer whose manifest is the [`info.get_capabilities`](#infoget_capabilities) example below, with its spool holder empty. It carries every field a Printer that accepts prints always sends, and the slot group, because the Printer advertises `filament_slots` ([Required fields](04-status-reporting.md#required-fields), [The slot group](06-filament.md#the-slot-group)):
+
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"print_error":0,"nozzle_temper":24.6,"bed_temper":23.9,"t_utc":1794816000000}}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"mc_remaining_time":0,"print_error":0,"nozzle_temper":24.2,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"N/A"}]}},"sdcard":true,"support_send_to_sd":true,"structure_hash":"sha256:9fa93c6f58764cfe","ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"","tray_info_idx":"","tray_color":"00000000","tag_uid":"0000000000000000"}]},"t_utc":1794816000000}
 ```
 
 ### `info.get_version`
@@ -142,7 +144,7 @@ No request fields.
 | `module` | array of object | Yes | One entry per component. |
 | `module[].name` | string | Yes | Component name. `ota` is the main firmware version shown to the user. |
 | `module[].sw_ver` | string | Yes | Software version. |
-| `module[].sn` | string | Yes, except `ota` and `xm` | Serial number. Without it the Slicer re-requests `get_version` ([Version reporting](04-status-reporting.md#version-reporting-infoget_version)). |
+| `module[].sn` | string | SHOULD, except on `ota` and `xm` | Serial number. Without it the Slicer re-requests `get_version` ([Version reporting](04-status-reporting.md#version-reporting-infoget_version)). |
 | `module[].hw_ver` | string | No | Hardware version. |
 | `module[].product_name` | string | No | Display name. |
 | `module[].sw_new_ver` / `new_ver` | string | No | Available update. |
@@ -156,8 +158,6 @@ No request fields.
 ```json
 {"info":{"command":"get_version","sequence_id":"20003","result":"success","errno":0,"module":[{"name":"ota","sw_ver":"v0.12.0-450","product_name":"printer-host","visible":true},{"name":"mcu","sw_ver":"v0.12.0-450","product_name":"stm32f446xx","sn":"SN-EXAMPLE-0001","visible":true}]}}
 ```
-
-A Printer service that updates itself MAY add a module named `orcasonar` with its own version in `sw_ver` and, while a newer release of it is offered, that release in `sw_new_ver`. A client may show a non-empty `sw_new_ver` as an available update.
 
 ### `info.get_capabilities`
 
@@ -175,7 +175,7 @@ No request fields. The Slicer sends it at every connect and discards the previou
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":"success","errno":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["files.delete","files.list","files.metadata","files.space","info.get_capabilities","info.get_version","print.ams_filament_setting","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true,"fms":false,"filament_slots":true,"filament_mapping":false},"capabilities":{"flags_schema":"orca.capabilities.v1","flags":{"support_send_to_sd":true,"support_ams_humidity":null}}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":"success","errno":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["files.delete","files.list","files.metadata","files.space","info.get_capabilities","info.get_version","print.ams_filament_setting","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true,"fms":false,"filament_slots":true,"filament_mapping":false},"capabilities":{"flags_schema":"orca.capabilities.v1","flags":{"support_send_to_sd":true},"topology":{"topology_schema":"orca.topology.v1","structure_hash":"sha256:9fa93c6f58764cfe","tools":[{"id":"T0","part_fan":true}],"material_units":[]}}}}
 ```
 
 ### `print.push_status`
@@ -183,14 +183,14 @@ No request fields. The Slicer sends it at every connect and discards the previou
 The status stream.\
 Printer → Slicer · Level 2
 
-A status frame carries `command: "push_status"` and integer `msg`, `0` for a full snapshot or `1` for a diff. [Status reporting](04-status-reporting.md#printpush_status) defines the fields of a report of state; the [`pushing.pushall`](#pushingpushall) reply is an example. The idle keep-alive carries only `command`, `msg` and, optionally, `t_utc` ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)). A Printer MUST reject a status frame inbound with `errno -19`.
+A status frame carries `command: "push_status"` and integer `msg`, `0` for a full snapshot or `1` for a diff. [Status reporting](04-status-reporting.md#printpush_status) defines the fields of a report of state, and `t_utc`, which a report may carry beside `print`; the [`pushing.pushall`](#pushingpushall) reply is an example. The idle keep-alive's `print` carries only `command` and `msg` ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)). A Printer MUST reject a status frame inbound with `errno -19`.
 
 ### `event.client.connected` / `event.client.disconnected`
 
 Service availability notices on the report topic.\
 Printer → Slicer · Level 2, optional
 
-No `command`, no `sequence_id`. The Slicer marks the printer offline on `client.disconnected` and online on any other message.
+No `command`, no `sequence_id`. The Slicer marks the printer offline on `client.disconnected` and online on any other message except a `files.*` reply to its own file command ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)).
 
 ```json
 {"event":{"event":"client.connected"}}
@@ -206,7 +206,7 @@ Slicer → Printer · Level 3
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `param` | string | No | `""`, or `"reserve"` when sent to handle a device error. |
-| `err` | string | No | Device error code as a decimal string (`"50348044"` for `0300400C`) when sent to handle a device error (`resume`, `stop`). |
+| `err` | string | No | Device error code as a decimal string (`"50348038"` for `03004006`) when sent to handle a device error (`resume`, `stop`). |
 | `job_id` | string | No | Status `job_id`, or `""` when status carried none ([Job and progress](04-status-reporting.md#job-and-progress)); sent with `resume` and `stop` to handle a device error. Ignored. |
 
 **Reply:** plain ack once the firmware accepted the action, or an ack with `"running": true` when the firmware has not finished it within the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the status effects and the rule for a command with nothing to act on.
@@ -228,7 +228,7 @@ No request fields. The Printer stops the firmware immediately, ahead of queued c
 
 **Reply:** plain ack once the stop is issued. **Errors:** `-6020` while the firmware is not connected.
 
-A client sends `M112` through [`print.gcode_line`](#printgcode_line) instead when it cannot rely on this command: the Printer's `supported_commands` does not list it, the client has no manifest, or no success reply arrives within 2 s. An `M112` after a stop that did run changes nothing.
+A client that offers an emergency stop sends `print.emergency_stop` when the manifest lists it, and [`print.gcode_line`](#printgcode_line) `M112` otherwise.
 
 ```json
 {"print":{"command":"emergency_stop","sequence_id":"20022"}}
@@ -242,21 +242,21 @@ An emergency stop while a script waits for heat:
 
 ```mermaid
 sequenceDiagram
-    participant Slicer
+    participant Client
     participant Printer
     participant Firmware
-    Slicer->>Printer: gcode_line "M109 S220" (20023)
+    Client->>Printer: gcode_line "M109 S220" (20023)
     Printer->>Firmware: M109 S220 (waits for heat)
-    Slicer->>Printer: emergency_stop (20024)
+    Client->>Printer: emergency_stop (20024)
     Note over Printer: emergency_stop bypasses queued G-code
     Printer->>Firmware: emergency stop
-    Printer-->>Slicer: 20024 result "success"
+    Printer-->>Client: 20024 result "success"
     Note over Printer,Firmware: the interrupted script (20023) ends with a firmware-dependent reply
 ```
 
 ## Error dialog
 
-The commands a client sends to handle a fault the Printer reports in `print_error`. A client sends `system.uiop` when its user dismisses the error, and the others only for a code whose meaning and actions it knows ([Errors](04-status-reporting.md#errors)), so a Printer that uses codes of its own typically receives only `system.uiop`.
+The commands a client sends to handle a fault the Printer reports in `print_error`. A client sends `system.uiop` when its user dismisses the error, and the others only for a code whose meaning and actions it knows ([Errors](04-status-reporting.md#errors)), so a Printer that uses codes of its own typically receives only `system.uiop`. A client sends none of them for the cancel code `0x0300400C`, which reports a cancel, not a fault ([Print state machine](04-status-reporting.md#print-state-machine)). The examples handle the fault code `0x03004006` (50348038), whose bits 12–15 give the level `0x4`, an error.
 
 ### `print.clean_print_error`
 
@@ -271,7 +271,7 @@ Slicer → Printer · Level 3
 **Reply:** plain ack.
 
 ```json
-{"print":{"command":"clean_print_error","sequence_id":"20032","subtask_id":"1186","print_error":50348044}}
+{"print":{"command":"clean_print_error","sequence_id":"20032","subtask_id":"1186","print_error":50348038}}
 ```
 
 ```json
@@ -285,7 +285,7 @@ Slicer → Printer · Level 3
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `err` | string | Yes | Device error code as a decimal string (`"50348044"` for `0300400C`). |
+| `err` | string | Yes | Device error code as a decimal string (`"50348038"` for `03004006`). |
 | `type` | integer | Yes for `idle_ignore` | Dialog type; the Slicer always sends `0` ("do not remind me again"). |
 | `param` | string | No (`ignore`) | Slicer sends `"reserve"`. |
 | `job_id` | string | No (`ignore`) | Status `job_id`, or `""` when status carried none. Ignored. |
@@ -293,7 +293,7 @@ Slicer → Printer · Level 3
 **Reply:** plain ack.
 
 ```json
-{"print":{"command":"idle_ignore","sequence_id":"20033","err":"50348044","type":0}}
+{"print":{"command":"idle_ignore","sequence_id":"20033","err":"50348038","type":0}}
 ```
 
 ```json
@@ -318,7 +318,7 @@ A client sends it when its user dismisses the error, and together with `print.cl
 **Reply:** plain ack.
 
 ```json
-{"system":{"command":"uiop","sequence_id":"20034","name":"print_error","action":"close","source":1,"type":"dialog","err":"0300400C"}}
+{"system":{"command":"uiop","sequence_id":"20034","name":"print_error","action":"close","source":1,"type":"dialog","err":"03004006"}}
 ```
 
 ```json
@@ -426,7 +426,7 @@ A request carries either `dir` and `distance`, a jog, or `position`, a move to a
 
 While a job is paused, both forms are accepted: the head is the user's to move, by a step or to a point, and either form can cross the part, so a Printer cannot tell a safe move from an unsafe one.
 
-**Reply:** plain ack. **Errors:** `-19` for a request with both forms or neither, for another axis, an invalid `dir` or `distance`, an axis that is not homed, while a job is printing, and for a move the Printer can tell is past the axis's range before moving; `-4` when the firmware refuses the move.
+**Reply:** plain ack. **Errors:** `-19` for a request with both forms or neither, for another axis, an invalid `dir` or `distance`, an axis that is not homed, while a job is preparing or printing (`gcode_state` `PREPARE`, `SLICING` or `RUNNING`), and for a move the Printer can tell is past the axis's range before moving; `-4` when the firmware refuses the move.
 
 A Printer SHOULD leave the firmware's coordinate modes as they were after a jog or a move to a position, whether the move ran or was refused.
 
@@ -486,7 +486,7 @@ Slicer → Printer · Level 3
 
 The tool index guards against a stale screen: a client names the tool it shows, and the Printer refuses when that is not the tool the extrusion would run on. A Printer SHOULD leave the firmware's coordinate modes as they were after an extrusion, whether it ran or was refused.
 
-**Reply:** plain ack. **Errors:** `-19` when the named tool is not the current one as the extrusion would run, while a job is printing, for an extrusion the Printer can tell the firmware would refuse (a cold nozzle, a length past the extruder's limit), and, on a Printer with more than 15 tools, for an `extruder_index` other than 0 ([Tool status](04-status-reporting.md#tool-status)); `-4` when the firmware refuses it.
+**Reply:** plain ack. **Errors:** `-19` when the named tool is not the current one as the extrusion would run, while a job is preparing or printing (`gcode_state` `PREPARE`, `SLICING` or `RUNNING`), for an extrusion the Printer can tell the firmware would refuse (a cold nozzle, a length past the extruder's limit), and, on a Printer with more than 15 tools, for an `extruder_index` other than 0 ([Tool status](04-status-reporting.md#tool-status)); `-4` when the firmware refuses it.
 
 ```json
 {"print":{"command":"set_extrusion_length","sequence_id":"20043","extruder_index":1,"length":10,"speed":5}}
@@ -503,7 +503,7 @@ Slicer → Printer · Level 3
 
 No request fields. Afterwards `homed_axes` reports no axis homed ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
 
-**Reply:** plain ack. **Errors:** `-19` while a job is printing or paused, because a paused job could not then resume at its place.
+**Reply:** plain ack. **Errors:** `-19` while a job is preparing, printing or paused (`gcode_state` `PREPARE`, `SLICING`, `RUNNING` or `PAUSE`), because a paused job could not then resume at its place.
 
 ```json
 {"print":{"command":"motors_off","sequence_id":"20041"}}
@@ -526,7 +526,7 @@ The Printer passes a client's script to the firmware unchanged. OPCP gives no pa
 |---|---|---|---|
 | `param` | string | Yes | One or more G-code lines separated by `\n`; the Slicer terminates each with `\n`. Alias `gcode`. |
 
-A script that contains an `M112` line (optionally `N`-numbered, `;` comments stripped) is an emergency stop: the Printer SHOULD stop the firmware immediately, ahead of queued commands and of the rest of the script, and past any command rate limit; it MAY bound emergency stops separately ([Rate limiting](11-security.md#rate-limiting)). A client sends an emergency stop as [`print.emergency_stop`](#printemergency_stop), and as `M112` only when it cannot rely on that command; `M112` keeps its meaning for a user who types it in a console too.
+A script that contains an `M112` line (optionally `N`-numbered, `;` comments stripped) is an emergency stop: the Printer SHOULD stop the firmware immediately, ahead of queued commands and of the rest of the script, and past any command rate limit; it MAY bound emergency stops separately ([Rate limiting](11-security.md#rate-limiting)). A client that offers an emergency stop sends [`print.emergency_stop`](#printemergency_stop) when the manifest lists it, and `M112` otherwise; `M112` keeps its meaning for a user who types it in a console too.
 
 **Reply:** after the firmware finished the script, or an ack with `"running": true` when a script such as a long heat-and-wait is still running at the end of the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)).
 
@@ -624,7 +624,7 @@ Each `fan_index` names a fixed fan:
 | `fan_index` | integer | Yes | `1` the active tool's part-cooling fan, `2` the auxiliary fan, `3` the chamber fan. |
 | `speed` | integer | Yes | Percent, `0` to `100`. The Printer rounds it to the steps its fan supports. |
 
-Two manifest fields say which fans a Printer has. `capabilities.fan_indexes` lists the printer-wide indexes it accepts, `2` and `3`: `[]` means neither, and without the field a client goes by `support_aux_fan` and `support_chamber_fan` ([Capability flags](04-status-reporting.md#capability-flags)). Each tool's `part_fan` in `capabilities.topology.tools[]` says whether that tool has a part-cooling fan, and absent means unknown, so a client offers `fan_index` `1` unless the current tool's `part_fan` is `false`. Like the rest of the manifest, these fields hold for the connection: a fan the owner remaps shows after the client reconnects, and until then a removed fan answers `-19`.
+Two manifest fields say which fans a Printer has. `capabilities.fan_indexes` lists the printer-wide indexes it accepts, `2` and `3`: `[]` means neither, and without the field a client goes by the manifest's `support_aux_fan` and `support_chamber_fan`, never by their values in status ([Capability flags](04-status-reporting.md#capability-flags)). Each tool's `part_fan` in `capabilities.topology.tools[]` says whether that tool has a part-cooling fan, and absent means unknown, so a client offers `fan_index` `1` unless the current tool's `part_fan` is `false`. Like the rest of the manifest, these fields hold for the connection: a fan the owner remaps shows after the client reconnects, and until then a removed fan answers `-19`.
 
 **Reply:** plain ack. **Errors:** `-19` for a fan the Printer does not have or cannot set, such as `1` while the active tool has no part-cooling fan, or a `speed` out of range.
 
@@ -1013,7 +1013,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 
 | Command | Key fields | Purpose |
 |---|---|---|
-| [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | `ams_id`, `slot_id`, `extruder_id`, `curr_temp`, `tar_temp`, `soft_temp` | Load the slot `(ams_id, slot_id)` into the tool `extruder_id`, refused with `-19` when the slot cannot reach that tool; or unload the tool `extruder_id`, with `slot_id` `255`, where `ams_id` carries no meaning. `target` is ignored. |
+| [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | `ams_id`, `slot_id`, `extruder_id`, `curr_temp`, `tar_temp` | Load the slot `(ams_id, slot_id)` into the tool `extruder_id`, refused with `-19` when the slot cannot reach that tool; or unload the tool `extruder_id`, with `slot_id` `255`, where `ams_id` carries no meaning. `target` is ignored. A `-2` or `-4` failure reply may carry `soft_temp`, the °C below which the chamber (`-2`) or the box (`-4`) has to cool before the load ([Error model](03-message-envelope.md#error-model)). |
 | [`print.ams_control`](06-filament.md#box-control-and-maintenance-commands) | `param` (or `action`): `resume`, `reset`, `pause`, `done`, `abort` | Control a filament change in progress. |
 | [`print.ams_user_setting`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` | Feeder detection options; the Slicer sends `ams_id: -1` for all units. |
 | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | `ams_id`, `slot_id`, `tray_type`, `tray_info_idx`, `tray_color`, `nozzle_temp_min`, `nozzle_temp_max` | Record the filament in the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
@@ -1049,7 +1049,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them, and the last three are schema entries that no client sends. A Printer that implements one follows its entry below; a Printer that does not answers it `errno -19` `"unsupported command"` and leaves it out of `supported_commands` ([What a Printer must do](#what-a-printer-must-do), item 8).
+These commands belong to no level: the protocol defines them, but no level requires them, and `print.project_prepare` and the last three are schema entries that no client sends (Direction `→P` in the [summary](#summary)). A Printer that implements one follows its entry below; a Printer that does not answers it `errno -19` `"unsupported command"` and leaves it out of `supported_commands` ([What a Printer must do](#what-a-printer-must-do), item 8).
 
 ### `print.skip_objects`
 
@@ -1072,12 +1072,12 @@ Slicer → Printer · outside the levels
 
 ### `print.back_to_center`
 
-Moves the toolhead to the centre.\
+Homes the toolhead.\
 Slicer → Printer · outside the levels
 
-No request fields. It only centres the toolhead and homes no axis; a client homes with [`print.home`](#printhome).
+No request fields. The Printer homes the toolhead, as Bambu's printers do: Bambu Studio sends this command for its Home button. A Printer handles it as [`print.home`](#printhome) without `axes`, which homes every axis, with the same reply and errors and the same reports in `home_state` and `homed_axes`. A client that homes chosen axes sends `print.home`.
 
-**Reply:** plain ack. **Errors:** `-19` while printing.
+**Reply:** as for `print.home`. **Errors:** `-19` while a job is preparing, printing or paused (`gcode_state` `PREPARE`, `SLICING`, `RUNNING` or `PAUSE`), and while another homing runs.
 
 ```json
 {"print":{"command":"back_to_center","sequence_id":"20038"}}
@@ -1098,9 +1098,9 @@ The manifest flag `support_tool_select` says whether the Printer accepts it ([Ca
 |---|---|---|---|
 | `extruder_index` | integer | Yes | Tool index, ≥ 0 and below the tool count. |
 
-A Printer MUST refuse the switch while a job is printing or paused, because a job that resumes on another tool is spoiled. It MUST also refuse it for a tool it has no way to switch to, rather than acknowledge a switch that did nothing. A Printer with more than 15 tools reports as a single-tool Printer, so it leaves the command out of `supported_commands` and refuses it for every `extruder_index`, 0 included ([Tool status](04-status-reporting.md#tool-status)).
+A Printer MUST refuse the switch while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`), because a job that resumes on another tool is spoiled. It MUST also refuse it for a tool it has no way to switch to, rather than acknowledge a switch that did nothing. A Printer with more than 15 tools reports as a single-tool Printer, so it leaves the command out of `supported_commands` and refuses it for every `extruder_index`, 0 included ([Tool status](04-status-reporting.md#tool-status)).
 
-**Reply:** plain ack. **Errors:** `-19` index out of range, fewer than two tools, more than 15 tools, a job printing or paused, or a tool the Printer cannot switch to.
+**Reply:** plain ack. **Errors:** `-19` index out of range, fewer than two tools, more than 15 tools, a job in progress, or a tool the Printer cannot switch to.
 
 ```json
 {"print":{"command":"select_extruder","sequence_id":"20042","extruder_index":1}}
@@ -1113,7 +1113,7 @@ A Printer MUST refuse the switch while a job is printing or paused, because a jo
 ### `print.project_prepare`
 
 Prepares a job from a vendor's cloud service. Defined by the message schema; no OPCP client sends it.\
-Slicer → Printer · outside the levels
+→ Printer · outside the levels
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1290,9 +1290,9 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `er
 - [ ] Return `module[]` from `info.get_version` with `name` and `sw_ver` on every entry and `sn` on every entry other than `ota` and `xm`.
 - [ ] Return the capability manifest from `info.get_capabilities`, listing in `supported_commands` only commands you accept, and every one of them, and the `fms` / `filament_slots` / `filament_mapping` features.
 - [ ] Answer `pushing.pushall`, `info.get_version` and `info.get_capabilities` from current state, never from a duplicate cache.
-- [ ] Treat `xyz_ctrl` `distance` as millimetres and `dir` as already corrected for machine kinematics, and `position` as millimetres in the coordinates of the printer's G-code moves; accept X, Y and Z only, and refuse a request with both forms or neither, an axis that is not homed, and any move while a job is printing.
+- [ ] Treat `xyz_ctrl` `distance` as millimetres and `dir` as already corrected for machine kinematics, and `position` as millimetres in the coordinates of the printer's G-code moves; accept X, Y and Z only, and refuse a request with both forms or neither, an axis that is not homed, and any move while a job is preparing or printing.
 - [ ] Refuse `print.home` while a job is preparing or printing, and for `z` while it is paused; answer `running` when homing outlasts the reply time, and report how it ends in `home_state`.
-- [ ] Refuse `print.set_extrusion_length` when the tool it names is not the current one as the extrusion would run, and while a job is printing; refuse `print.motors_off` while a job is printing or paused.
+- [ ] Refuse `print.set_extrusion_length` when the tool it names is not the current one as the extrusion would run, and while a job is preparing or printing; refuse `print.motors_off` while a job is preparing, printing or paused.
 - [ ] Leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused.
 - [ ] Report a gate signal (a `support_*` flag, `cali_version`, `upgrade_state`) only for a command you implement; [Capability flags](04-status-reporting.md#capability-flags) gives each flag's meaning.
 - [ ] Treat `print.emergency_stop`, and any `gcode_line` containing `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running.
@@ -1301,7 +1301,7 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `er
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
 - [ ] Use `set_ctt` / `ams_change_filament` `errno -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 - [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `errno -19`.
-- [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is printing or paused and for a tool you cannot switch to.
+- [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to.
 - [ ] With more than 15 tools: leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.
 - [ ] Address every slot in a command, a reply or a calibration entry by `ams_id` and `slot_id`, ignore `tray_id` and `target`, and keep `extruder_id` and `nozzle_id` where an entry carries them.
 - [ ] If you keep a print history: list `info.get_print_history`, and answer it from all the history you keep, also while the firmware is disconnected, with the newest jobs first, at most `limit`, `stats` over every finished job you keep, and the `info` object within 48 KiB with the oldest jobs dropped and `truncated` set when over. Without a history, answer it `-19`.

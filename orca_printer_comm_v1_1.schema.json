@@ -75,7 +75,8 @@
     },
     "Result": {
       "type": "string",
-      "enum": ["success", "fail", "SUCCESS", "FAIL", "failed"]
+      "enum": ["success", "fail"],
+      "description": "Lower case (OPCP, Message envelope: Reply fields)."
     },
     "EnvelopeMetadata": {
       "type": "object",
@@ -91,6 +92,11 @@
         "sent_at_utc_ms": {
           "type": "integer",
           "minimum": 0
+        },
+        "t_utc": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Status-report metadata beside the namespace object: the time the Printer captured the state, in Unix milliseconds. Informational (OPCP, Status reporting: print.push_status)."
         },
         "source": {
           "type": "object",
@@ -228,8 +234,20 @@
               "type": "string",
               "enum": ["IDLE", "PREPARE", "RUNNING", "PAUSE", "FINISH", "FAILED", "SLICING"]
             },
-            "mc_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
-            "mc_remaining_time": { "type": "integer", "minimum": 0 },
+            "mc_percent": {
+              "description": "Progress, 0-100, as an integer or a string of digits (OPCP, Status reporting: Job and progress).",
+              "oneOf": [
+                { "type": "integer", "minimum": 0, "maximum": 100 },
+                { "type": "string", "pattern": "^([0-9]|[1-9][0-9]|100)$" }
+              ]
+            },
+            "mc_remaining_time": {
+              "description": "Remaining time in minutes, as an integer or a string of digits (OPCP, Status reporting: Job and progress).",
+              "oneOf": [
+                { "type": "integer", "minimum": 0 },
+                { "type": "string", "pattern": "^[0-9]+$" }
+              ]
+            },
             "mc_print_stage": {
               "oneOf": [
                 { "type": "integer" },
@@ -237,6 +255,7 @@
               ]
             },
             "print_error": { "type": "integer" },
+            "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by the ids print.skip_objects takes, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
             "device": {
               "type": "object",
               "properties": {
@@ -351,7 +370,7 @@
             "properties": {
               "id": { "type": "integer", "minimum": 0, "maximum": 14 },
               "temp": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Current whole degrees in bits 0-15, target in bits 16-31." },
-              "info": { "type": "integer", "enum": [0, 2, 8, 10, 65536, 65538, 65544, 65546], "description": "Bit 1: filament present, valid only while bit 16 (a current reading) is set. Bit 3: a nozzle mounted. Every other bit is 0." },
+              "info": { "type": "integer", "enum": [0, 8, 65536, 65538, 65544, 65546], "description": "Bit 16: a current reading of filament presence. Bit 1: filament present, 0 while bit 16 is 0. Bit 3: a nozzle mounted. Every other bit is 0." },
               "snow": { "$ref": "#/$defs/PackedSlot" },
               "star": { "$ref": "#/$defs/PackedSlot" },
               "spre": { "$ref": "#/$defs/PackedSlot" },
@@ -384,7 +403,7 @@
             "required": ["id", "diameter", "type"],
             "properties": {
               "id": { "type": "integer", "minimum": 0, "maximum": 14 },
-              "diameter": { "type": "number", "minimum": 0 },
+              "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "Millimetres. A client ignores a block with a diameter of 0 or less." },
               "type": { "type": "string" }
             },
             "additionalProperties": true
@@ -849,7 +868,7 @@
             "target": { "type": "integer", "description": "No meaning in this protocol; the Printer ignores it." },
             "curr_temp": { "type": "integer" },
             "tar_temp": { "type": "integer" },
-            "soft_temp": { "type": "integer" }
+            "soft_temp": { "type": "integer", "description": "Reply only, in a -2 or -4 failure: the °C below which the chamber (-2) or the box (-4) has to cool before the load." }
           },
           "additionalProperties": true
         }

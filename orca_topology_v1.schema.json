@@ -14,7 +14,7 @@
         "structure_hash": {
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{16}$",
-          "description": "\"sha256:\" and the first 16 lower-case hex digits of the SHA-256 of this block without structure_hash, serialised as compact JSON with the keys sorted at every level and numbers in their shortest form. Status carries the same value; it changes whenever the topology does."
+          "description": "\"sha256:\" and the first 16 lower-case hex digits of the SHA-256 of this block without structure_hash, serialised as compact JSON (no spaces, ',' and ':' as separators) with the keys sorted at every level, numbers in their shortest form, and the text encoded as UTF-8 with every non-ASCII character written as itself, not as a \\u escape. Status carries the same value; it changes whenever the topology does."
         },
         "tools": {
           "description": "One entry per tool, numbered 0 to n - 1 as the Printer numbers its tools. Every tool is listed, on a Printer with more than 15 tools too.",

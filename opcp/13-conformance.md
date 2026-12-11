@@ -92,8 +92,8 @@ The schemas, traces and checklist are published in this specification's reposito
 
 | Trace | Flow | Key expectation |
 |---|---|---|
-| `golden/01_connect_initial_sync` | Connect, `pushall`, `get_version` | First report is a full snapshot (`msg` `0`) |
-| `golden/02_print_lifecycle_pause_resume_cancel` | `gcode_file`, pause, resume, stop | `gcode_state` walks `PREPARE`, `RUNNING`, `PAUSE`, then `FAILED` with `print_error` `0x0300400C` for the cancel |
+| `golden/01_connect_initial_sync` | The handshake: `pushall`, `get_version` and `get_capabilities`, sequence ids `20002` to `20004` | The first report is a full snapshot (`msg` `0`) with every field the registry requires of an idle single-tool Printer; the `get_version` and `get_capabilities` replies echo their requests' ids |
+| `golden/02_print_lifecycle_pause_resume_cancel` | `gcode_file`, pause, resume, stop | Each request is acknowledged; `gcode_state` walks `PREPARE`, `RUNNING`, `PAUSE`, `RUNNING` again, then `FAILED` with `print_error` `0x0300400C` for the cancel |
 | `golden/03_filament_change` | `ams_change_filament` into tool 1 of a two-tool Printer | `ams_status` and the loading bits of `device.extruder.state` while the change runs; the tool's `star`, then its `snow`, name the slot |
 | `golden/04_camera_control` | `ipcam_timelapse`, `xcam_control_set` | Status reflects the settings and lists stream URLs |
 | `golden/05_upgrade_flow` | An offered firmware update, `upgrade.upgrade_confirm` | `upgrade_state` from the offer through `DOWNLOADING` and `FLASHING` to `UPGRADE_SUCCESS`, then the new `sw_ver` in `info.get_version` |
@@ -121,8 +121,7 @@ Each line of a trace file is one JSON object:
 | `tunnel` | string | yes | `lan` |
 | `expectation` | string | golden traces | Human-readable description of the step |
 | `expected_result` | string | negative traces | Short label of the required outcome, such as `reject_schema`, `error_response`, `request_full_snapshot`, `transient` |
-| `message` | object | yes | The OPCP message exactly as on the wire. For `client_internal` steps, a description object, such as `internal`, that is not an OPCP message |
-| `t_utc` | integer | no | Unix milliseconds. Appears on some records of status reports, beside `message` rather than inside it; a reader of trace files must tolerate it |
+| `message` | object | yes | The OPCP message exactly as on the wire, with a status report's `t_utc` at its top level beside `print` ([Timestamps](03-message-envelope.md#timestamps)). For `client_internal` steps, a description object, such as `internal`, that is not an OPCP message |
 
 ```text
 {"trace_id":"golden_print_lifecycle","step":5,"direction":"client_to_printer","tunnel":"lan","expectation":"pause request","message":{"print":{"command":"pause","sequence_id":"21002"}}}
@@ -221,7 +220,7 @@ print("longest silence on the report topic: %.1f s" % max(b - a for a, b in zip(
 python3 opcp_ws_check.py 192.0.2.10 8280 printer-0a1b2c3d4e <access-code>
 ```
 
-Unlike the Slicer, the script uses its own client id and subscribes at QoS 0, so it does not show how the Printer treats a QoS 1 subscription that is never acknowledged ([Topics and QoS](02-lan-connection.md#topics-and-qos)). Against a conforming Printer it prints one `ok` line for each of the three answers and a longest silence of at most 10 s.
+Unlike the Slicer, the script uses its own client id and subscribes at QoS 0, so it does not show how the Printer delivers to a QoS 1 subscription whose PUBACKs come late or never ([Topics and QoS](02-lan-connection.md#topics-and-qos)). Against a conforming Printer it prints one `ok` line for each of the three answers and a longest silence of at most 10 s.
 
 ### Test tools outside this specification
 
@@ -239,7 +238,7 @@ The checklist records the outcome. What to build is in the implementation checkl
 
 - [ ] Refuse a CONNECT with a wrong access code, with return code `5`; limit failed attempts per source.
 - [ ] Generate a random access code on first start, show it to the owner, replace it on factory reset.
-- [ ] Clients may only publish on `device/{device_id}/request` and only subscribe to the report topic (and to the capability topic, if you publish one).
+- [ ] Clients may only publish on `device/{device_id}/request` and only subscribe to the report topic.
 - [ ] Refuse cross-origin WebSocket upgrades at `/mqtt` and unknown `Host` values on HTTP endpoints that change state or return private data, whether or not the request carries an `Origin`.
 - [ ] Serve plain `ws://`; if you also offer `wss://`, present a certificate valid for the address the user enters.
 - [ ] Never log or publish credentials; omit URLs that carry them.
@@ -248,7 +247,7 @@ The checklist records the outcome. What to build is in the implementation checkl
 
 **Versioning and extensions** ([Versioning and extensions](12-versioning.md))
 
-- [ ] Send `protocol_version` `"1.1.0"`, `schema_version`, `profile` and `conformance_level` in the manifest only; add no top-level keys to messages.
+- [ ] Send `protocol_version` `"1.1.0"`, `schema_version`, `profile` and `conformance_level` in the manifest only; add no top-level keys of your own to messages.
 - [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `errno` `-19`, `"unsupported command"`.
 - [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
 - [ ] If you send `capabilities.protocol`, give it the same commands and features as the top level.
