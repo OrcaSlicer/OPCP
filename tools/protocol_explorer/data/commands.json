@@ -1,5 +1,5 @@
 {
- "lede": "Every message the protocol defines: the MQTT commands, in the order of the specification's command summary, then the HTTP requests and the camera streams, each with the level it belongs to and what enables a gated one. Open a row to see the request and reply on the wire.",
+ "lede": "Every MQTT command of the specification's command summary, in its order, then the HTTP routes, the answer to a failed transfer and the camera streams, each with the level it belongs to and what enables a gated one. The SSDP datagrams and the WebSocket upgrade are not listed here: the Discovery and Connect flows show them. Open a row to see the request and reply on the wire.",
  "items": [
   {
    "name": "pushing.pushall",
@@ -21,11 +21,54 @@
      "sequence_id": "30001",
      "gcode_state": "IDLE",
      "mc_percent": 0,
+     "mc_remaining_time": 0,
      "print_error": 0,
-     "nozzle_temper": 24.6,
+     "nozzle_temper": 24.2,
+     "nozzle_target_temper": 0,
      "bed_temper": 23.9,
-     "t_utc": 1794816000000
-    }
+     "bed_target_temper": 0,
+     "device": {
+      "extruder": {
+       "state": 1,
+       "info": [
+        {
+         "id": 0,
+         "temp": 24,
+         "info": 8,
+         "snow": 65535,
+         "star": 65535,
+         "spre": 65535,
+         "hnow": 0
+        }
+       ]
+      },
+      "nozzle": {
+       "info": [
+        {
+         "id": 0,
+         "diameter": 0.4,
+         "type": "N/A"
+        }
+       ]
+      }
+     },
+     "sdcard": true,
+     "support_send_to_sd": true,
+     "structure_hash": "sha256:9fa93c6f58764cfe",
+     "ams": {
+      "ams": []
+     },
+     "vir_slot": [
+      {
+       "id": "255",
+       "tray_type": "",
+       "tray_info_idx": "",
+       "tray_color": "00000000",
+       "tag_uid": "0000000000000000"
+      }
+     ]
+    },
+    "t_utc": 1794816000000
    },
    "notes": "Answered by a full <code>print.push_status</code> (<code>msg</code> 0) with the Printer's own <code>sequence_id</code>, not by an ack. Never served from a duplicate cache.",
    "level": "2",
@@ -97,6 +140,10 @@
      "profile": "vendor_backend",
      "conformance_level": "Core",
      "supported_commands": [
+      "files.delete",
+      "files.list",
+      "files.metadata",
+      "files.space",
       "info.get_capabilities",
       "info.get_version",
       "print.ams_filament_setting",
@@ -129,8 +176,18 @@
      "capabilities": {
       "flags_schema": "orca.capabilities.v1",
       "flags": {
-       "support_send_to_sd": true,
-       "support_ams_humidity": null
+       "support_send_to_sd": true
+      },
+      "topology": {
+       "topology_schema": "orca.topology.v1",
+       "structure_hash": "sha256:9fa93c6f58764cfe",
+       "tools": [
+        {
+         "id": "T0",
+         "part_fan": true
+        }
+       ],
+       "material_units": []
       }
      }
     }
@@ -219,7 +276,7 @@
      "errno": 0
     }
    },
-   "notes": "Reply, then report <code>gcode_state</code> <code>PAUSE</code>. Outside <code>RUNNING</code> there is nothing to act on: change nothing and answer <code>errno</code> -19.",
+   "notes": "Reply, then report <code>gcode_state</code> <code>PAUSE</code>. Outside <code>RUNNING</code> there is nothing to act on: change nothing; the command SHOULD be answered <code>fail</code> with <code>errno</code> -19 and a <code>reason</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -243,7 +300,9 @@
      "command": "resume",
      "sequence_id": "20018",
      "result": "success",
-     "errno": 0
+     "errno": 0,
+     "running": true,
+     "reason": "accepted; still running"
     }
    },
    "notes": "Reply, then report <code>RUNNING</code>. Outside <code>PAUSE</code>, change nothing and answer <code>errno</code> -19. Sent to handle a device error, it also carries the error code in <code>err</code>.",
@@ -303,7 +362,7 @@
    "notes": "No request fields. Stop the firmware ahead of queued commands and any running script, past any command rate limit; a running job never makes it refuse. Answer -6020 while the firmware is not connected. A client sends <code>M112</code> through <code>print.gcode_line</code> instead when the command is not listed, it has no manifest, or no success reply arrives within 2 s.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "",
+   "gate": "listed in <code>supported_commands</code>; otherwise a client sends <code>print.gcode_line</code> <code>M112</code> (<code>print.emergency_stop</code>)",
    "gateNote": "",
    "anchor": "05-commands.md#printemergency_stop"
   },
@@ -317,7 +376,7 @@
      "command": "clean_print_error",
      "sequence_id": "20032",
      "subtask_id": "1186",
-     "print_error": 50348044
+     "print_error": 50348038
     }
    },
    "res": {
@@ -331,7 +390,7 @@
    "notes": "Sent to handle a device error, together with <code>system.uiop</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0, for a code whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printclean_print_error",
    "gateNote": ""
   },
@@ -344,7 +403,7 @@
     "print": {
      "command": "idle_ignore",
      "sequence_id": "20033",
-     "err": "50348044",
+     "err": "50348038",
      "type": 0
     }
    },
@@ -359,7 +418,7 @@
    "notes": "Sent to handle a device error. <code>err</code> is the error code as a decimal string; <code>type</code> is always 0.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0, for a code whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printidle_ignore--printignore",
    "gateNote": ""
   },
@@ -387,7 +446,7 @@
    "notes": "Sent to handle a device error, with <code>param</code> <code>\"reserve\"</code> and the decimal error code in <code>err</code>. Ignore <code>job_id</code> when present.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0, for a code whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printidle_ignore--printignore",
    "gateNote": ""
   },
@@ -404,7 +463,7 @@
      "action": "close",
      "source": 1,
      "type": "dialog",
-     "err": "0300400C"
+     "err": "03004006"
     }
    },
    "res": {
@@ -418,7 +477,7 @@
    "notes": "Sent with <code>print.clean_print_error</code>. Here <code>err</code> is 8 hex digits, not decimal.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0: sent when the user dismisses the error",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>: sent when the user dismisses the error",
    "anchor": "05-commands.md#systemuiop",
    "gateNote": ""
   },
@@ -445,7 +504,7 @@
    "notes": "The Slicer sends only the silence form, <code>mode</code> 0, from an error dialog. A Printer without a buzzer answers -19.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0, for a code whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printbuzzer_ctrl",
    "gateNote": ""
   },
@@ -750,7 +809,7 @@
    "notes": "<code>fan_index</code> <code>1</code> is the active tool's part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage, 0 to 100, which the Printer rounds to its fan's steps. Answer -19 for a fan the Printer does not have or cannot set.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>capabilities.topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> in the manifest's <code>capabilities.fan_indexes</code>, or, without that field, <code>support_aux_fan</code> and <code>support_chamber_fan</code> (manifest or status) (<code>print.set_fan</code>)",
+   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>capabilities.topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> in the manifest's <code>capabilities.fan_indexes</code>, or, without that field, <code>support_aux_fan</code> and <code>support_chamber_fan</code> (manifest) (<code>print.set_fan</code>)",
    "anchor": "05-commands.md#printset_fan",
    "gateNote": ""
   },
@@ -1627,7 +1686,7 @@
     "xcam": {
      "command": "xcam_control_set",
      "sequence_id": "23002",
-     "module_name": "spaghetti_detector",
+     "module_name": "printing_monitor",
      "control": true,
      "enable": true,
      "print_halt": true,

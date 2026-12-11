@@ -549,10 +549,16 @@
           s('path', { d: `M${sx} ${sy} Q${cx} ${cy} ${ex} ${ey}` }), arrowHead(ex, ey, deg, 8),
           s('text', { x: lx + nx * 7, y: ly + ny * 8 + 3.5, 'text-anchor': anchor, text: e.label })));
       });
+      // A state can be selected directly as well as reached by a transition, so a state the flow gives no
+      // transitions, such as SLICING, can still be read.
       for (const n of M.nodes) {
-        svg.append(s('g', { class: 'sm-state' + (n.id === cur ? ' cur' : '') },
+        const g = s('g', { class: 'sm-state' + (n.id === cur ? ' cur' : ''), tabindex: 0, role: 'button', 'aria-label': n.id, 'aria-pressed': String(n.id === cur), 'data-state': n.id },
           s('rect', { x: n.x - NW / 2, y: n.y - NH / 2, width: NW, height: NH, rx: 22 }),
-          s('text', { x: n.x, y: n.y + 5, 'text-anchor': 'middle', text: n.id })));
+          s('text', { x: n.x, y: n.y + 5, 'text-anchor': 'middle', text: n.id }));
+        const pick = () => { cur = n.id; lastEdge = null; draw(); $(`#sm-svg [data-state="${n.id}"]`).focus(); };
+        g.addEventListener('click', pick);
+        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+        svg.append(g);
       }
       $('#sm-svg').replaceChildren(svg);
       const out = M.edges.map((e, i) => [e, i]).filter(([e]) => e.from === cur);

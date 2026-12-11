@@ -127,6 +127,22 @@
    "gate": "",
    "anchor": "07-files-and-print-jobs.md#downloading-a-file",
    "section": "Files and print jobs (07), Downloading a file"
+  },
+  {
+   "name": "Transfer error",
+   "channel": "HTTP",
+   "where": "LAN",
+   "group": "Files",
+   "dir": "Printer → Client",
+   "purpose": "Answers a download or upload request that fails",
+   "req": null,
+   "res": "HTTP/1.1 404 Not Found\r\nContent-Type: application/json\r\n\r\n{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"no such file\"}}",
+   "notes": "Every transfer that fails answers an HTTP status with the JSON body <code>{\"error\":{\"code\",\"message\"}}</code>: <code>code</code> names the error, and <code>message</code> explains it to a person without absolute host paths. A missing, empty or wrong access code in <code>X-Api-Key</code> gets <code>401</code> <code>UNAUTHORIZED</code>, from trusted networks too. The other statuses and codes: <code>400</code> <code>VALIDATION_ERROR</code>, <code>403</code> <code>FORBIDDEN</code>, <code>404</code> <code>NOT_FOUND</code>, <code>409</code> <code>PRINTER_BUSY</code> or <code>CONFLICT</code>, <code>410</code> <code>GONE</code>, <code>413</code> <code>PAYLOAD_TOO_LARGE</code>, <code>416</code> <code>RANGE_NOT_SATISFIABLE</code>, <code>429</code> <code>RATE_LIMITED</code>, <code>503</code> <code>TEMPORARILY_UNAVAILABLE</code> and <code>507</code> <code>STORAGE_FULL</code>.",
+   "level": "4",
+   "levelName": "4 · Printable",
+   "gate": "",
+   "anchor": "07-files-and-print-jobs.md#file-commands-and-transfers",
+   "section": "Files and print jobs (07), File commands and transfers"
   }
  ]
 }

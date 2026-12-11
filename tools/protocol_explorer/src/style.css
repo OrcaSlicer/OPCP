@@ -309,6 +309,9 @@ kbd { font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; 
 .sm-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .sm-fig { margin: 0; padding: 10px; }
 .sm-fig svg { display: block; width: 100%; height: auto; }
+.sm-state { cursor: pointer; }
+.sm-state:focus { outline: none; }
+.sm-state:focus-visible rect { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 5 3; }
 .sm-state rect { fill: var(--surface); stroke: var(--ink-3); stroke-width: 1.4; }
 .sm-state text { font: 600 14px var(--font-mono); fill: var(--ink); }
 .sm-state.cur rect { fill: var(--accent); stroke: var(--accent); }

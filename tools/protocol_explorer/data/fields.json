@@ -98,7 +98,7 @@
    "section": "Status reporting and data model (04), Filament change progress",
    "anchor": "04-status-reporting.md#filament-change-progress",
    "intro": [
-    "<code>ams_status</code> tells a client that a load or an unload runs, and which step it is on."
+    "A client learns that a load or an unload runs, and on which tool, from bits 15–19 of <code>device.extruder.state</code> (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>). <code>ams_status</code> tells it which step the change is on."
    ]
   },
   {
@@ -253,6 +253,7 @@
    "section": "Camera (08), Camera AI modules (xcam)",
    "anchor": "08-camera.md#camera-ai-modules-xcam",
    "intro": [
+    "The Slicer sends <code>printing_monitor</code>, <code>first_layer_inspector</code> and <code>buildplate_marker_detector</code> to a Printer whose flags or status offer them (<a href=\"05-commands.md#summary\">Summary</a>); no OPCP signal offers the others.",
     "The Printer reports the module states in the <code>xcam</code> object of <code>push_status</code>. All fields are optional; the Slicer reads these:"
    ]
   }
@@ -307,25 +308,6 @@
    "req": "should",
    "reqHtml": "SHOULD",
    "html": "Numeric string from the Printer's one counter for a report of state, normally its next value, in the Printer band <code>30000</code>–<code>999999999</code>. The idle keep-alive carries none (<a href=\"03-message-envelope.md#sequence_id\"><code>sequence_id</code></a>)",
-   "group": "print.push_status",
-   "section": "Status reporting and data model (04), print.push_status",
-   "anchor": "04-status-reporting.md#printpush_status",
-   "also": [],
-   "groups": [
-    "print.push_status"
-   ]
-  },
-  {
-   "name": "t_utc",
-   "names": [
-    "t_utc"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "integer",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Time the Printer captured this state, UTC milliseconds, sent inside <code>print</code>. Informational (<a href=\"03-message-envelope.md#timestamps\">Timestamps</a>)",
    "group": "print.push_status",
    "section": "Status reporting and data model (04), print.push_status",
    "anchor": "04-status-reporting.md#printpush_status",
@@ -1465,7 +1447,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "Bit 1: filament is present in the tool. Bit 16: the Printer has a current reading for bit 1, which is valid only while bit 16 is set. Bit 3: a nozzle is mounted. A Printer sends every other bit as <code>0</code>, and a client ignores them",
+   "html": "Bit 16: the Printer has a current reading of whether filament is present in the tool. Bit 1: filament is present in the tool; <code>0</code> while bit 16 is <code>0</code>, because a client may read bit 1 alone. Bit 3: a nozzle is mounted. A Printer sends every other bit as <code>0</code>, and a client ignores them",
    "group": "Tool status",
    "section": "Status reporting and data model (04), Tool status",
    "anchor": "04-status-reporting.md#tool-status",
@@ -1591,7 +1573,7 @@
    "type": "number",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "Millimetres, such as <code>0.4</code>",
+   "html": "Millimetres, greater than 0, such as <code>0.4</code>",
    "group": "Nozzle status",
    "section": "Status reporting and data model (04), Nozzle status",
    "anchor": "04-status-reporting.md#nozzle-status",
@@ -1629,7 +1611,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "<code>main &lt;&lt; 8 | sub</code>. <code>main</code> <code>0</code>: no filament change runs; <code>1</code>: a load or an unload runs, on any tool. Other <code>main</code> values are reserved. Absent means the Printer does not report it, and a client then shows no loading progress on a single-tool Printer",
+   "html": "<code>main &lt;&lt; 8 | sub</code>. <code>main</code> <code>0</code>: no filament change runs; <code>1</code>: a load or an unload runs, on any tool. Other <code>main</code> values are reserved. Absent means the Printer does not report it, and a client then shows no step of a change",
    "group": "Filament change progress",
    "section": "Status reporting and data model (04), Filament change progress",
    "anchor": "04-status-reporting.md#filament-change-progress",
@@ -2436,7 +2418,7 @@
    "type": "array of integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "Skipped objects, defined with the print-control commands",
+   "html": "The objects of the current job that the Printer skips, by the object ids <a href=\"05-commands.md#printskip_objects\"><code>print.skip_objects</code></a> takes, the whole list each time; <code>[]</code> when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
@@ -2666,7 +2648,7 @@
    "type": "boolean",
    "req": "",
    "reqHtml": "",
-   "html": "Has the auxiliary or the chamber fan, which <a href=\"05-commands.md#printset_fan\"><code>print.set_fan</code></a> sets as <code>fan_index</code> <code>2</code> or <code>3</code>. A client goes by these flags only when the manifest has no <code>capabilities.fan_indexes</code> (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>)",
+   "html": "Has the auxiliary or the chamber fan, which <a href=\"05-commands.md#printset_fan\"><code>print.set_fan</code></a> sets as <code>fan_index</code> <code>2</code> or <code>3</code>. A client goes by these flags only when the manifest has no <code>capabilities.fan_indexes</code>, and then by the manifest's values, not by status (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -3248,7 +3230,7 @@
    "type": "string (decimal °C)",
    "req": "yes",
    "reqHtml": "yes",
-   "html": "<code>\"0\"</code> when unset. A JSON number stops the parse (see <a href=\"06-filament.md#delivery-rules\">Delivery rules</a>).",
+   "html": "<code>\"0\"</code> when unset. Never a JSON number (<a href=\"06-filament.md#delivery-rules\">Delivery rules</a>).",
    "group": "Trays",
    "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
    "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
@@ -4048,7 +4030,7 @@
    "type": "boolean",
    "req": "no",
    "reqHtml": "No",
-   "html": "Build-plate marker detection on or off. Its presence also tells the Slicer the Printer has this detector",
+   "html": "Build-plate marker detection on or off. Its presence also tells the Slicer the Printer has this detector: an <code>xcam</code> without it hides the option, so a Printer with the detector MUST send it in every <code>xcam</code> it sends",
    "group": "Camera AI modules",
    "section": "Camera (08), Camera AI modules (xcam)",
    "anchor": "08-camera.md#camera-ai-modules-xcam",
@@ -4067,7 +4049,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "No",
-   "html": "A bit field of detector states. A Slicer that finds it decodes it instead of the fields above, so a Printer SHOULD omit it",
+   "html": "Bambu's bit field of detector states. The Slicer does not read it, and reads the fields above whatever it says; a client built on Bambu Studio's parser takes AI print monitoring from it instead of <code>printing_monitor</code>, so a Printer SHOULD omit it",
    "group": "Camera AI modules",
    "section": "Camera (08), Camera AI modules (xcam)",
    "anchor": "08-camera.md#camera-ai-modules-xcam",

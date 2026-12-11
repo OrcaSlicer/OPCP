@@ -4,7 +4,7 @@
 
   window.OPCP = {
     version: (G.facts && G.facts.version) || 'OPCP 1.1',
-    lede: 'An interactive companion to the protocol specification. It shows the parties, the links between them, and every message exchange from the first discovery datagram to a finished print.',
+    lede: 'An interactive companion to the protocol specification. It shows the parties, the links between them, and the message exchanges from the first discovery datagram to a finished print.',
     ports: (G.facts && G.facts.ports) || null,
     facts: (G.facts && G.facts.facts) || [
       ['Discovery', 'SSDP M-SEARCH to 239.255.255.250:1900; the answer carries the id, name and model'],
@@ -23,19 +23,20 @@
 
     links: [
       { id: 'ssdp', ch: 'SSDP', label: 'SSDP · UDP 1900 multicast', title: 'LAN discovery', flow: 'discovery',
-        text: 'The Slicer multicasts a search for the OPCP device type, and each Printer answers with one unicast datagram that carries its id, name and model. The Slicer never listens for announcements.',
+        text: 'The Slicer multicasts a search for the OPCP device type, and each Printer answers with one unicast datagram that carries its id, name and model. The Slicer also takes an ssdp:alive announcement that carries the OPCP USN as an answer.',
         rows: [
           ['Transport', 'UDP, IPv4 multicast <code>239.255.255.250:1900</code>'],
           ['Search target', '<code>urn:orcaslicer-org:device:orcasonar</code>'],
           ['Answer', '<code>USN: uuid:{device_id}::urn:…:orcasonar</code>, <code>LOCATION</code>, <code>DEVICE-NAME.ORCASLICER.ORG</code>, <code>MODEL-ID.ORCASLICER.ORG</code>'],
+          ['Announcements', 'optional for a Printer; the Slicer listens on UDP 1900 for <code>ssdp:alive</code> and takes one with the OPCP <code>USN</code> as a discovery answer'],
           ['Cadence', 'repeated while the Slicer looks for printers'],
           ['Auth', 'none'],
         ] },
       { id: 'http', ch: 'HTTP', label: 'HTTP · identity, file bytes', title: 'LAN HTTP', flow: 'lan-print',
         text: 'Plain HTTP beside the control channel. It serves the identity page used when a printer is added by address, and the byte transfers: a file’s download or picture, and the upload. Everything else about files is a command on the MQTT session.',
         rows: [
-          ['Identity', '<code>GET /</code> on port 8280'],
-          ['Upload', '<code>POST /files/uploads</code>, a <code>PUT</code> to its <code>upload_url</code> and the commit, on the session port 8280'],
+          ['Identity', '<code>GET /</code>, probed on the port the user typed or 8280; a Printer SHOULD serve it on 8280'],
+          ['Upload', '<code>POST /files/uploads</code>, a <code>PUT</code> to its <code>upload_url</code> and the commit, on the LAN session’s port, normally 8280'],
           ['Download', '<code>GET /files/download</code>, with <code>part=thumbnail</code> for a picture'],
           ['Auth', 'none for identity; every transfer needs the access code in <code>X-Api-Key</code>'],
         ] },
@@ -46,8 +47,8 @@
           ['MQTT', '3.1.1, clean session, keep-alive 60 s, PINGREQ every 30 s'],
           ['Auth', 'user name <code>orcasonar</code>, password = access code'],
           ['Request', '<code>device/{device_id}/request</code>, QoS 0'],
-          ['Report', '<code>device/{device_id}/report</code>; deliver at QoS 0, the Slicer sends no PUBACK'],
-          ['Liveness', 'publish at least every 10 s; silent for 30 s counts as disconnected'],
+          ['Report', '<code>device/{device_id}/report</code>, subscribed at QoS 1; the Slicer acknowledges every QoS 1 delivery, but the protocol relies on no redelivery, so a Printer SHOULD deliver at QoS 0, and one that delivers at QoS 1 MUST keep delivering when PUBACKs come late or never'],
+          ['Liveness', 'a Printer SHOULD publish at least every 10 s; 30 s without a message, a <code>files.*</code> reply to the Slicer’s own command aside, counts as disconnected'],
           ['Files', '<code>files.space</code>, <code>files.list</code>, <code>files.metadata</code>, <code>files.delete</code> and the optional moves and directories, as commands'],
         ] },
       { id: 'camera', ch: 'HTTP', chLabel: 'HTTP · RTSP', label: 'HTTP or RTSP · camera streams', title: 'LAN camera', flow: 'lan-mjpeg-playback',
@@ -59,7 +60,7 @@
         ] },
       { id: 'klipper', ch: 'internal', label: 'firmware API', title: 'Printer to firmware',
         text: 'Outside the protocol. A Printer implementation translates commands into firmware calls and firmware state into status reports.',
-        rows: [['Firmware', 'any, such as Klipper or Marlin'], ['Contract', 'only the wire behaviour matters']] },
+        rows: [['Firmware', 'any, such as Klipper'], ['Contract', 'only the wire behaviour matters']] },
     ],
 
     flowGroups: (G.flows && G.flows.groups) || [],
@@ -77,7 +78,7 @@
       ],
       layers: [
         { id: 'tcp', ch: 'TCP', title: 'TCP', meta: '192.0.2.10:8280',
-          text: 'A plain TCP connection to the Printer’s HTTP port. The same port serves the identity page, the byte transfers and the WebSocket endpoint. Version 1.1 defines no TLS on the LAN.' },
+          text: 'A plain TCP connection to port 8280, where a Printer MUST serve the WebSocket endpoint. The byte transfers use the LAN session’s port, and a Printer SHOULD serve its identity page on 8280 too. Version 1.1 defines no TLS on the LAN.' },
         { id: 'ws', ch: 'WebSocket', title: 'WebSocket', meta: 'GET /mqtt · subprotocol mqtt · binary frames',
           text: 'An HTTP/1.1 Upgrade at <code>/mqtt</code>. The Printer must answer with <code>Sec-WebSocket-Protocol: mqtt</code>. The Slicer sends each MQTT packet as one binary message. The Printer may split a packet across messages or pack several into one; the Slicer reassembles the byte stream.' },
         { id: 'mqtt', ch: 'MQTT', title: 'MQTT 3.1.1 PUBLISH', meta: '{topic} · QoS 0 · {bytes} bytes',
@@ -124,7 +125,7 @@
 
     states: {
       lede: 'One field, gcode_state, carries the job state. Walk through a job to see which command or printer event causes each transition and how it shows up in status.',
-      caption: 'Print job states reported in gcode_state. A new job can also start straight from FINISH or FAILED.',
+      caption: 'Print job states reported in gcode_state; select a state to read it. A new job can also start straight from FINISH or FAILED. The specification’s flow gives SLICING no transitions.',
       width: 860, height: 372, initial: 'IDLE',
       nodes: [
         { id: 'IDLE', x: 90, y: 96, note: 'No job.' },
@@ -133,6 +134,7 @@
         { id: 'FINISH', x: 760, y: 96, note: 'The job completed. The printer accepts a new job.' },
         { id: 'PAUSE', x: 520, y: 252, note: 'Paused by the user or by the printer, for example on filament runout. print.resume continues the job.' },
         { id: 'FAILED', x: 300, y: 252, note: 'The job ended early. A user cancel reports print_error 0x0300400C, the cancel code; a fault its own positive print_error.' },
+        { id: 'SLICING', x: 760, y: 270, note: 'Slicing in a vendor’s cloud service, with the position in its queue in queue_number. A job is in progress, so the Printer refuses another start.' },
       ],
       edges: [
         { from: 'IDLE', to: 'PREPARE', label: 'accepted', action: 'Start a print (file must be prepared)',
@@ -145,8 +147,8 @@
           how: 'The Printer reports the change in its next status diff.',
           payload: { print: { command: 'push_status', msg: 1, sequence_id: '31004', gcode_state: 'RUNNING', mc_percent: 0 } } },
         { from: 'PREPARE', to: 'FAILED', label: 'start failed', at: 0.3, action: 'The start fails',
-          how: 'The file could not be fetched or the firmware refused the start.',
-          payload: { print: { command: 'push_status', msg: 1, sequence_id: '31004', gcode_state: 'FAILED', print_error: 1 } } },
+          how: 'The file could not be prepared, or the firmware refused the start or hit a fault. print_error carries the fault’s own positive code, here 0x03004006 (the nozzle is clogged), whose bits 12–15 hold 0x4, the error level.',
+          payload: { print: { command: 'push_status', msg: 1, sequence_id: '31004', gcode_state: 'FAILED', print_error: 0x03004006 } } },
         { from: 'RUNNING', to: 'PAUSE', label: 'pause', bend: -16, action: 'Pause',
           how: 'The Slicer sent print.pause, or the printer paused itself.',
           payload: { print: { command: 'pause', sequence_id: '20017' } } },

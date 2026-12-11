@@ -109,7 +109,8 @@ RULES = [
      "in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
      ["06-filament.md#units"]),
     ("A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a "
-     "manifest entry with the same <code>ams_id</code>, and a unit the manifest lists and status does not is absent now.",
+     "manifest entry with the same <code>ams_id</code>, and a unit the manifest lists and status does not is absent now, or, on a "
+     "Printer with more than 15 tools, not reported because none of its lanes reaches tool 0.",
      ["06-filament.md#slot-identity", "06-filament.md#units"]),
     ("The slot group, <code>ams</code>, <code>vir_slot</code>, <code>structure_hash</code> and <code>filament_state</code>, travels whole, "
      "and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",

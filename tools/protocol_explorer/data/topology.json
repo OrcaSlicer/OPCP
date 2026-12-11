@@ -67,7 +67,7 @@
    ]
   },
   {
-   "html": "A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a manifest entry with the same <code>ams_id</code>, and a unit the manifest lists and status does not is absent now.",
+   "html": "A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a manifest entry with the same <code>ams_id</code>, and a unit the manifest lists and status does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its lanes reaches tool 0.",
    "links": [
     {
      "href": "06-filament.md#slot-identity",
@@ -120,7 +120,7 @@
    "id": "one-tool-spool",
    "title": "One tool, its spool loaded",
    "summary": [
-    "A single-tool Printer mid-print, with one external spool and an MJPEG camera."
+    "A single-tool Printer mid-print, with one external spool and an MJPEG camera. Its manifest is the example in <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>: the snapshot carries that manifest's <code>structure_hash</code> and repeats each flag to which the manifest gives a value."
    ],
    "states": [
     {

@@ -30,7 +30,7 @@
    },
    {
     "id": "visible-7",
-    "text": "Answer <code>GET /</code> on 8280 with <code>text/plain</code> lines <code>device_id=</code>, <code>device_name=</code> and <code>model_id=</code>. A web page there goes only to a request whose <code>Accept</code> names <code>text/html</code>."
+    "text": "Answer <code>GET /</code> with <code>text/plain</code> lines <code>device_id=</code>, <code>device_name=</code> and <code>model_id=</code>, on 8280 too (SHOULD). A web page there goes only to a request whose <code>Accept</code> names <code>text/html</code>."
    },
    {
     "id": "visible-8",
@@ -53,7 +53,7 @@
    },
    {
     "id": "connected-3",
-    "text": "Authenticate user <code>orcasonar</code> with the access code as password, and refuse a wrong code with CONNACK return code 5."
+    "text": "Authenticate user <code>orcasonar</code> with the access code as password, refuse a wrong code at CONNECT, and do it with return code 5 (SHOULD)."
    },
    {
     "id": "connected-4",
@@ -96,7 +96,7 @@
    },
    {
     "id": "controllable-2",
-    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> -19."
+    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> -19 (SHOULD)."
    },
    {
     "id": "controllable-3",
