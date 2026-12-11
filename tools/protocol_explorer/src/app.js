@@ -579,7 +579,7 @@
     // MQTT commands come from the specification's command summary; routes and frames carry their own channel.
     const items = [...C.items.map((c) => ({ ...c, channel: 'MQTT' })), ...((D.routes && D.routes.items) || [])];
     const key = (c) => c.channel + ' ' + c.name;
-    const CHANNELS = ['MQTT', 'HTTP', 'WebSocket', 'UDP', 'RTSP'].filter((ch) => items.some((c) => c.channel === ch));
+    const CHANNELS = ['MQTT', 'HTTP', 'RTSP'].filter((ch) => items.some((c) => c.channel === ch));
     let q = '', channel = 'all', group = 'all', level = 'all', open = null;
     const groupsFor = (ch) => [...new Set(items.filter((c) => ch === 'all' || c.channel === ch).map((c) => c.group))];
     function render() {

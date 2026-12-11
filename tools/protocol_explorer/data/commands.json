@@ -1,5 +1,5 @@
 {
- "lede": "Every message the protocol defines: the MQTT commands, in the order of the specification's command summary, then the HTTP requests, the WebSocket upgrade, the SSDP datagrams and the camera streams, each with the level it belongs to and what enables a gated one. Open a row to see the request and reply on the wire.",
+ "lede": "Every message the protocol defines: the MQTT commands, in the order of the specification's command summary, then the HTTP requests and the camera streams, each with the level it belongs to and what enables a gated one. Open a row to see the request and reply on the wire.",
  "items": [
   {
    "name": "pushing.pushall",

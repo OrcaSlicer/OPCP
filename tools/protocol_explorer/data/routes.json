@@ -1,22 +1,6 @@
 {
  "items": [
   {
-   "name": "M-SEARCH",
-   "channel": "UDP",
-   "where": "LAN",
-   "group": "Discovery",
-   "dir": "Slicer → Printer",
-   "purpose": "Searches the local network for Printers",
-   "req": "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:schemas-upnp-org:device:Basic:1\r\n\r\n",
-   "res": "HTTP/1.1 200 OK\r\nEXT: \r\nST: urn:schemas-upnp-org:device:Basic:1\r\nUSN: uuid:printer-0a1b2c3d4e::urn:schemas-upnp-org:device:Basic:1\r\nLOCATION: http://192.0.2.10:8280/upnp/device.xml\r\nCACHE-CONTROL: max-age=180\r\n\r\n",
-   "notes": "Multicast to <code>239.255.255.250:1900</code> from an ephemeral port; the Printer answers with one unicast datagram to that source address and port, sent from an address that serves its HTTP endpoints, within <code>MX</code> (2 s) and in at most 4096 bytes. <code>USN</code> MUST be <code>uuid:&lt;device_id&gt;::urn:schemas-upnp-org:device:Basic:1</code>, and a non-empty <code>SERVER</code> without the token <code>OrcaSonar</code> makes the Slicer ignore the answer, so a Printer SHOULD omit it. The Slicer ignores the <code>LOCATION</code> host, keeps its port (8280 when it has none) and path, and fetches the device description next.",
-   "level": "1",
-   "levelName": "1 · Visible",
-   "gate": "",
-   "anchor": "01-discovery.md#ssdp-search",
-   "section": "Discovery (01), SSDP search"
-  },
-  {
    "name": "GET /upnp/device.xml",
    "channel": "HTTP",
    "where": "LAN",
@@ -47,22 +31,6 @@
    "gate": "",
    "anchor": "01-discovery.md#manual-add-by-ip-address",
    "section": "Discovery (01), Manual add by IP address"
-  },
-  {
-   "name": "GET /mqtt",
-   "channel": "WebSocket",
-   "where": "LAN",
-   "group": "Session",
-   "dir": "Slicer → Printer",
-   "purpose": "Opens the LAN session, MQTT 3.1.1 over WebSocket",
-   "req": "GET /mqtt HTTP/1.1\r\nHost: 192.0.2.10\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nUser-Agent: <client>/<version>\r\nSec-WebSocket-Protocol: mqtt\r\n\r\n",
-   "res": "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\nSec-WebSocket-Protocol: mqtt\r\n\r\n",
-   "notes": "Plain <code>ws://</code> on TCP 8280; the <code>101</code> MUST carry <code>Sec-WebSocket-Protocol: mqtt</code> exactly, or the Slicer abandons the attempt. The upgrade carries no credential: binary messages then carry the MQTT byte stream, the access code is checked in CONNECT with user name <code>orcasonar</code>, and the CONNACK MUST be the first four bytes of the Printer's first message, within 10 s of the TCP connect. The Slicer sends no <code>Origin</code>, and a Printer SHOULD refuse (<code>403</code>) an upgrade with one unless it is same-origin with a <code>Host</code> the Printer answers to or allowed by the owner.",
-   "level": "2",
-   "levelName": "2 · Connected",
-   "gate": "",
-   "anchor": "02-lan-connection.md#websocket-upgrade",
-   "section": "LAN connection and handshake (02), WebSocket upgrade"
   },
   {
    "name": "GET {http url}",
@@ -111,22 +79,6 @@
    "gate": "status <code>ipcam.stream_mode</code>, first recognised entry of <code>mode</code> <code>rtsp</code>",
    "anchor": "08-camera.md#lan-playback",
    "section": "Camera (08), LAN playback"
-  },
-  {
-   "name": "NOTIFY",
-   "channel": "UDP",
-   "where": "LAN",
-   "group": "Discovery",
-   "dir": "Printer → Client",
-   "purpose": "Announces the Printer to other UPnP clients",
-   "req": "NOTIFY * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nNT: urn:schemas-upnp-org:device:Basic:1\r\nNTS: ssdp:alive\r\nUSN: uuid:printer-0a1b2c3d4e::urn:schemas-upnp-org:device:Basic:1\r\nLOCATION: http://192.0.2.10:8280/upnp/device.xml\r\nCACHE-CONTROL: max-age=180\r\n\r\n",
-   "res": null,
-   "notes": "Multicast to <code>239.255.255.250:1900</code> as <code>ssdp:alive</code> or <code>ssdp:byebye</code>. A Slicer listens for neither, nor for the mDNS / DNS-SD services a Printer MAY also advertise for other tools.",
-   "level": "1",
-   "levelName": "1 · Visible (optional)",
-   "gate": "",
-   "anchor": "01-discovery.md#announcements-optional",
-   "section": "Discovery (01), Announcements (optional)"
   },
   {
    "name": "POST /files/uploads",
