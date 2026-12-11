@@ -54,7 +54,7 @@ Everything a Printer listens on, answers or sends. The downloads and uploads use
 | Byte transfers: `GET /files/download`, for a file or its picture, and the upload `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | HTTP(S), LAN session port | Printer listens | Level 4, prints, uploads and downloads | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
 | Camera streams advertised in `ipcam.stream_mode` | HTTP MJPEG or snapshots, or RTSP, on any port, without credentials | Printer listens | Level 6 | [LAN playback](08-camera.md#lan-playback) |
 
-## A LAN session in twelve steps
+## A LAN session in ten steps
 
 This is the whole conversation that connects a Slicer to a Printer. Each step is specified in the chapter named beside it.
 

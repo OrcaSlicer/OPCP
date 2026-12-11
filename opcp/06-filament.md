@@ -32,7 +32,7 @@ Every slot has a two-part address `(ams_id, slot_id)`. The same address is used 
 | Term | Definition |
 |---|---|
 | Tool | An independent hotend. Tools are numbered 0 to *n* − 1 in the same order as the G-code tool numbers. A Printer reports at most 15 tools ([Tool status](04-status-reporting.md#tool-status)). |
-| External slot | The spool holder of a tool (no box). Tool *n*'s external slot is `ams_id = 255 − n`, `slot_id = 0`; a receiver ignores `slot_id` for `ams_id` 241..255. Tool 0 → 255, tool 1 → 254, tool 2 → 253, … down to 241 for tool 14. `ams_id` 240, a sixteenth tool's, stays unused. |
+| External slot | The spool holder of a tool (no box). Tool *n*'s external slot is `ams_id = 255 − n`, `slot_id = 0`; a receiver ignores `slot_id` for `ams_id` 241..255, except that in `snow`, `star` and `spre` slot `0xFF` marks the none value ([Active slot](#active-slot)). Tool 0 → 255, tool 1 → 254, tool 2 → 253, … down to 241 for tool 14. `ams_id` 240, a sixteenth tool's, stays unused. |
 | Virtual tray id | The external slot's id in status: the string `"255"`, `"254"`, … (the same number as its `ams_id`). |
 | Box | A multi-material unit: a multi-slot material source (AMS, MMU, AFC unit). A box has a numeric `ams_id` from 0 to 239 that is unique on the Printer and kept for the unit; ids may be sparse. It reaches the tools its manifest entry names ([Units](#units)). |
 | Box slot | `(ams_id, slot_id)` with `slot_id` = 0 .. `lane_count` − 1 inside the box, at most 63. |

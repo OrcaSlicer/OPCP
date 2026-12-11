@@ -504,9 +504,9 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 
 | Field | Type | Description |
 |---|---|---|
-| `gcode_state` | string | `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` |
-| `mc_percent` | integer | 0–100 |
-| `mc_remaining_time` | integer | Minutes |
+| `gcode_state` | string | `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED`, `SLICING` |
+| `mc_percent` | integer (or string of digits) | 0–100 |
+| `mc_remaining_time` | integer (or numeric string) | Minutes |
 | `subtask_name` | string | Name of the printing file, shown verbatim as the task name |
 | `gcode_file` | string | Path of the printing file |
 | `layer_num`, `total_layer_num` | integer | Current and total layer |

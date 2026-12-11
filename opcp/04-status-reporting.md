@@ -139,7 +139,7 @@ A single-tool Printer mid-print, with one external spool and an MJPEG camera.
     "support_bed_leveling": 2,
     "hms": [],
     "wifi_signal": "-52dBm",
-    "structure_hash": "sha256:5f73bad75fc93ce5",
+    "structure_hash": "sha256:9fa93c6f58764cfe",
     "ams": { "ams": [] },
     "vir_slot": [
       {
@@ -745,8 +745,9 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
       "fan_indexes": [2],
       "topology": {
         "topology_schema": "orca.topology.v1",
-        "structure_hash": "sha256:5f73bad75fc93ce5",
-        "tools": [{ "id": "T0", "part_fan": true }]
+        "structure_hash": "sha256:9fa93c6f58764cfe",
+        "tools": [{ "id": "T0", "part_fan": true }],
+        "material_units": []
       }
     }
   }
