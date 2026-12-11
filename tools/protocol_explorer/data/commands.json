@@ -1,5 +1,5 @@
 {
- "lede": "Every command the protocol defines, in the order of the specification's command summary: the level it belongs to and the wire signal that enables a gated one. Open a row to see the request and reply on the wire.",
+ "lede": "Every message the protocol defines: the MQTT commands, in the order of the specification's command summary, then the HTTP routes, SSDP datagrams, WebSocket frames and WebRTC data-channel messages, each with the level it belongs to and what enables a gated one. Open a row to see the request and reply on the wire.",
  "items": [
   {
    "name": "pushing.pushall",

@@ -129,8 +129,8 @@ button, select, input { font: inherit; color: inherit; }
 }
 .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--ink-3)); }
 .chip.plain::before { display: none; }
-[data-ch="SSDP"], [data-ch="mDNS"] { --c: var(--ch-ssdp); }
-[data-ch="HTTP"] { --c: var(--ch-http); }
+[data-ch="SSDP"], [data-ch="mDNS"], [data-ch="UDP"] { --c: var(--ch-ssdp); }
+[data-ch="HTTP"], [data-ch="RTSP"] { --c: var(--ch-http); }
 [data-ch="WebSocket"], [data-ch="TLS"], [data-ch="TCP"] { --c: var(--ch-ws); }
 [data-ch="MQTT"] { --c: var(--ch-mqtt); }
 [data-ch="WebRTC"] { --c: var(--ch-webrtc); }

@@ -205,6 +205,7 @@
     },
 
     commands: G.commands,
+    routes: G.routes,
     checklist: G.checklist,
   };
 })();

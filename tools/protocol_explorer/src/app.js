@@ -584,45 +584,58 @@
     draw();
   })();
 
-  /* ---------------- command catalog ---------------- */
+  /* ---------------- command and route catalog ---------------- */
   D.commands && (function commands() {
     const C = D.commands;
     $('#cmd-lede').textContent = C.lede;
-    let q = '', group = 'all', level = 'all', open = null;
+    // MQTT commands come from the specification's command summary; routes and frames carry their own channel.
+    const items = [...C.items.map((c) => ({ ...c, channel: 'MQTT' })), ...((D.routes && D.routes.items) || [])];
+    const key = (c) => c.channel + ' ' + c.name;
+    const CHANNELS = ['MQTT', 'HTTP', 'WebSocket', 'WebRTC', 'UDP', 'RTSP'].filter((ch) => items.some((c) => c.channel === ch));
+    let q = '', channel = 'all', group = 'all', level = 'all', open = null;
+    const groupsFor = (ch) => [...new Set(items.filter((c) => ch === 'all' || c.channel === ch).map((c) => c.group))];
     function render() {
-      const list = C.items.filter((c) => (group === 'all' || c.group === group) && (level === 'all' || (c.level || 'out') === level)
+      const list = items.filter((c) => (channel === 'all' || c.channel === channel) && (group === 'all' || c.group === group)
+        && (level === 'all' || (c.level || 'out') === level)
         && (!q || (c.name + ' ' + c.purpose + ' ' + (c.gate || '')).toLowerCase().includes(q)));
-      $('#cmd-count').textContent = `${list.length} of ${C.items.length}`;
+      $('#cmd-count').textContent = `${list.length} of ${items.length}`;
       const tb = h('tbody');
       for (const c of list) {
-        const tr = h('tr', { class: 'clk', tabindex: 0, 'aria-expanded': String(open === c.name) },
+        const k = key(c);
+        const tr = h('tr', { class: 'clk', tabindex: 0, 'aria-expanded': String(open === k) },
           h('td', { class: 'name', text: c.name }), h('td', { text: c.purpose }),
+          h('td', {}, h('span', { class: 'chip', 'data-ch': c.channel, text: c.channel }), c.where ? h('span', { class: 'note', text: ' ' + c.where }) : null),
           h('td', { class: 'c', title: c.levelName, text: c.level || '—' }),
           h('td', {}, h('span', { class: 'tag', text: c.group })));
-        const toggle = () => { open = open === c.name ? null : c.name; render(); };
+        const toggle = () => { open = open === k ? null : k; render(); };
         tr.addEventListener('click', toggle);
         tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') toggle(); });
         tb.append(tr);
-        if (open === c.name) {
+        if (open === k) {
           const req = payloadView(c.req), res = payloadView(c.res);
-          tb.append(h('tr', { class: 'exp' }, h('td', { colspan: 4 },
+          tb.append(h('tr', { class: 'exp' }, h('td', { colspan: 5 },
             h('dl', { class: 'kv' },
               h('dt', { text: 'Level' }), h('dd', { text: c.levelName }),
               c.gate ? h('dt', { text: 'Enabled by' }) : null, c.gate ? h('dd', { html: c.gate }) : null,
               c.gateNote ? h('dt', { text: 'Not gated' }) : null, c.gateNote ? h('dd', { html: c.gateNote }) : null,
               c.notes ? h('dt', { text: 'Notes' }) : null, c.notes ? h('dd', { html: c.notes }) : null,
-              h('dt', { text: 'Specified in' }), h('dd', { class: 'note', text: 'Command reference (05-commands), under ' + c.name })),
+              h('dt', { text: 'Specified in' }), h('dd', { class: 'note', text: c.section || 'Command reference (05-commands), under ' + c.name })),
             h('div', { class: 'ex-grid' },
               req ? h('div', {}, h('h4', { text: 'Request · ' + c.dir }), h('pre', { class: 'code', html: req.html })) : null,
               res ? h('div', {}, h('h4', { text: 'Reply' }), h('pre', { class: 'code', html: res.html })) : null))));
         }
       }
       $('#cmd-table').replaceChildren(
-        h('thead', {}, h('tr', {}, ['Command', 'Purpose', 'Level', 'Group'].map((t) => h('th', { text: t })))), tb);
+        h('thead', {}, h('tr', {}, ['Command or route', 'Purpose', 'Channel', 'Level', 'Group'].map((t) => h('th', { text: t })))), tb);
     }
-    const groups = [...new Set(C.items.map((c) => c.group))];
-    segmented($('#cmd-level'), [['all', 'All levels'], ...['2', '3', '4', '5', '6', '7'].map((n) => [n, n]), ['out', 'Outside']], level, (v) => { level = v; render(); });
-    segmented($('#cmd-filter'), [['all', 'All groups'], ...groups.map((g) => [g, g])], group, (v) => { group = v; render(); });
+    const drawGroups = () => segmented($('#cmd-filter'), [['all', 'All groups'], ...groupsFor(channel).map((g) => [g, g])], group, (v) => { group = v; render(); });
+    segmented($('#cmd-channel'), [['all', 'All channels'], ...CHANNELS.map((ch) => [ch, ch])], channel, (v) => {
+      channel = v;
+      if (!groupsFor(v).includes(group)) group = 'all';
+      drawGroups(); render();
+    });
+    segmented($('#cmd-level'), [['all', 'All levels'], ...['1', '2', '3', '4', '5', '6', '7'].map((n) => [n, n]), ['out', 'Outside']], level, (v) => { level = v; render(); });
+    drawGroups();
     $('#cmd-q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
     render();
   })();
