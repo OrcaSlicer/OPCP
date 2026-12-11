@@ -787,9 +787,61 @@
    "notes": "<code>fan_index</code> <code>1</code> is the active tool's part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage, 0 to 100, which the Printer rounds to its fan's steps. Answer -19 for a fan the Printer does not have or cannot set.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>capabilities.topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> in the manifest's <code>capabilities.fan_indexes</code>, or, without that field, <code>support_aux_fan</code> and <code>support_chamber_fan</code> (manifest) (<code>print.set_fan</code>)",
+   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>capabilities.topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> in the manifest's <code>capabilities.fan_indexes</code>, or, without that field, <code>support_aux_fan</code> and <code>support_chamber_fan</code> (manifest); with the manifest's <code>capabilities.airduct</code>, instead the fans the current mode's <code>ctrl</code> lists (status <code>device.airduct.modeCur</code>) (<code>print.set_fan</code>)",
    "anchor": "05-commands.md#printset_fan",
    "gateNote": ""
+  },
+  {
+   "name": "print.set_airduct",
+   "group": "Fans and lights",
+   "dir": "Slicer → Printer",
+   "purpose": "Chooses the chamber airflow mode, and in cooling mode the filter",
+   "req": {
+    "print": {
+     "command": "set_airduct",
+     "sequence_id": "20094",
+     "modeId": 0,
+     "submode": 1
+    }
+   },
+   "res": {
+    "print": {
+     "command": "set_airduct",
+     "sequence_id": "20094",
+     "result": 0
+    }
+   },
+   "notes": "<code>modeId</code> <code>0</code> cooling, <code>1</code> heating, <code>2</code> exhaust, <code>3</code> full cooling; <code>submode</code> <code>-1</code> with a mode change, <code>0</code> or <code>1</code> to switch the filter in cooling mode. The manifest's <code>capabilities.airduct</code> lists the modes and the fans each lets the user set; status reports the mode in effect in <code>device.airduct</code>. A client changes the mode only while no job is in progress.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "the manifest's <code>capabilities.airduct</code>, for a mode its <code>modes[]</code> lists (<code>print.set_airduct</code>)",
+   "gateNote": "",
+   "anchor": "05-commands.md#printset_airduct"
+  },
+  {
+   "name": "print.close_air_filt",
+   "group": "Fans and lights",
+   "dir": "Slicer → Printer",
+   "purpose": "Stops the chamber-air purification after a print",
+   "req": {
+    "print": {
+     "command": "close_air_filt",
+     "sequence_id": "20095"
+    }
+   },
+   "res": {
+    "print": {
+     "command": "close_air_filt",
+     "sequence_id": "20095",
+     "result": 0
+    }
+   },
+   "notes": "No request fields. Offered while <code>stg_cur</code> is <code>66</code>, Purifying the chamber air. Outside stage 66 it changes nothing and is answered -19.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "listed in <code>supported_commands</code>, while status <code>stg_cur</code> is <code>66</code> (<code>print.close_air_filt</code>)",
+   "gateNote": "",
+   "anchor": "05-commands.md#printclose_air_filt"
   },
   {
    "name": "system.ledctrl",
@@ -1551,6 +1603,40 @@
    "gateNote": ""
   },
   {
+   "name": "print.ams_filament_drying",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Starts or stops drying one unit",
+   "req": {
+    "print": {
+     "command": "ams_filament_drying",
+     "sequence_id": "20096",
+     "ams_id": 0,
+     "mode": 1,
+     "filament": "PLA",
+     "temp": 55,
+     "duration": 8,
+     "humidity": 0,
+     "rotate_tray": false,
+     "cooling_temp": 45,
+     "close_power_conflict": false
+    }
+   },
+   "res": {
+    "print": {
+     "command": "ams_filament_drying",
+     "sequence_id": "20096",
+     "result": 0
+    }
+   },
+   "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours, 1 to 24; <code>mode</code> <code>0</code> stops. The unit reports <code>dry_status</code>, <code>dry_sub_status</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code> in <code>ams.ams[]</code>.",
+   "level": "5",
+   "levelName": "5 · Multi-material",
+   "gate": "listed in <code>supported_commands</code>, for a unit whose manifest entry has <code>dryer</code> <code>true</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#filament"
+  },
+  {
    "name": "camera.ipcam_record_set",
    "group": "Camera",
    "dir": "Slicer → Printer",
@@ -1627,6 +1713,88 @@
    "gate": "<code>support_1080dpi</code> <code>true</code> (manifest or status) and more than one status <code>ipcam.resolution_supported</code> value",
    "anchor": "05-commands.md#camera-and-ai-detection",
    "gateNote": ""
+  },
+  {
+   "name": "camera.ipcam_cap_pic_set",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Turns print snapshots sent to a vendor's cloud service on or off",
+   "req": {
+    "camera": {
+     "command": "ipcam_cap_pic_set",
+     "sequence_id": "23004",
+     "control": "enable"
+    }
+   },
+   "res": {
+    "camera": {
+     "command": "ipcam_cap_pic_set",
+     "sequence_id": "23004",
+     "result": 0,
+     "control": "enable"
+    }
+   },
+   "notes": "Report the value in <code>ipcam.cap_pic</code>; a Printer without the feature leaves the field out.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "status <code>ipcam.cap_pic</code> present",
+   "gateNote": "",
+   "anchor": "05-commands.md#camera-and-ai-detection"
+  },
+  {
+   "name": "camera.ipcam_get_media_info",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Asks whether the timelapse storage has room for a print's video",
+   "req": {
+    "camera": {
+     "command": "ipcam_get_media_info",
+     "sequence_id": "23005",
+     "sub_command": "is_timelapse_storage_enough",
+     "total_layer": 250
+    }
+   },
+   "res": {
+    "camera": {
+     "command": "ipcam_get_media_info",
+     "sequence_id": "23005",
+     "result": 0,
+     "is_enough": false,
+     "file_count": 6
+    }
+   },
+   "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. The reply carries <code>is_enough</code> and <code>file_count</code> and does not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "listed in <code>supported_commands</code> together with <code>camera.ipcam_delete_oldest_timelapse</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#camera-and-ai-detection"
+  },
+  {
+   "name": "camera.ipcam_delete_oldest_timelapse",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Deletes the oldest timelapse videos until a print's video fits",
+   "req": {
+    "camera": {
+     "command": "ipcam_delete_oldest_timelapse",
+     "sequence_id": "23006",
+     "total_layer": 250
+    }
+   },
+   "res": {
+    "camera": {
+     "command": "ipcam_delete_oldest_timelapse",
+     "sequence_id": "23006",
+     "result": 0
+    }
+   },
+   "notes": "The Printer replies once the room is free, and status <code>device.cam.tl_free_kb</code> reports it; a client sends the print after the reply.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "listed in <code>supported_commands</code> together with <code>camera.ipcam_get_media_info</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#camera-and-ai-detection"
   },
   {
    "name": "xcam.xcam_control_set",

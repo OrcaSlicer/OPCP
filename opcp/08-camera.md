@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This part of the protocol lets the Slicer show a printer's live camera and change its camera settings. A Printer needs it as soon as it has a camera. The Printer advertises plain stream URLs in its status, and the Slicer opens them directly: it pulls the stream itself, as MJPEG over HTTP, HTTP snapshots or RTSP, from the HTTP and RTSP endpoints, reachable from the LAN, that the Printer lists in `ipcam.stream_mode` of `push_status`. Camera settings (recording, timelapse, resolution) are ordinary commands in the `camera` namespace.
+This part of the protocol lets the Slicer show a printer's live camera and change its camera settings. A Printer needs it as soon as it has a camera. The Printer advertises plain stream URLs in its status, and the Slicer opens them directly: it pulls the stream itself, as MJPEG over HTTP, HTTP snapshots or RTSP, from the HTTP and RTSP endpoints, reachable from the LAN, that the Printer lists in `ipcam.stream_mode` of `push_status`. Camera settings (recording, timelapse, resolution, print snapshots) and the check of the timelapse storage before a print are ordinary commands in the `camera` namespace.
 
 ## What a Printer must do
 
@@ -11,10 +11,11 @@ This part of the protocol lets the Slicer show a printer's live camera and chang
 3. MUST NOT advertise a URL that carries credentials, points at a loopback or unspecified host, or is relative ([`stream_mode` entries](#stream_mode-entries)).
 4. SHOULD probe a URL you only inferred before advertising it ([`stream_mode` entries](#stream_mode-entries)).
 5. MUST serve every advertised stream without authentication: MJPEG at least 320 px wide with no stall over 5 s, and snapshots as one fresh image per request ([LAN playback](#lan-playback)).
-6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
+6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set`, `camera.ipcam_cap_pic_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
 7. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
 8. SHOULD report the camera's orientation in `ipcam` beside its stream entries, and send the frames as the camera captures them ([Camera orientation](#camera-orientation)).
 9. MUST, with AI detection, implement `xcam.xcam_control_set` and report each module's state in `xcam` under its module name, and, with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
+10. MUST list `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse` together or not at all, and, when you list them, report the room of your timelapse storage in `device.cam` ([Timelapse storage](#timelapse-storage)).
 
 ## Advertising the camera in status
 
@@ -32,6 +33,7 @@ The Printer describes its camera in the `ipcam` object of the `print` body of `p
 | `flip_horizontal` | boolean | Optional | Mirror the picture left to right ([Camera orientation](#camera-orientation)). |
 | `flip_vertical` | boolean | Optional | Mirror the picture top to bottom ([Camera orientation](#camera-orientation)). |
 | `rotation` | integer | Optional | Turn the picture clockwise by `0`, `90`, `180` or `270` degrees ([Camera orientation](#camera-orientation)). |
+| `cap_pic` | string | Optional | `enable` / `disable`: print snapshots, which the Printer takes of the printed parts during a print and sends to a vendor's cloud service ([Camera control commands](#camera-control-commands)). A Printer without the feature leaves it out. |
 
 A Printer MUST send each of these fields it reports with exactly the JSON type the table gives. A Slicer stops reading the fields above at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) can hide others; it reads `stream_mode` and the orientation fields separately.
 
@@ -194,19 +196,20 @@ sequenceDiagram
 
 ## Camera control commands
 
-Camera settings use the `camera` namespace, wrapped in the standard request/ack envelope ([Message envelope](03-message-envelope.md)). They travel on the same request/report channel as every other command. There is no start or stop command: a stream starts when the Slicer opens its URL ([LAN playback](#lan-playback)).
+Camera settings use the `camera` namespace, wrapped in the standard request/ack envelope ([Message envelope](03-message-envelope.md)). They travel on the same request/report channel as every other command. There is no start or stop command: a stream starts when the Slicer opens its URL ([LAN playback](#lan-playback)). The two commands of the timelapse storage check use the same namespace ([Timelapse storage](#timelapse-storage)).
 
 | Command | Request fields | Effect | Reflected in status |
 |---|---|---|---|
 | `ipcam_record_set` | `control`: string, `enable` \| `disable` | Record video while printing | `ipcam.ipcam_record` |
 | `ipcam_timelapse` | `control`: string, `enable` \| `disable` | Timelapse capture | `ipcam.timelapse` |
 | `ipcam_resolution_set` | `resolution`: string, `720p` \| `1080p` | Capture resolution | `ipcam.resolution` |
+| `ipcam_cap_pic_set` | `control`: string, `enable` \| `disable` | Print snapshots sent to a vendor's cloud service | `ipcam.cap_pic` |
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `command` | string | Yes | Command name from the table |
 | `sequence_id` | string | Yes | Decimal string, echoed in the reply |
-| `control` | string | For `ipcam_record_set`, `ipcam_timelapse` | `enable` or `disable` |
+| `control` | string | For `ipcam_record_set`, `ipcam_timelapse`, `ipcam_cap_pic_set` | `enable` or `disable` |
 | `resolution` | string | For `ipcam_resolution_set` | `720p` or `1080p` |
 
 On success the Printer replies with `result` `0` and publishes the new value in `ipcam`. An invalid value is answered with a negative `result` and a `reason`. The reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)); a client then takes the value from it.
@@ -223,6 +226,98 @@ A Printer with a camera SHOULD implement the command of each setting its camera 
 
 ```json
 {"camera":{"command":"ipcam_resolution_set","sequence_id":"23003","result":-19,"reason":"resolution must be 720p or 1080p"}}
+```
+
+With print snapshots on, the Printer photographs the printed parts during a print and sends the pictures to a vendor's cloud service. A client shows the switch only while status carries `ipcam.cap_pic`, and SHOULD tell its user, before it sends `enable`, that the pictures leave the LAN.
+
+```json
+{"camera":{"command":"ipcam_cap_pic_set","sequence_id":"23004","control":"enable"}}
+```
+
+```json
+{"camera":{"command":"ipcam_cap_pic_set","sequence_id":"23004","result":0,"control":"enable"}}
+```
+
+### Timelapse storage
+
+Before a print that records a timelapse, a client may check that the Printer's timelapse storage has room for the print's video and, when it has not, have the Printer delete its oldest videos. The storage is the one the Printer saves its timelapse videos to, the videos the `timelapse` root lists ([Timelapse](07-files-and-print-jobs.md#timelapse)). A Printer offers the check by listing both `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse` in `supported_commands`, never one without the other, and reports the room in status:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `device.cam.tl_free_kb` | integer | with the two commands listed | Free room in the timelapse storage, KiB. |
+| `device.cam.tl_total_kb` | integer | with the two commands listed | The size of the timelapse storage, KiB. |
+
+A Printer sends both in every full snapshot and in a diff when either changes. It MAY hold back a change of less than 1024 KiB until the next diff it sends, so that a timelapse being recorded does not fill the report stream.
+
+A client that offers the check:
+
+1. Before it sends a print while status `ipcam.timelapse` is `"enable"`, sends `camera.ipcam_get_media_info` with the layer count of the plate.
+2. With `is_enough` `true`, sends the print.
+3. With `is_enough` `false`, MAY ask its user whether to delete the oldest videos, which helps only while `file_count` is above `0`. On the user's yes, it sends `camera.ipcam_delete_oldest_timelapse` with the same `total_layer`, and sends the print after that reply.
+4. With no reply within a few seconds, or a negative `result`, sends the print.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Printer
+    Client->>Printer: camera.ipcam_get_media_info {sub_command, total_layer 250}
+    Printer-->>Client: result 0, is_enough false, file_count 6
+    Note over Client: the user agrees to delete the oldest videos
+    Client->>Printer: camera.ipcam_delete_oldest_timelapse {total_layer 250}
+    Note over Printer: deletes the oldest videos until the video fits
+    Printer-->>Client: result 0
+    Printer-->>Client: push_status device.cam.tl_free_kb
+    Client->>Printer: print.gcode_file
+```
+
+#### `camera.ipcam_get_media_info`
+
+Asks whether the timelapse storage has room for a print's video.\
+Slicer → Printer · Level 6, gated
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `sub_command` | string | Yes | `"is_timelapse_storage_enough"`, its only value. |
+| `total_layer` | integer | Yes | The layer count of the plate to print; `0` when the client does not know it, and the Printer then assumes a video of a length of its own choosing. |
+
+| Reply field | Type | Required | Description |
+|---|---|---|---|
+| `is_enough` | boolean | Yes | `true` when the free room holds a video of `total_layer` layers. |
+| `file_count` | integer | Yes | The timelapse videos stored. With `0`, deleting cannot make room. |
+
+The Printer estimates the video's size from `total_layer` and its own recording settings, and answers from its storage as it is now. The reply does not echo `sub_command`: a client matches it to its request by `sequence_id`. **Errors:** `-19` for another `sub_command`; `-1` when the Printer cannot read its storage.
+
+```json
+{"camera":{"command":"ipcam_get_media_info","sequence_id":"23005","sub_command":"is_timelapse_storage_enough","total_layer":250}}
+```
+
+```json
+{"camera":{"command":"ipcam_get_media_info","sequence_id":"23005","result":0,"is_enough":false,"file_count":6}}
+```
+
+#### `camera.ipcam_delete_oldest_timelapse`
+
+Deletes the oldest timelapse videos until a print's video fits.\
+Slicer → Printer · Level 6, gated
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `total_layer` | integer | Yes | As in `camera.ipcam_get_media_info`: the layer count of the plate to print, `0` when unknown. |
+
+The Printer deletes its timelapse videos oldest first, each with its picture, until the free room holds a video of `total_layer` layers, and deletes none when the room holds it already or when deleting every video would still leave too little. It replies once the room is free; when the deletions outlast the reply time, it MAY reply earlier with an ack that carries `"running": true` ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). `device.cam.tl_free_kb` then reports the room. **Errors:** `-19` when not even the storage without its videos would hold the video; `-4` when a deletion fails.
+
+```json
+{"camera":{"command":"ipcam_delete_oldest_timelapse","sequence_id":"23006","total_layer":250}}
+```
+
+```json
+{"camera":{"command":"ipcam_delete_oldest_timelapse","sequence_id":"23006","result":0}}
+```
+
+The room after the deletions:
+
+```json
+{"print":{"command":"push_status","msg":1,"sequence_id":"31010","device":{"cam":{"tl_free_kb":2097152,"tl_total_kb":7340032}}}}
 ```
 
 ### Camera AI modules (`xcam`)
@@ -283,7 +378,8 @@ LAN endpoints are open. Anything that can reach a `stream_mode` URL can watch th
 - [ ] Never advertise a URL with credentials or a loopback or unspecified host, and never a relative URL. Rewrite loopback hosts to the LAN address, and probe inferred URLs before advertising them.
 - [ ] Serve MJPEG as `multipart/x-mixed-replace` without authentication, at least 320 px wide, with the first frame within 5 s and no stall over 5 s.
 - [ ] Serve snapshots as one fresh image per request, tolerating an extra `_orca_frame` query parameter, at up to 5 requests per second.
-- [ ] Implement `camera.ipcam_record_set`, `camera.ipcam_timelapse` and `camera.ipcam_resolution_set` with standard acks and errors, and reflect the values in `ipcam`. Publish `ipcam.resolution_supported` if resolution can change.
+- [ ] Implement `camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set` and `camera.ipcam_cap_pic_set` for the settings your camera has, with standard acks and errors, and reflect the values in `ipcam`. Publish `ipcam.resolution_supported` if resolution can change, and `ipcam.cap_pic` only if you take print snapshots.
+- [ ] If you offer the timelapse storage check: list `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse` together, answer the check from the storage as it is now with `is_enough` and `file_count`, delete the oldest videos only until the print's video fits, and report `device.cam.tl_free_kb` and `tl_total_kb`.
 - [ ] Implement `xcam.xcam_control_set` for your detectors and report each one's state in `xcam` under its module name; with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam`, and leave out `cfg`.
 - [ ] Send every `ipcam` and `xcam` field with exactly the JSON type its table gives, for example `ipcam_dev` as the string `"1"`, never the number.
 - [ ] Report the camera's orientation as `ipcam.flip_horizontal`, `ipcam.flip_vertical` and `ipcam.rotation`, defaults included, beside `stream_mode` in every report that carries it and in a diff when it changes, and send the frames unturned.

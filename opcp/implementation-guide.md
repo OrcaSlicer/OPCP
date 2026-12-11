@@ -156,7 +156,9 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `print.emergency_stop` | Plain ack once the stop is issued, never refused because a job runs; `-6020` while the firmware is not connected | MUST | [`print.emergency_stop`](05-commands.md#printemergency_stop) |
 | `print.gcode_line` `{param}`, any script | The script passed to the firmware unchanged; the reply once the firmware finished it | MUST | [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.pause`, `print.resume`, `print.stop`, `print.home` or `print.gcode_line` that the firmware has not finished within 10 s | Ack with `"running": true` and a `reason`; never a failure while the command keeps running | MUST | [Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts) |
-| `print.set_fan` `{fan_index, speed}`, for a fan the Printer declares | `fan_index` `1` the current tool's part-cooling fan, `2` auxiliary, `3` chamber fan, `speed` a percentage the Printer rounds to its fan's steps; plain ack, `-19` for a fan the Printer does not have | MUST | [`print.set_fan`](05-commands.md#printset_fan) |
+| `print.set_fan` `{fan_index, speed}`, for a fan the Printer declares | `fan_index` `1` the current tool's part-cooling fan, `2` auxiliary, `3` chamber fan, or, with `capabilities.airduct`, any fan the current mode's `ctrl` lists; `speed` a percentage the Printer rounds to its fan's steps; plain ack, `-19` for a fan the Printer does not have or the mode does not let the user set | MUST | [`print.set_fan`](05-commands.md#printset_fan) |
+| `print.set_airduct` `{modeId, submode}`, with `capabilities.airduct` | Plain ack once the mode is in effect; `-19` for a mode the manifest does not list, or `submode` `1` without `cooling_filter`; a mode change while a job is in progress MAY be refused | MUST | [`print.set_airduct`](05-commands.md#printset_airduct) |
+| `print.close_air_filt`, from a Printer that lists it | During stage `66`, the purification stopped and a plain ack; outside it, nothing changed (MUST) and `-19` (SHOULD) | MUST | [`print.close_air_filt`](05-commands.md#printclose_air_filt) |
 | `print.emergency_stop`, and `print.gcode_line` containing `M112` | Emergency stop ahead of queued work and of any script, past any command rate limit | SHOULD | [`print.emergency_stop`](05-commands.md#printemergency_stop), [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.print_speed` `{param}`: `"1"` to `"4"` | Plain ack | MUST | [`print.print_speed`](05-commands.md#printprint_speed) |
 | `system.ledctrl` `{led_node, led_mode}`, one request per node: the Slicer's lamp toggle sends it twice, for `chamber_light` and `chamber_light2`; another client may switch any light in `lights_report`, `toolhead_light` included | Plain ack; `-19` for a node without a light, such as `work_light` on a Printer without one; `-1` while the Printer cannot yet tell which light is which | MUST | [`system.ledctrl`](05-commands.md#systemledctrl) |
@@ -178,6 +180,8 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `print_error` kept while the condition lasts, back to `0` when it clears, `0` before the same code is raised again; a new fault under a different code than the fault before it; codes that keep the level in bits 12–15 | integer | SHOULD | [Errors](04-status-reporting.md#errors) |
 | `home_state`, by a Printer that accepts `print.home`, in every full snapshot and in a diff when it changes | string | MUST | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
 | `ctt`, `chamber_temper` | number | optional | [Temperatures](04-status-reporting.md#temperatures) |
+| `device.airduct` `{modeCur, subMode, parts[]}`, with `capabilities.airduct`, whole in every full snapshot and in every diff that changes it; never the list of modes | object | MUST | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
+| `stg_cur` `66`, with `66` in `stg`, while the Printer purifies the chamber air after a print, from a Printer that lists `print.close_air_filt` | integer | MUST | [Stage fields](04-status-reporting.md#stage-fields) |
 | `cali_version`, at the top level of `print`, changed with every change of the pressure-advance table | integer | optional | [Fields defined in other chapters](04-status-reporting.md#fields-defined-in-other-chapters) |
 | `upgrade_state`: `new_version_state`, `status`, `progress`, `new_ver_list`, `force_upgrade`, `consistency_request` | object; `progress` a string (MUST) | optional | [Firmware update state](04-status-reporting.md#firmware-update-state) |
 | `upgrade_state` during a LAN update: no `dis_state`, every failure as `UPGRADE_FAIL`, `online.version` changed when the session survives the update | — | SHOULD | [Firmware and upgrade](05-commands.md#firmware-and-upgrade) |
@@ -191,6 +195,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `capabilities.flags.support_*` of the features below | `true` only for a feature the Printer implements, which it then MUST implement; `null` or no key when unknown | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Capability flags](04-status-reporting.md#capability-flags) |
 | `capabilities.fan_indexes` | The printer-wide fans `print.set_fan` sets, `2` and `3`; `[]` for neither | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `capabilities.topology.tools[].part_fan` | `true` for a tool with its own part-cooling fan, `false` for one without | SHOULD | [Topology](06-filament.md#topology) |
+| `capabilities.airduct` | `modes[]` with each mode's `id`, `ctrl` and `off` fan ids, and `cooling_filter`, from a Printer that runs its fans in airflow modes | MUST, with airflow modes | [`print.set_airduct`](05-commands.md#printset_airduct) |
 
 **Optional at this level**
 
@@ -199,6 +204,8 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Chamber target temperature | `support_chamber_temp_edit` `true` or `{min, max}` (manifest; status with `support_chamber_temp_edit_range`) | `print.set_ctt` `{ctt_val}` | `ctt` |
 | Part-cooling fan | `part_fan` of the current tool not `false` (manifest) | `print.set_fan` `fan_index` `1` | `fan_gear` bits 0–7, or `cooling_fan_speed` |
 | Auxiliary and chamber fans | `capabilities.fan_indexes` with `2` or `3` (manifest); without it, `support_aux_fan`, `support_chamber_fan` `true` (manifest) | `print.set_fan` `fan_index` `2`, `3` | `fan_gear` bits 8–15 and 16–23, or `big_fan1_speed`, `big_fan2_speed` |
+| Airflow modes and the cooling filter | `capabilities.airduct` (manifest); the filter switch with `cooling_filter` `true`; a mode change while no job is in progress (status `gcode_state`) | `print.set_airduct`, and `print.set_fan` for each fan the current mode's `ctrl` lists | `device.airduct` |
+| Skip the chamber-air purification | `print.close_air_filt` listed (manifest), while `stg_cur` is `66` (status) | `print.close_air_filt` | `stg_cur` |
 | Step-loss recovery | `support_auto_recovery_step_loss` `true` (manifest or status) | `print.print_option` `{auto_recovery, option}` | `print_options.auto_recovery` |
 | Prompt sound | `support_prompt_sound` `true` (manifest or status) | `print.print_option` `{sound_enable}` | `print_options.sound_enable` |
 | Tangle detection | `support_filament_tangle_detect` `true` (manifest or status) | `print.print_option` `{filament_tangle_detect}` | `print_options.filament_tangle_detect` |
@@ -220,6 +227,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `result` `0`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
 4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `-19`, and `lights_report` follows.
 5. Publish a command outside the levels, such as `print.back_to_center`: the reply is `-19` `"unsupported command"`.
+6. With airflow modes, switch the cooling filter on and change the mode with `print.set_airduct`, and skip a purification with `print.close_air_filt`: compare the replies and `device.airduct` and `stg_cur` with `golden/12_chamber_drying_camera`.
 
 ## Level 4: Printable
 
@@ -304,6 +312,7 @@ Nothing beyond levels 2 and 4.
 | A non-empty `filament_mapping` without `filament_mapping` advertised; an address that names no configured slot; an entry whose slot cannot reach its `extruder_id`, or that names no tool for a slot that reaches several; above 15 tools, an entry whose slot cannot reach tool 0 | `-19`, no start | MUST | [Mapping rules](06-filament.md#mapping-rules), [Slot identity](06-filament.md#slot-identity) |
 | `print.ams_change_filament` `{ams_id, slot_id, extruder_id, curr_temp, tar_temp}` for a load, with `slot_id` `255` for an unload of the tool `extruder_id`, with `fms` and the command listed | Ack on acceptance, then the tool's `star` and `snow` in `device.extruder`; `-19` for a slot that cannot reach the tool; `target` ignored; `curr_temp` and `tar_temp` hints only, never relied on for safety (MUST NOT) | MUST, if the Printer loads filament | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) |
 | `print.ams_control` `{param}`, `print.ams_user_setting` `{ams_id: -1, …}`, `print.ams_get_rfid` `{ams_id, slot_id}`, `print.auto_stop_ams_dry`, with `fms` and the command listed | Plain ack; `-19`, never `0`, for one the Printer does not support | MUST | [Box control](06-filament.md#box-control-and-maintenance-commands) |
+| `print.ams_filament_drying` `{ams_id, mode, filament, temp, duration, rotate_tray, cooling_temp}`, for a unit with `dryer` `true`, with the command listed | Plain ack once the unit started or stopped; `-19` for a unit without a dryer, a `temp` outside its `dry_temp_min` to `dry_temp_max`, a `duration` outside 1 to 24, or a start the unit cannot make; `humidity` and `close_power_conflict` ignored | MUST | [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) |
 | `print.ams_change_filament` failing | `-2` and `-4` only with the meanings the error model gives them, with `soft_temp` in the failure reply when the filament would soften | SHOULD | [Error model](03-message-envelope.md#error-model), [print.ams_change_filament](06-filament.md#printams_change_filament--load-or-unload) |
 
 **Report**
@@ -321,6 +330,7 @@ Nothing beyond levels 2 and 4.
 | `ams_status`, `main` `1` from accepting a load or an unload until it ends, with `device.extruder.state` bits 15–19 set for the same time | integer | optional | [Filament change progress](04-status-reporting.md#filament-change-progress) |
 | The new slot group promptly after any slot change | — | SHOULD | [Delivery rules](06-filament.md#delivery-rules) |
 | `filament_state`, the spool inventory, in every report of the slot group, by a Printer that reports one | object | MUST | [Spool inventory](06-filament.md#spool-inventory-filament_state) |
+| `dry_status` of every unit with `dryer` `true`, and `dry_time`, `dry_sub_status`, `dry_setting` and `dry_sf_reason` while they hold anything, in `ams.ams[]`, from a Printer that lists `print.ams_filament_drying` | integer, object, array | MUST | [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) |
 
 **Declare**
 
@@ -329,7 +339,7 @@ Nothing beyond levels 2 and 4.
 | `supported_features.filament_slots`, `.fms`, `.filament_mapping` | booleans, truthful | MUST | [Capability advertisement](06-filament.md#capability-advertisement) |
 | `supported_features.filament_slots` | `true` also without a box | SHOULD | [A Printer without a multi-material unit](06-filament.md#a-printer-without-a-multi-material-unit) |
 | `supported_commands` | Each `fms` command the Printer accepts, and none it would refuse | MUST | [Capability advertisement](06-filament.md#capability-advertisement) |
-| `capabilities.topology.material_units[]` | One entry per unit: `ams_id`, `model`, `lane_count`, `feeds`, `lane_feeds` where lanes go to different tools, `dryer`, `rfid`, and `sn` when the hardware has one | MUST | [Units](06-filament.md#units) |
+| `capabilities.topology.material_units[]` | One entry per unit: `ams_id`, `model`, `lane_count`, `feeds`, `lane_feeds` where lanes go to different tools, `dryer`, `dry_temp_min` and `dry_temp_max` with `dryer` `true`, `rfid`, and `sn` when the hardware has one | MUST | [Units](06-filament.md#units) |
 
 **Optional at this level**
 
@@ -342,6 +352,7 @@ Nothing beyond levels 2 and 4.
 | RFID and remaining-filament options | `fms` `true` and `print.ams_user_setting` listed (manifest); the remaining-filament option also `support_update_remain` (manifest or status) | `print.ams_user_setting` | `ams.power_on_flag`, `ams.insert_flag`, `ams.calibrate_remain_flag` |
 | Re-read a spool tag | `fms` `true` and `print.ams_get_rfid` listed (manifest) | `print.ams_get_rfid` | The slot's tray fields and `rfid_state` |
 | Stop drying | `fms` `true` and `print.auto_stop_ams_dry` listed (manifest) | `print.auto_stop_ams_dry` | — |
+| Dry a unit | `print.ams_filament_drying` listed and the unit's `dryer` `true` (manifest); a start while `dry_status` is `0` or `3` and `dry_sf_reason` holds no reason but `6` (status) | `print.ams_filament_drying` | `dry_status`, `dry_sub_status`, `dry_setting`, `dry_time`, `dry_sf_reason` |
 | Slot mapping for a print | `filament_mapping` `true` (manifest) and at least one box in `ams.ams[]` (status) | `print.gcode_file` with `filament_mapping` | — (the map is never reported) |
 
 **Check it**
@@ -350,7 +361,7 @@ Nothing beyond levels 2 and 4.
 2. Load and unload with `print.ams_change_filament`: the tool's `star` in `device.extruder` names the slot being loaded, then its `snow` equals it, and after the unload `snow` names no slot.
 3. Start a print with `print.gcode_file` and a two-entry `filament_mapping`: the job feeds from the mapped slots, and no status report carries the map.
 4. Publish a mapped `print.gcode_file` naming an unconfigured slot: `-19`, and nothing starts.
-5. Compare captured traffic with `golden/03_filament_change`, `golden/06_filament_slots`, `golden/07_filament_mapping` and `negative/06_filament_mapping_errors` ([What each trace covers](13-conformance.md#what-each-trace-covers)).
+5. Compare captured traffic with `golden/03_filament_change`, `golden/06_filament_slots`, `golden/07_filament_mapping`, `golden/12_chamber_drying_camera` and `negative/06_filament_mapping_errors` ([What each trace covers](13-conformance.md#what-each-trace-covers)).
 
 ## Level 6: Camera
 
@@ -368,9 +379,11 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 |---|---|---|---|
 | `GET` of an `http` stream URL | A continuous `multipart/x-mixed-replace` MJPEG stream at least 320 px wide, never stalling for more than 5 s | MUST | [LAN playback](08-camera.md#lan-playback) |
 | `GET` of an `http_snapshot` URL with `_orca_frame=<epoch-ms>` appended, every 200 ms | One fresh, complete image per request | MUST | [LAN playback](08-camera.md#lan-playback) |
-| `camera.ipcam_record_set`, `camera.ipcam_timelapse` `{control}`, `camera.ipcam_resolution_set` `{resolution}`, for a setting the camera has | Plain ack, then the new value in `ipcam` | SHOULD | [Camera control commands](08-camera.md#camera-control-commands) |
+| `camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_cap_pic_set` `{control}`, `camera.ipcam_resolution_set` `{resolution}`, for a setting the camera has | Plain ack, then the new value in `ipcam` | SHOULD | [Camera control commands](08-camera.md#camera-control-commands) |
 | The same, for a setting the camera does not have | `-19` `"unsupported command"` | MUST | [Camera control commands](08-camera.md#camera-control-commands) |
 | `xcam.xcam_control_set` `{module_name, control, enable, print_halt, halt_print_sensitivity}`, with AI detection | Plain ack, then the module state in `xcam` under its module name | MUST | [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
+| `camera.ipcam_get_media_info` `{sub_command: "is_timelapse_storage_enough", total_layer}`, from a Printer that lists it | `is_enough` and `file_count`, from the storage as it is now; the reply does not echo `sub_command` | MUST | [Timelapse storage](08-camera.md#timelapse-storage) |
+| `camera.ipcam_delete_oldest_timelapse` `{total_layer}`, from a Printer that lists it | The oldest videos deleted until a video of `total_layer` layers fits, none when it fits already or cannot fit at all (`-19`), then the reply; `"running": true` MAY come first when the deletions outlast the reply time | MUST | [Timelapse storage](08-camera.md#timelapse-storage) |
 | `xcam.buildplate_marker_detector` in every `xcam`, from a Printer with that detector | boolean | MUST | [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
 
 **Report**
@@ -384,6 +397,8 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 | `ipcam.flip_horizontal`, `flip_vertical`, `rotation`, defaults included, in every report that carries `ipcam` while the camera is enabled; the frames sent unturned | boolean, boolean, integer | SHOULD | [Camera orientation](08-camera.md#camera-orientation) |
 | `xcam`: `printing_monitor`, `first_layer_inspector`, `buildplate_marker_detector`, `halt_print_sensitivity`, with AI detection | booleans, string | MUST | [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
 | `xcam.cfg` | integer | SHOULD NOT | [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
+| `ipcam.cap_pic`, only from a Printer that takes print snapshots | string | optional | [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status) |
+| `device.cam.tl_free_kb`, `tl_total_kb`, in every full snapshot and in a diff when either changes, from a Printer that lists the timelapse storage commands | integer | MUST | [Timelapse storage](08-camera.md#timelapse-storage) |
 | Every `ipcam` and `xcam` field reported, with exactly the JSON type its table gives | — | MUST | [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status), [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
 
 **Declare**
@@ -392,6 +407,7 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 |---|---|---|---|
 | `capabilities.flags.support_1080dpi`, `support_timelapse`, `support_ai_monitoring`, `support_first_layer_inspect`, `support_build_plate_marker_detect` | `true` only for a feature the Printer implements | optional | [Capability flags](04-status-reporting.md#capability-flags) |
 | `supported_features.camera` | boolean; no client gates on it | optional | [Other camera signals](08-camera.md#other-camera-signals) |
+| `supported_commands` | `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse` together, or neither | MUST | [Timelapse storage](08-camera.md#timelapse-storage) |
 
 **Optional at this level**
 
@@ -401,6 +417,8 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 | Recording | `ipcam.ipcam_dev` `"1"` or absent, and `sdcard` `true` (status) | `camera.ipcam_record_set` | `ipcam.ipcam_record` |
 | Resolution | `support_1080dpi` `true` (manifest or status) and more than one `ipcam.resolution_supported` value (status) | `camera.ipcam_resolution_set` | `ipcam.resolution` |
 | Timelapse | `support_timelapse` `true` (manifest or status) | — (the Slicer sends no `camera.ipcam_timelapse`) | `ipcam.timelapse` |
+| Print snapshots | `ipcam.cap_pic` present (status) | `camera.ipcam_cap_pic_set` | `ipcam.cap_pic` |
+| Timelapse storage check before a print | `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse` listed (manifest), while `ipcam.timelapse` is `"enable"` (status) | `camera.ipcam_get_media_info`, then `camera.ipcam_delete_oldest_timelapse` on the user's yes | `device.cam.tl_free_kb`, `tl_total_kb` |
 | AI monitoring | `support_ai_monitoring` `true` (manifest or status) | `xcam.xcam_control_set` `printing_monitor` | `xcam.printing_monitor` |
 | First-layer inspection | `support_first_layer_inspect` `true` (manifest or status) | `xcam.xcam_control_set` `first_layer_inspector` | `xcam.first_layer_inspector` |
 | Build-plate marker detection | `support_build_plate_marker_detect` `true` (manifest or status), or `xcam.buildplate_marker_detector` present (status) | `xcam.xcam_control_set` `buildplate_marker_detector` | `xcam.buildplate_marker_detector` |
@@ -409,6 +427,7 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 
 1. In a captured full snapshot, the `stream_mode` URLs carry a routable address and no credentials.
 2. Fetch the snapshot URL twice with `curl`, once with `&_orca_frame=1` appended: two fresh images.
+3. Compare a print snapshot switch and a timelapse storage check with `golden/12_chamber_drying_camera` ([What each trace covers](13-conformance.md#what-each-trace-covers)).
 
 ## The minimal conforming Printer
 

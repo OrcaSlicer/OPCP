@@ -9,19 +9,21 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 1. MUST, for level 2, answer `pushing.pushall` with a full status frame, answer `info.get_version` and `info.get_capabilities`, and publish `print.push_status` ([Session and synchronisation](#session-and-synchronisation)).
 2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), and every gated level-3 command, such as a [`print.print_option`](#printprint_option) field, a [`print.set_fan`](#printset_fan) fan or an [update confirm](#upgradeupgrade_confirm--upgradeconsistency_confirm), whose gate signal you report ([Summary](#summary)).
 3. MUST, for level 4, implement [`print.gcode_file`](#printgcode_file), the file commands `files.space`, `files.list`, `files.metadata` and `files.delete`, and the byte transfers: download, and uploads with their commit ([Files](#files)).
-4. MUST, for level 5, implement `print.ams_filament_setting` when you advertise `filament_slots`, the feeder commands you list when you advertise `fms`, and `filament_mapping` on `print.gcode_file` when you advertise `filament_mapping` ([Filament](#filament)).
+4. MUST, for level 5, implement `print.ams_filament_setting` when you advertise `filament_slots`, the feeder commands you list when you advertise `fms`, `filament_mapping` on `print.gcode_file` when you advertise `filament_mapping`, and `print.ams_filament_drying` for every unit whose manifest entry has `dryer` `true` when you list it ([Filament](#filament)).
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
 6. MUST list in `supported_commands` only commands you accept, and SHOULD list every one of them ([`info.get_capabilities`](#infoget_capabilities)).
 7. MUST answer `pushing.pushall`, `info.get_version` and `info.get_capabilities` from current state, never from a duplicate cache ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 8. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the commands OPCP does not define, with `result -19`, and leave it out of `supported_commands` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
 9. SHOULD treat `print.emergency_stop`, and a `print.gcode_line` script that contains `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running ([`print.emergency_stop`](#printemergency_stop), [`print.gcode_line`](#printgcode_line)).
 10. SHOULD report which fans `print.set_fan` sets: the printer-wide ones, `fan_index` `2` and `3`, in `capabilities.fan_indexes`, and whether each tool has a part-cooling fan, `fan_index` `1`, in its topology entry's `part_fan` ([`print.set_fan`](#printset_fan)).
-11. SHOULD use `result -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
-12. MUST, when you implement `print.select_extruder`, refuse it while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
-13. MUST refuse [`print.home`](#printhome), [`print.xyz_ctrl`](#printxyz_ctrl), [`print.set_extrusion_length`](#printset_extrusion_length) and [`print.motors_off`](#printmotors_off) with `result -19` in the job states their entries name, and report how a homing ends in `home_state`.
-14. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
-15. MUST, with more than 15 tools, leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `result -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
-16. MUST, when you list `info.get_print_history` in `supported_commands`, answer it from all the history you keep, never from a cached copy, within 48 KiB ([`info.get_print_history`](#infoget_print_history)).
+11. MUST, when your manifest carries `capabilities.airduct`, accept [`print.set_airduct`](#printset_airduct) for each mode it lists, accept [`print.set_fan`](#printset_fan) for each fan the current mode's `ctrl` lists, and report `device.airduct` in every full snapshot and whole in every diff that changes it.
+12. MUST, when you list [`print.close_air_filt`](#printclose_air_filt), report `stg_cur` `66` while you purify the chamber air after a print and stop the purification on that command, and change nothing when it arrives outside stage `66`.
+13. SHOULD use `result -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
+14. MUST, when you implement `print.select_extruder`, refuse it while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
+15. MUST refuse [`print.home`](#printhome), [`print.xyz_ctrl`](#printxyz_ctrl), [`print.set_extrusion_length`](#printset_extrusion_length) and [`print.motors_off`](#printmotors_off) with `result -19` in the job states their entries name, and report how a homing ends in `home_state`.
+16. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
+17. MUST, with more than 15 tools, leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `result -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
+18. MUST, when you list `info.get_print_history` in `supported_commands`, answer it from all the history you keep, never from a cached copy, within 48 KiB ([`info.get_print_history`](#infoget_print_history)).
 
 ## Summary
 
@@ -54,7 +56,9 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.gcode_line`](#printgcode_line) | 3 | S→P | Yes | — |
 | [`print.print_speed`](#printprint_speed) | 3 | S→P | Yes | — |
 | [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field (manifest or status): `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup`; the other fields have no OPCP signal ([`print.print_option`](#printprint_option)) |
-| [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `capabilities.topology.tools[]` is `false`; `2` and `3` in the manifest's `capabilities.fan_indexes`, or, without that field, `support_aux_fan` and `support_chamber_fan` (manifest) ([`print.set_fan`](#printset_fan)) |
+| [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `capabilities.topology.tools[]` is `false`; `2` and `3` in the manifest's `capabilities.fan_indexes`, or, without that field, `support_aux_fan` and `support_chamber_fan` (manifest); with the manifest's `capabilities.airduct`, instead the fans the current mode's `ctrl` lists (status `device.airduct.modeCur`) ([`print.set_fan`](#printset_fan)) |
+| [`print.set_airduct`](#printset_airduct) | 3 | S→P | Yes | the manifest's `capabilities.airduct`, for a mode its `modes[]` lists ([`print.set_airduct`](#printset_airduct)) |
+| [`print.close_air_filt`](#printclose_air_filt) | 3 | S→P | Yes | listed in `supported_commands`, while status `stg_cur` is `66` ([`print.close_air_filt`](#printclose_air_filt)) |
 | [`system.ledctrl`](#systemledctrl) | 3 | S→P | Yes | — |
 | [`print.calibration`](#printcalibration) | 3 | S→P | Yes | — (each `option` bit has its own flag, [`print.calibration`](#printcalibration)) |
 | [`print.extrusion_cali_set`](#printextrusion_cali_set) | 3 | S→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
@@ -79,9 +83,13 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.ams_filament_setting`](#filament) | 5 | S→P | Yes | `filament_slots` |
 | [`print.ams_get_rfid`](#filament) | 5 | S→P | Yes | `fms` + advertised |
 | [`print.auto_stop_ams_dry`](#filament) | 5 | S→P | Yes | `fms` + advertised |
+| [`print.ams_filament_drying`](#filament) | 5 | S→P | Yes | listed in `supported_commands`, for a unit whose manifest entry has `dryer` `true` |
 | [`camera.ipcam_record_set`](#camera-and-ai-detection) | 6 | S→P | Yes | status `ipcam.ipcam_dev` `"1"` or absent, and status `sdcard` `true` |
 | [`camera.ipcam_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | — |
 | [`camera.ipcam_resolution_set`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_1080dpi` `true` (manifest or status) and more than one status `ipcam.resolution_supported` value |
+| [`camera.ipcam_cap_pic_set`](#camera-and-ai-detection) | 6 | S→P | Yes | status `ipcam.cap_pic` present |
+| [`camera.ipcam_get_media_info`](#camera-and-ai-detection) | 6 | S→P | Yes | listed in `supported_commands` together with `camera.ipcam_delete_oldest_timelapse` |
+| [`camera.ipcam_delete_oldest_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | listed in `supported_commands` together with `camera.ipcam_get_media_info` |
 | [`xcam.xcam_control_set`](#camera-and-ai-detection) | 6 | S→P | Yes | per module (manifest or status): `printing_monitor` `support_ai_monitoring`, `first_layer_inspector` `support_first_layer_inspect`, `buildplate_marker_detector` `support_build_plate_marker_detect` or status `xcam.buildplate_marker_detector`; the other detectors have no OPCP signal |
 | [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | — |
 | [`print.back_to_center`](#printback_to_center) | — | S→P | Yes | — |
@@ -621,12 +629,14 @@ Each `fan_index` names a fixed fan:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `fan_index` | integer | Yes | `1` the active tool's part-cooling fan, `2` the auxiliary fan, `3` the chamber fan. |
+| `fan_index` | integer | Yes | `1` the active tool's part-cooling fan, `2` the auxiliary fan, `3` the chamber fan. On a Printer with an airduct, the id of any fan the current mode controls ([`print.set_airduct`](#printset_airduct)). |
 | `speed` | integer | Yes | Percent, `0` to `100`. The Printer rounds it to the steps its fan supports. |
 
 Two manifest fields say which fans a Printer has. `capabilities.fan_indexes` lists the printer-wide indexes it accepts, `2` and `3`: `[]` means neither, and without the field a client goes by the manifest's `support_aux_fan` and `support_chamber_fan`, never by their values in status ([Capability flags](04-status-reporting.md#capability-flags)). Each tool's `part_fan` in `capabilities.topology.tools[]` says whether that tool has a part-cooling fan, and absent means unknown, so a client offers `fan_index` `1` unless the current tool's `part_fan` is `false`. Like the rest of the manifest, these fields hold for the connection: a fan the owner remaps shows after the client reconnects, and until then a removed fan answers `-19`.
 
-**Reply:** plain ack. **Errors:** `-19` for a fan the Printer does not have or cannot set, such as `1` while the active tool has no part-cooling fan, or a `speed` out of range.
+A Printer whose manifest carries `capabilities.airduct` sets its fans by airflow mode instead ([`print.set_airduct`](#printset_airduct)). A client then offers a speed control for each fan the current mode's `ctrl` lists, and sends that fan's id as `fan_index`, for example `10` for a second auxiliary fan. Without `capabilities.airduct`, `fan_index` is `1`, `2` or `3`.
+
+**Reply:** plain ack. **Errors:** `-19` for a fan the Printer does not have or cannot set, such as `1` while the active tool has no part-cooling fan or, on a Printer with an airduct, a fan the current mode does not list in `ctrl`, or a `speed` out of range.
 
 ```json
 {"print":{"command":"set_fan","sequence_id":"20049","fan_index":2,"speed":60}}
@@ -634,6 +644,83 @@ Two manifest fields say which fans a Printer has. `capabilities.fan_indexes` lis
 
 ```json
 {"print":{"command":"set_fan","sequence_id":"20049","result":0}}
+```
+
+### `print.set_airduct`
+
+Chooses the chamber airflow mode, and in cooling mode whether the air goes through a filter.\
+Slicer → Printer · Level 3, gated
+
+Some Printers run their fans and air doors together in modes: one that cools the build space with outside air, one that keeps its heat in. Such a Printer describes its modes in the manifest as `capabilities.airduct`, below, and reports the mode in effect in status as `device.airduct` ([Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights)). A client shows the airflow controls only when the manifest carries `capabilities.airduct`. It offers a mode change only while no job is in progress (`gcode_state` other than `PREPARE`, `SLICING`, `RUNNING` and `PAUSE`), because a job's material decides its mode, and the filter switch at any time.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `modeId` | integer | Yes | The mode, one of the manifest's `capabilities.airduct.modes[].id`: `0` cooling, `1` heating, `2` exhaust, `3` full cooling. |
+| `submode` | integer | Yes | `-1` none: a client sends it with every mode change, and the Printer sets the filter as it chooses for the new mode. `0` filter off and `1` filter on, in cooling mode only: a client sends them with `modeId` `0`, the mode in effect. In another mode the Printer ignores `submode`. |
+
+| `modeId` | Mode |
+|---|---|
+| `0` | Cooling: outside air cools the build space, for materials such as PLA, PETG and TPU. With a filter, `submode` `1` sends the air through it. |
+| `1` | Heating: the build space keeps its heat and circulates its own air, for materials such as ABS, ASA, PC and PA. |
+| `2` | Exhaust: the air of the build space is drawn out. |
+| `3` | Full cooling: every cooling fan works for the strongest cooling, for materials such as PLA and TPU. |
+
+**Reply:** plain ack once the mode is in effect, which `device.airduct` then reports. **Errors:** `-19` for a mode the manifest does not list, for `submode` `1` from a Printer whose `cooling_filter` is not `true`, and for a mode change while a job is in progress, which a Printer MAY refuse.
+
+```json
+{"print":{"command":"set_airduct","sequence_id":"20094","modeId":0,"submode":1}}
+```
+
+```json
+{"print":{"command":"set_airduct","sequence_id":"20094","result":0}}
+```
+
+The modes are structure, so the manifest describes them and status never does. `capabilities.airduct`:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `modes` | array of object | Yes | One entry per mode the Printer has, each `id` once. |
+| `modes[].id` | integer | Yes | The mode, as `modeId` above. |
+| `modes[].ctrl` | array of integer | Yes | The fans the user sets in this mode, by fan id: a client offers a speed control for each, and sends its id as `fan_index` of [`print.set_fan`](#printset_fan). |
+| `modes[].off` | array of integer | Yes | The fans this mode keeps off, by fan id: a client shows them as off, with no control. A fan in neither list runs under the Printer's own control, and a client shows it as automatic. |
+| `cooling_filter` | boolean | No | `true` when the cooling mode can send its air through a filter, `submode` `1`. A client offers the filter switch only then. |
+
+The fan ids, which `capabilities.airduct`, `device.airduct` and `fan_index` share:
+
+| Fan id | Fan |
+|---|---|
+| `0` | Tool 0's heatbreak fan |
+| `1` | The active tool's part-cooling fan |
+| `2` | The auxiliary fan |
+| `3` | The chamber fan, which exhausts the build space |
+| `4` | Tool 1's heatbreak fan |
+| `5` | The controller board's fan |
+| `6` | The inner-loop fan, which circulates the air inside the build space |
+| `10` | A second auxiliary fan |
+
+Other ids are reserved. A manifest with two modes, which lists only the commands this section is about: in cooling mode the user sets the part-cooling and the auxiliary fan and the Printer runs the chamber fan, and in heating mode the user sets the part-cooling fan and the other two are off.
+
+```json
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Extended","supported_commands":["print.close_air_filt","print.set_airduct","print.set_fan"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true},"capabilities":{"airduct":{"modes":[{"id":0,"ctrl":[1,2],"off":[]},{"id":1,"ctrl":[1],"off":[2,3]}],"cooling_filter":true}}}}
+```
+
+### `print.close_air_filt`
+
+Stops the chamber-air purification a Printer runs after a print.\
+Slicer → Printer · Level 3, gated
+
+Some Printers clean the air of the build space when a print ends, such as the purification that [`print.print_option`](#printprint_option) `air_purification` turns on. While it runs, the Printer reports `stg_cur` `66`, "Purifying the chamber air", with `66` in `stg` ([Stage fields](04-status-reporting.md#stage-fields)). A client offers to skip the purification while `stg_cur` is `66` and the manifest lists the command.
+
+No request fields.
+
+**Reply:** plain ack once the purification has stopped; status then leaves stage `66`. Outside stage `66` the command has nothing to act on: it MUST leave the Printer's state unchanged, and SHOULD be answered `result -19` with a `reason`, as a [job-control command with nothing to act on](07-files-and-print-jobs.md#job-control-pause-resume-stop) is.
+
+```json
+{"print":{"command":"close_air_filt","sequence_id":"20095"}}
+```
+
+```json
+{"print":{"command":"close_air_filt","sequence_id":"20095","result":0}}
 ```
 
 ### `system.ledctrl`
@@ -1018,7 +1105,8 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 | [`print.ams_user_setting`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` | Feeder detection options; the Slicer sends `ams_id: -1` for all units. |
 | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | `ams_id`, `slot_id`, `tray_type`, `tray_info_idx`, `tray_color`, `nozzle_temp_min`, `nozzle_temp_max` | Record the filament in the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
 | [`print.ams_get_rfid`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `slot_id` | Re-read the spool tag of the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
-| [`print.auto_stop_ams_dry`](06-filament.md#box-control-and-maintenance-commands) | — | Stop drying. |
+| [`print.auto_stop_ams_dry`](06-filament.md#box-control-and-maintenance-commands) | — | Stop the drying of every unit. |
+| [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) | `ams_id`, `mode`, `filament`, `temp`, `duration` | Start or stop drying one unit whose manifest entry has `dryer` `true`, within its `dry_temp_min` to `dry_temp_max`. Gate: the command is listed. |
 
 ```json
 {"print":{"command":"ams_control","sequence_id":"20047","param":"resume"}}
@@ -1037,6 +1125,9 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 | `camera.ipcam_record_set` | `control`: `"enable"` / `"disable"` | Record during prints. Gate: status `ipcam.ipcam_dev` `"1"` or absent, and status `sdcard` `true`. |
 | `camera.ipcam_timelapse` | `control`: `"enable"` / `"disable"` | Timelapse during prints. |
 | `camera.ipcam_resolution_set` | `resolution`: `"720p"` / `"1080p"` | Camera resolution. Gate: `support_1080dpi` `true` and more than one status `ipcam.resolution_supported` value. |
+| [`camera.ipcam_cap_pic_set`](08-camera.md#camera-control-commands) | `control`: `"enable"` / `"disable"` | Print snapshots sent to a vendor's cloud service. Gate: status `ipcam.cap_pic` present. |
+| [`camera.ipcam_get_media_info`](08-camera.md#cameraipcam_get_media_info) | `sub_command`: `"is_timelapse_storage_enough"`, `total_layer` | Whether the timelapse storage has room for a print's video. Gate: listed together with `camera.ipcam_delete_oldest_timelapse`. |
+| [`camera.ipcam_delete_oldest_timelapse`](08-camera.md#cameraipcam_delete_oldest_timelapse) | `total_layer` | Delete the oldest timelapse videos until a print's video fits. Gate: listed together with `camera.ipcam_get_media_info`. |
 | `xcam.xcam_control_set` | `module_name` (required), `control` (boolean), `enable` (boolean, same value), `print_halt` (boolean), `halt_print_sensitivity` (string) | Enable an AI-detection module. |
 
 ```json
@@ -1298,6 +1389,8 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `re
 - [ ] Treat `print.emergency_stop`, and any `gcode_line` containing `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running.
 - [ ] Pass every other `gcode_line` script to the firmware unchanged.
 - [ ] Implement `print.set_fan` for `fan_index` `1`, the active tool's part-cooling fan, `2` auxiliary and `3` chamber, rounding `speed`, a percentage, to your fan's steps; list `2` and `3` in `capabilities.fan_indexes` when you have them, set each tool's `part_fan`, and answer `-19` for a fan you do not have.
+- [ ] If your fans work in airflow modes: describe each mode in `capabilities.airduct`, with the fans it lets the user set and those it keeps off, and `cooling_filter`; accept `print.set_airduct` for each mode you list and `print.set_fan` for each fan the current mode's `ctrl` lists; send `device.airduct` whole in every full snapshot and in every diff that changes it, never the list of modes.
+- [ ] If you purify the chamber air after a print and list `print.close_air_filt`: report `stg_cur` `66` while you purify, stop on the command, and change nothing when it arrives outside stage `66`.
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
 - [ ] Use `set_ctt` / `ams_change_filament` `result -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 - [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `result -19`.

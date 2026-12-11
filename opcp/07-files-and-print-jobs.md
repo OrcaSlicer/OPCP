@@ -599,6 +599,8 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 | Fetch a video | `GET /files/download?root=timelapse&path=…` | Served as `video/mp4`. With ranges, a player streams the video while it downloads ([Downloading a file](#downloading-a-file)). |
 | A video's picture | `GET /files/download?root=timelapse&path=…&part=thumbnail` | The `<name>.jpg` stored beside `<name>.mp4`; `204` when there is none. |
 
+Before a print while recording is on, a client may check that the timelapse storage has room for the print's video, and have the Printer delete its oldest videos to make room. [Timelapse storage](08-camera.md#timelapse-storage) gives the two commands, `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and the `device.cam` fields that report the room.
+
 ## Implementation checklist
 
 - [ ] Serve the byte transfers on the LAN session port, each behind the access code as `X-Api-Key`: the download, and the upload with its commit.

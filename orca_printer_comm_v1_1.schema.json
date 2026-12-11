@@ -21,6 +21,8 @@
     { "$ref": "#/$defs/PrintSpeed" },
     { "$ref": "#/$defs/PrintOption" },
     { "$ref": "#/$defs/PrintSetFan" },
+    { "$ref": "#/$defs/PrintSetAirduct" },
+    { "$ref": "#/$defs/PrintCloseAirFilt" },
     { "$ref": "#/$defs/PrintGcodeLine" },
     { "$ref": "#/$defs/PrintGcodeFile" },
     { "$ref": "#/$defs/PrintSetExtrusionLength" },
@@ -31,6 +33,7 @@
     { "$ref": "#/$defs/PrintAmsGetRfid" },
     { "$ref": "#/$defs/PrintAmsControl" },
     { "$ref": "#/$defs/PrintAutoStopAmsDry" },
+    { "$ref": "#/$defs/PrintAmsFilamentDrying" },
     { "$ref": "#/$defs/PrintExtrusionCali" },
     { "$ref": "#/$defs/PrintExtrusionCaliSet" },
     { "$ref": "#/$defs/PrintExtrusionCaliDel" },
@@ -56,6 +59,9 @@
     { "$ref": "#/$defs/CameraRecordSet" },
     { "$ref": "#/$defs/CameraTimelapse" },
     { "$ref": "#/$defs/CameraResolutionSet" },
+    { "$ref": "#/$defs/CameraCapPicSet" },
+    { "$ref": "#/$defs/CameraGetMediaInfo" },
+    { "$ref": "#/$defs/CameraDeleteOldestTimelapse" },
     { "$ref": "#/$defs/XcamControlSet" },
     { "$ref": "#/$defs/UpgradeConfirm" },
     { "$ref": "#/$defs/UpgradeConsistencyConfirm" },
@@ -259,7 +265,17 @@
               "type": "object",
               "properties": {
                 "extruder": { "$ref": "#/$defs/ToolStatus" },
-                "nozzle": { "$ref": "#/$defs/NozzleStatus" }
+                "nozzle": { "$ref": "#/$defs/NozzleStatus" },
+                "airduct": { "$ref": "#/$defs/AirductStatus" },
+                "cam": {
+                  "description": "The room of the storage the Printer saves timelapse videos to, from a Printer that lists camera.ipcam_get_media_info and camera.ipcam_delete_oldest_timelapse (OPCP, Camera: Timelapse storage).",
+                  "type": "object",
+                  "properties": {
+                    "tl_free_kb": { "type": "integer", "minimum": 0, "description": "Free room, KiB." },
+                    "tl_total_kb": { "type": "integer", "minimum": 0, "description": "The storage's size, KiB." }
+                  },
+                  "additionalProperties": true
+                }
               },
               "additionalProperties": true
             },
@@ -336,7 +352,8 @@
                 },
                 "flip_horizontal": { "type": "boolean", "description": "Mirror the picture left to right. OPCP, Camera: Camera orientation." },
                 "flip_vertical": { "type": "boolean", "description": "Mirror the picture top to bottom. OPCP, Camera: Camera orientation." },
-                "rotation": { "type": "integer", "enum": [0, 90, 180, 270], "description": "Clockwise turn of the picture in degrees, applied before the flips. OPCP, Camera: Camera orientation." }
+                "rotation": { "type": "integer", "enum": [0, 90, 180, 270], "description": "Clockwise turn of the picture in degrees, applied before the flips. OPCP, Camera: Camera orientation." },
+                "cap_pic": { "type": "string", "enum": ["enable", "disable"], "description": "Print snapshots sent to a vendor's cloud service, set with camera.ipcam_cap_pic_set; absent from a Printer without the feature. OPCP, Camera: Camera control commands." }
               }
             },
             "xcam": { "type": "object", "additionalProperties": true },
@@ -411,6 +428,30 @@
       },
       "additionalProperties": true
     },
+    "AirductStatus": {
+      "description": "The chamber airflow mode in effect and the state of each fan and air door of the airduct, sent whole by a Printer whose manifest carries capabilities.airduct. The modes themselves are in the manifest, never here (OPCP, Status reporting: Fans, speed and lights).",
+      "type": "object",
+      "required": ["modeCur", "subMode", "parts"],
+      "properties": {
+        "modeCur": { "type": "integer", "enum": [0, 1, 2, 3], "description": "The mode in effect: 0 cooling, 1 heating, 2 exhaust, 3 full cooling." },
+        "subMode": { "type": "integer", "enum": [-1, 0, 1], "description": "-1 none, 0 filter off, 1 filter on; 0 and 1 in cooling mode only." },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "func", "state", "range"],
+            "properties": {
+              "id": { "type": "integer", "minimum": 0, "maximum": 4095, "description": "Bits 0-3: 0 a fan, 1 an air door. Bits 4-11: a fan's id, or the door's number." },
+              "func": { "type": "integer", "minimum": 0, "description": "A fan's id again; for an air door, 0 the build space, 1 the inner loop." },
+              "state": { "type": "integer", "minimum": 0, "maximum": 100, "description": "A fan's speed, or how far a door is open, in percent." },
+              "range": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Bits 0-15: the lowest, bits 16-31: the highest state a client may set." }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
     "StatusUnit": {
       "description": "A unit present now, linked to its manifest entry by its ams_id (OPCP, Filament system: Units).",
       "type": "object",
@@ -431,7 +472,20 @@
         "temp": { "type": "string" },
         "humidity": { "type": "string", "enum": ["1", "2", "3", "4", "5"] },
         "humidity_raw": { "type": "string" },
-        "dry_time": { "type": "integer", "minimum": 0 }
+        "dry_time": { "type": "integer", "minimum": 0 },
+        "dry_status": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6], "description": "0 off, 1 checking, 2 drying, 3 cooling down after drying, 4 stopping, 5 failed, 6 the heater runs out of control and cannot be stopped. OPCP, Filament system: print.ams_filament_drying." },
+        "dry_sub_status": { "type": "integer", "enum": [0, 1, 2], "description": "While dry_status is 2: 1 heating, 2 dehumidifying; 0 otherwise." },
+        "dry_setting": {
+          "type": "object",
+          "description": "The drying that runs: the filament type, °C and hours.",
+          "properties": {
+            "dry_filament": { "type": "string" },
+            "dry_temperature": { "type": "integer" },
+            "dry_duration": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": true
+        },
+        "dry_sf_reason": { "type": "array", "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 6, 7, 8, 10] }, "description": "Why drying cannot start now; absent or [] when it can." }
       },
       "not": { "required": ["info"] },
       "additionalProperties": true
@@ -744,8 +798,50 @@
           "properties": {
             "command": { "const": "set_fan" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "fan_index": { "type": "integer", "enum": [1, 2, 3], "description": "1 the current tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan." },
+            "fan_index": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6, 10], "description": "1 the current tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan. A Printer whose manifest carries capabilities.airduct takes the id of any fan the current mode controls, from the fan ids of print.set_airduct; one without takes 1, 2 and 3 only." },
             "speed": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Percent; the Printer rounds it to the steps its fan supports." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintSetAirduct": {
+      "description": "print.set_airduct: the chamber airflow mode, and in cooling mode the filter (OPCP, Command reference: print.set_airduct).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["modeId", "submode"] },
+          "properties": {
+            "command": { "const": "set_airduct" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "modeId": { "type": "integer", "enum": [0, 1, 2, 3], "description": "0 cooling, 1 heating, 2 exhaust, 3 full cooling; a mode the manifest's capabilities.airduct lists." },
+            "submode": { "type": "integer", "enum": [-1, 0, 1], "description": "-1 none, sent with every mode change; 0 filter off and 1 filter on, in cooling mode only." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintCloseAirFilt": {
+      "description": "print.close_air_filt: stops the chamber-air purification after a print, reported as stg_cur 66. No request fields (OPCP, Command reference: print.close_air_filt).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "properties": {
+            "command": { "const": "close_air_filt" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
           "additionalProperties": true
         }
@@ -982,6 +1078,40 @@
           "properties": {
             "command": { "const": "auto_stop_ams_dry" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintAmsFilamentDrying": {
+      "description": "print.ams_filament_drying: starts (mode 1) or stops (mode 0) drying one unit whose manifest entry has dryer true. With mode 0 the Printer ignores every field but ams_id (OPCP, Filament system: print.ams_filament_drying).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": {
+            "required": ["ams_id", "mode"],
+            "if": { "properties": { "mode": { "const": 1 } } },
+            "then": { "required": ["filament", "temp", "duration"], "properties": { "duration": { "minimum": 1 } } }
+          },
+          "properties": {
+            "command": { "const": "ams_filament_drying" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "ams_id": { "type": "integer", "minimum": 0, "maximum": 239, "description": "The unit." },
+            "mode": { "type": "integer", "enum": [0, 1], "description": "0 stops drying, 1 dries for duration hours." },
+            "filament": { "type": "string", "description": "The type of the filament in the unit, as tray_type names it; \"\" when stopping." },
+            "temp": { "type": "integer", "description": "Drying temperature, °C, from the unit's dry_temp_min to its dry_temp_max." },
+            "duration": { "type": "integer", "minimum": 0, "maximum": 24, "description": "Hours, 1 to 24 with mode 1." },
+            "rotate_tray": { "type": "boolean", "description": "Turn the spools while drying; absent means false." },
+            "cooling_temp": { "type": "integer", "description": "°C below which the unit cools after drying, before drying ends; a client sends the filament's softening temperature." },
+            "humidity": { "type": "integer", "description": "No meaning in this protocol: a client sends 0, and the Printer ignores it." },
+            "close_power_conflict": { "type": "boolean", "description": "No meaning in this protocol: a client sends false, and the Printer ignores it." }
           },
           "additionalProperties": true
         }
@@ -1523,6 +1653,75 @@
             "command": { "const": "ipcam_resolution_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "resolution": { "type": "string", "enum": ["720p", "1080p"] }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "CameraCapPicSet": {
+      "description": "camera.ipcam_cap_pic_set: print snapshots that the Printer sends to a vendor's cloud service, reported as ipcam.cap_pic (OPCP, Camera: Camera control commands).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["camera"],
+      "properties": {
+        "camera": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["control"] },
+          "properties": {
+            "command": { "const": "ipcam_cap_pic_set" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "control": { "type": "string", "enum": ["enable", "disable"] }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "CameraGetMediaInfo": {
+      "description": "camera.ipcam_get_media_info: whether the timelapse storage has room for a print's video. is_enough and file_count are fields of the success reply, which does not echo sub_command (OPCP, Camera: Timelapse storage).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["camera"],
+      "properties": {
+        "camera": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["sub_command", "total_layer"] },
+          "properties": {
+            "command": { "const": "ipcam_get_media_info" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "sub_command": { "const": "is_timelapse_storage_enough" },
+            "total_layer": { "type": "integer", "minimum": 0, "description": "The layer count of the plate to print; 0 when the client does not know it." },
+            "is_enough": { "type": "boolean", "description": "Reply: true when the free room holds a video of total_layer layers." },
+            "file_count": { "type": "integer", "minimum": 0, "description": "Reply: the timelapse videos stored." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "CameraDeleteOldestTimelapse": {
+      "description": "camera.ipcam_delete_oldest_timelapse: deletes the oldest timelapse videos until a video of total_layer layers fits (OPCP, Camera: Timelapse storage).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["camera"],
+      "properties": {
+        "camera": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["total_layer"] },
+          "properties": {
+            "command": { "const": "ipcam_delete_oldest_timelapse" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "total_layer": { "type": "integer", "minimum": 0, "description": "The layer count of the plate to print; 0 when the client does not know it." }
           },
           "additionalProperties": true
         }

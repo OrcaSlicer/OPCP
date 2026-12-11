@@ -22,8 +22,9 @@ Filament state travels in the slot group of `print.push_status`: the `ams`, `vir
 12. MUST, if you load filament, accept `print.ams_change_filament` with the tool in `extruder_id`, refuse a slot that cannot reach that tool, never rely on its `curr_temp` and `tar_temp` for safety, and keep each tool's slot fields in `device.extruder` current ([Loading, unloading and box control](#loading-unloading-and-box-control), [Active slot](#active-slot)).
 13. MUST refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
 14. MUST, when you report spool inventory, send it as `filament_state` in every report of the slot group, also when no slot has any ([Spool inventory](#spool-inventory-filament_state)).
-15. MUST describe every unit in the manifest's `capabilities.topology.material_units[]`, and send the topology's `structure_hash` in status, changed whenever the topology changes ([Units](#units), [`structure_hash`](#structure_hash)).
+15. MUST describe every unit in the manifest's `capabilities.topology.material_units[]`, a unit that dries with its drying temperature range, and send the topology's `structure_hash` in status, changed whenever the topology changes ([Units](#units), [`structure_hash`](#structure_hash)).
 16. MUST, if you report `ams_status`, keep its `main` at 1, and the loading bits of `device.extruder.state` set, from accepting a load or an unload until the change ends ([Filament change progress](04-status-reporting.md#filament-change-progress)).
+17. MUST, when you list `print.ams_filament_drying`, accept it for every unit whose manifest entry has `dryer` `true`, refuse with `result` −19 a `temp` outside that entry's `dry_temp_min` to `dry_temp_max`, and report each such unit's drying in its `ams.ams[]` entry ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
 
 ## Slot identity
 
@@ -190,6 +191,10 @@ Each unit in `ams.ams[]`:
 | `humidity` | string | no | Humidity level, `"1"` (wettest) to `"5"` (driest). A Printer that measures relative humidity reports the level as 5 below 20 %, 4 below 40 %, 3 below 60 %, 2 below 80 %, else 1. |
 | `humidity_raw` | string | no | Relative humidity, percent. |
 | `dry_time` | integer | no | Remaining drying time, minutes. |
+| `dry_status` | integer | no | The unit's drying: `0` off, `1` checking, `2` drying, `3` cooling down after drying, `4` stopping, `5` failed, `6` the heater runs out of control and the unit cannot stop it ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)). |
+| `dry_sub_status` | integer | no | While `dry_status` is `2`: `1` heating, `2` dehumidifying. Absent means `0`, neither. |
+| `dry_setting` | object | no | The drying that runs: `dry_filament` (string, the filament type), `dry_temperature` (integer, °C) and `dry_duration` (integer, hours). |
+| `dry_sf_reason` | array of integer | no | Why the unit cannot start drying now ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)). Absent or `[]` when it can. |
 
 A unit or tray listed here is present now. A configured slot stays listed while it is empty, not only while a spool is physically present; emptiness is expressed by the tray's own fields (see [Empty, unknown and unconfigured slots](#empty-unknown-and-unconfigured-slots)).
 
@@ -205,6 +210,7 @@ Each entry of `material_units[]`:
 | `feeds` | array of tool ids | yes | The tools the unit can reach, as `"T0"`, `"T1"`, …: `["T0"]` for a unit on tool 0, `["T0", "T1"]` for a unit behind a switch that routes it to either. |
 | `lane_feeds` | array of tool ids | no | One tool per lane, in lane order, for a unit whose lanes go to different tools. Each lane then reaches the tool its entry names, in place of `feeds`. |
 | `dryer` | boolean | yes | The unit can dry filament. |
+| `dry_temp_min`, `dry_temp_max` | integer | with `dryer` `true` | The lowest and the highest drying temperature the unit takes, °C ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)). |
 | `rfid` | boolean | yes | The unit reads spool tags. |
 | `environment.humidity_sensor` | boolean | no | The unit measures humidity; absent means unknown. |
 
@@ -218,17 +224,17 @@ The Printer assigns the ids:
 - A Printer reports at most 64 box slots in all, counting each configured unit whether it is connected or not. A unit that would take it past 64 is not reported, in the manifest or in status, and the Printer tells the user through its own interface. Every unit has a lane, so the units present or configured hold at most 64 ids, and at least 176 of the 240 are always free or held by an absent unit with a serial: the ids cannot run out.
 - Any change to the units, a unit plugged in, moved or removed or an id reused, changes `structure_hash` ([`structure_hash`](#structure_hash)). A client SHOULD compare `sn` before it keeps a record for a unit, because a reused id can name another unit.
 
-A four-tool toolchanger: unit 0 is a 4-slot box on tool 0, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3.
+A four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at 45 to 65 °C, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3.
 
 ```json
 {
   "topology": {
     "topology_schema": "orca.topology.v1",
-    "structure_hash": "sha256:5f6e6acba3afbb17",
+    "structure_hash": "sha256:8a95df057a4bb014",
     "tools": [ { "id": "T0" }, { "id": "T1" }, { "id": "T2" }, { "id": "T3" } ],
     "motion": { "kind": "toolchanger" },
     "material_units": [
-      { "ams_id": 0, "sn": "SN-A0017", "model": "Dryer Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": true, "rfid": true },
+      { "ams_id": 0, "sn": "SN-A0017", "model": "Dryer Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": true, "dry_temp_min": 45, "dry_temp_max": 65, "rfid": true },
       { "ams_id": 1, "model": "Box 9", "lane_count": 9, "feeds": ["T2"], "dryer": false, "rfid": false },
       { "ams_id": 2, "model": "Box Turtle", "lane_count": 4, "feeds": ["T1", "T3"], "lane_feeds": ["T1", "T1", "T3", "T3"], "dryer": false, "rfid": false }
     ]
@@ -720,7 +726,7 @@ sequenceDiagram
 
 ## Loading, unloading and box control
 
-`print.ams_change_filament` and the box control commands act on the filament hardware. The Slicer sends them only to a Printer that advertises `fms` and lists the command ([Capability advertisement](#capability-advertisement)).
+`print.ams_change_filament` and the box control commands act on the filament hardware. The Slicer sends them only to a Printer that advertises `fms` and lists the command ([Capability advertisement](#capability-advertisement)). Drying a unit has a gate of its own ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
 
 ### `print.ams_change_filament` — load or unload
 
@@ -823,7 +829,7 @@ All are gated by `fms` and the command listing, and are acknowledged with the pl
 | `print.ams_control` | `param`: `"resume"`, `"reset"`, `"pause"`, `"done"` or `"abort"` (string) | Continue, retry or abort a stalled filament change. |
 | `print.ams_user_setting` | `ams_id`: `-1` (integer, meaning all boxes); `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` (booleans) | Box behaviour settings: read RFID at power-on, read RFID on insertion, estimate remaining filament. The Printer reports the current values back as `ams.power_on_flag`, `ams.insert_flag` and `ams.calibrate_remain_flag`. |
 | `print.ams_get_rfid` | `ams_id`, `slot_id` (integers) | Re-read the RFID tag of a slot. The Printer ignores `tray_id`. The tray's `rfid_state` shows the read ([Trays](#trays-amsamstray-and-vir_slot)). |
-| `print.auto_stop_ams_dry` | none | Stop box drying. |
+| `print.auto_stop_ams_dry` | none | Stop the drying of every unit; [`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit) stops one. |
 
 ```json
 { "print": { "command": "ams_control", "sequence_id": "20052", "param": "resume" } }
@@ -839,6 +845,109 @@ All are gated by `fms` and the command listing, and are acknowledged with the pl
 
 ```json
 { "print": { "command": "auto_stop_ams_dry", "sequence_id": "20055" } }
+```
+
+### `print.ams_filament_drying` — dry a unit
+
+Starts or stops drying the filament in one unit. A client offers it for a unit whose manifest entry has `dryer` `true` when the manifest lists the command; `fms` does not gate it. A Printer that lists it accepts it for every unit whose entry has `dryer` `true`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `command` | string | yes | `"ams_filament_drying"` |
+| `sequence_id` | string | yes | |
+| `ams_id` | integer | yes | The unit, 0–239. |
+| `mode` | integer | yes | `0` stops drying, `1` dries for `duration` hours. |
+| `filament` | string | with `mode` 1 | The type of the filament in the unit, as `tray_type` names it, such as `"PLA"`; `""` when stopping. |
+| `temp` | integer | with `mode` 1 | Drying temperature, °C, from the unit's `dry_temp_min` to its `dry_temp_max`. |
+| `duration` | integer | with `mode` 1 | Hours, 1 to 24. |
+| `rotate_tray` | boolean | no | `true`: turn the spools while drying, so that they dry evenly; a unit that cannot turn them dries them as they are. Absent means `false`. |
+| `cooling_temp` | integer | no | °C: after drying, the unit cools below it, reporting `dry_status` `3`, before drying ends. A client sends the softening temperature of the filament. Absent, the Printer chooses. |
+| `humidity` | integer | no | No meaning in this protocol: a client sends `0`, and the Printer ignores it. |
+| `close_power_conflict` | boolean | no | No meaning in this protocol: a client sends `false`, and the Printer ignores it. |
+
+With `mode` `0` the Printer stops the unit's drying and ignores every field but `ams_id`; a stop for a unit that does not dry changes nothing and is answered `result` `0`. With `mode` `1` it dries the unit at `temp` for `duration` hours. A client offers to start drying while the unit's `dry_status` is `0` or `3` and its `dry_sf_reason` holds no reason other than `6`, and offers to stop it while `dry_status` is `1`, `2` or `5`.
+
+The Printer acknowledges once the unit has started or stopped, then reports the drying in the unit's `ams.ams[]` entry ([Units](#units)):
+
+- `dry_status` for every unit whose manifest entry has `dryer` `true`, and `dry_time`, the minutes left, while it dries.
+- `dry_sub_status` while `dry_status` is `2`, `dry_setting` while `dry_status` is not `0`, and `dry_sf_reason` while any reason below holds. The drying fields travel in the slot group, which a Printer sends whole whenever any of it changes ([The slot group](#the-slot-group)), so it leaves out each of these three while it has nothing to report, and a receiver, which replaces the group whole, then drops it.
+
+| Condition | Result |
+|---|---|
+| `ams_id` names no unit, or a unit whose manifest entry does not have `dryer` `true` | `result` −19 |
+| `mode` other than `0` and `1`; with `mode` `1`, `filament`, `temp` or `duration` missing, a `temp` outside the unit's `dry_temp_min` to `dry_temp_max`, or a `duration` outside 1 to 24 | `result` −19 |
+| `mode` `1` while the unit cannot start: `dry_status` other than `0` and `3`, or a reason in `dry_sf_reason` other than `6` | `result` −19 |
+| The unit failed to start or to stop | `result` −4 |
+
+`dry_sf_reason` lists every reason that holds:
+
+| Reason | Why the unit cannot start drying |
+|---|---|
+| `0` | The Printer runs a task that needs the unit. |
+| `1` | Not enough power: other units dry at the same time. |
+| `2` | The unit is busy: calibrating, reading a spool tag, loading or unloading. |
+| `3` | Filament sits in the unit's outlet, where the heat could jam it; unloading it clears the reason. |
+| `4` | The unit is starting to dry. |
+| `6` | A job is in progress and may use the unit. This reason alone does not stop drying from starting. |
+| `7` | A firmware update runs. |
+| `8` | The unit needs its own power supply plugged in to dry. |
+| `10` | Filament sits in the unit's outlet and has to be unloaded by hand. |
+
+Other values are reserved; a client shows a value it does not know as a reason that holds.
+
+[`print.auto_stop_ams_dry`](#box-control-and-maintenance-commands) stops the drying of every unit at once, and `print.ams_filament_drying` with `mode` `0` stops one. A Printer that lists both ends a drying the same way whichever command stops it, and reports it the same way.
+
+Dry unit 0 at 55 °C for 8 hours, a refusal of a temperature outside the unit's range, and a stop:
+
+```json
+{ "print": { "command": "ams_filament_drying", "sequence_id": "20096", "ams_id": 0, "mode": 1, "filament": "PLA", "temp": 55, "duration": 8, "humidity": 0, "rotate_tray": false, "cooling_temp": 45, "close_power_conflict": false } }
+```
+
+```json
+{ "print": { "command": "ams_filament_drying", "sequence_id": "20096", "result": 0 } }
+```
+
+```json
+{ "print": { "command": "ams_filament_drying", "sequence_id": "20098", "result": -19, "reason": "drying temperature must be 45 to 65 °C" } }
+```
+
+```json
+{ "print": { "command": "ams_filament_drying", "sequence_id": "20097", "ams_id": 0, "mode": 0, "filament": "", "temp": 0, "duration": 0, "humidity": 0, "rotate_tray": false, "cooling_temp": 0, "close_power_conflict": false } }
+```
+
+The slot group while unit 0 heats, eight hours to go, from a single-tool Printer whose unit 0 is a 4-slot box with `dryer` `true`:
+
+```json
+{
+  "print": {
+    "command": "push_status",
+    "msg": 1,
+    "sequence_id": "30210",
+    "structure_hash": "sha256:7ce8c2f1e2540fdd",
+    "ams": {
+      "ams": [
+        {
+          "id": "0",
+          "tray": [
+            { "id": "0", "tray_type": "PLA", "tray_info_idx": "OFDSrzZ8", "tray_color": "FFFFFFFF", "nozzle_temp_min": "190", "nozzle_temp_max": "230", "tag_uid": "0000000000000000" },
+            { "id": "1", "tray_type": "PLA", "tray_info_idx": "OFDSrzZ8", "tray_color": "000000FF", "nozzle_temp_min": "190", "nozzle_temp_max": "230", "tag_uid": "0000000000000000" },
+            { "id": "2", "tray_type": "", "tray_info_idx": "", "tray_color": "00000000", "nozzle_temp_min": "0", "nozzle_temp_max": "0", "tag_uid": "0000000000000000" },
+            { "id": "3", "tray_type": "", "tray_info_idx": "", "tray_color": "00000000", "nozzle_temp_min": "0", "nozzle_temp_max": "0", "tag_uid": "0000000000000000" }
+          ],
+          "temp": "52.5",
+          "humidity": "2",
+          "dry_time": 480,
+          "dry_status": 2,
+          "dry_sub_status": 1,
+          "dry_setting": { "dry_filament": "PLA", "dry_temperature": 55, "dry_duration": 8 }
+        }
+      ]
+    },
+    "vir_slot": [
+      { "id": "255", "tray_type": "", "tray_info_idx": "", "tray_color": "00000000", "nozzle_temp_min": "0", "nozzle_temp_max": "0", "tag_uid": "0000000000000000" }
+    ]
+  }
+}
 ```
 
 ### Calibration commands that address slots
@@ -904,7 +1013,7 @@ Slot records come from `ams` and `vir_slot`; what each unit is, and which tools 
 A client compares the hash of the manifest it holds with the latest one status advertised:
 
 - It keeps at most one `info.get_capabilities` request in flight. It sends one when status advertises a hash its manifest does not carry, and again after a failed request or a reply whose hash differs from the latest one status advertised, so it always ends with the manifest for the latest hash.
-- While the hashes differ, it shows slots but offers no load, unload, RFID read, calibration or mapping, and it shows a status unit its manifest does not list too, without controls. It resumes when a manifest with the matching hash arrives, and a unit plugged in, moved or removed then shows as that manifest describes it.
+- While the hashes differ, it shows slots but offers no load, unload, RFID read, drying, calibration or mapping, and it shows a status unit its manifest does not list too, without controls. It resumes when a manifest with the matching hash arrives, and a unit plugged in, moved or removed then shows as that manifest describes it.
 - No command carries `structure_hash`. A command sent in the moment before a client sees a new hash can reach a unit that took a reused id; a Printer refuses a slot that cannot reach the named tool.
 
 The hash covers `capabilities.topology` only: a change elsewhere in the manifest takes effect at the next connection ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)).
@@ -913,7 +1022,7 @@ The hash covers `capabilities.topology` only: a change elsewhere in the manifest
 
 - [ ] Address every slot as `(ams_id, slot_id)`: external slots as `ams_id = 255 − tool`, `slot_id = 0`, with one `vir_slot` entry per tool, `id` `"255"`, `"254"`, …; send no slot masks, flat index, `ams.ams[].info`, `tray_now` or `tray_tar`.
 - [ ] A Printer without a box: report `ams` with an empty `ams[]`, `material_units` `[]` and the external slots, and support slot edits on them.
-- [ ] Describe every unit in `material_units[]` with `ams_id`, `sn` when it has one, `model`, `lane_count`, `feeds`, `lane_feeds` where its lanes go to different tools, `dryer` and `rfid`. Keep each unit's id for its serial, within 0–239; give each unit 1–64 lanes, and report at most 64 box slots in all, configured units included.
+- [ ] Describe every unit in `material_units[]` with `ams_id`, `sn` when it has one, `model`, `lane_count`, `feeds`, `lane_feeds` where its lanes go to different tools, `dryer`, `dry_temp_min` and `dry_temp_max` with `dryer` `true`, and `rfid`. Keep each unit's id for its serial, within 0–239; give each unit 1–64 lanes, and report at most 64 box slots in all, configured units included.
 - [ ] Send the slot group (`ams`, `vir_slot`, `structure_hash`, and `filament_state` if you report inventory) whole in every full snapshot and in every diff that changes any part of it.
 - [ ] Use the exact JSON types: string ids, string temperatures in status, `RRGGBBAA` colours, 16-digit `tag_uid`.
 - [ ] Report an empty configured slot with empty `tray_type`/`tray_info_idx`, `"00000000"` colour and a zero `tag_uid`; keep it listed.
@@ -923,6 +1032,7 @@ The hash covers `capabilities.topology` only: a change elsewhere in the manifest
 - [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `result` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
 - [ ] If you advertise `filament_mapping`: validate every entry, refuse one whose slot cannot reach its `extruder_id` or that names no tool for a slot that reaches several, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped.
 - [ ] If you implement loading: accept `print.ams_change_filament` with `extruder_id` (`slot_id` 255 = unload of that tool; `ams_id` 255 − *n* + `slot_id` 0 = tool *n*'s external spool), refuse a slot that cannot reach the tool, never rely on `curr_temp` and `tar_temp` for safety, give `soft_temp` in a `-2` or `-4` that refuses a load because the filament would soften, and keep each tool's `snow`, `star` and `spre` in `device.extruder` current.
+- [ ] If you list `print.ams_filament_drying`: accept it for every unit with `dryer` `true`; refuse with −19 a unit without a dryer, a `temp` outside its range, a `duration` outside 1 to 24 and a start the unit cannot make; ignore `humidity` and `close_power_conflict`; report `dry_status` for each such unit, and `dry_sub_status`, `dry_setting` and `dry_sf_reason` while they hold anything.
 - [ ] If you report `ams_status`: `main` 1 and the loading bits of `device.extruder.state` from accepting a load or an unload until it ends; a step's `sub` only when you can see it, else `0x09`.
 - [ ] With more than 15 tools: report tool 0's external slot alone and only the units that reach tool 0, with a switched unit's `tool_now` only while it is 0; list every tool and unit in the manifest; refuse any `extruder_id` other than 0, and any mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
 - [ ] Refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise.

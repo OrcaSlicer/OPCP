@@ -84,7 +84,7 @@ The schemas, traces and checklist are published in this specification's reposito
 | Manifest schema | `orca_capability_manifest_v1_1.schema.json` | JSON Schema 2020-12 | Required manifest fields, the command-name pattern, the Core minimum per profile, the `capabilities` block |
 | Topology schema | `orca_topology_v1.schema.json` | JSON Schema 2020-12 | `orca.topology.v1`, the hardware that the manifest describes in `capabilities.topology` |
 | Filament schema | `orca_filament_v1.schema.json` | JSON Schema 2020-12 | `orca.filament.v1` spool inventory carried in `filament_state` |
-| Golden traces (10 files) | `golden/` | JSON Lines | Expected-valid flows |
+| Golden traces (11 files) | `golden/` | JSON Lines | Expected-valid flows |
 | Negative traces (6 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
 | Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 4](#step-4-fill-in-the-conformance-checklist)) |
 
@@ -102,6 +102,7 @@ The schemas, traces and checklist are published in this specification's reposito
 | `golden/09_slot_group` | A unit unplugged, then a spool holder edited | Every report of the group carries `ams`, `vir_slot`, `structure_hash` and `filament_state` whole; the receiver replaces each key, so the box keys of `ams` are gone; slot controls held until the manifest for the new `structure_hash` arrives |
 | `golden/10_motion_controls` | `home`, `xyz_ctrl` jog and move to a position, `set_extrusion_length`, `set_fan`, `motors_off` and `emergency_stop` | `home_state` from `homing` to `idle` and `homed_axes` from `""` to `xyz`; no axis homed after `motors_off`; the emergency stop is its own command, issued ahead of any queued work |
 | `golden/11_file_commands` | Browsing files with `files.list`, `files.metadata` and `files.delete` | Each reply echoes `command` and `sequence_id` with `result`; the list is one directory level with `entries` and `truncated`; the metadata carries the file's print time and filament; the delete echoes the deleted `path` |
+| `golden/12_chamber_drying_camera` | `set_airduct` for the cooling filter and a mode change, `close_air_filt` during stage 66, `ams_filament_drying` start and stop, `ipcam_cap_pic_set`, and the timelapse storage check with `ipcam_get_media_info` and `ipcam_delete_oldest_timelapse` before a print | `device.airduct` comes whole with the new `modeCur` and `subMode`; `stg_cur` leaves `66`; the unit's drying shows in `ams.ams[]` within the whole slot group; `ipcam.cap_pic` follows the switch; the check reply carries `is_enough` and `file_count` without `sub_command`, and the print is sent after the delete's reply |
 | `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `result` `-19` |
 | `negative/02_unsupported_command` | Unknown command | Reply `result` `-19`, `"unsupported command"`, not retried |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |

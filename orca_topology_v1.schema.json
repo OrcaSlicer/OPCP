@@ -72,6 +72,8 @@
                 "description": "One tool per lane, in lane order, for a unit whose lanes go to different tools. Each lane then reaches the tool its entry names, in place of feeds."
               },
               "dryer": { "type": "boolean", "description": "The unit can dry filament." },
+              "dry_temp_min": { "type": "integer", "description": "With dryer true: the lowest drying temperature the unit takes, °C." },
+              "dry_temp_max": { "type": "integer", "description": "With dryer true: the highest drying temperature the unit takes, °C. A Printer refuses a print.ams_filament_drying temp outside the two." },
               "rfid": { "type": "boolean", "description": "The unit reads spool tags." },
               "environment": {
                 "type": "object",
@@ -81,6 +83,8 @@
                 "additionalProperties": true
               }
             },
+            "if": { "properties": { "dryer": { "const": true } }, "required": ["dryer"] },
+            "then": { "required": ["dry_temp_min", "dry_temp_max"] },
             "additionalProperties": true
           }
         }

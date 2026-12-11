@@ -1047,6 +1047,10 @@
      [
       "65",
       "Calibrating the detection position of nozzle clumping"
+     ],
+     [
+      "66",
+      "Purifying the chamber air"
      ]
     ]
    },
@@ -1842,6 +1846,139 @@
    ]
   },
   {
+   "name": "device.airduct.modeCur",
+   "names": [
+    "device.airduct.modeCur"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "cond",
+   "reqHtml": "with <code>capabilities.airduct</code>",
+   "html": "The airflow mode in effect, one of the manifest's <code>capabilities.airduct.modes[].id</code>: <code>0</code> cooling, <code>1</code> heating, <code>2</code> exhaust, <code>3</code> full cooling (<a href=\"05-commands.md#printset_airduct\"><code>print.set_airduct</code></a>)",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "device.airduct.subMode",
+   "names": [
+    "device.airduct.subMode"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "cond",
+   "reqHtml": "with <code>capabilities.airduct</code>",
+   "html": "<code>-1</code> none, <code>0</code> filter off, <code>1</code> filter on; <code>0</code> and <code>1</code> in cooling mode only",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "device.airduct.parts",
+   "names": [
+    "device.airduct.parts"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "cond",
+   "reqHtml": "with <code>capabilities.airduct</code>",
+   "html": "One entry per fan and air door of the airduct",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "device.airduct.parts[].id",
+   "names": [
+    "device.airduct.parts[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "cond",
+   "reqHtml": "with <code>capabilities.airduct</code>",
+   "html": "Bits 0–3: the part's type, <code>0</code> a fan, <code>1</code> an air door. Bits 4–11: a fan's id, as <a href=\"05-commands.md#printset_airduct\"><code>print.set_airduct</code></a> lists them, or the door's number. Fan <code>2</code> is <code>32</code>",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "device.airduct.parts[].func",
+   "names": [
+    "device.airduct.parts[].func"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "cond",
+   "reqHtml": "with <code>capabilities.airduct</code>",
+   "html": "A fan's id again; for an air door, where it sends the air: <code>0</code> the build space, <code>1</code> the inner loop",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "device.airduct.parts[].state",
+   "names": [
+    "device.airduct.parts[].state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "cond",
+   "reqHtml": "with <code>capabilities.airduct</code>",
+   "html": "Bits 0–7: a fan's speed, or how far a door is open, <code>0</code> to <code>100</code> percent; the other bits <code>0</code>",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "device.airduct.parts[].range",
+   "names": [
+    "device.airduct.parts[].range"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "cond",
+   "reqHtml": "with <code>capabilities.airduct</code>",
+   "html": "Bits 0–15: the lowest, bits 16–31: the highest <code>state</code> a client may set, normally <code>0</code> and <code>100</code>, which make <code>6553600</code>",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
    "name": "sdcard",
    "names": [
     "sdcard"
@@ -2400,6 +2537,26 @@
    "req": "no",
    "reqHtml": "no",
    "html": "Defined in <a href=\"08-camera.md#advertising-the-camera-in-status\">Advertising the camera in status</a> and <a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>",
+   "group": "Fields defined in other chapters",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "also": [],
+   "groups": [
+    "Fields defined in other chapters"
+   ]
+  },
+  {
+   "name": "device.cam.tl_free_kb",
+   "names": [
+    "device.cam.tl_free_kb",
+    "device.cam.tl_total_kb"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The free and the total room, in KiB, of the storage the Printer saves timelapse videos to, from a Printer that offers the timelapse storage check (<a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
@@ -3135,6 +3292,82 @@
    ]
   },
   {
+   "name": "ams.ams[].dry_status",
+   "names": [
+    "ams.ams[].dry_status"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The unit's drying: <code>0</code> off, <code>1</code> checking, <code>2</code> drying, <code>3</code> cooling down after drying, <code>4</code> stopping, <code>5</code> failed, <code>6</code> the heater runs out of control and the unit cannot stop it (<a href=\"06-filament.md#printams_filament_drying--dry-a-unit\"><code>print.ams_filament_drying</code></a>).",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_sub_status",
+   "names": [
+    "ams.ams[].dry_sub_status"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "While <code>dry_status</code> is <code>2</code>: <code>1</code> heating, <code>2</code> dehumidifying. Absent means <code>0</code>, neither.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_setting",
+   "names": [
+    "ams.ams[].dry_setting"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The drying that runs: <code>dry_filament</code> (string, the filament type), <code>dry_temperature</code> (integer, °C) and <code>dry_duration</code> (integer, hours).",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_sf_reason",
+   "names": [
+    "ams.ams[].dry_sf_reason"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Why the unit cannot start drying now (<a href=\"06-filament.md#printams_filament_drying--dry-a-unit\"><code>print.ams_filament_drying</code></a>). Absent or <code>[]</code> when it can.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
    "name": "ams.ams[].tray[].id",
    "names": [
     "ams.ams[].tray[].id"
@@ -3859,6 +4092,25 @@
    "groups": [
     "Advertising the camera in status",
     "Camera orientation"
+   ]
+  },
+  {
+   "name": "ipcam.cap_pic",
+   "names": [
+    "ipcam.cap_pic"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "<code>enable</code> / <code>disable</code>: print snapshots, which the Printer takes of the printed parts during a print and sends to a vendor's cloud service (<a href=\"08-camera.md#camera-control-commands\">Camera control commands</a>). A Printer without the feature leaves it out.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
    ]
   },
   {

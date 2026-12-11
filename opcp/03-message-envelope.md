@@ -50,7 +50,7 @@ Rules:
 | `info` | Slicer → Printer, reply | `get_version`, `get_capabilities` |
 | `print` | both | job control, motion, temperature, fans, filament, calibration, and the outbound `push_status` stream |
 | `system` | Slicer → Printer | lights and printer options |
-| `camera` | Slicer → Printer | recording, timelapse, resolution |
+| `camera` | Slicer → Printer | recording, timelapse, resolution, print snapshots, timelapse storage |
 | `xcam` | Slicer → Printer | AI-detection modules |
 | `upgrade` | Slicer → Printer | firmware update |
 | `files` | Slicer → Printer | printer file storage: free space, listing, metadata, and deleting, moving and organising files |
@@ -210,6 +210,7 @@ sequenceDiagram
 - A firmware error that arrives before such an ack is answered as a failure, as usual.
 - A Printer MAY acknowledge a `print.resume` sent while the firmware was idle as running before the reply time ends, once the firmware reports itself busy with it and at least 2 s have passed without an answer.
 - Some firmwares answer a print start (`print.gcode_file`) only after the start G-code has heated the bed and nozzle. A Printer MAY acknowledge such a start as running once the firmware shows it started: the job's file in a printing or preparing state, or the firmware, idle when the start was sent, busy with it for at least 2 s. A firmware error that arrives later then shows in the status reports, not in the reply.
+- A Printer MAY acknowledge a `camera.ipcam_delete_oldest_timelapse` whose deletions outlast the reply time with `"running": true` and a `reason`. A client sends its print on that ack as it would on the final reply, so a Printer that acknowledges early finishes the deletions before that print records its timelapse; `device.cam.tl_free_kb` reports the room they free ([Timelapse storage](08-camera.md#timelapse-storage)).
 - Any other command whose firmware work outlasts the reply time MAY be answered `result -4` while the work continues, so a `-4` does not prove that nothing happened.
 
 An ack for a resume that is still running:

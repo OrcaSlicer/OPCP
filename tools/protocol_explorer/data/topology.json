@@ -541,7 +541,7 @@
    "id": "toolchanger-lanes",
    "title": "Four tools, lanes to different tools",
    "summary": [
-    "A four-tool toolchanger: unit 0 is a 4-slot box on tool 0, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3."
+    "A four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at 45 to 65 °C, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3."
    ],
    "states": [
     {
@@ -550,7 +550,7 @@
      "manifest": {
       "topology": {
        "topology_schema": "orca.topology.v1",
-       "structure_hash": "sha256:5f6e6acba3afbb17",
+       "structure_hash": "sha256:8a95df057a4bb014",
        "tools": [
         {
          "id": "T0"
@@ -578,6 +578,8 @@
           "T0"
          ],
          "dryer": true,
+         "dry_temp_min": 45,
+         "dry_temp_max": 65,
          "rfid": true
         },
         {
@@ -1077,7 +1079,7 @@
      "manifest": {
       "topology": {
        "topology_schema": "orca.topology.v1",
-       "structure_hash": "sha256:61d386b7dde7a359",
+       "structure_hash": "sha256:2906ae4b59e70165",
        "tools": [
         {
          "id": "T0"
@@ -1105,6 +1107,8 @@
           "T0"
          ],
          "dryer": true,
+         "dry_temp_min": 45,
+         "dry_temp_max": 65,
          "rfid": true
         },
         {

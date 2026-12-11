@@ -112,7 +112,7 @@
    },
    {
     "id": "controllable-6",
-    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. List the printer-wide fans in <code>capabilities.fan_indexes</code> and each tool's <code>part_fan</code> in the topology."
+    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. List the printer-wide fans in <code>capabilities.fan_indexes</code> and each tool's <code>part_fan</code> in the topology. With airflow modes, accept each fan the current mode's <code>ctrl</code> lists."
    },
    {
     "id": "controllable-7",
@@ -133,6 +133,14 @@
    {
     "id": "controllable-11",
     "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed_axes</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
+   },
+   {
+    "id": "controllable-12",
+    "text": "With airflow modes, describe them in <code>capabilities.airduct</code>, implement <code>print.set_airduct</code>, and send <code>device.airduct</code> whole in every full snapshot and every diff that changes it, never the list of modes."
+   },
+   {
+    "id": "controllable-13",
+    "text": "If you list <code>print.close_air_filt</code>, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on the command, and change nothing outside stage 66."
    }
   ]
  },
@@ -219,6 +227,10 @@
    {
     "id": "multi-material-10",
     "text": "With <code>fms</code>, load and unload with <code>print.ams_change_filament</code> by <code>extruder_id</code>, refuse a slot that cannot reach the tool, and keep each tool's <code>snow</code>, <code>star</code> and <code>spre</code> in <code>device.extruder</code> current."
+   },
+   {
+    "id": "multi-material-11",
+    "text": "Give every unit with <code>dryer</code> <code>true</code> its <code>dry_temp_min</code> and <code>dry_temp_max</code>; if you list <code>print.ams_filament_drying</code>, refuse a <code>temp</code> outside them with -19 and report <code>dry_status</code> and the other drying fields in <code>ams.ams[]</code>."
    }
   ]
  },
@@ -245,7 +257,7 @@
    },
    {
     "id": "camera-5",
-    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code> and <code>ipcam_resolution_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer -19 for the rest."
+    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code>, <code>ipcam_resolution_set</code> and <code>ipcam_cap_pic_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer -19 for the rest."
    },
    {
     "id": "camera-6",
@@ -254,6 +266,10 @@
    {
     "id": "camera-7",
     "text": "Send every <code>ipcam</code> and <code>xcam</code> field with exactly the JSON type its table gives, for example <code>ipcam_dev</code> as the string <code>\"1\"</code>."
+   },
+   {
+    "id": "camera-8",
+    "text": "If you offer the timelapse storage check, list <code>camera.ipcam_get_media_info</code> and <code>camera.ipcam_delete_oldest_timelapse</code> together and report the room in <code>device.cam.tl_free_kb</code> and <code>tl_total_kb</code>."
    }
   ]
  }

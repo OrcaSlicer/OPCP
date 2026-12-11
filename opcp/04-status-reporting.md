@@ -428,10 +428,10 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 | `mc_print_sub_stage` | integer | no | Informational |
 | `mc_print_error_code` | integer | no | Informational |
 
-`stg_cur` ids map to the labels below.
+`stg_cur` ids map to the labels below. While a Printer purifies the chamber air after a print, it reports `stg_cur` `66`, and a client may offer to skip the purification with [`print.close_air_filt`](05-commands.md#printclose_air_filt).
 
 <details>
-<summary>All <code>stg_cur</code> labels (60 ids)</summary>
+<summary>All <code>stg_cur</code> labels (61 ids)</summary>
 
 | Id | Label | Id | Label | Id | Label |
 |---|---|---|---|---|---|
@@ -455,6 +455,7 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 | 17 | Pause (front cover fall off) | 37 | Enhancing motion precision | 57 | Measuring Surface |
 | 18 | Calibrating the micro lidar | 38 | Measure motion accuracy | 58 | Thermal Preconditioning for first layer optimization |
 | 19 | Calibrating flow ratio | 39 | Nozzle offset calibration | 65 | Calibrating the detection position of nozzle clumping |
+| | | | | 66 | Purifying the chamber air |
 
 </details>
 
@@ -560,8 +561,21 @@ A diff as a load from a box reaches the step that pushes the new filament to the
 | `spd_mag` | integer | no | Speed percentage (100 = normal). SHOULD report the factor in effect after `print.print_speed` |
 | `spd_lvl` | integer | no | Speed preset: 1 Silent, 2 Standard, 3 Sport, 4 Ludicrous. The factor each level maps to is the Printer's choice ([`print.print_speed`](05-commands.md#printprint_speed)) |
 | `lights_report` | array of object | no | `{"node": string, "mode": "on" \| "off" \| "flashing"}`, one entry per light the Printer shows (a light its owner hid is left out), in the order `chamber_light`, `chamber_light2`, `toolhead_light`, `work_light` ([`system.ledctrl`](05-commands.md#systemledctrl)). Once a session has reported a light, a Printer with no light left sends `[]`, never leaving the field out |
+| `device.airduct.modeCur` | integer | with `capabilities.airduct` | The airflow mode in effect, one of the manifest's `capabilities.airduct.modes[].id`: `0` cooling, `1` heating, `2` exhaust, `3` full cooling ([`print.set_airduct`](05-commands.md#printset_airduct)) |
+| `device.airduct.subMode` | integer | with `capabilities.airduct` | `-1` none, `0` filter off, `1` filter on; `0` and `1` in cooling mode only |
+| `device.airduct.parts` | array of object | with `capabilities.airduct` | One entry per fan and air door of the airduct |
+| `parts[].id` | integer | with `capabilities.airduct` | Bits 0–3: the part's type, `0` a fan, `1` an air door. Bits 4–11: a fan's id, as [`print.set_airduct`](05-commands.md#printset_airduct) lists them, or the door's number. Fan `2` is `32` |
+| `parts[].func` | integer | with `capabilities.airduct` | A fan's id again; for an air door, where it sends the air: `0` the build space, `1` the inner loop |
+| `parts[].state` | integer | with `capabilities.airduct` | Bits 0–7: a fan's speed, or how far a door is open, `0` to `100` percent; the other bits `0` |
+| `parts[].range` | integer | with `capabilities.airduct` | Bits 0–15: the lowest, bits 16–31: the highest `state` a client may set, normally `0` and `100`, which make `6553600` |
 
 A Printer leaves out the string field of a fan it does not have or does not show, such as one its owner hid. On a Printer with several tools, `cooling_fan_speed`, `heatbreak_fan_speed` and the `toolhead_light` entry describe the active tool, and are absent while that tool has no such fan or light. A field that goes away needs a full snapshot, because a diff cannot remove it ([Full snapshots and diffs](#full-snapshots-and-diffs)).
+
+A Printer whose manifest carries `capabilities.airduct` sends `device.airduct` whole, `modeCur`, `subMode` and every part, in every full snapshot and in every diff in which any of it changes. It never sends the list of modes, which the manifest describes ([`print.set_airduct`](05-commands.md#printset_airduct)). A client reads the speed of each fan of the airduct from `parts[]`. A diff after the cooling filter was switched on, from a Printer whose cooling mode lets the user set fans `1` and `2` and runs fan `3` itself:
+
+```json
+{"print":{"command":"push_status","msg":1,"sequence_id":"31009","device":{"airduct":{"modeCur":0,"subMode":1,"parts":[{"id":16,"func":1,"state":40,"range":6553600},{"id":32,"func":2,"state":70,"range":6553600},{"id":48,"func":3,"state":30,"range":6553600}]}}}}
+```
 
 ### Storage and status-level capability flags
 
@@ -632,6 +646,7 @@ A diff after homing, from a Printer whose prompt sound was just turned off:
 | `ams`, `vir_slot`, `filament_state` | object, array, object | no | Level 5, the slot group with `structure_hash` ([The slot group](06-filament.md#the-slot-group)). `ams.ams[]` lists the units present with their trays, `vir_slot[]` holds one spool holder per tool, and `filament_state` the spool inventory of a Printer that reports one. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit |
 | `structure_hash` | string | no | The `structure_hash` of the manifest's `capabilities.topology`, at the top level of `print` ([Capability reporting](#capability-reporting-infoget_capabilities)). A Printer whose manifest carries the topology MUST send it in every full snapshot and in a diff when it changes; a client requests the manifest again when the two differ ([Manifest lifetime](#manifest-lifetime)). At level 5 it is part of the slot group |
 | `ipcam`, `xcam` | object | no | Defined in [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status) and [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
+| `device.cam.tl_free_kb`, `device.cam.tl_total_kb` | integer | no | The free and the total room, in KiB, of the storage the Printer saves timelapse videos to, from a Printer that offers the timelapse storage check ([Timelapse storage](08-camera.md#timelapse-storage)) |
 | `s_obj` | array of integer | no | The objects of the current job that the Printer skips, by the object ids [`print.skip_objects`](05-commands.md#printskip_objects) takes, the whole list each time; `[]` when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped |
 | `cali_version` | integer | no | Version of the Printer's pressure-advance table, at the top level of the `print` object, changed whenever the table changes. `0` or more: the Printer keeps a table and accepts `print.extrusion_cali_get`, `print.extrusion_cali_set` and `print.extrusion_cali_del`; a client reads the table again on each change. Absent means no table ([Calibration](05-commands.md#calibration)) |
 
@@ -779,6 +794,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
 | `capabilities.protocol.supported_commands`, `.features` | array, object | no | Same meaning as the top-level fields. The command lists add up; for a feature in both, the `protocol` copy wins |
 | `capabilities.flags` | object | no | Hardware flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag |
 | `capabilities.fan_indexes` | array of integer | no | The printer-wide fans that [`print.set_fan`](05-commands.md#printset_fan) sets, by `fan_index`: `2` the auxiliary fan, `3` the chamber fan. `[]` means neither. Absent means unknown, and a client then goes by `support_aux_fan` and `support_chamber_fan` in the manifest's `capabilities.flags`. Each tool's part-cooling fan, `fan_index` `1`, is described by the tool's topology entry, `part_fan`, where absent means unknown: a client offers `fan_index` `1` unless the current tool's `part_fan` is `false` ([Topology](06-filament.md#topology)) |
+| `capabilities.airduct` | object | no | The chamber airflow modes of a Printer that runs its fans in modes: `modes[]`, each with the fans the user sets in it and the fans it keeps off, and `cooling_filter`. Absent when the Printer has no such modes ([`print.set_airduct`](05-commands.md#printset_airduct)) |
 | `capabilities.topology` | object | no | The hardware: the tools, the material units, and which tools each unit can feed ([Topology](06-filament.md#topology)). When present it carries `topology_schema` `"orca.topology.v1"` and `structure_hash`: `"sha256:"` followed by the first 16 lower-case hex digits of the SHA-256 of the block without `structure_hash`, serialised as compact JSON (no spaces) with the keys sorted at every level, numbers in their shortest form (`0.4`, `1`), and the text encoded as UTF-8 with every non-ASCII character written as itself, not as a `\u` escape. Status carries the same hash, and a client requests the manifest again when the two differ ([Manifest lifetime](#manifest-lifetime)) |
 | `capabilities.machine_model` | object | no | `{name, model_id}`, the printer's model as its operator declared it. A client takes the Printer's model from a non-empty `model_id`, which follows the rules for `model_id` in [Device identity](01-discovery.md#device-identity) and SHOULD equal the one discovery carries: it looks the value up among the models it knows, and one it does not recognise leaves the Printer's model unknown, even when discovery named a known one, so the client makes no model check before a print. An absent or empty `model_id` leaves the model as it was. `name` is informational |
 
@@ -795,8 +811,12 @@ A client gates these commands on the manifest:
 | Any other `print.ams_*` command | The command is listed |
 | `filament_mapping` on `print.gcode_file` | `supported_features.filament_mapping` is `true` |
 | `print.emergency_stop` | The command is listed. Otherwise a client that offers an emergency stop sends `print.gcode_line` `M112` ([`print.emergency_stop`](05-commands.md#printemergency_stop)) |
+| `print.set_airduct` | `capabilities.airduct` is present, for a mode its `modes[]` lists |
+| `print.close_air_filt` | The command is listed, while status `stg_cur` is `66` |
+| `print.ams_filament_drying` | The command is listed, for a unit whose `material_units[]` entry has `dryer` `true` |
+| `camera.ipcam_get_media_info`, `camera.ipcam_delete_oldest_timelapse` | Both commands are listed |
 
-It may send any other command whether or not it is listed, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 8). While a client waits for a manifest that matches the status's `structure_hash`, it sends no load, unload, RFID read, calibration or slot mapping ([Manifest lifetime](#manifest-lifetime)).
+It may send any other command whether or not it is listed, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 8). While a client waits for a manifest that matches the status's `structure_hash`, it sends no load, unload, RFID read, drying, calibration or slot mapping ([Manifest lifetime](#manifest-lifetime)).
 
 A Printer SHOULD report identical values in the manifest and in `push_status`: a client may apply either value.
 
@@ -804,7 +824,7 @@ A Printer SHOULD report identical values in the manifest and in `push_status`: a
 
 A client requests the manifest at every connect, and again until it has a usable reply: `result` `0` with a `supported_commands` array. Until then it sends no gated command, because a reply with a negative `result` advertises nothing. It uses the first usable reply until the connection ends, or until a status report carries a `structure_hash` that differs from the manifest's `capabilities.topology.structure_hash`.
 
-The hash changes whenever the hardware the topology describes changes, for example when a unit is plugged in, moved or removed. A Printer reports the new hash in status at once, and answers every later `info.get_capabilities` with the manifest that carries it. A client then keeps at most one manifest request in flight. It sends one when status advertises a hash that its manifest does not carry, and sends another after a failed request or a reply whose hash differs from the latest one status advertised, so it always ends with the manifest for the latest hash. While the two hashes differ it shows the slots but offers no load, unload, RFID read, calibration or slot mapping, and it offers them again once a manifest with the matching hash arrives.
+The hash changes whenever the hardware the topology describes changes, for example when a unit is plugged in, moved or removed. A Printer reports the new hash in status at once, and answers every later `info.get_capabilities` with the manifest that carries it. A client then keeps at most one manifest request in flight. It sends one when status advertises a hash that its manifest does not carry, and sends another after a failed request or a reply whose hash differs from the latest one status advertised, so it always ends with the manifest for the latest hash. While the two hashes differ it shows the slots but offers no load, unload, RFID read, drying, calibration or slot mapping, and it offers them again once a manifest with the matching hash arrives.
 
 The hash covers `capabilities.topology` alone. The rest of the manifest, the commands, features, flags and `capabilities.fan_indexes` included, holds for the connection: a Printer cannot change it within a session, and a change takes effect at the next connection. A fan the owner remaps therefore shows after the client reconnects, and until then `print.set_fan` for a fan that is gone answers `-19`.
 
@@ -854,6 +874,7 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.
 - [ ] Omit the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`).
 - [ ] Report `homed_axes`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
+- [ ] If your manifest carries `capabilities.airduct`, send `device.airduct` whole in every full snapshot and in every diff that changes any of it, without the list of modes.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
 - [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the manifest schema. List every command you accept and set `fms`, `filament_slots` and `filament_mapping` truthfully. Use `null`, never `false`, for unknown flags. List your printer-wide fans in `capabilities.fan_indexes`.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.
