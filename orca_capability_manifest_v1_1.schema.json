@@ -126,7 +126,7 @@
           "additionalProperties": false
         },
         "topology": {
-          "description": "Optional. The hardware: tools, material units and spool holders, and which tools each can feed. Full contract: orca_topology_v1.schema.json \u2014 validated loosely here to keep this schema self-contained.",
+          "description": "Optional. The hardware: tools, material units, and which tools each unit can feed. Full contract: orca_topology_v1.schema.json \u2014 validated loosely here to keep this schema self-contained.",
           "type": "object",
           "required": ["topology_schema", "structure_hash"],
           "properties": {

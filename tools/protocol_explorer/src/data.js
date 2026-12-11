@@ -177,7 +177,7 @@
     }, G.fields),
 
     topology: G.topology && Object.assign({
-      lede: 'The manifest’s capabilities.topology describes the hardware: the tools, the units and spool holders, and which tools each can feed. What changes while the printer runs is in status: each tool in device.extruder and device.nozzle, each unit’s trays in ams, each external slot in vir_slot. Pick a printer from the specification or its traces, then select a tool, a unit, a lane or a spool holder.',
+      lede: 'The manifest’s capabilities.topology describes the hardware: the tools, the units, and which tools each unit can feed. What changes while the printer runs is in status: each tool in device.extruder and device.nozzle, each unit’s trays in ams, each external slot in vir_slot. Pick a printer from the specification or its traces, then select a tool, a unit, a lane or a spool holder.',
     }, G.topology),
 
     commands: G.commands,

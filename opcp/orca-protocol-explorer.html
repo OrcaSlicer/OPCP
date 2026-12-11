@@ -851,7 +851,7 @@ window.OPCP_GEN = {"bits":{"device.extruder.state":[{"label":"device.extruder.st
     }, G.fields),
 
     topology: G.topology && Object.assign({
-      lede: 'The manifest’s capabilities.topology describes the hardware: the tools, the units and spool holders, and which tools each can feed. What changes while the printer runs is in status: each tool in device.extruder and device.nozzle, each unit’s trays in ams, each external slot in vir_slot. Pick a printer from the specification or its traces, then select a tool, a unit, a lane or a spool holder.',
+      lede: 'The manifest’s capabilities.topology describes the hardware: the tools, the units, and which tools each unit can feed. What changes while the printer runs is in status: each tool in device.extruder and device.nozzle, each unit’s trays in ams, each external slot in vir_slot. Pick a printer from the specification or its traces, then select a tool, a unit, a lane or a spool holder.',
     }, G.topology),
 
     commands: G.commands,
@@ -1711,10 +1711,9 @@ window.OPCP_GEN = {"bits":{"device.extruder.state":[{"label":"device.extruder.st
         .filter((e) => (vir ? e.entry : !P));
       const loaded = new Map();
       for (const t of tools) if (t.info) { const k = slotKey(t.info.snow); if (k) loaded.set(k, t.n); }
-      const spools = topo.spools || [];
-      const keys = new Set([...tools.map((t) => `tool:${t.n}`), ...exts.map((e) => `ext:${e.n}`), ...spools.map((sp) => `spool:${sp.id}`),
+      const keys = new Set([...tools.map((t) => `tool:${t.n}`), ...exts.map((e) => `ext:${e.n}`),
         ...units.flatMap((u) => [`unit:${u.ams}`, ...Array.from({ length: u.lanes }, (_, i) => `lane:${u.ams}:${i}`)])]);
-      return { M, topo, P, ext, tools, units, exts, spools, loaded, toolsFrom, keys };
+      return { M, topo, P, ext, tools, units, exts, loaded, toolsFrom, keys };
     }
 
     function head(ex, st, m) {
@@ -1752,10 +1751,10 @@ window.OPCP_GEN = {"bits":{"device.extruder.state":[{"label":"device.extruder.st
       const cell = 22, cgap = 5, upad = 12, ugap = 24;
       const unitW = (u) => Math.max(u.lanes * (cell + cgap) - cgap + 2 * upad, 132);
       const PAD = 20, yU = 26, unitH = 90, yT = yU + unitH + 86, yE = yT + toolH + 46, extW = 60, extH = 32;
-      const toolsW = nT * toolW + Math.max(0, nT - 1) * toolGap, spoolsW = m.spools.length * (extW + 18);
+      const toolsW = nT * toolW + Math.max(0, nT - 1) * toolGap;
       const unitsW = m.units.reduce((a, u) => a + unitW(u), 0) + Math.max(0, m.units.length - 1) * ugap;
-      const W = Math.max(toolsW + spoolsW, unitsW, 560) + 2 * PAD, H = yE + extH + 26;
-      const tx = new Map(m.tools.map((t, i) => [t.n, (W - toolsW - spoolsW) / 2 + i * (toolW + toolGap)]));
+      const W = Math.max(toolsW, unitsW, 560) + 2 * PAD, H = yE + extH + 26;
+      const tx = new Map(m.tools.map((t, i) => [t.n, (W - toolsW) / 2 + i * (toolW + toolGap)]));
       const tc = (n) => tx.get(n) + toolW / 2;
       // Each unit sits over the tools it feeds, in that order, without overlapping its neighbours.
       const want = (u) => {
@@ -1788,10 +1787,9 @@ window.OPCP_GEN = {"bits":{"device.extruder.state":[{"label":"device.extruder.st
         const u = kind === 'lane' && m.units.find((x) => x.ams === a);
         if (u && ux.has(u.ams)) arrows.push({ x: laneX(u, i), y: yU + unitH, to: n, cls: 'load' });
       }
-      for (const sp of m.spools) for (const id of sp.feeds || []) arrows.push({ spool: sp.id, to: toolNum(id), cls: 'feed' });
       // Spread the heads that meet one tool across its top edge.
       const into = {};
-      for (const a of arrows.filter((a) => !a.spool && tx.has(a.to))) (into[a.to] = into[a.to] || []).push(a);
+      for (const a of arrows.filter((a) => tx.has(a.to))) (into[a.to] = into[a.to] || []).push(a);
       for (const list of Object.values(into)) {
         list.sort((p, q) => p.x - q.x);
         const step = Math.min(12, (toolW - 24) / Math.max(1, list.length - 1));
@@ -1805,10 +1803,6 @@ window.OPCP_GEN = {"bits":{"device.extruder.state":[{"label":"device.extruder.st
       for (const a of arrows.sort((p, q) => (p.cls === 'load') - (q.cls === 'load'))) {
         if (!tx.has(a.to)) continue;
         let x1 = a.x, y1 = a.y, x2 = a.ex, y2 = yT - 1, deg = 90;
-        if (a.spool) {
-          const i = m.spools.findIndex((sp) => sp.id === a.spool);
-          x1 = (W + toolsW - spoolsW) / 2 + 18 + i * (extW + 18) + extW / 2; y1 = yE; x2 = tc(a.to); y2 = yT + toolH + 1; deg = -90;
-        }
         wires.append(s('g', { class: `topo-wire ${a.cls}${a.ghost ? ' ghost' : ''}` },
           s('path', { d: curve(x1, y1, x2, y2 + (deg > 0 ? -7 : 7)) }), arrowHead(x2, y2, deg, 8)));
       }
@@ -1868,15 +1862,9 @@ window.OPCP_GEN = {"bits":{"device.extruder.state":[{"label":"device.extruder.st
           stt.cls === 'empty' ? s('path', { class: 'slash', d: `M${x + 10} ${yE + 22} L${x + 22} ${yE + 10}` }) : null,
           s('text', { class: 't', x: x + 31, y: yE + extH / 2 + 4, text: String(e.ams) })]));
       }
-      m.spools.forEach((sp, i) => {
-        const x = (W + toolsW - spoolsW) / 2 + 18 + i * (extW + 18);
-        svg.append(focusable(`spool:${sp.id}`, `Spool holder ${sp.id}`, 'topo-ext spool', [
-          s('rect', { class: 'box', x, y: yE, width: extW, height: extH, rx: 6 }),
-          s('text', { class: 't', x: x + extW / 2, y: yE + extH / 2 + 4, 'text-anchor': 'middle', text: sp.id })]));
-      });
       svg.append(s('text', { class: 'topo-row', x: 6, y: yU - 10, text: 'units · ams.ams[] and material_units[]' }),
         s('text', { class: 'topo-row', x: 6, y: yT - 10, text: 'tools · device.extruder' }),
-        m.exts.length || m.spools.length ? s('text', { class: 'topo-row', x: 6, y: yE - 10, text: 'spool holders · vir_slot' }) : null);
+        m.exts.length ? s('text', { class: 'topo-row', x: 6, y: yE - 10, text: 'spool holders · vir_slot' }) : null);
       return svg;
     }
 
@@ -1897,7 +1885,6 @@ window.OPCP_GEN = {"bits":{"device.extruder.state":[{"label":"device.extruder.st
       const out = [];
       for (const u of m.units) for (let i = 0; i < u.lanes; i++) { const r = u.reach(i); if (r && r.includes('T' + n)) out.push(`(${u.ams}, ${i})`); }
       if (m.exts.some((e) => e.n === n)) out.push(`(${255 - n}, 0)`);
-      for (const sp of m.spools) if ((sp.feeds || []).includes('T' + n)) out.push(sp.id);
       return out.length ? out.join(', ') : 'none in this example';
     };
 
@@ -1972,10 +1959,6 @@ window.OPCP_GEN = {"bits":{"device.extruder.state":[{"label":"device.extruder.st
             ['Loaded now', by != null ? `in T${by} (its snow)` : 'in no tool']]),
           term('External slot'), term('Virtual tray id'), termsFrom(),
           json(`Status · vir_slot[${m.P && m.P.vir_slot ? m.P.vir_slot.indexOf(e.entry) : ''}]`, e.entry));
-      } else if (kind === 'spool') {
-        const sp = m.spools.find((x) => x.id === a);
-        kids.push(h('h3', { text: `Spool holder ${sp.id}` }), kv([['kind', code(sp.kind)], ['feeds', code(JSON.stringify(sp.feeds))]]),
-          json('Manifest · capabilities.topology.spools[]', sp));
       }
       return kids.map((k) => (k && k.nodeType ? specLinks(k) : k));
     }

@@ -868,7 +868,7 @@ Example for the 4-slot box above, where slots 0 and 1 have inventory and slot 2,
 
 ## Topology
 
-`capabilities.topology`, in the `info.get_capabilities` reply ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)), describes the hardware: the tools, how they move, the units and spool holders, and which tools each can feed. It says what the printer is, not which firmware object stands behind each part. What changes while the printer runs is in status: each tool in `device.extruder` and `device.nozzle` ([Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status)), each unit's trays and climate in `ams`, and each external slot in `vir_slot`. An absent field means unknown.
+`capabilities.topology`, in the `info.get_capabilities` reply ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)), describes the hardware: the tools, how they move, the units, and which tools each unit can feed. It says what the printer is, not which firmware object stands behind each part. What changes while the printer runs is in status: each tool in `device.extruder` and `device.nozzle` ([Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status)), each unit's trays and climate in `ams`, and each external slot in `vir_slot`. An absent field means unknown.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -881,7 +881,6 @@ Example for the 4-slot box above, where slots 0 and 1 have inventory and slot 2,
 | `motion.kind` | string | no | `single`: one tool. `idex`: two independent carriages. `toolchanger`: a toolchanger. `multi_tool`: several tools on one carriage. |
 | `motion.carriages` | integer | no | `2` when `kind` is `idex`. |
 | `material_units[]` | array | no | The units ([Units](#units)). `[]` means the Printer has none. |
-| `spools[]` | array | no | Spool holders outside any unit: `id` (`"spool0"`, …), `kind` `direct` or `bypass`, `feeds` the tools it reaches, and `filament_sensor`, `true` when it has a filament sensor. |
 
 Slot records come from `ams` and `vir_slot`; what each unit is, and which tools each slot reaches, come from the topology. Like the rest of the manifest, the topology holds for the connection, except that a client reads it again when status advertises another `structure_hash`.
 
