@@ -303,7 +303,6 @@ Besides `/mqtt`, the Slicer uses HTTP endpoints on the Printer. The byte transfe
 | Method and path | Port | Used by a Slicer | Purpose |
 |---|---|---|---|
 | `GET /mqtt` | 8280 | yes | MQTT over WebSocket (this chapter) |
-| `GET /upnp/device.xml` | port of the SSDP `LOCATION` (8280 recommended) | yes, discovery | UPnP device description: identity ([Device description](01-discovery.md#device-description-slicer--printer-http)) |
 | `GET /` | port typed by the user (default 8280) | yes, add by IP | `text/plain` identity page with `device_id=`, `device_name=`, `model_id=` lines, or a web page for a request whose `Accept` names `text/html` ([Manual add by IP address](01-discovery.md#manual-add-by-ip-address)) |
 | `GET /files/download` | session port | yes, file listing | a file's bytes, with ranges, or with `part=thumbnail` its picture: `200` with `image/png` or `image/jpeg`, `204` when the file has none ([Downloading a file](07-files-and-print-jobs.md#downloading-a-file)) |
 | `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | session port | yes, G-code upload | create an upload, send its bytes, commit it ([Uploading a file](07-files-and-print-jobs.md#uploading-a-file)) |

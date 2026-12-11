@@ -6,27 +6,27 @@
   "items": [
    {
     "id": "visible-1",
-    "text": "Generate a <code>device_id</code> of at most 82 bytes once and use it unchanged in <code>UDN</code>, <code>USN</code>, the identity page and the MQTT topics."
+    "text": "Generate a <code>device_id</code> of at most 82 bytes once and use it unchanged in <code>USN</code>, the identity page and the MQTT topics."
    },
    {
     "id": "visible-2",
-    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>Basic:1</code> by unicast within 2 s, in at most 4096 bytes."
+    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>urn:orcaslicer-org:device:orcasonar</code> by unicast within 2 s, in at most 4096 bytes."
    },
    {
     "id": "visible-3",
-    "text": "Send <code>USN: uuid:&lt;device_id&gt;::urn:schemas-upnp-org:device:Basic:1</code> and a <code>LOCATION</code> with an explicit port."
+    "text": "Send <code>USN: uuid:&lt;device_id&gt;::urn:orcaslicer-org:device:orcasonar</code>, and the identity page's URL with an explicit port as <code>LOCATION</code>."
    },
    {
     "id": "visible-4",
-    "text": "Leave out the <code>SERVER</code> header, and answer from an address where your HTTP endpoints are reachable."
+    "text": "Answer from an address where your HTTP endpoints are reachable."
    },
    {
     "id": "visible-5",
-    "text": "Serve the UPnP description at <code>LOCATION</code> without authentication, with <code>UDN</code>, <code>friendlyName</code> and <code>modelNumber</code>."
+    "text": "Put the name and the model in the answer as <code>DEVICE-NAME.ORCASLICER.ORG</code> and <code>MODEL-ID.ORCASLICER.ORG</code>, in UTF-8 without control characters."
    },
    {
     "id": "visible-6",
-    "text": "Set <code>modelNumber</code> and <code>model_id=</code> to the <code>model_id</code> of the printer's OrcaSlicer profile."
+    "text": "Set <code>MODEL-ID.ORCASLICER.ORG</code> and <code>model_id=</code> to the <code>model_id</code> of the printer's OrcaSlicer profile."
    },
    {
     "id": "visible-7",

@@ -1,22 +1,6 @@
 {
  "items": [
   {
-   "name": "GET /upnp/device.xml",
-   "channel": "HTTP",
-   "where": "LAN",
-   "group": "Discovery",
-   "dir": "Slicer → Printer",
-   "purpose": "Fetches the device description with the Printer's id, name and model",
-   "req": "GET /upnp/device.xml HTTP/1.1\r\nHost: 192.0.2.10:8280\r\nUser-Agent: <client>/<version>\r\nAccept: */*\r\n\r\n",
-   "res": "HTTP/1.1 200 OK\r\n\r\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<root xmlns=\"urn:schemas-upnp-org:device-1-0\">\n  <specVersion>\n    <major>1</major>\n    <minor>0</minor>\n  </specVersion>\n  <device>\n    <deviceType>urn:schemas-upnp-org:device:Basic:1</deviceType>\n    <friendlyName>Workshop Q1 Pro</friendlyName>\n    <manufacturer>Qidi</manufacturer>\n    <modelName>Q1 Pro</modelName>\n    <modelNumber>Qidi-Q1Pro</modelNumber>\n    <UDN>uuid:printer-0a1b2c3d4e</UDN>\n  </device>\n</root>",
-   "notes": "The path is the one <code>LOCATION</code> names, fetched from the search answer's source address on the <code>LOCATION</code> port without authentication; the Slicer requires <code>200</code>, and a Printer SHOULD answer within a few hundred milliseconds. <code>root/device/UDN</code> MUST be <code>uuid:&lt;device_id&gt;</code> with un-prefixed element names, and an empty id rejects the printer; <code>friendlyName</code> becomes <code>device_name</code> and <code>modelNumber</code> the <code>model_id</code>, which SHOULD be the OrcaSlicer profile's.",
-   "level": "1",
-   "levelName": "1 · Visible",
-   "gate": "",
-   "anchor": "01-discovery.md#device-description-slicer--printer-http",
-   "section": "Discovery (01), Device description (Slicer → Printer, HTTP)"
-  },
-  {
    "name": "GET /",
    "channel": "HTTP",
    "where": "LAN",
@@ -25,7 +9,7 @@
    "purpose": "Reads the identity page to add a Printer by its address",
    "req": "GET / HTTP/1.1\r\nHost: 192.0.2.10:8280\r\nUser-Agent: <client>/<version>\r\nAccept: */*\r\n\r\n",
    "res": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\ndevice_id=printer-0a1b2c3d4e\ndevice_name=Workshop Q1 Pro\nmodel_id=Qidi-Q1Pro\n",
-   "notes": "Probed with plain HTTP on the port the user typed (8280 when none) without authentication; the Slicer requires <code>200</code> and takes each key's first occurrence anywhere in the body up to the end of its line, so no key ending in the same text, such as <code>vendor_device_id=</code>, may come first. <code>device_id=</code> MUST equal the <code>UDN</code> id, and <code>device_name=</code> and <code>model_id=</code> SHOULD follow; the Slicer then opens the LAN session. A request whose <code>Accept</code> names <code>text/html</code>, as a browser's does, MAY get a web page for people instead, every other request MUST get this page, and a Printer that serves both SHOULD send <code>Vary: Accept</code>.",
+   "notes": "Probed with plain HTTP on the port the user typed (8280 when none) without authentication; the Slicer requires <code>200</code> and takes each key's first occurrence anywhere in the body up to the end of its line, so no key ending in the same text, such as <code>vendor_device_id=</code>, may come first. <code>device_id=</code> MUST equal the id in the SSDP <code>USN</code>, and <code>device_name=</code> and <code>model_id=</code> SHOULD follow; the Slicer then opens the LAN session. A request whose <code>Accept</code> names <code>text/html</code>, as a browser's does, MAY get a web page for people instead, every other request MUST get this page, and a Printer that serves both SHOULD send <code>Vary: Accept</code>.",
    "level": "1",
    "levelName": "1 · Visible",
    "gate": "",

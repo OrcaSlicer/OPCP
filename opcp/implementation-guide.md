@@ -13,17 +13,14 @@ A Slicer on the LAN finds the Printer by discovery and can add it by address.
 | Endpoint | Transport and port | Keyword | Specified in |
 |---|---|---|---|
 | SSDP search, group `239.255.255.250` joined on the LAN interface | UDP 1900, IPv4 | MUST | [SSDP search](01-discovery.md#ssdp-search) |
-| Device description at the `LOCATION` URL | HTTP, the port `LOCATION` names (8280 when it names none) | MUST serve; SHOULD be on 8280 | [Device description](01-discovery.md#device-description-slicer--printer-http), [Ports and the LAN connection](01-discovery.md#ports-and-the-lan-connection) |
 | Identity page `GET /` | HTTP, the port the user types (8280 when none is typed) | MUST, to be added by address; SHOULD be on 8280 | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
 
 **Answer**
 
 | Message | What the Printer sends back | Keyword | Specified in |
 |---|---|---|---|
-| `M-SEARCH` with `ST: urn:schemas-upnp-org:device:Basic:1` | One unicast `HTTP/1.1 200 OK` to the request's source address and port, from an address that serves the HTTP endpoints, with `USN: uuid:<device_id>::urn:schemas-upnp-org:device:Basic:1` and `LOCATION`, at most 4096 bytes | MUST | [Search response](01-discovery.md#search-response-printer--slicer), [Network scope](01-discovery.md#network-scope) |
-| The same | Sent within 2 s (`MX`); `LOCATION` with an explicit port; no `SERVER` header | SHOULD | [Search response](01-discovery.md#search-response-printer--slicer) |
-| `GET /upnp/device.xml` (the `LOCATION` path), unauthenticated | `200` with a UPnP description whose un-prefixed `root/device/UDN` is `uuid:<device_id>` | MUST | [Device description](01-discovery.md#device-description-slicer--printer-http) |
-| The same | `friendlyName` and `modelNumber`; the answer within a few hundred milliseconds | SHOULD | [Device description](01-discovery.md#device-description-slicer--printer-http) |
+| `M-SEARCH` with `ST: urn:orcaslicer-org:device:orcasonar` | One unicast `HTTP/1.1 200 OK` to the request's source address and port, from an address that serves the HTTP endpoints, with `USN: uuid:<device_id>::urn:orcaslicer-org:device:orcasonar` and `LOCATION`, at most 4096 bytes | MUST | [Search response](01-discovery.md#search-response-printer--slicer), [Network scope](01-discovery.md#network-scope) |
+| The same | Sent within 2 s (`MX`); the identity page's URL with an explicit port as `LOCATION`; the `DEVICE-NAME.ORCASLICER.ORG` and `MODEL-ID.ORCASLICER.ORG` headers | SHOULD | [Search response](01-discovery.md#search-response-printer--slicer) |
 | `GET /`, unauthenticated | `200` `text/plain` with a single-line `device_id=<device_id>`, and no other key ending in that text before it | MUST | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
 | The same | `device_name=` and `model_id=` lines | SHOULD | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
 
@@ -40,10 +37,10 @@ Level 1 has no capability manifest; the Printer declares its identity in discove
 
 | Entry | Value | Keyword | Specified in |
 |---|---|---|---|
-| `device_id`, in `UDN`, `USN`, `device_id=` and the MQTT topics | Generated once, never changed, identical everywhere; no `/`, `+` or `#`; at most 82 bytes | MUST | [Device identity](01-discovery.md#device-identity) |
+| `device_id`, in `USN`, `device_id=` and the MQTT topics | Generated once, never changed, identical everywhere; no `/`, `+`, `#` or `::`; at most 82 bytes | MUST | [Device identity](01-discovery.md#device-identity) |
 | The same | A lowercase DNS label, 1–63 characters of `[a-z0-9-]`; not beginning with another vendor's serial-number prefix (beginning with a letter avoids it) | SHOULD | [Device identity](01-discovery.md#device-identity), [Errors](04-status-reporting.md#errors) |
-| `model_id`, in `modelNumber` and `model_id=` | The `model_id` of the printer's OrcaSlicer system profile | SHOULD; MUST for prints to be sent from that profile (level 4) | [Device identity](01-discovery.md#device-identity) |
-| `device_name`, in `friendlyName` and `device_name=` | The owner's name for the printer | optional | [Device identity](01-discovery.md#device-identity) |
+| `model_id`, in `MODEL-ID.ORCASLICER.ORG` and `model_id=` | The `model_id` of the printer's OrcaSlicer system profile | SHOULD; MUST for prints to be sent from that profile (level 4) | [Device identity](01-discovery.md#device-identity) |
+| `device_name`, in `DEVICE-NAME.ORCASLICER.ORG` and `device_name=` | The owner's name for the printer | optional | [Device identity](01-discovery.md#device-identity) |
 
 **Optional at this level**
 
@@ -51,7 +48,7 @@ None.
 
 **Check it**
 
-1. `curl -s http://192.0.2.10:8280/upnp/device.xml` returns `200` with `<UDN>uuid:printer-0a1b2c3d4e</UDN>`.
+1. An `M-SEARCH` for `urn:orcaslicer-org:device:orcasonar` ([M-SEARCH request](01-discovery.md#m-search-request-slicer--printer)) gets one response with the `USN` `uuid:printer-0a1b2c3d4e::urn:orcaslicer-org:device:orcasonar`, a `LOCATION` and the two identity headers.
 2. `curl -s http://192.0.2.10:8280/` returns the `device_id=`, `device_name=` and `model_id=` lines.
 
 ## Level 2: Connected

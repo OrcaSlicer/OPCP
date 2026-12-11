@@ -1,15 +1,14 @@
 {
   "version": "OPCP 1.1",
   "facts": [
-    ["Discovery", "SSDP M-SEARCH to 239.255.255.250:1900, then GET the device description"],
+    ["Discovery", "SSDP M-SEARCH to 239.255.255.250:1900; the unicast answer carries the id, name and model"],
     ["LAN session", "MQTT 3.1.1 over WebSocket at ws://{printer}:8280/mqtt"],
     ["Topics", "device/{device_id}/request and device/{device_id}/report"],
     ["Message", "JSON, one command or report per MQTT PUBLISH"]
   ],
   "ports": [
-    ["SSDP search: M-SEARCH to 239.255.255.250:1900, unicast 200 OK back", "UDP 1900 · Printer listens", "01-discovery.md"],
+    ["SSDP search: M-SEARCH to 239.255.255.250:1900, unicast 200 OK with the identity back", "UDP 1900 · Printer listens", "01-discovery.md"],
     ["SSDP announcements, mDNS / DNS-SD (optional; a Slicer uses neither)", "UDP multicast 1900; UDP 224.0.0.251:5353 · Printer sends", "01-discovery.md"],
-    ["Device description at the SSDP LOCATION", "HTTP, TCP 8280 recommended (8280 when LOCATION has no port) · Printer listens", "01-discovery.md"],
     ["Identity page GET /", "HTTP, TCP 8280 or the port the user types · Printer listens", "01-discovery.md"],
     ["LAN session GET /mqtt: WebSocket, MQTT 3.1.1", "Plain ws://, TCP 8280 (MUST) · Printer listens", "02-lan-connection.md"],
     ["The byte transfers: GET /files/download (part=thumbnail for a picture) and the uploads under POST /files/uploads; the file commands ride the LAN session", "HTTP on the LAN session port, TCP 8280, with the access code in X-Api-Key · Printer listens", "07-files-and-print-jobs.md"],

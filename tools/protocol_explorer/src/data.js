@@ -7,7 +7,7 @@
     lede: 'An interactive companion to the protocol specification. It shows the parties, the links between them, and every message exchange from the first discovery datagram to a finished print.',
     ports: (G.facts && G.facts.ports) || null,
     facts: (G.facts && G.facts.facts) || [
-      ['Discovery', 'SSDP M-SEARCH to 239.255.255.250:1900, then GET device description'],
+      ['Discovery', 'SSDP M-SEARCH to 239.255.255.250:1900; the answer carries the id, name and model'],
       ['LAN session', 'MQTT 3.1.1 over WebSocket, ws://{printer}:8280/mqtt'],
       ['Topics', 'device/{id}/request  ·  device/{id}/report'],
       ['Message', '{"<namespace>": {"command": …, "sequence_id": "…"}}'],
@@ -23,18 +23,18 @@
 
     links: [
       { id: 'ssdp', ch: 'SSDP', label: 'SSDP · UDP 1900 multicast', title: 'LAN discovery', flow: 'discovery',
-        text: 'The Slicer multicasts a search and each Printer answers with one unicast datagram that points at its device description. The Slicer never listens for announcements.',
+        text: 'The Slicer multicasts a search for the OPCP device type, and each Printer answers with one unicast datagram that carries its id, name and model. The Slicer never listens for announcements.',
         rows: [
           ['Transport', 'UDP, IPv4 multicast <code>239.255.255.250:1900</code>'],
-          ['Search target', '<code>urn:schemas-upnp-org:device:Basic:1</code>'],
-          ['Answer', '<code>USN: uuid:{device_id}::urn:…:Basic:1</code> and <code>LOCATION</code>'],
+          ['Search target', '<code>urn:orcaslicer-org:device:orcasonar</code>'],
+          ['Answer', '<code>USN: uuid:{device_id}::urn:…:orcasonar</code>, <code>LOCATION</code>, <code>DEVICE-NAME.ORCASLICER.ORG</code>, <code>MODEL-ID.ORCASLICER.ORG</code>'],
           ['Cadence', 'repeated while the Slicer looks for printers'],
           ['Auth', 'none'],
         ] },
       { id: 'http', ch: 'HTTP', label: 'HTTP · identity, file bytes', title: 'LAN HTTP', flow: 'lan-print',
-        text: 'Plain HTTP beside the control channel. It serves the device description read during discovery, the identity page used when a printer is added by address, and the byte transfers: a file’s download or picture, and the upload. Everything else about files is a command on the MQTT session.',
+        text: 'Plain HTTP beside the control channel. It serves the identity page used when a printer is added by address, and the byte transfers: a file’s download or picture, and the upload. Everything else about files is a command on the MQTT session.',
         rows: [
-          ['Identity', '<code>GET /upnp/device.xml</code>, <code>GET /</code> on port 8280'],
+          ['Identity', '<code>GET /</code> on port 8280'],
           ['Upload', '<code>POST /files/uploads</code>, a <code>PUT</code> to its <code>upload_url</code> and the commit, on the session port 8280'],
           ['Download', '<code>GET /files/download</code>, with <code>part=thumbnail</code> for a picture'],
           ['Auth', 'none for identity; every transfer needs the access code in <code>X-Api-Key</code>'],
@@ -77,7 +77,7 @@
       ],
       layers: [
         { id: 'tcp', ch: 'TCP', title: 'TCP', meta: '192.0.2.10:8280',
-          text: 'A plain TCP connection to the Printer’s HTTP port. The same port serves the device description, the identity page and the WebSocket endpoint. Version 1.1 defines no TLS on the LAN.' },
+          text: 'A plain TCP connection to the Printer’s HTTP port. The same port serves the identity page, the byte transfers and the WebSocket endpoint. Version 1.1 defines no TLS on the LAN.' },
         { id: 'ws', ch: 'WebSocket', title: 'WebSocket', meta: 'GET /mqtt · subprotocol mqtt · binary frames',
           text: 'An HTTP/1.1 Upgrade at <code>/mqtt</code>. The Printer must answer with <code>Sec-WebSocket-Protocol: mqtt</code>. The Slicer sends each MQTT packet as one binary message. The Printer may split a packet across messages or pack several into one; the Slicer reassembles the byte stream.' },
         { id: 'mqtt', ch: 'MQTT', title: 'MQTT 3.1.1 PUBLISH', meta: '{topic} · QoS 0 · {bytes} bytes',

@@ -42,13 +42,12 @@ A Slicer reaches a Printer on the local network like this:
 
 ## Ports and endpoints at a glance
 
-Everything a Printer listens on, answers or sends. The downloads and uploads use the LAN session port, normally TCP 8280. The device description and identity page follow the port the Printer advertises or the user types, and the camera streams the URLs the Printer advertises.
+Everything a Printer listens on, answers or sends. The downloads and uploads use the LAN session port, normally TCP 8280. The identity page follows the port the Printer advertises or the user types, and the camera streams the URLs the Printer advertises.
 
 | Endpoint | Transport and port | Direction | Needed for | Defined in |
 |---|---|---|---|---|
-| SSDP search: `M-SEARCH` to `239.255.255.250:1900`, unicast `200 OK` back | UDP 1900 | Printer listens | Level 1, automatic discovery | [SSDP search](01-discovery.md#ssdp-search) |
+| SSDP search: `M-SEARCH` to `239.255.255.250:1900`, unicast `200 OK` with the identity back | UDP 1900 | Printer listens | Level 1, automatic discovery | [SSDP search](01-discovery.md#ssdp-search) |
 | SSDP announcements, mDNS / DNS-SD | UDP multicast 1900; UDP `224.0.0.251:5353` | Printer sends | Optional; a Slicer needs neither | [Discovery](01-discovery.md#mechanisms-at-a-glance) |
-| Device description at the SSDP `LOCATION` | HTTP, TCP 8280 recommended (8280 when `LOCATION` has no port) | Printer listens | Level 1 | [Device description](01-discovery.md#device-description-slicer--printer-http) |
 | Identity page `GET /` | HTTP, TCP 8280 or the port the user types | Printer listens | Level 1, add by IP | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
 | LAN session `GET /mqtt`: WebSocket, MQTT 3.1.1 | Plain `ws://`, TCP 8280 (MUST) | Printer listens | Level 2 | [Addressing](02-lan-connection.md#addressing) |
 | File commands: `files.space`, `files.list`, `files.metadata`, `files.delete` and the optional `files.move`, `files.mkdir`, `files.rmdir` | MQTT on the LAN session | Printer answers | Level 4, the free-space check and the file browser | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
@@ -64,21 +63,19 @@ sequenceDiagram
     participant Slicer
     participant Printer
     Slicer->>Printer: 1. M-SEARCH (UDP multicast 239.255.255.250:1900)
-    Printer-->>Slicer: 2. 200 OK (USN, LOCATION)
-    Slicer->>Printer: 3. GET /upnp/device.xml
-    Printer-->>Slicer: 4. device id, name, model
+    Printer-->>Slicer: 2. 200 OK (device id, name, model)
     Note over Slicer: the user picks the printer and enters its access code
-    Slicer->>Printer: 5. GET /mqtt (WebSocket upgrade, subprotocol mqtt)
-    Slicer->>Printer: 6. MQTT CONNECT (user name, access code)
-    Printer-->>Slicer: 7. CONNACK
-    Slicer->>Printer: 8. SUBSCRIBE device/{device_id}/report
-    Slicer->>Printer: 9. pushing.pushall, info.get_version, info.get_capabilities
-    Printer-->>Slicer: 10. print.push_status (full snapshot), version, capabilities
-    Printer-->>Slicer: 11. print.push_status (diffs, whenever something changes)
-    Slicer->>Printer: 12. commands (print.pause, print.gcode_line, ...) and their replies
+    Slicer->>Printer: 3. GET /mqtt (WebSocket upgrade, subprotocol mqtt)
+    Slicer->>Printer: 4. MQTT CONNECT (user name, access code)
+    Printer-->>Slicer: 5. CONNACK
+    Slicer->>Printer: 6. SUBSCRIBE device/{device_id}/report
+    Slicer->>Printer: 7. pushing.pushall, info.get_version, info.get_capabilities
+    Printer-->>Slicer: 8. print.push_status (full snapshot), version, capabilities
+    Printer-->>Slicer: 9. print.push_status (diffs, whenever something changes)
+    Slicer->>Printer: 10. commands (print.pause, print.gcode_line, ...) and their replies
 ```
 
-Steps 1 to 4 are [Discovery](01-discovery.md). Steps 5 to 9 are the [LAN connection and handshake](02-lan-connection.md). Steps 10 and 11 are [Status reporting](04-status-reporting.md). Step 12 uses the [Message envelope](03-message-envelope.md) and the [Command reference](05-commands.md).
+Steps 1 and 2 are [Discovery](01-discovery.md). Steps 3 to 7 are the [LAN connection and handshake](02-lan-connection.md). Steps 8 and 9 are [Status reporting](04-status-reporting.md). Step 10 uses the [Message envelope](03-message-envelope.md) and the [Command reference](05-commands.md).
 
 A request and its reply look like this. The Slicer publishes to `device/{device_id}/request`:
 
@@ -104,7 +101,7 @@ The protocol is layered. Each level builds on the ones above it and lets a clien
 
 | Level | A Printer implements | What a client can then do | Chapters |
 |---|---|---|---|
-| 1. Visible | SSDP search response, device description, identity page | Find the printer, or add it by address | [1](01-discovery.md) |
+| 1. Visible | SSDP search response, identity page | Find the printer, or add it by address | [1](01-discovery.md) |
 | 2. Connected | The `/mqtt` WebSocket endpoint, MQTT 3.1.1 session, access-code check, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `print.push_status` | Show live state, temperatures and progress | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
 | 3. Controllable | Print control, temperature, motion, speed, light and error-dialog commands, G-code passthrough, and the optional controls that the Printer's flags and status enable | Pause, resume and stop a job, and use the manual controls | [5](05-commands.md) |
 | 4. Printable | The file commands for free space, listing, metadata and delete; the download and upload transfers; `print.gcode_file` | Print and send files, and browse and download the printer's files | [7](07-files-and-print-jobs.md) |
@@ -122,7 +119,7 @@ A printer engineer keeps the [Implementation guide](implementation-guide.md) ope
 | | Chapter | Covers |
 |---|---|---|
 | | [Implementation guide](implementation-guide.md) | The build sheet: per level, every endpoint, message, status field, manifest entry and optional control, with its keyword and the section that specifies it |
-| 1 | [Discovery](01-discovery.md) | SSDP search, device description, device identity, adding a printer by address |
+| 1 | [Discovery](01-discovery.md) | SSDP search, device identity, adding a printer by address |
 | 2 | [LAN connection and handshake](02-lan-connection.md) | WebSocket and MQTT session, authentication, topics, the connect sequence, keep-alive, reconnection, the LAN HTTP surface |
 | 3 | [Message envelope and conventions](03-message-envelope.md) | Namespaces, `sequence_id`, replies, errors, value conventions, limits |
 | 4 | [Status reporting and data model](04-status-reporting.md) | Full snapshots and diffs, the print state machine, the status field registry, version and capability reporting |

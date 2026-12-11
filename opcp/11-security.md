@@ -22,7 +22,7 @@ This chapter states what OPCP protects, what it leaves open, and the duties a Pr
 | Channel | Authenticates the client with | Encrypted | Who can reach it |
 |---|---|---|---|
 | LAN session, `ws://{host}:8280/mqtt` | MQTT CONNECT: user name `orcasonar`, password = the Printer's access code | No. Version 1.1 defines no LAN TLS ([TLS](02-lan-connection.md#tls)) | Anyone on the LAN who knows the access code |
-| LAN identity endpoints (`GET /`, `GET /upnp/device.xml`) | Nothing | No | Anyone on the LAN |
+| LAN identity (the SSDP search response and `GET /`) | Nothing | No | Anyone on the LAN |
 | LAN byte transfers (`/files/download` and `/files/uploads` on the session port: downloads and their pictures, uploads) | The nonempty access code as `X-Api-Key`, on every request ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)) | No (`http://`) unless the session uses TLS | Anyone who knows the access code |
 
 What the protocol does **not** provide on the LAN:
