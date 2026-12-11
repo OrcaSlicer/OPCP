@@ -253,7 +253,34 @@
             },
             "xcam": { "type": "object", "additionalProperties": true },
             "hms": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
-            "lights_report": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            "lights_report": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+            "nozzle_state": {
+              "type": "object",
+              "description": "Additive, full-replacement nozzle facts per tool. tools null means the information is unavailable; [] means no entries are reported; absent means this report omits the field, which older clients ignore. The array is not a hardware inventory.",
+              "required": ["tools"],
+              "properties": {
+                "tools": {
+                  "oneOf": [
+                    { "type": "null" },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": {
+                          "id": { "type": "string", "pattern": "^T[0-9]+$" },
+                          "diameter_mm": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+                          "material": { "type": ["string", "null"], "minLength": 1 },
+                          "flow_class": { "type": ["string", "null"], "minLength": 1 }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": true
+            }
           },
           "additionalProperties": true
         }
