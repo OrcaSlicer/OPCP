@@ -1,2 +1,2 @@
-{"trace_id":"neg_unsupported_command","step":1,"direction":"client_to_printer","tunnel":"cloud","expected_result":"unsupported_command","message":{"print":{"command":"teleport_head","sequence_id":"25001","distance":1000}}}
-{"trace_id":"neg_unsupported_command","step":2,"direction":"printer_to_client","tunnel":"cloud","expected_result":"non_retryable_fail","message":{"print":{"command":"teleport_head","sequence_id":"25001","result":"fail","errno":-19,"reason":"unsupported command"}}}
+{"trace_id":"neg_unsupported_command","step":1,"direction":"client_to_printer","tunnel":"lan","expected_result":"unsupported_command","message":{"print":{"command":"teleport_head","sequence_id":"25001","distance":1000}}}
+{"trace_id":"neg_unsupported_command","step":2,"direction":"printer_to_client","tunnel":"lan","expected_result":"non_retryable_fail","message":{"print":{"command":"teleport_head","sequence_id":"25001","result":"fail","errno":-19,"reason":"unsupported command"}}}

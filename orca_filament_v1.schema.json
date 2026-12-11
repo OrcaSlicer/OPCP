@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://orcaslicer.org/schemas/orca_filament_v1.schema.json",
   "title": "OPCP Spool Inventory v1 — filament_state",
-  "$comment": "The value of `filament_state`: the spool on each slot and how much filament it has left, which ams has no field for (OPCP, Filament system: Spool inventory). It is a key of the slot group in print.push_status, sent whole in every report of the group by a Printer that reports inventory, and the Printer's status checkpoints to the Cloud carry it with the rest of the group. It holds inventory only: what each slot holds is in ams and vir_slot, and what each unit is in the manifest's topology. All integers are JSON numbers, never strings.",
+  "$comment": "The value of `filament_state`: the spool on each slot and how much filament it has left, which ams has no field for (OPCP, Filament system: Spool inventory). It is a key of the slot group in print.push_status, sent whole in every report of the group by a Printer that reports inventory. It holds inventory only: what each slot holds is in ams and vir_slot, and what each unit is in the manifest's topology. All integers are JSON numbers, never strings.",
   "type": "object",
   "required": ["filament_schema", "revision_hash", "slots"],
   "properties": {

@@ -2,27 +2,26 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-Every OPCP command, reply, status report and event is one JSON object carried as a single MQTT message. This chapter defines that object: how a request is addressed, how the Printer answers it and how the reply is matched to its request, how failures are reported, how repeated requests are handled, and the value conventions every field follows. An implementer needs it before writing any command handler. The transport (LAN MQTT over WebSocket, or the Cloud relay) does not change the body: requests travel on `device/{device_id}/request`, replies, status reports and events on `device/{device_id}/report` ([Topics and QoS](02-lan-connection.md#topics-and-qos)), and the Cloud relays the same bodies byte for byte.
+Every OPCP command, reply, status report and event is one JSON object carried as a single MQTT message. This chapter defines that object: how a request is addressed, how the Printer answers it and how the reply is matched to its request, how failures are reported, how repeated requests are handled, and the value conventions every field follows. An implementer needs it before writing any command handler. Requests travel on `device/{device_id}/request`, and replies, status reports and events on `device/{device_id}/report` ([Topics and QoS](02-lan-connection.md#topics-and-qos)).
 
 ## What a Printer must do
 
 1. MUST accept a message only when it has exactly one known namespace key whose object carries a non-empty string `command`, and MUST ignore any other top-level key ([Envelope](#envelope)).
 2. MUST read `sequence_id` as a string of decimal digits of any length, and MUST echo it, with the namespace and `command`, unchanged in the reply ([`sequence_id`](#sequence_id)).
-3. SHOULD number the status reports of state you originate from one counter in the Printer band `30000`–`999999999`, normally one value per report on either leg and the same value on both copies of a mirrored report, and SHOULD leave `sequence_id` off the idle keep-alive ([`sequence_id`](#sequence_id)).
-4. MUST NOT give your own messages a `sequence_id` in the Cloud-minted band `2000000000`–`2899999999` ([`sequence_id`](#sequence_id)).
-5. MUST answer each accepted request with exactly one reply on the report topic of the channel it arrived on (a `pushing.pushall` with a full snapshot instead), carrying `command`, `sequence_id`, `result`, `errno` and, on failure, `reason` ([Reply fields](#reply-fields)).
-6. SHOULD NOT echo request parameters in a reply beyond the reply fields the command defines ([Reply fields](#reply-fields)).
-7. MUST report a failure as `result: "fail"` with a negative `errno`: `-19` (rejected), `-4` (firmware failure), `-1` (subsystem unavailable) or `-6020` (firmware disconnected) ([Error model](#error-model)).
-8. SHOULD use `-2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings defined for them ([Error model](#error-model)).
-9. SHOULD drop or reject a malformed request as the table in [Malformed requests](#malformed-requests) says.
-10. MUST answer every command you do not implement with `-19` `"unsupported command"`, never with silence, and MUST ignore request fields you do not know ([Unknown fields and forward compatibility](#unknown-fields-and-forward-compatibility)).
-11. SHOULD execute one client's commands in arrival order, SHOULD let an emergency stop bypass any queue and any command rate limit, and SHOULD reply within 10 s ([Ordering and timeouts](#ordering-and-timeouts)).
-12. MUST execute every request, repeated `sequence_id`s included; MAY suppress an exact repeat only as [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) allows, and MUST NOT suppress anything on the Cloud leg.
-13. MUST encode values as [Value conventions](#value-conventions) lists them.
-14. SHOULD accept numeric strings for integers and `0`/`1` for booleans ([Value conventions](#value-conventions)).
-15. MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB on the LAN, and MUST keep every reply and status report under 64 KiB if the Printer also serves the Cloud ([Size limits](#size-limits)).
-16. MUST leave out a field that has no value and MUST NOT send `null` for it, unless the field's definition allows `null` ([Value conventions](#value-conventions)).
-17. MUST answer a `print.pause`, `print.resume`, `print.stop`, `print.home` or `print.gcode_line` that the firmware has not finished within the reply time with an ack carrying `"running": true` and a `reason`, and MUST NOT answer it as a failure while it keeps running ([Ordering and timeouts](#ordering-and-timeouts)).
+3. SHOULD number the status reports of state you originate from one counter in the Printer band `30000`–`999999999`, normally one value per report, and SHOULD leave `sequence_id` off the idle keep-alive ([`sequence_id`](#sequence_id)).
+4. MUST answer each accepted request with exactly one reply on the report topic (a `pushing.pushall` with a full snapshot instead), carrying `command`, `sequence_id`, `result`, `errno` and, on failure, `reason` ([Reply fields](#reply-fields)).
+5. SHOULD NOT echo request parameters in a reply beyond the reply fields the command defines ([Reply fields](#reply-fields)).
+6. MUST report a failure as `result: "fail"` with a negative `errno`: `-19` (rejected), `-4` (firmware failure), `-1` (subsystem unavailable) or `-6020` (firmware disconnected) ([Error model](#error-model)).
+7. SHOULD use `-2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings defined for them ([Error model](#error-model)).
+8. SHOULD drop or reject a malformed request as the table in [Malformed requests](#malformed-requests) says.
+9. MUST answer every command you do not implement with `-19` `"unsupported command"`, never with silence, and MUST ignore request fields you do not know ([Unknown fields and forward compatibility](#unknown-fields-and-forward-compatibility)).
+10. SHOULD execute one client's commands in arrival order, SHOULD let an emergency stop bypass any queue and any command rate limit, and SHOULD reply within 10 s ([Ordering and timeouts](#ordering-and-timeouts)).
+11. MUST execute every request, repeated `sequence_id`s included; MAY suppress an exact repeat only as [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) allows.
+12. MUST encode values as [Value conventions](#value-conventions) lists them.
+13. SHOULD accept numeric strings for integers and `0`/`1` for booleans ([Value conventions](#value-conventions)).
+14. MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB on the LAN, and MUST keep every reply and status report under 64 KiB serialized ([Size limits](#size-limits)).
+15. MUST leave out a field that has no value and MUST NOT send `null` for it, unless the field's definition allows `null` ([Value conventions](#value-conventions)).
+16. MUST answer a `print.pause`, `print.resume`, `print.stop`, `print.home` or `print.gcode_line` that the firmware has not finished within the reply time with an ack carrying `"running": true` and a `reason`, and MUST NOT answer it as a failure while it keeps running ([Ordering and timeouts](#ordering-and-timeouts)).
 
 ## Envelope
 
@@ -40,21 +39,22 @@ A message is a JSON object with exactly one **namespace key**. The value of that
 
 Rules:
 
-- The object MUST contain exactly one key from the namespace table below. A Printer ignores any other top-level key, so on the LAN optional metadata (`protocol_version`, `schema_version`, `sent_at_utc_ms`, `source`) MAY ride alongside the namespace. The Cloud drops a request whose body has any top-level key besides the namespace, so a client MUST NOT add metadata to requests it sends through the Cloud.
+- The object MUST contain exactly one key from the namespace table below. A Printer ignores any other top-level key, so optional metadata (`protocol_version`, `schema_version`, `sent_at_utc_ms`, `source`) MAY ride alongside the namespace.
 - The namespace value MUST be an object with a non-empty string `command`. The `event` namespace is the exception: it carries `event` (the event name) instead of `command` and has no `sequence_id`.
 - The fully qualified command name is `<namespace>.<command>`, for example `print.pause`. The same command name in two namespaces is two different commands.
 - Namespace and command names are case-sensitive: `PRINT` is not a namespace, and `SET_BED_TEMP` is an unknown command.
 
 | Namespace | Direction | Carries |
 |---|---|---|
-| `pushing` | Slicer/Cloud → Printer | status stream control (`pushall`, `start`, `stop`) |
-| `info` | Slicer/Cloud → Printer, reply | `get_version`, `get_capabilities` |
+| `pushing` | Slicer → Printer | status stream control (`pushall`, `start`, `stop`) |
+| `info` | Slicer → Printer, reply | `get_version`, `get_capabilities` |
 | `print` | both | job control, motion, temperature, fans, filament, calibration, and the outbound `push_status` stream |
-| `system` | Slicer/Cloud → Printer | access code, lights, printer options, update policy and state |
+| `system` | Slicer → Printer | lights and printer options |
 | `camera` | Slicer → Printer | recording, timelapse, resolution |
 | `xcam` | Slicer → Printer | AI-detection modules |
-| `upgrade` | Slicer/Cloud → Printer | firmware and connector update |
-| `event` | Printer → Slicer/Cloud | service availability, console output |
+| `upgrade` | Slicer → Printer | firmware update |
+| `files` | Slicer → Printer | printer file storage: free space, listing, metadata, and deleting, moving and organising files |
+| `event` | Printer → Slicer | service availability |
 
 ## `sequence_id`
 
@@ -65,24 +65,17 @@ Rules:
 | Type | JSON **string** of decimal digits (`"20007"`, never `20007`). A Printer rejects any other form (see [Malformed requests](#malformed-requests)). |
 | Required | On every request and every reply. A status report that carries state SHOULD carry the Printer's own value; the idle keep-alive SHOULD carry none. Events have none. |
 | Echo | A reply MUST repeat the request's namespace, `command` and `sequence_id` unchanged. |
-| Length | Unbounded on the LAN. The Cloud accepts 1–16 digits and drops anything longer. |
+| Length | Unbounded. |
 
-A Printer numbers the status reports of state it originates from one counter. The counter normally goes up by one for every `print.push_status` that reports state, whatever caused it (an answer to `pushing.pushall` or a change) and on whichever leg it goes out. The [idle keep-alive](02-lan-connection.md#keep-alive-and-liveness) says that nothing has changed since the last report, so it is not a report of state: it SHOULD carry no `sequence_id` at all and takes no value from the counter, and a Printer that idles for years never uses the band up. The Cloud never takes an idle keep-alive without a `sequence_id` as the answer to a sequence-keyed request. The values lie in the Printer band `30000`–`999999999`, which starts above the Slicer's band and ends below that of the Cloud's browser clients. A Printer that hands out `999999999` continues at its first value. One report every second would need 31 years to get there. A Printer's own values MUST NOT lie in the Cloud-minted band `2000000000`–`2899999999`. A Printer MAY start its counter anywhere in the band, restart it when its process restarts, skip values, or repeat a value. A leg's reader sees gaps for the reports that went out only on the other leg. A status report's `sequence_id` is no evidence of a missing report. When processing an otherwise valid `print.push_status` as telemetry, a receiver MUST NOT discard it solely because its `sequence_id` is absent, repeated, out of order, or outside the recommended sender range. It MUST NOT treat a repeated value as a duplicate, and MUST NOT infer order or loss from the values.
-
-The Cloud takes a report whose namespace and `sequence_id` match one of its pending requests as that request's answer and does not pass it on. A `print.push_status` answers no such request, whatever its `sequence_id`; a full `msg` 0 report still answers a pending `pushing.pushall` and is passed on all the same. The Cloud treats a report that carries a Cloud-minted `sequence_id` and contains `"result"` as a reply, which reaches no viewer ([Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives)). It checks no length or band on a report's `sequence_id`; the 1–16-digit limit applies to requests.
+A Printer numbers the status reports of state it originates from one counter. The counter normally goes up by one for every `print.push_status` that reports state, whatever caused it (an answer to `pushing.pushall` or a change). The [idle keep-alive](02-lan-connection.md#keep-alive-and-liveness) says that nothing has changed since the last report, so it is not a report of state: it SHOULD carry no `sequence_id` at all and takes no value from the counter, and a Printer that idles for years never uses the band up. The values lie in the Printer band `30000`–`999999999`, which starts above the Slicer's band. A Printer that hands out `999999999` continues at its first value. One report every second would need 31 years to get there. A Printer MAY start its counter anywhere in the band, restart it when its process restarts, skip values, or repeat a value. A status report's `sequence_id` is no evidence of a missing report. When processing an otherwise valid `print.push_status` as telemetry, a receiver MUST NOT discard it solely because its `sequence_id` is absent, repeated, out of order, or outside the recommended sender range. It MUST NOT treat a repeated value as a duplicate, and MUST NOT infer order or loss from the values.
 
 Each producer uses its own band:
 
 | Producer | Band |
 |---|---|
 | Slicer | `20000`–`29999` |
-| Printer status reports of state | `30000`–`999999999`, one counter, normally one value per report on either leg |
+| Printer status reports of state | `30000`–`999999999`, one counter, normally one value per report |
 | Printer idle keep-alive | no `sequence_id` |
-| Cloud's own commands (`pushing.hibernate`, `pushing.awake`, `pushing.pushall`) | `90000`–`99999` |
-| Browser clients of the Cloud | `1000000000`–`1899999999` |
-| Cloud-minted commands (print jobs, settings, update policy, info, and REST commands sent without a `sequence_id`) | `2000000000`–`2899999999`; the Cloud does not relay replies in this band to Slicers |
-
-The Cloud's `90000`–`99999` lie inside the Printer band's numbers. That is safe: the Cloud matches a report against its pending requests by namespace and `sequence_id` together, it puts those ids only on `pushing` requests, and a Printer sends one back only as the echo of such a request.
 
 A `sequence_id` is not unique across sessions. A Slicer's ids recur: it may begin anywhere in its band at each launch, wraps within the band, and may reuse the same ids on every connection. Several Slicers may talk to one Printer, and a Printer that restarts its counter issues its first values again. [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) gives the only rule a Printer may apply to repeated ids.
 
@@ -90,12 +83,12 @@ A `sequence_id` is not unique across sessions. A Slicer's ids recur: it may begi
 
 | Class | Direction | Recognised by |
 |---|---|---|
-| Request | Slicer/Cloud → Printer, request topic | namespace + `command` + `sequence_id`, no `result` |
+| Request | Slicer → Printer, request topic | namespace + `command` + `sequence_id`, no `result` |
 | Reply (ack or error) | Printer → Slicer, report topic | same namespace and `command` as the request, echoed `sequence_id`, a `result` field |
-| Status report | Printer → Slicer, report topic | `print.command == "push_status"`, `msg` `0` (full snapshot) or `1` (diff); a Printer-owned `sequence_id` on a report of state, none on the idle keep-alive |
+| Status report | Printer → Slicer, report topic | `print.command == "push_status"`, `msg` `0` (full snapshot) or `1` (diff); a Printer-owned `sequence_id` on a report of state, none on the idle keep-alive; never a `result` field |
 | Event | Printer → Slicer, report topic | `event.event` string, no `command` |
 
-The Slicer routes every inbound message by namespace and `command` name, not by topic order. It tells a status report from a reply by `command == "push_status"`; everything else in `print` is a reply. This chapter fixes only the envelope fields `command`, `msg` and `sequence_id` of a status report; its payload and diff semantics are in [`print.push_status`](04-status-reporting.md#printpush_status).
+The Slicer routes every inbound message by namespace and `command` name, not by topic order. It tells a status report from a reply by `command == "push_status"`; everything else in `print` is a reply. A reply always carries `result` and a status report never does, so any reader can also tell the two apart by that field alone. This chapter fixes only the envelope fields `command`, `msg` and `sequence_id` of a status report; its payload and diff semantics are in [`print.push_status`](04-status-reporting.md#printpush_status).
 
 Event:
 
@@ -105,7 +98,7 @@ Event:
 
 ## Reply fields
 
-A Printer MUST send exactly one reply per accepted request, on the report topic of the channel the request arrived on. The exceptions are `pushing.pushall`, which is answered by a full status report instead of an ack, and [malformed requests](#malformed-requests), which get no reply. On the LAN every subscriber receives every reply; through the Cloud a reply (any message with `result`) reaches only the Slicer that sent the request, and only within 60 s of it.
+A Printer MUST send exactly one reply per accepted request, on the report topic. The exceptions are `pushing.pushall`, which is answered by a full status report instead of an ack, and [malformed requests](#malformed-requests), which get no reply. Every subscriber receives every reply.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -113,11 +106,10 @@ A Printer MUST send exactly one reply per accepted request, on the report topic 
 | `sequence_id` | string | Yes | The request's `sequence_id`, unchanged. |
 | `result` | string | Yes | `"success"` or `"fail"`, lower case. |
 | `errno` | integer | Yes | `0` on success; a negative code from the [error table](#error-model) on failure. |
-| `reason` | string | On failure | Human-readable cause. MAY be present (often `""`) on success. MUST NOT contain an absolute path on the Printer's host: every LAN subscriber, and through the Cloud the requesting client, reads it. |
+| `reason` | string | On failure | Human-readable cause. MAY be present (often `""`) on success. MUST NOT contain an absolute path on the Printer's host: every subscriber reads it. |
 | `running` | boolean | No | `true` in an ack for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished. |
 | `err_code` | integer | No | Positive device error code, which a client reports to the user. Omit it unless the code is in the device-error catalogue. |
-| `relay_code` | string | No | Only on an error reply that the Cloud makes itself, on a client session that asked for such replies ([Relay replies](10-cloud-client.md#relay-replies)). A Printer MUST NOT send it. |
-| command data | any | Per command | Result data (`module`, `access_code`, `entries`, …) as listed in the [Command reference](05-commands.md). |
+| command data | any | Per command | Result data (`module`, `free_bytes`, `entries`, …) as listed in the [Command reference](05-commands.md). |
 
 Success reply:
 
@@ -145,12 +137,10 @@ Rules:
 | `0` | Success. | — |
 | `-19` | Request rejected: unknown or unsupported command, missing or invalid field, file not found, capability not available, action not allowed in the current printer state, malformed `sequence_id`. | No |
 | `-4` | The printer firmware or storage failed the action (a firmware error such as `"Must home axis first"`, a timeout, an I/O or record-store failure, an ambiguous print start). | Only when the cause is transient |
-| `-1` | A Printer subsystem needed by the command is unavailable or failed (capability source, settings or update manager), a cloud download failed, or a reply was too large for the Cloud. | Later |
+| `-1` | A Printer subsystem needed by the command is unavailable or failed (capability source, settings or update manager), or a reply was too large ([Size limits](#size-limits)). | Later |
 | `-6020` | The printer firmware is not connected to the Printer service. | Yes, after reconnect |
 
 The reply has no machine-readable retry flag; retry policy is the client's decision.
-
-An error reply that the Cloud makes itself uses `-19` for a command it refuses and `-1` for one it cannot pass on at that moment, and names the case in `relay_code` ([Relay replies](10-cloud-client.md#relay-replies)).
 
 Command-specific codes. These values carry a fixed meaning for these commands, which a client shows to the user, so a Printer SHOULD use them only with that meaning:
 
@@ -170,7 +160,7 @@ Because `-4` is taken on `print.set_ctt`, a firmware failure of that command is 
 | Not JSON, not an object, no known namespace key (`{}`, `{"bogus":{…}}`, `{"PRINT":{…}}`), or more than one known namespace key | Dropped, no reply. An unknown key beside one known namespace is ignored and the request is processed. |
 | Namespace value not an object, or `command` missing, empty or not a string | Dropped, no reply. |
 | `sequence_id` absent | Dropped, no reply. |
-| `sequence_id` present but not a string of digits (a number, `null`, `""`, `"abc"`, `"-5"`) | Error reply, `errno -19`, `reason` `"sequence_id must be numeric string"`, with `sequence_id` set to the received value as a string: a string as received, any other value as its compact JSON text (`21001` → `"21001"`, `null` → `"null"`). No client relies on the exact text: the Slicer sends only digit strings, and the Cloud drops any other id before it reaches the Printer. |
+| `sequence_id` present but not a string of digits (a number, `null`, `""`, `"abc"`, `"-5"`) | Error reply, `errno -19`, `reason` `"sequence_id must be numeric string"`, with `sequence_id` set to the received value as a string: a string as received, any other value as its compact JSON text (`21001` → `"21001"`, `null` → `"null"`). No client relies on the exact text: the Slicer sends only digit strings. |
 | Known namespace, unknown command | Error reply, `errno -19`, `reason` `"unsupported command"`. |
 | `print.push_status` sent to the Printer | Error reply, `errno -19`, `reason` `"push_status is outbound-only"`. |
 | An `event` object sent to the Printer | Error reply in the `event` namespace, `command` set to the event name, `sequence_id` `""`, `errno -19`, `reason` `"unsupported command"`. |
@@ -212,12 +202,12 @@ sequenceDiagram
 ## Ordering and timeouts
 
 - A Printer SHOULD execute commands from one client in arrival order.
-- `print.emergency_stop`, and `print.gcode_line` containing `M112`, are emergency stops: each SHOULD bypass any queue and any command rate limit, and a Printer MAY bound emergency stops separately (see [`print.emergency_stop`](05-commands.md#printemergency_stop), [`print.gcode_line`](05-commands.md#printgcode_line), [Rate limiting and storm protection](11-security.md#rate-limiting-and-storm-protection)).
+- `print.emergency_stop`, and `print.gcode_line` containing `M112`, are emergency stops: each SHOULD bypass any queue and any command rate limit, and a Printer MAY bound emergency stops separately (see [`print.emergency_stop`](05-commands.md#printemergency_stop), [`print.gcode_line`](05-commands.md#printgcode_line), [Rate limiting](11-security.md#rate-limiting)).
 - A reply SHOULD be sent within 10 s, the reply time.
 - Firmware may answer `print.pause`, `print.resume`, `print.stop`, `print.home` and `print.gcode_line` only when the whole macro, homing or script has finished, and a heat-and-wait, homing, or a vendor resume that reheats the nozzle and purges can take minutes. When the firmware has not answered one of these five within the reply time, the Printer MUST reply with an ack that carries `"running": true` and a `reason` saying that the command is still running. It MUST NOT answer the command as a failure while it keeps running, because a failure invites a sender to repeat a move or a resume. A sender learns how the command ends from the status reports: for a resume, `gcode_state` leaving `PAUSE`; for a homing, `home_state` ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
 - A firmware error that arrives before such an ack is answered as a failure, as usual.
 - A Printer MAY acknowledge a `print.resume` sent while the firmware was idle as running before the reply time ends, once the firmware reports itself busy with it and at least 2 s have passed without an answer.
-- Some firmwares answer a print start (`print.gcode_file`, and the start inside `print.project_file`) only after the start G-code has heated the bed and nozzle. A Printer MAY acknowledge such a start as running once the firmware shows it started: the job's file in a printing or preparing state, or the firmware, idle when the start was sent, busy with it for at least 2 s. A firmware error that arrives later then shows in the status reports, not in the reply.
+- Some firmwares answer a print start (`print.gcode_file`) only after the start G-code has heated the bed and nozzle. A Printer MAY acknowledge such a start as running once the firmware shows it started: the job's file in a printing or preparing state, or the firmware, idle when the start was sent, busy with it for at least 2 s. A firmware error that arrives later then shows in the status reports, not in the reply.
 - Any other command whose firmware work outlasts the reply time MAY be answered `errno -4` while the work continues, so a `-4` does not prove that nothing happened.
 
 An ack for a resume that is still running:
@@ -240,18 +230,18 @@ A Slicer publishes a command and learns its outcome from the reply and the statu
 
 This is the one rule for repeated requests; the other chapters refer to it:
 
-- A Printer executes every request it receives. Repeated `sequence_id`s are normal: a Slicer may begin anywhere in `20000`–`29999` at each launch, wraps within that band and may reuse the same ids on every connection, and the Cloud reuses `90000`–`99999`.
+- A Printer executes every request it receives. Repeated `sequence_id`s are normal: a Slicer may begin anywhere in `20000`–`29999` at each launch, wraps within that band and may reuse the same ids on every connection.
 - A Printer MUST NOT answer `pushing.pushall`, `info.get_version` or `info.get_capabilities` from a cache. Every such request gets the current state.
-- A Printer MAY suppress an exact repeat of an Action or Job-start command (same namespace, `command` and `sequence_id`) by replaying its first reply, but only for a repeat that arrives on the same LAN session within a few seconds of the first, and never more than 10 s after it. It MUST NOT suppress anything across LAN sessions, and MUST NOT suppress anything on the Cloud leg: every Cloud client's requests reach the Printer over its one Cloud session, so the Printer cannot tell two clients apart there.
+- A Printer MAY suppress an exact repeat of an Action or Job-start command (same namespace, `command` and `sequence_id`) by replaying its first reply, but only for a repeat that arrives on the same LAN session within a few seconds of the first, and never more than 10 s after it. It MUST NOT suppress anything across LAN sessions.
 
 The command classes:
 
 | Class | Commands | Safe to repeat |
 |---|---|---|
-| Read | `pushing.pushall`, `info.*`, `system.get_access_code`, `system.get_settings` | Yes |
+| Read | `pushing.pushall`, `info.*`, `files.space`, `files.list`, `files.metadata` | Yes |
 | Set-point | `set_bed_temp`, `set_nozzle_temp`, `set_ctt`, `print_speed`, `print_option`, `ledctrl`, `camera.*`, `xcam.*`, `system.set_*` | Yes, by target value |
 | Action | `pause`, `resume`, `stop`, `xyz_ctrl`, `home`, `set_extrusion_length`, `motors_off`, `gcode_line`, `ams_change_filament`, `skip_objects` | No |
-| Job start | `gcode_file`, `project_file`, `upgrade.start` | No |
+| Job start | `gcode_file` | No |
 
 ## Value conventions
 
@@ -276,8 +266,7 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 ## Timestamps
 
 - A status report MAY carry `t_utc`, an integer of **milliseconds** since the Unix epoch, **inside** the `print` object. It is informational: a Slicer timestamps messages on arrival ([`print.push_status`](04-status-reporting.md#printpush_status)).
-- File times (`modified` in a file list, [One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)) are **seconds** since the Unix epoch, JSON number.
-- Console line times (`t` in [`event.console.output`](05-commands.md#eventconsoleoutput)) are integer **milliseconds** since the Unix epoch.
+- File times (`modified` in `files.list` entries and the `files.metadata` reply, [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)) are **seconds** since the Unix epoch, JSON number.
 - Requests and replies carry no timestamp.
 
 ## Size limits
@@ -285,24 +274,17 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 | Limit | Value | Where enforced |
 |---|---|---|
 | Any MQTT packet or WebSocket message on the LAN | at most 16 MiB | Slicer drops the connection on a larger one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)) |
-| Request body through the Cloud | 32 KiB | Cloud drops larger requests |
-| Any MQTT packet on the Printer's Cloud connection | Remaining length (topic, packet id and payload) at most 64 KiB | Cloud closes the Printer's connection on a larger packet ([Report size](09-cloud-printer.md#report-size)) |
-| `command` length through the Cloud | 80 characters | Cloud |
-| `sequence_id` through the Cloud | 1–16 digits | Cloud |
-| A file list (`GET /files/list`) | under 56 KiB serialized | Printer (keeps the answer within the Cloud's 64 KiB frame, [One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)) |
-| `info.get_macros` reply | within 48 KiB serialized | Printer ([`info.get_macros`](05-commands.md#infoget_macros)) |
+| Any reply or status report | under 64 KiB serialized | Printer: a reply that would not fit is answered with `errno` `-1`, and a status report that would not fit is dropped (below) |
+| `files.list` reply | within 56 KiB serialized, entries dropped from the end and `truncated` set | Printer ([Listing a directory](07-files-and-print-jobs.md#listing-a-directory)) |
 | `info.get_print_history` reply | `info` object within 48 KiB serialized, oldest jobs dropped first | Printer ([`info.get_print_history`](05-commands.md#infoget_print_history)) |
-| `event.console.output` | 1–50 lines, at most 8 KiB serialized, each `text` at most 512 characters | Printer ([`event.console.output`](05-commands.md#eventconsoleoutput)) |
 
-On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB: a Slicer drops a connection that carries one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)). A Printer that also serves the Cloud MUST keep every reply and status report under 64 KiB. A Printer whose reply would exceed that limit SHOULD send instead a `fail` reply for the same namespace, `command` and `sequence_id`, with `errno` `-1` and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published.
-
-The Cloud relays only well-formed requests for the commands on its allow-list and drops the rest silently: an unlisted command, a body with more than one top-level key, a `sequence_id` that is not 1–16 digits, a body over 32 KiB, or a command the client's role does not permit. Eight such drops within 60 s close the client's Cloud session. [Publishing commands](10-cloud-client.md#publishing-commands) gives the full policy.
+On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB: a Slicer drops a connection that carries one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)). A Printer MUST keep every reply and status report under 64 KiB serialized, so that every client can buffer any message with one bounded size. A Printer whose reply would exceed that limit SHOULD send instead a `fail` reply for the same namespace, `command` and `sequence_id`, with `errno` `-1` and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published. The `files.list` and `info.get_print_history` replies have tighter limits of their own within the 64 KiB, which the Printer meets by leaving out entries from the end of the list or the oldest jobs rather than by failing.
 
 ## Implementation checklist
 
 - [ ] Parse exactly one known namespace key; ignore other top-level keys.
 - [ ] Require a string `command` and a digit-string `sequence_id`; answer a non-string or non-digit `sequence_id` with `errno -19`, drop messages without a `command` or without a `sequence_id`.
-- [ ] Number every status report of state you originate from one counter, normally one value per report, on either leg; leave `sequence_id` off the idle keep-alive; and never use the Cloud-minted band `2000000000`–`2899999999`.
+- [ ] Number every status report of state you originate from one counter in `30000`–`999999999`, normally one value per report, and leave `sequence_id` off the idle keep-alive.
 - [ ] Reply once per request on the report topic with `command`, echoed `sequence_id`, `result` (`"success"`/`"fail"`) and `errno`; add `reason` on failure.
 - [ ] Do not echo request parameters in replies, except the stored slot in a `print.ams_filament_setting` success reply (SHOULD) and `control` or `resolution` in a `camera.*` reply (MAY).
 - [ ] Use `-19` for rejected requests, `-4` for firmware failures, `-1` for unavailable subsystems, `-6020` when the firmware is disconnected; reserve `-2`/`-4` on `set_ctt` and `ams_change_filament` for the meanings defined for them (a firmware failure of `set_ctt` is `-1`).
@@ -310,6 +292,6 @@ The Cloud relays only well-formed requests for the commands on its allow-list an
 - [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans.
 - [ ] Execute one client's commands in arrival order, let `print.emergency_stop` and `M112` bypass any queue and any command rate limit, and reply within 10 s.
 - [ ] Acknowledge a `pause`, `resume`, `stop`, `home` or `gcode_line` that the firmware has not finished within 10 s with `"running": true` and a `reason`, never with a failure.
-- [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version` or `info.get_capabilities` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s), never on the Cloud leg.
+- [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version` or `info.get_capabilities` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s).
 - [ ] If you send `t_utc` (milliseconds), put it inside `print` on status reports.
-- [ ] Never send an MQTT packet or a WebSocket message over 16 MiB on the LAN. Keep every message under 64 KiB if the Printer uses the Cloud. Send a reply that would not fit as a `fail` reply with `errno` `-1` instead, and drop a status report that would not fit.
+- [ ] Never send an MQTT packet or a WebSocket message over 16 MiB on the LAN. Keep every reply and status report under 64 KiB serialized, and a `files.list` reply within 56 KiB. Send a reply that would not fit as a `fail` reply with `errno` `-1` instead, and drop a status report that would not fit.

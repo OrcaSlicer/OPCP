@@ -91,22 +91,18 @@
   let playFlow = () => {};
   (function map() {
     const NODES = {
-      slicer: { x: 40, y: 232, w: 190, h: 96 },
-      printer: { x: 730, y: 232, w: 190, h: 96 },
-      cloud: { x: 385, y: 30, w: 190, h: 84 },
-      firmware: { x: 790, y: 380, w: 130, h: 44, sub: true },
+      slicer: { x: 40, y: 40, w: 190, h: 96 },
+      printer: { x: 730, y: 40, w: 190, h: 96 },
+      firmware: { x: 790, y: 188, w: 130, h: 44, sub: true },
     };
     const GEO = {
-      ssdp: { d: 'M230 252 H730', lx: 480, ly: 246, heads: [[730, 252, 0], [230, 252, 180]], dash: '6 5' },
-      http: { d: 'M230 282 H730', lx: 480, ly: 276, heads: [[730, 282, 0]] },
-      mqtt: { d: 'M230 312 H730', lx: 480, ly: 306, heads: [[730, 312, 0], [230, 312, 180]] },
-      rest: { d: 'M100 232 V52 H385', lx: 243, ly: 46, heads: [[385, 52, 0]] },
-      relay: { d: 'M160 232 V92 H385', lx: 273, ly: 86, heads: [[385, 92, 0], [160, 232, 90]] },
-      connector: { d: 'M825 232 V72 H575', lx: 702, ly: 66, heads: [[575, 72, 180], [825, 232, 90]] },
-      webrtc: { d: 'M135 328 C135 448 745 448 745 328', lx: 440, ly: 438, heads: [[135, 328, -90], [745, 328, -90]], dash: '2 5' },
-      klipper: { d: 'M855 328 V380', lx: 846, ly: 359, anchor: 'end', heads: [[855, 380, 90], [855, 328, -90]], dash: '3 3' },
+      ssdp: { d: 'M230 60 H730', lx: 480, ly: 54, heads: [[730, 60, 0], [230, 60, 180]], dash: '6 5' },
+      http: { d: 'M230 90 H730', lx: 480, ly: 84, heads: [[730, 90, 0]] },
+      mqtt: { d: 'M230 120 H730', lx: 480, ly: 114, heads: [[730, 120, 0], [230, 120, 180]] },
+      camera: { d: 'M135 136 C135 256 745 256 745 136', lx: 440, ly: 246, heads: [[745, 136, -90]], dash: '2 5' },
+      klipper: { d: 'M855 136 V188', lx: 846, ly: 167, anchor: 'end', heads: [[855, 188, 90], [855, 136, -90]], dash: '3 3' },
     };
-    const svg = s('svg', { viewBox: '0 0 960 452', role: 'img', 'aria-label': D.mapCaption });
+    const svg = s('svg', { viewBox: '0 0 960 260', role: 'img', 'aria-label': D.mapCaption });
     const linkEls = {};
     for (const link of D.links) {
       const g = GEO[link.id];
@@ -132,13 +128,11 @@
     $('#map-svg').append(svg);
     $('#map-cap').textContent = D.mapCaption;
 
-    let mode = 'all', current = 'mqtt';
+    let current = 'mqtt';
     function paint() {
       for (const link of D.links) {
         const node = linkEls[link.id];
-        if (!node) continue;
-        node.classList.toggle('dim', mode !== 'all' && link.mode !== mode && link.mode !== 'both');
-        node.classList.toggle('on', link.id === current);
+        if (node) node.classList.toggle('on', link.id === current);
       }
     }
     function select(id) {
@@ -156,11 +150,6 @@
       }
       $('#map-detail').replaceChildren(...kids);
     }
-    segmented($('#map-mode'), [['all', 'All links'], ['lan', 'LAN'], ['cloud', 'Cloud']], mode, (v) => {
-      mode = v;
-      const cur = D.links.find((l) => l.id === current);
-      if (v !== 'all' && cur.mode !== v && cur.mode !== 'both') select(D.links.find((l) => l.mode === v).id); else paint();
-    });
     select(current);
   })();
 
@@ -175,7 +164,7 @@
 
   /* ---------------- flow player ---------------- */
   (function player() {
-    const ORDER = ['user', 'slicer', 'cloud', 'printer', 'firmware'];
+    const ORDER = ['user', 'slicer', 'printer', 'firmware'];
     const SHORT = { WebSocket: 'WS', internal: 'INT' };
     const body = $('#trace-body');
     let id = D.flowGroups[0].ids[0], cur = 0, playing = false, presenting = false, view = 'ladder', speed = 1, timer = null, raf = 0;
@@ -378,13 +367,13 @@
   /* ---------------- wire anatomy ---------------- */
   D.anatomy && (function anatomy() {
     const A = D.anatomy;
-    let mode = 'lan', msg = 0, sel = 'json', focus = null;
+    let msg = 0, sel = 'json', focus = null;
     const enc = new TextEncoder();
     const hex = (b) => b.toString(16).padStart(2, '0');
 
     function packet() {
       const m = A.messages[msg];
-      const topic = `device/${A.paths[mode].deviceId || A.deviceId}/${m.dir}`;
+      const topic = `device/${A.deviceId}/${m.dir}`;
       const payload = JSON.stringify(m.payload);
       const t = enc.encode(topic), p = enc.encode(payload);
       const rem = 2 + t.length + p.length, len = [];
@@ -404,7 +393,7 @@
 
     function drawOnion(pk) {
       const m = A.messages[msg];
-      const layers = A.paths[mode].layers;
+      const layers = A.layers;
       let inner = h('pre', { class: 'code', html: hlJSON(JSON.stringify(m.payload, null, 2)) });
       for (let i = layers.length - 1; i >= 0; i--) {
         const L = layers[i];
@@ -442,7 +431,6 @@
     }
 
     function render() { const pk = packet(); drawOnion(pk); drawHex(pk); }
-    segmented($('#ana-mode'), Object.entries(A.paths).map(([k, v]) => [k, v.name]), mode, (v) => { mode = v; if (!A.paths[mode].layers.some((l) => l.id === sel)) sel = 'json'; render(); });
     const pickMsg = $('#ana-msg');
     pickMsg.replaceChildren(...A.messages.map((m, i) => h('option', { value: i, text: m.label })));
     pickMsg.addEventListener('change', () => { msg = +pickMsg.value; focus = null; render(); });
@@ -591,7 +579,7 @@
     // MQTT commands come from the specification's command summary; routes and frames carry their own channel.
     const items = [...C.items.map((c) => ({ ...c, channel: 'MQTT' })), ...((D.routes && D.routes.items) || [])];
     const key = (c) => c.channel + ' ' + c.name;
-    const CHANNELS = ['MQTT', 'HTTP', 'WebSocket', 'WebRTC', 'UDP', 'RTSP'].filter((ch) => items.some((c) => c.channel === ch));
+    const CHANNELS = ['MQTT', 'HTTP', 'WebSocket', 'UDP', 'RTSP'].filter((ch) => items.some((c) => c.channel === ch));
     let q = '', channel = 'all', group = 'all', level = 'all', open = null;
     const groupsFor = (ch) => [...new Set(items.filter((c) => ch === 'all' || c.channel === ch).map((c) => c.group))];
     function render() {
@@ -634,7 +622,7 @@
       if (!groupsFor(v).includes(group)) group = 'all';
       drawGroups(); render();
     });
-    segmented($('#cmd-level'), [['all', 'All levels'], ...['1', '2', '3', '4', '5', '6', '7'].map((n) => [n, n]), ['out', 'Outside']], level, (v) => { level = v; render(); });
+    segmented($('#cmd-level'), [['all', 'All levels'], ...['1', '2', '3', '4', '5', '6'].map((n) => [n, n]), ['out', 'Outside']], level, (v) => { level = v; render(); });
     drawGroups();
     $('#cmd-q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
     render();

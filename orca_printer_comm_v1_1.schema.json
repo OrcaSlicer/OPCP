@@ -5,7 +5,6 @@
   "type": "object",
   "oneOf": [
     { "$ref": "#/$defs/PushingPushall" },
-    { "$ref": "#/$defs/PushingHibernateAwake" },
     { "$ref": "#/$defs/InfoGetVersion" },
     { "$ref": "#/$defs/PrintPushStatus" },
     { "$ref": "#/$defs/PrintPauseResumeStop" },
@@ -46,8 +45,6 @@
     { "$ref": "#/$defs/PrintRefreshNozzle" },
     { "$ref": "#/$defs/PrintBuzzerCtrl" },
     { "$ref": "#/$defs/PrintProjectPrepare" },
-    { "$ref": "#/$defs/PrintProjectFile" },
-    { "$ref": "#/$defs/SystemGetAccessCode" },
     { "$ref": "#/$defs/SystemLedCtrl" },
     { "$ref": "#/$defs/SystemSetDoorStat" },
     { "$ref": "#/$defs/SystemPrintCacheSet" },
@@ -61,9 +58,14 @@
     { "$ref": "#/$defs/XcamControlSet" },
     { "$ref": "#/$defs/UpgradeConfirm" },
     { "$ref": "#/$defs/UpgradeConsistencyConfirm" },
-    { "$ref": "#/$defs/UpgradeStart" },
-    { "$ref": "#/$defs/EventClientConnection" },
-    { "$ref": "#/$defs/EventConsoleOutput" }
+    { "$ref": "#/$defs/FilesSpace" },
+    { "$ref": "#/$defs/FilesList" },
+    { "$ref": "#/$defs/FilesMetadata" },
+    { "$ref": "#/$defs/FilesDelete" },
+    { "$ref": "#/$defs/FilesMove" },
+    { "$ref": "#/$defs/FilesMkdir" },
+    { "$ref": "#/$defs/FilesRmdir" },
+    { "$ref": "#/$defs/EventClientConnection" }
   ],
   "$defs": {
     "SequenceId": {
@@ -94,7 +96,7 @@
           "properties": {
             "role": {
               "type": "string",
-              "enum": ["vendor_backend", "bridge_adapter", "slicer_client", "cloud_relay"]
+              "enum": ["vendor_backend", "bridge_adapter", "slicer_client"]
             },
             "agent_id": {
               "type": "string"
@@ -115,7 +117,7 @@
       "anyOf": [{ "minimum": 0, "maximum": 239 }, { "minimum": 241, "maximum": 255 }]
     },
     "FilamentMapping": {
-      "description": "Per-print filament map (OPCP, Filament system: Per-print filament mapping), shared by print.gcode_file and print.project_file.",
+      "description": "Per-print filament map of print.gcode_file (OPCP, Filament system: Per-print filament mapping).",
       "type": "array",
       "items": {
         "type": "object",
@@ -151,7 +153,6 @@
         "reason": { "type": "string" },
         "errno": { "type": "integer" },
         "err_code": { "type": "integer" },
-        "relay_code": { "type": "string" },
         "is_from_mqtt": { "type": "boolean" }
       },
       "additionalProperties": true
@@ -169,23 +170,6 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "version": { "type": "integer" },
             "push_target": { "type": "integer" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "PushingHibernateAwake": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["pushing"],
-      "properties": {
-        "pushing": {
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "enum": ["hibernate", "awake"] },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
           "additionalProperties": true
         }
@@ -1275,44 +1259,6 @@
       },
       "additionalProperties": true
     },
-    "PrintProjectFile": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["print"],
-      "properties": {
-        "print": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "project_file" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "SystemGetAccessCode": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["system"],
-      "properties": {
-        "system": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "get_access_code" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "access_code": { "type": "string" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
     "SystemLedCtrl": {
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
@@ -1577,25 +1523,185 @@
       },
       "additionalProperties": true
     },
-    "UpgradeStart": {
+    "FilesReadRoot": {
+      "description": "The root a files.list or files.metadata request reads: gcodes, the default when root is absent, or timelapse (OPCP, Files and print jobs: The gcodes root).",
+      "type": "string",
+      "enum": ["gcodes", "timelapse"]
+    },
+    "FilesWriteRoot": {
+      "description": "The root of a write, files.delete, files.move, files.mkdir or files.rmdir: only gcodes, the default when root is absent (OPCP, Files and print jobs: File commands and transfers).",
+      "type": "string",
+      "enum": ["gcodes"]
+    },
+    "FilesPath": {
+      "description": "A path relative to the root and confined to it, which files.metadata and the writes require non-empty; only files.list takes an empty or absent path, for the root (OPCP, Files and print jobs: The gcodes root).",
+      "type": "string",
+      "minLength": 1
+    },
+    "FilesEntry": {
+      "description": "One entry of a files.list reply (OPCP, Files and print jobs: Listing a directory).",
+      "type": "object",
+      "required": ["name", "path", "is_dir", "size", "modified"],
+      "properties": {
+        "name": { "type": "string", "description": "Base name." },
+        "path": { "type": "string", "description": "Path relative to the root, used in later commands and transfers." },
+        "is_dir": { "type": "boolean", "description": "true for a directory." },
+        "size": { "type": "integer", "description": "Bytes." },
+        "modified": { "type": "number", "description": "Unix seconds; a fraction is allowed." }
+      },
+      "additionalProperties": true
+    },
+    "FilesSpace": {
+      "description": "files.space: free space in the gcodes root (OPCP, Files and print jobs: Free space). The request carries no field but command and sequence_id; free_bytes is a field of the success reply.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
-      "required": ["upgrade"],
+      "required": ["files"],
       "properties": {
-        "upgrade": {
+        "files": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "module"],
+          "required": ["command", "sequence_id"],
           "properties": {
-            "command": { "const": "start" },
+            "command": { "const": "space" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "url": { "type": "string" },
-            "module": { "type": "string" },
-            "version": { "type": "string" },
-            "src_id": { "type": "integer" }
+            "free_bytes": { "type": "integer", "minimum": 0, "description": "Reply: bytes available in the gcodes root, an unsigned 64-bit value never truncated to 32 bits." }
           },
-          "if": { "properties": { "module": { "const": "orcasonar" } } },
-          "else": { "required": ["url", "version"] },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "FilesList": {
+      "description": "files.list: one directory level (OPCP, Files and print jobs: Listing a directory). root, path, entries and truncated are fields of the success reply too, which stays within 56 KiB serialized; that limit is not expressible here.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["files"],
+      "properties": {
+        "files": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "properties": {
+            "command": { "const": "list" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "root": { "$ref": "#/$defs/FilesReadRoot" },
+            "path": { "type": "string", "description": "A directory relative to the root; omitted or empty, the root itself." },
+            "entries": { "type": "array", "items": { "$ref": "#/$defs/FilesEntry" }, "description": "Reply: one directory level, never recursive; directories first, then files, each sorted by name." },
+            "truncated": { "type": "boolean", "description": "Reply: true when entries were left out to fit the reply." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "FilesMetadata": {
+      "description": "files.metadata: a file's print time, filament and temperatures (OPCP, Files and print jobs: File metadata). The success reply carries path and the fields after it.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["files"],
+      "properties": {
+        "files": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id", "path"],
+          "properties": {
+            "command": { "const": "metadata" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "root": { "$ref": "#/$defs/FilesReadRoot" },
+            "path": { "$ref": "#/$defs/FilesPath" },
+            "size": { "type": "integer", "description": "Reply: bytes." },
+            "modified": { "type": "number", "description": "Reply: Unix seconds; a fraction is allowed." },
+            "estimated_time": { "type": "integer", "description": "Reply: seconds." },
+            "filament_total": { "type": "number", "description": "Reply: millimetres of filament." },
+            "filament_weight_total": { "type": "number", "description": "Reply: grams." },
+            "bed_temp": { "type": "integer", "description": "Reply: first-layer bed temperature, degrees Celsius." },
+            "nozzle_temp": { "type": "integer", "description": "Reply: first-layer nozzle temperature, degrees Celsius." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "FilesDelete": {
+      "description": "files.delete: delete one regular file (OPCP, Files and print jobs: Deleting and moving files). The success reply echoes path.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["files"],
+      "properties": {
+        "files": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id", "path"],
+          "properties": {
+            "command": { "const": "delete" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "root": { "$ref": "#/$defs/FilesWriteRoot" },
+            "path": { "$ref": "#/$defs/FilesPath" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "FilesMove": {
+      "description": "files.move, optional: rename or move a file inside the root (OPCP, Files and print jobs: Deleting and moving files). The success reply echoes path and to.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["files"],
+      "properties": {
+        "files": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id", "path", "to"],
+          "properties": {
+            "command": { "const": "move" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "root": { "$ref": "#/$defs/FilesWriteRoot" },
+            "path": { "$ref": "#/$defs/FilesPath" },
+            "to": { "$ref": "#/$defs/FilesPath", "description": "The destination, relative to the same root." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "FilesMkdir": {
+      "description": "files.mkdir, optional: create a directory, with any missing parents (OPCP, Files and print jobs: Deleting and moving files). The success reply echoes path.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["files"],
+      "properties": {
+        "files": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id", "path"],
+          "properties": {
+            "command": { "const": "mkdir" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "root": { "$ref": "#/$defs/FilesWriteRoot" },
+            "path": { "$ref": "#/$defs/FilesPath" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "FilesRmdir": {
+      "description": "files.rmdir, optional: remove one empty directory (OPCP, Files and print jobs: Deleting and moving files). The success reply echoes path.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["files"],
+      "properties": {
+        "files": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id", "path"],
+          "properties": {
+            "command": { "const": "rmdir" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "root": { "$ref": "#/$defs/FilesWriteRoot" },
+            "path": { "$ref": "#/$defs/FilesPath" }
+          },
           "additionalProperties": true
         }
       },
@@ -1614,41 +1720,6 @@
           },
           "additionalProperties": true
         }
-      },
-      "additionalProperties": true
-    },
-    "EventConsoleOutput": {
-      "description": "Console stream (OPCP, Command reference: event.console.output). Telemetry: no sequence_id, no result. The 8 KiB message cap is not expressible here.",
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["event"],
-      "properties": {
-        "event": {
-          "type": "object",
-          "required": ["event", "run", "lines"],
-          "properties": {
-            "event": { "const": "console.output" },
-            "run": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Names one run of the Printer's service; a new value after a restart." },
-            "lines": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 50,
-              "items": { "$ref": "#/$defs/ConsoleLine" }
-            }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "ConsoleLine": {
-      "type": "object",
-      "required": ["n", "t", "text"],
-      "properties": {
-        "n": { "type": "integer", "minimum": 1 },
-        "t": { "type": "integer", "minimum": 0, "description": "Milliseconds since the Unix epoch when the Printer received the line." },
-        "text": { "type": "string", "maxLength": 512, "pattern": "^[^\\r\\n]*$" },
-        "level": { "type": "string", "enum": ["error", "info"] }
       },
       "additionalProperties": true
     }

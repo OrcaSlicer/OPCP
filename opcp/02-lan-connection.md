@@ -16,12 +16,12 @@ The LAN transport carries every OPCP message between the Slicer and a Printer on
 8. MUST accept QoS 0 commands on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after the SUBACK ([Handshake](#handshake)).
 9. MUST answer `pushing.pushall` with a full `push_status`, and answer `info.get_version` and `info.get_capabilities` ([Handshake](#handshake)).
 10. SHOULD send that full `push_status` within a few seconds ([Handshake](#handshake)).
-11. SHOULD publish on the report topic at least every 10 s whether or not anything changed, an empty diff with no `sequence_id` when nothing else went out, and SHOULD report `support_mqtt_alive: true` when it keeps that cadence on the Cloud leg too while awake ([Keep-alive and liveness](#keep-alive-and-liveness)).
+11. SHOULD publish on the report topic at least every 10 s whether or not anything changed, an empty diff with no `sequence_id` when nothing else went out, and SHOULD report `support_mqtt_alive: true` when it keeps that cadence ([Keep-alive and liveness](#keep-alive-and-liveness)).
 12. MUST answer PINGREQ, and SHOULD close a session that has sent nothing for 90 s ([Keep-alive and liveness](#keep-alive-and-liveness)).
 13. SHOULD publish `client.disconnected` before an orderly shutdown ([Keep-alive and liveness](#keep-alive-and-liveness)).
 14. MUST treat an abrupt close as a normal end of session, and MUST NOT assume that anything survives into the next session ([Disconnect](#disconnect), [Reconnection and backoff](#reconnection-and-backoff)).
 15. MUST execute every request, and expect every reply to reach every subscriber ([Multiple clients and flow control](#multiple-clients-and-flow-control)).
-16. MUST, for level 4, serve the file API on the LAN session port, every route behind the access code: free space, list, metadata, download, uploads with their commit, and delete ([LAN HTTP surface](#lan-http-surface)).
+16. MUST, for level 4, serve the byte transfers on the LAN session port, each behind the access code: the download and the upload with its commit ([LAN HTTP surface](#lan-http-surface)).
 
 ## Transport stack
 
@@ -110,15 +110,6 @@ Each printer has one shared secret, the **access code**. It is the MQTT password
 - A Printer MUST use an access code of 8 to 12 ASCII letters and digits, the codes a Slicer accepts from its user, and SHOULD show it to its owner. A Slicer sends the code as the user typed it, letter case included.
 - A wrong code MUST be refused at CONNECT, with the return code given in [CONNACK](#connack). A Printer SHOULD compare the code exactly, letter case included, because the Slicer sends it as the user typed it, and SHOULD show the code in the case it compares.
 - Topic permissions: the Slicer only publishes on the request topic and only subscribes to the report topic, so a Printer can make the request topic write-only and the report topic read-only for clients without affecting it.
-- `system.get_access_code` returns the code to any authenticated client. A Slicer on the LAN already holds the code and does not request it; the Cloud sends it to answer an owner's or operator's printer-information request ([One printer](10-cloud-client.md#one-printer)).
-
-  ```json
-  {"system":{"command":"get_access_code","sequence_id":"2000004710"}}
-  ```
-
-  ```json
-  {"system":{"access_code":"<access-code>","command":"get_access_code","errno":0,"result":"success","sequence_id":"2000004710"}}
-  ```
 
 ## Topics and QoS
 
@@ -127,7 +118,7 @@ Each printer has one shared secret, the **access code**. It is the MQTT password
 | `device/{device_id}/request` | Slicer → Printer | Slicer publishes at QoS 0 | no | commands |
 | `device/{device_id}/report` | Printer → Slicer | Slicer subscribes requesting QoS 1 | no | status reports, command replies, events |
 
-Neither the Slicer nor the Cloud subscribes to any other topic under `device/{device_id}/`.
+A Slicer subscribes to no other topic under `device/{device_id}/`.
 
 - `{device_id}` is the id the printer advertises in discovery, byte for byte. It MUST NOT contain `/`, `+` or `#`. A Slicer does not subscribe to a report topic longer than 96 bytes.
 - A Slicer subscribes to the report topic right after the CONNACK, one topic per SUBSCRIBE, and sends no request before its SUBACK, so no reply goes out before the Slicer can receive it.
@@ -171,7 +162,7 @@ Example replies:
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":"success","errno":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["info.get_capabilities","info.get_version","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall","system.get_access_code"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"cloud":false,"diff_updates":true,"fms":false,"filament_slots":false,"filament_mapping":false}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":"success","errno":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["files.delete","files.list","files.metadata","files.space","info.get_capabilities","info.get_version","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true,"fms":false,"filament_slots":false,"filament_mapping":false}}}
 ```
 
 The status snapshot fields and the capability manifest are defined in [Status reporting](04-status-reporting.md); the examples show only the shape. [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives the three answers complete.
@@ -241,13 +232,13 @@ The Printer's first reply then follows: the full `push_status` that answers `pus
 
 ## Keep-alive and liveness
 
-On the LAN session a Printer SHOULD publish on the report topic at least every 10 s, whether or not anything changed. Every message the Slicer counts as a sign of life (below) restarts those 10 s, so a Printer that is sending status reports, replies or events sends nothing extra. One that has had nothing else to send publishes a diff that carries only `command`, `msg` and, optionally, `t_utc`, which changes no state the Printer reports. It carries no `sequence_id`: the idle report says that nothing has changed since the last report, so it is not a report of state and takes no value from the Printer's counter. When processing an otherwise valid keep-alive as telemetry, a receiver MUST accept one that carries a decimal-string `sequence_id`, as Printers built to earlier versions of this specification send ([`sequence_id`](03-message-envelope.md#sequence_id)). The same rule holds on the Cloud leg while the Printer is awake ([Hibernation](09-cloud-printer.md#hibernation)):
+On the LAN session a Printer SHOULD publish on the report topic at least every 10 s, whether or not anything changed. Every message the Slicer counts as a sign of life (below) restarts those 10 s, so a Printer that is sending status reports, replies or events sends nothing extra. One that has had nothing else to send publishes a diff that carries only `command`, `msg` and, optionally, `t_utc`, which changes no state the Printer reports. It carries no `sequence_id`: the idle report says that nothing has changed since the last report, so it is not a report of state and takes no value from the Printer's counter. When processing an otherwise valid keep-alive as telemetry, a receiver MUST accept one that carries a decimal-string `sequence_id`, as Printers built to earlier versions of this specification send ([`sequence_id`](03-message-envelope.md#sequence_id)). The idle keep-alive:
 
 ```json
 {"print":{"command":"push_status","msg":1}}
 ```
 
-A Printer that publishes at least every 10 s, on the LAN and on the Cloud leg while awake, SHOULD report `support_mqtt_alive: true` in its manifest ([Capability flags](04-status-reporting.md#capability-flags)). A client that reads the flag relies on that cadence for liveness and sends no silence probe of its own; through the Cloud such a probe is a command the Cloud drops and counts against the client's session ([Publishing commands](10-cloud-client.md#publishing-commands)).
+A Printer that publishes at least every 10 s SHOULD report `support_mqtt_alive: true` in its manifest ([Capability flags](04-status-reporting.md#capability-flags)). A client that reads the flag relies on that cadence for liveness and sends no silence probe of its own.
 
 Application liveness is separate from the MQTT link. A Slicer treats a Printer that has published nothing on the report topic for 30 s as disconnected until its next message, even while the session stays open; it keeps the session and re-sends nothing. Every message on the report topic counts, command replies and events included.
 
@@ -307,18 +298,15 @@ The Slicer's limits:
 
 ## LAN HTTP surface
 
-Besides `/mqtt`, the Slicer uses HTTP endpoints on the Printer. The file API uses the session's host and port, and every file route requires the access code as `X-Api-Key` ([One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)).
+Besides `/mqtt`, the Slicer uses HTTP endpoints on the Printer. The byte transfers, a file's download and its upload, use the session's host and port, and each requires the access code as `X-Api-Key`. Free space, directory listings, file metadata and changes to files are MQTT commands in the `files` namespace, not HTTP routes ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)).
 
 | Method and path | Port | Used by a Slicer | Purpose |
 |---|---|---|---|
 | `GET /mqtt` | 8280 | yes | MQTT over WebSocket (this chapter) |
 | `GET /upnp/device.xml` | port of the SSDP `LOCATION` (8280 recommended) | yes, discovery | UPnP device description: identity ([Device description](01-discovery.md#device-description-slicer--printer-http)) |
 | `GET /` | port typed by the user (default 8280) | yes, add by IP | `text/plain` identity page with `device_id=`, `device_name=`, `model_id=` lines, or a web page for a request whose `Accept` names `text/html` ([Manual add by IP address](01-discovery.md#manual-add-by-ip-address)) |
-| `GET /files/space` | session port | yes, before an upload | available bytes ([Free space](07-files-and-print-jobs.md#free-space)) |
-| `GET /files/list`, `GET /files/metadata` | session port | yes, file listing | one directory level, and a file's print time, filament and temperatures ([Listing a directory](07-files-and-print-jobs.md#listing-a-directory), [File metadata](07-files-and-print-jobs.md#file-metadata)) |
 | `GET /files/download` | session port | yes, file listing | a file's bytes, with ranges, or with `part=thumbnail` its picture: `200` with `image/png` or `image/jpeg`, `204` when the file has none ([Downloading a file](07-files-and-print-jobs.md#downloading-a-file)) |
 | `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | session port | yes, G-code upload | create an upload, send its bytes, commit it ([Uploading a file](07-files-and-print-jobs.md#uploading-a-file)) |
-| `POST /files/delete`; optionally `POST /files/move`, `/files/mkdir`, `/files/rmdir` | session port | yes, file listing | delete, rename and move files, manage directories ([Deleting and moving files](07-files-and-print-jobs.md#deleting-and-moving-files)) |
 
 A thumbnail request and its answer:
 
@@ -354,10 +342,10 @@ Version 1.1 defines no LAN TLS: a Printer MUST serve plain `ws://` on `/mqtt` at
 - [ ] Use a device id without `/`, `+` or `#`, at most 82 bytes, identical to the id advertised in discovery.
 - [ ] Accept QoS 0 PUBLISH on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after SUBACK.
 - [ ] Answer `pushing.pushall` with a full `push_status` (`msg: 0`) within a few seconds. Answer `info.get_version` and `info.get_capabilities` echoing `sequence_id`. Answer a command you do not implement, the Slicer's `pushing.start` probe included, with `-19`.
-- [ ] On the LAN, publish on the report topic at least every 10 s (an empty diff will do); after 30 s of silence a Slicer treats the printer as disconnected. When you keep that cadence on the Cloud leg too while awake, report `support_mqtt_alive: true` in the manifest.
+- [ ] On the LAN, publish on the report topic at least every 10 s (an empty diff will do); after 30 s of silence a Slicer treats the printer as disconnected. When you keep that cadence, report `support_mqtt_alive: true` in the manifest.
 - [ ] Answer PINGREQ, and close sessions that stay silent for 90 s.
 - [ ] Publish `{"event":{"event":"client.disconnected"}}` before an orderly shutdown.
 - [ ] Treat an abrupt TCP close as a normal disconnect. Do not depend on UNSUBSCRIBE.
 - [ ] Expect every reply to reach every subscriber. Execute every request; suppress repeats only as [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency) allows.
-- [ ] For level 4, serve the file API on the session port, every route behind the access code: free space, list, metadata, download (with ranges and `part=thumbnail`), uploads with their commit, and delete.
+- [ ] For level 4, serve the byte transfers on the session port, each behind the access code: the download (with ranges and `part=thumbnail`) and uploads with their commit.
 - [ ] Serve plain `ws://` on 8280; LAN TLS is not defined in 1.1.

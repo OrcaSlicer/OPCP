@@ -77,7 +77,7 @@
    },
    {
     "id": "connected-9",
-    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s, declaring <code>support_mqtt_alive: true</code> when you keep that cadence on the Cloud leg too."
+    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s, declaring <code>support_mqtt_alive: true</code> when you keep that cadence."
    },
    {
     "id": "connected-10",
@@ -143,11 +143,11 @@
   "items": [
    {
     "id": "printable-1",
-    "text": "Serve the file API on the LAN session port with the access code on every route: <code>GET /files/space</code>, and an upload as <code>POST /files/uploads</code>, a <code>PUT</code> to its <code>upload_url</code> and the commit."
+    "text": "Serve the byte transfers on the LAN session port, each with the access code in <code>X-Api-Key</code>: <code>GET /files/download</code>, and an upload as <code>POST /files/uploads</code>, a <code>PUT</code> to its <code>upload_url</code> and the commit."
    },
    {
     "id": "printable-2",
-    "text": "Return <code>free_bytes</code> as a nonnegative integer from <code>GET /files/space</code>."
+    "text": "Answer <code>files.space</code> with <code>free_bytes</code> as a nonnegative integer."
    },
    {
     "id": "printable-3",
@@ -167,7 +167,7 @@
    },
    {
     "id": "printable-7",
-    "text": "Answer <code>GET /files/list</code> (one level, the whole answer within 56 KiB), <code>GET /files/metadata</code> and <code>POST /files/delete</code>."
+    "text": "Answer <code>files.list</code> (one level, the whole reply within 56 KiB), <code>files.metadata</code> and <code>files.delete</code>; answer <code>files.move</code>, <code>files.mkdir</code> and <code>files.rmdir</code>, or -19 to each you leave out."
    },
    {
     "id": "printable-8",
@@ -214,7 +214,7 @@
    },
    {
     "id": "multi-material-9",
-    "text": "With <code>filament_mapping</code>, apply the map atomically with the start and for that job only, on <code>gcode_file</code> and <code>project_file</code>, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
+    "text": "With <code>filament_mapping</code>, apply the map atomically with the start of <code>print.gcode_file</code> and for that job only, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
    },
    {
     "id": "multi-material-10",
@@ -254,53 +254,6 @@
    {
     "id": "camera-7",
     "text": "Send every <code>ipcam</code> and <code>xcam</code> field with exactly the JSON type its table gives, for example <code>ipcam_dev</code> as the string <code>\"1\"</code>."
-   }
-  ]
- },
- {
-  "id": "cloud",
-  "title": "7 · Cloud",
-  "blurb": "The printer can be reached remotely through the Cloud.",
-  "items": [
-   {
-    "id": "cloud-1",
-    "text": "Redeem the pairing code with one <code>POST /register</code>, then persist <code>api_url</code>, <code>connector_id</code>, token and <code>printer_id</code> together."
-   },
-   {
-    "id": "cloud-2",
-    "text": "Open <code>wss://{api}/api/v1/printer-connectors/{connector_id}/mqtt</code> with <code>Authorization: Bearer &lt;connector-token&gt;</code>."
-   },
-   {
-    "id": "cloud-3",
-    "text": "Subscribe to <code>device/{printer_id}/request</code> right after CONNACK, and publish only to <code>device/{printer_id}/report</code>."
-   },
-   {
-    "id": "cloud-4",
-    "text": "With the <code>hibernate</code> capability, honour every <code>pushing.hibernate</code> and <code>pushing.awake</code> on the Cloud session, whatever band its <code>sequence_id</code> is in; start each session awake, send no snapshot on <code>awake</code>, and while awake publish at least every 10 s."
-   },
-   {
-    "id": "cloud-5",
-    "text": "Keep <code>result</code> and Cloud-minted <code>sequence_id</code>s out of <code>push_status</code>, and every MQTT packet under 64 KiB."
-   },
-   {
-    "id": "cloud-6",
-    "text": "Send <code>{\"type\":\"ping\"}</code> every 120 s, and redial with jittered backoff that never comes before <code>Retry-After</code>."
-   },
-   {
-    "id": "cloud-7",
-    "text": "Post <code>orca.printer_state.v1</code> checkpoints on every <code>job.state</code> change, in order and unmerged, and at least every 15 min."
-   },
-   {
-    "id": "cloud-8",
-    "text": "Implement <code>print.project_file</code>: download with a bearer token, store atomically, start unless <code>start</code> is false, reply once."
-   },
-   {
-    "id": "cloud-9",
-    "text": "Treat only <code>401 CONNECTOR_UNKNOWN</code> and <code>403 CONNECTOR_REVOKED</code> as a lost pairing, and self-deauth only after 24 h and a <code>verify</code>."
-   },
-   {
-    "id": "cloud-10",
-    "text": "With the <code>file_api</code> capability, answer each <code>api.request</code> with one <code>api.response</code>, and send the bytes of a download or an upload over its <code>body_url</code>."
    }
   ]
  }

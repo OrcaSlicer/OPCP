@@ -13,12 +13,12 @@
   --accent-soft: #d3ebe6;
   --accent-ink: #ffffff;
 
-  /* one hue per transport, used for chips, arrows and byte segments */
+  /* one hue per transport, used for chips, arrows and byte segments; --ch-fix marks the MQTT fixed header */
   --ch-ssdp: #a55800;
   --ch-http: #1b5fcc;
   --ch-ws: #6848c4;
   --ch-mqtt: #00796b;
-  --ch-webrtc: #b3246d;
+  --ch-fix: #b3246d;
   --ch-ui: #54676a;
   --ch-int: #76683f;
 
@@ -42,7 +42,7 @@
   :root:not([data-theme="light"]) {
     --bg: #0c1615; --surface: #13201e; --surface-2: #1a2a28; --ink: #e3eeec; --ink-2: #a8bcb8; --ink-3: #7a908c;
     --line: #2a3e3b; --line-2: #203230; --accent: #33c7b3; --accent-soft: #143b36; --accent-ink: #04211d;
-    --ch-ssdp: #f0a64d; --ch-http: #7fa9ff; --ch-ws: #b6a0ff; --ch-mqtt: #33c7b3; --ch-webrtc: #ff86c2; --ch-ui: #9fb1b0; --ch-int: #c9b77f;
+    --ch-ssdp: #f0a64d; --ch-http: #7fa9ff; --ch-ws: #b6a0ff; --ch-mqtt: #33c7b3; --ch-fix: #ff86c2; --ch-ui: #9fb1b0; --ch-int: #c9b77f;
     --ok: #57c77a; --warn: #e3b341; --bad: #ff8a80;
     --tok-key: #7cc7ee; --tok-str: #e8bd78; --tok-num: #f09ad0; --tok-kw: #b6a0ff;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 22px rgba(0, 0, 0, .25);
@@ -52,7 +52,7 @@
 :root[data-theme="dark"] {
   --bg: #0c1615; --surface: #13201e; --surface-2: #1a2a28; --ink: #e3eeec; --ink-2: #a8bcb8; --ink-3: #7a908c;
   --line: #2a3e3b; --line-2: #203230; --accent: #33c7b3; --accent-soft: #143b36; --accent-ink: #04211d;
-  --ch-ssdp: #f0a64d; --ch-http: #7fa9ff; --ch-ws: #b6a0ff; --ch-mqtt: #33c7b3; --ch-webrtc: #ff86c2; --ch-ui: #9fb1b0; --ch-int: #c9b77f;
+  --ch-ssdp: #f0a64d; --ch-http: #7fa9ff; --ch-ws: #b6a0ff; --ch-mqtt: #33c7b3; --ch-fix: #ff86c2; --ch-ui: #9fb1b0; --ch-int: #c9b77f;
   --ok: #57c77a; --warn: #e3b341; --bad: #ff8a80;
   --tok-key: #7cc7ee; --tok-str: #e8bd78; --tok-num: #f09ad0; --tok-kw: #b6a0ff;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 22px rgba(0, 0, 0, .25);
@@ -133,7 +133,6 @@ button, select, input { font: inherit; color: inherit; }
 [data-ch="HTTP"], [data-ch="RTSP"] { --c: var(--ch-http); }
 [data-ch="WebSocket"], [data-ch="TLS"], [data-ch="TCP"] { --c: var(--ch-ws); }
 [data-ch="MQTT"] { --c: var(--ch-mqtt); }
-[data-ch="WebRTC"] { --c: var(--ch-webrtc); }
 [data-ch="UI"] { --c: var(--ch-ui); }
 [data-ch="internal"] { --c: var(--ch-int); }
 
@@ -171,7 +170,6 @@ pre.code {
 #map-svg svg { min-width: 640px; }
 #sm-svg svg { min-width: 600px; }
 .map-fig figcaption { padding: 6px 6px 8px; }
-.map-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
 .map-node rect { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
 .map-node.sub rect { stroke: var(--ink-3); stroke-dasharray: 3 3; }
 .map-node text.t { font: 600 17px var(--font-display); fill: var(--ink); }
@@ -181,7 +179,6 @@ pre.code {
 .map-link path.hit { fill: none; stroke: transparent; stroke-width: 18; }
 .map-link text { font: 500 11.5px var(--font-mono); fill: var(--c); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .map-link polygon { fill: var(--c); }
-.map-link.dim { opacity: .16; }
 .map-link.on path.wire { stroke-width: 3.6; }
 .map-link:focus-visible { outline: none; }
 .map-link:focus-visible path.wire { stroke-width: 4.5; }
@@ -281,7 +278,7 @@ kbd { font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; 
 .hexdump .asc { margin-left: 12px; color: var(--ink-3); }
 .hexdump.focus .b:not(.hot) { background: transparent; color: var(--ink-3); }
 .hexdump .b.hot { background: color-mix(in srgb, var(--c) 34%, transparent); }
-.seg-fix { --c: var(--ch-webrtc); } .seg-len { --c: var(--ch-ssdp); } .seg-tlen { --c: var(--ch-ws); } .seg-topic { --c: var(--ch-http); } .seg-pay { --c: var(--ch-mqtt); }
+.seg-fix { --c: var(--ch-fix); } .seg-len { --c: var(--ch-ssdp); } .seg-tlen { --c: var(--ch-ws); } .seg-topic { --c: var(--ch-http); } .seg-pay { --c: var(--ch-mqtt); }
 .hex .sum { margin-top: 10px; font: 400 12.5px/1.6 var(--font-mono); color: var(--ink-2); }
 
 /* ---------- sync lab ---------- */

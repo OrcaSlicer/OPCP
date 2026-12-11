@@ -1,10 +1,10 @@
 # Orca Printing Communication Protocol
 
-This repository holds the Orca Printing Communication Protocol (OPCP) and the files that help to check an implementation against it. OPCP is how OrcaSlicer, printers and the OrcaCloud gateway talk to each other. It specifies each leg: OrcaSlicer and a printer on the local network, a printer and the gateway, and a client such as OrcaSlicer or a web dashboard and the gateway. Over them, a client finds a printer, connects to it, watches its status, sends it jobs and controls it.
+This repository holds the Orca Printing Communication Protocol (OPCP) and the files that help to check an implementation against it. OPCP is how OrcaSlicer and printers talk to each other on the local network: over it, a client finds a printer, connects to it, watches its status, sends it jobs and controls it.
 
 ## The specification
 
-[`opcp/`](opcp/README.md) is the protocol specification: discovery, the LAN session, the message format, status reporting, every command, files, camera and the cloud relay. Start at [`opcp/README.md`](opcp/README.md). The folder stands alone: it links to no file outside itself, so it can be read or shared as a unit.
+[`opcp/`](opcp/README.md) is the protocol specification: discovery, the LAN session, the message format, status reporting, every command, files and camera. Start at [`opcp/README.md`](opcp/README.md). The folder stands alone: it links to no file outside itself, so it can be read or shared as a unit.
 
 ## Conformance artifacts
 

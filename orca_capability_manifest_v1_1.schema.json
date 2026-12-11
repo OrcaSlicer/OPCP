@@ -37,7 +37,7 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event)\\.[a-z_]+$"
+        "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event|files)\\.[a-z_]+$"
       }
     },
     "required_status_fields": {
@@ -51,22 +51,15 @@
       "type": "object",
       "properties": {
         "lan": { "type": "boolean" },
-        "cloud": { "type": "boolean" },
         "fms": { "type": "boolean" },
         "filament_slots": { "type": "boolean" },
         "filament_mapping": { "type": "boolean" },
-        "project_file_mapping": { "type": "boolean" },
         "camera": { "type": "boolean" },
         "ai_detection": { "type": "boolean" },
         "upgrade": { "type": "boolean" },
-        "diff_updates": { "type": "boolean" },
-        "binding": { "type": "boolean" },
-        "console_stream": {
-          "description": "Optional (additive, v1.1.x). true when the Printer sends event.console.output on the Cloud leg from a Cloud pushing.awake until the next pushing.hibernate (OPCP, Cloud relay: printer side, Console stream).",
-          "type": "boolean"
-        }
+        "diff_updates": { "type": "boolean" }
       },
-      "required": ["lan", "cloud", "diff_updates"],
+      "required": ["lan", "diff_updates"],
       "additionalProperties": true
     },
     "bridge_requirements": {
@@ -82,7 +75,7 @@
       "additionalProperties": true
     },
     "capabilities": {
-      "description": "Optional (additive, v1.1.x). The capability block served by info.get_capabilities, which the Cloud passes through unchanged. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
+      "description": "Optional (additive, v1.1.x). The capability block served by info.get_capabilities. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
       "type": "object",
       "properties": {
         "source": { "type": "string" },
@@ -95,7 +88,7 @@
               "uniqueItems": true,
               "items": {
                 "type": "string",
-                "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event)\\.[a-z_]+$"
+                "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event|files)\\.[a-z_]+$"
               }
             },
             "required_status_fields": {
@@ -168,8 +161,7 @@
               { "contains": { "const": "print.gcode_line" } },
               { "contains": { "const": "print.gcode_file" } },
               { "contains": { "const": "print.set_bed_temp" } },
-              { "contains": { "const": "print.set_nozzle_temp" } },
-              { "contains": { "const": "system.get_access_code" } }
+              { "contains": { "const": "print.set_nozzle_temp" } }
             ]
           },
           "required_status_fields": {

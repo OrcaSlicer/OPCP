@@ -32,8 +32,6 @@ Items 2 and 4 to 7 are the minimum for a Slicer to find the Printer, item 9 to a
 
 The SSDP search and the device description follow the shape of UPnP; the device type, the filters and the way identity is mapped are this protocol's own.
 
-A Slicer learns of the Printers bound to its user's Cloud account from the Cloud printer list, not from discovery ([List printers](10-cloud-client.md#list-printers)).
-
 ```mermaid
 sequenceDiagram
     participant Slicer
@@ -52,7 +50,7 @@ Discovery carries three identity attributes. Both discovery paths carry them, an
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `device_id` | string | Yes | The primary key of the printer. It is carried as UPnP `UDN` `uuid:<device_id>`, in the SSDP `USN`, and as `device_id=` on the identity page. The Slicer stores the access code and last address under this key, and uses it in the MQTT topics `device/{device_id}/report` and `device/{device_id}/request`. |
-| `device_name` | string | No | The display name, the owner's name for this printer. It is carried as UPnP `friendlyName` and as `device_name=`. The field of the same name in the Cloud register request is a different thing, the model's name ([Register request](09-cloud-printer.md#register-request)). |
+| `device_name` | string | No | The display name, the owner's name for this printer. It is carried as UPnP `friendlyName` and as `device_name=`. |
 | `model_id` | string | No | The printer model. It is carried as UPnP `modelNumber` and as `model_id=`. |
 
 Rules for `device_id`:
@@ -208,7 +206,7 @@ model_id=Qidi-Q1Pro
 | `model_id=` | string | No | The model id. |
 | Other lines | — | No | The Slicer ignores lines it does not look for, subject to the first-occurrence rule below. |
 
-The body has one `key=value` per line, and the Slicer does not check `Content-Type`. For each key, the Slicer finds the **first occurrence of the key text anywhere in the body** and takes the value up to the end of that line, trimmed. A Printer MUST NOT place another key that ends in the same text, such as `cloud_device_id=`, before the real one, and MUST keep each value on one line.
+The body has one `key=value` per line, and the Slicer does not check `Content-Type`. For each key, the Slicer finds the **first occurrence of the key text anywhere in the body** and takes the value up to the end of that line, trimmed. A Printer MUST NOT place another key that ends in the same text, such as `vendor_device_id=`, before the real one, and MUST keep each value on one line.
 
 A Printer MAY also serve a web page for people at this address, and tells the two kinds of request apart by their `Accept` header. A request whose `Accept` names the media type `text/html` itself, as a browser's does, MAY get the web page. Every other request MUST get the identity page, including one with no `Accept` and one whose `Accept` holds only wildcards such as `*/*` or `text/*`. A Printer that serves both SHOULD send `Vary: Accept` with each answer. A Slicer MUST NOT name `text/html` in the `Accept` of its probe.
 
