@@ -74,9 +74,9 @@
       "pattern": "^[0-9]+$"
     },
     "Result": {
-      "type": "string",
-      "enum": ["success", "fail"],
-      "description": "Lower case (OPCP, Message envelope: Reply fields)."
+      "type": "integer",
+      "maximum": 0,
+      "description": "The command's outcome: 0 on success, a negative code from the error table on failure (OPCP, Message envelope: Reply fields, Error model)."
     },
     "EnvelopeMetadata": {
       "type": "object",
@@ -158,7 +158,6 @@
       "properties": {
         "result": { "$ref": "#/$defs/Result" },
         "reason": { "type": "string" },
-        "errno": { "type": "integer" },
         "err_code": { "type": "integer" },
         "is_from_mqtt": { "type": "boolean" }
       },

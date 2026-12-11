@@ -20,7 +20,7 @@ Filament state travels in the slot group of `print.push_status`: the `ams`, `vir
 10. MUST, when you advertise `filament_slots`, accept slot edits through `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, persist the record, reply (SHOULD) with the complete slot as stored, then publish the new status ([Slot editing](#slot-editing)).
 11. MUST, if you advertise `filament_mapping`, apply the map atomically with the start and for that job only, on `print.gcode_file`, and refuse an entry whose slot cannot reach the tool it names, or that names no tool for a slot that reaches several ([Per-print filament mapping](#per-print-filament-mapping)).
 12. MUST, if you load filament, accept `print.ams_change_filament` with the tool in `extruder_id`, refuse a slot that cannot reach that tool, never rely on its `curr_temp` and `tar_temp` for safety, and keep each tool's slot fields in `device.extruder` current ([Loading, unloading and box control](#loading-unloading-and-box-control), [Active slot](#active-slot)).
-13. MUST refuse with `errno` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
+13. MUST refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
 14. MUST, when you report spool inventory, send it as `filament_state` in every report of the slot group, also when no slot has any ([Spool inventory](#spool-inventory-filament_state)).
 15. MUST describe every unit in the manifest's `capabilities.topology.material_units[]`, and send the topology's `structure_hash` in status, changed whenever the topology changes ([Units](#units), [`structure_hash`](#structure_hash)).
 16. MUST, if you report `ams_status`, keep its `main` at 1, and the loading bits of `device.extruder.state` set, from accepting a load or an unload until the change ends ([Filament change progress](04-status-reporting.md#filament-change-progress)).
@@ -41,9 +41,9 @@ Every slot has a two-part address `(ams_id, slot_id)`. The same address is used 
 
 A unit has 1 to 64 lanes, so `slot_id` never reaches the 255 that marks an unload or the `0xFF` that means "nothing" in `snow`. A Printer reports at most 64 box slots in all. The cap is sized by an estimate, not a bound: serialized without whitespace, the full report of a 15-tool Printer with 64 box slots, its spool inventory included, comes to about 27 KiB when every tray carries only its required fields, and to about 55 KiB when every tray also carries an RFID spool's metadata. What binds a Printer is that every report fits 64 KiB ([`print.push_status`](04-status-reporting.md#printpush_status)), whatever its trays carry.
 
-An address that names no configured slot (an unknown `ams_id`, a `slot_id` beyond the box's slot count, or a tool the Printer does not have) is invalid everywhere and is refused with `errno` −19.
+An address that names no configured slot (an unknown `ams_id`, a `slot_id` beyond the box's slot count, or a tool the Printer does not have) is invalid everywhere and is refused with `result` −19.
 
-A Printer with more than 15 tools reports as a single-tool Printer ([Tool status](04-status-reporting.md#tool-status)): one `vir_slot` entry, `"255"`, and in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays. Its manifest still lists every tool and every unit, because the manifest describes the hardware, and a client offers only the slots that reach tool 0. A unit it reports that sits behind a switch carries `tool_now` only while the switch routes it to tool 0, and leaves `tool_now` out while it feeds another tool. A client still offers the unit's lanes that reach tool 0, whatever its route: a load into tool 0 routes the switch there ([Loading, unloading and box control](#loading-unloading-and-box-control)). The Printer refuses with `errno` −19 any `extruder_id` other than 0, in a load, an unload or a mapping entry, and a mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
+A Printer with more than 15 tools reports as a single-tool Printer ([Tool status](04-status-reporting.md#tool-status)): one `vir_slot` entry, `"255"`, and in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays. Its manifest still lists every tool and every unit, because the manifest describes the hardware, and a client offers only the slots that reach tool 0. A unit it reports that sits behind a switch carries `tool_now` only while the switch routes it to tool 0, and leaves `tool_now` out while it feeds another tool. A client still offers the unit's lanes that reach tool 0, whatever its route: a load into tool 0 routes the switch there ([Loading, unloading and box control](#loading-unloading-and-box-control)). The Printer refuses with `result` −19 any `extruder_id` other than 0, in a load, an unload or a mapping entry, and a mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
 
 ## Status model
 
@@ -208,7 +208,7 @@ Each entry of `material_units[]`:
 | `rfid` | boolean | yes | The unit reads spool tags. |
 | `environment.humidity_sensor` | boolean | no | The unit measures humidity; absent means unknown. |
 
-A box slot reaches the tool of its lane's `lane_feeds` entry, or, when the unit has no `lane_feeds`, every tool in `feeds`. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now in status, as `tool_now`, which a Printer with more than 15 tools sends only for tool 0 ([Slot identity](#slot-identity)). Loads, unloads and mapping entries name their tool, and a Printer refuses with `errno` −19 a slot that cannot reach it ([Loading, unloading and box control](#loading-unloading-and-box-control), [Mapping rules](#mapping-rules)).
+A box slot reaches the tool of its lane's `lane_feeds` entry, or, when the unit has no `lane_feeds`, every tool in `feeds`. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now in status, as `tool_now`, which a Printer with more than 15 tools sends only for tool 0 ([Slot identity](#slot-identity)). Loads, unloads and mapping entries name their tool, and a Printer refuses with `result` −19 a slot that cannot reach it ([Loading, unloading and box control](#loading-unloading-and-box-control), [Mapping rules](#mapping-rules)).
 
 The Printer assigns the ids:
 
@@ -453,8 +453,7 @@ The three are independent: a Printer with only external spools typically adverti
   "info": {
     "command": "get_capabilities",
     "sequence_id": "20004",
-    "result": "success",
-    "errno": 0,
+    "result": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
     "profile": "vendor_backend",
@@ -496,7 +495,7 @@ The example lists only the commands this chapter is about; a real manifest lists
 
 ## Slot editing
 
-All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Errors use `result: "fail"`, a numeric `errno` and a `reason` string; `errno` −19 is a validation or capability refusal (do not retry unchanged), −4 is a backend failure that MAY succeed on retry ([Error model](03-message-envelope.md#error-model)).
+All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Errors use a negative `result` and a `reason` string; `result` −19 is a validation or capability refusal (do not retry unchanged), −4 is a backend failure that MAY succeed on retry ([Error model](03-message-envelope.md#error-model)).
 
 ### `print.ams_filament_setting` — write a slot record
 
@@ -528,12 +527,12 @@ Semantics:
 
 | Condition | Result |
 |---|---|
-| `filament_slots` not available on this Printer | `errno` −19, `reason` `"unsupported command"` |
-| `ams_id` or `slot_id` missing or not an integer | `errno` −19 |
-| Address resolves to no configured slot | `errno` −19 |
-| `tray_color` not 8 hex digits; a temperature not an integer; a string field not a string | `errno` −19 |
-| A string field longer than the Printer accepts, or containing a control character (U+0000–U+001F, U+007F) | `errno` −19 |
-| The record could not be stored | `errno` −4; the slot keeps its previous content |
+| `filament_slots` not available on this Printer | `result` −19, `reason` `"unsupported command"` |
+| `ams_id` or `slot_id` missing or not an integer | `result` −19 |
+| Address resolves to no configured slot | `result` −19 |
+| `tray_color` not 8 hex digits; a temperature not an integer; a string field not a string | `result` −19 |
+| A string field longer than the Printer accepts, or containing a control character (U+0000–U+001F, U+007F) | `result` −19 |
+| The record could not be stored | `result` −4; the slot keeps its previous content |
 
 Request from the Slicer for box 0, slot 2:
 
@@ -594,8 +593,7 @@ Reply to the request for box 0, slot 2, and an error:
   "print": {
     "command": "ams_filament_setting",
     "sequence_id": "20044",
-    "result": "success",
-    "errno": 0,
+    "result": 0,
     "ams_id": 0,
     "slot_id": 2,
     "tray_info_idx": "OFY9muEs",
@@ -609,7 +607,7 @@ Reply to the request for box 0, slot 2, and an error:
 ```
 
 ```json
-{ "print": { "command": "ams_filament_setting", "sequence_id": "20048", "result": "fail", "errno": -19, "reason": "address does not resolve to a configured slot" } }
+{ "print": { "command": "ams_filament_setting", "sequence_id": "20048", "result": -19, "reason": "address does not resolve to a configured slot" } }
 ```
 
 ```mermaid
@@ -621,12 +619,12 @@ sequenceDiagram
     Note over Slicer: refused locally unless filament_slots is true
     Slicer->>Printer: print.ams_filament_setting {ams_id, slot_id, ...}
     alt address valid and stored
-        Printer-->>Slicer: reply result=success with the stored slot
+        Printer-->>Slicer: reply result=0 with the stored slot
         Printer-->>Slicer: print.push_status msg=1 with complete ams / vir_slot
     else invalid address or bad field
-        Printer-->>Slicer: reply result=fail errno=-19, no slot fields
+        Printer-->>Slicer: reply result=-19, no slot fields
     else storage failure
-        Printer-->>Slicer: reply result=fail errno=-4, no slot fields
+        Printer-->>Slicer: reply result=-4, no slot fields
     end
 ```
 
@@ -662,7 +660,7 @@ When a print starts, the Slicer can tell the Printer which slot to use for each 
 
 - The Slicer leaves out only filaments the job does not use. "Unmapped" is never encoded as an address.
 - Entries may arrive in any order (the Slicer sends them in ascending `filament_index`). When the job changes to filament *n*, the Printer feeds from the slot mapped to *n*, and filament *n* prints with the entry's `extruder_id`, or, without one, with the one tool its slot reaches ([Units](#units)); how the Printer's tool-change handling achieves that is its own.
-- Whenever an entry names a tool, the Printer refuses it with `errno` −19 if its slot cannot reach that tool, so a start chosen before a unit moved to another tool is refused rather than printed there. It also refuses an entry for a slot that reaches several tools without naming one, and, on a Printer with more than 15 tools, an entry that names a tool other than 0 or whose slot cannot reach tool 0, whether or not it names a tool.
+- Whenever an entry names a tool, the Printer refuses it with `result` −19 if its slot cannot reach that tool, so a start chosen before a unit moved to another tool is refused rather than printed there. It also refuses an entry for a slot that reaches several tools without naming one, and, on a Printer with more than 15 tools, an entry that names a tool other than 0 or whose slot cannot reach tool 0, whether or not it names a tool.
 - The map is job-scoped: the Printer MUST NOT write it into slot records and MUST NOT report it in status. It replaces any map of a previous job and ends when the job reaches a terminal state (finished, cancelled, failed). A later unmapped start MUST NOT inherit a previous map.
 - The Printer MUST apply the map atomically with the start: either the whole map is in force and the print starts, or the request fails and no print starts. A request refused before the Printer begins to install the map leaves the map state as it was. After that point a failed request leaves no usable map behind: the Printer clears the map it installed, and when it cannot clear it, or cannot tell whether it is installed, it treats the map as possibly in force until it has cleared it ([Errors](#errors)). A Printer MUST NOT start a mapped print with the map partly applied or silently dropped.
 - A Printer that does not advertise `filament_mapping` MUST refuse a request that carries a non-empty `filament_mapping` rather than ignore it.
@@ -678,23 +676,23 @@ What the Slicer sends:
 
 | Condition | Result |
 |---|---|
-| `filament_mapping` not an array, an entry not an object, a field missing, of the wrong type or out of range, or a duplicate `filament_index` | `errno` −19, no start |
-| An address does not resolve to a configured slot | `errno` −19, no start |
-| An entry names a tool its slot cannot reach, or none for a slot that reaches several tools | `errno` −19, no start |
-| On a Printer with more than 15 tools, an entry names a tool other than 0, or its slot cannot reach tool 0 | `errno` −19, no start |
-| Mapping requested but not available on this Printer | `errno` −19 (`"filament mapping is not configured"`), no start |
-| A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)) | `errno` −19, no start, map unchanged |
-| The Printer cannot determine whether it is idle, or cannot verify that mapping is available | `errno` −4, no start, map unchanged |
-| The map could not be applied | `errno` −4, no start |
-| An unmapped start arrives while a map of an earlier job may still be in force, and the Printer cannot clear it or cannot verify that it is cleared | `errno` −4, no start |
-| The start was sent to the firmware but its outcome is unknown | `errno` −4; the Printer resolves the outcome itself. Until it has, it refuses with `errno` −4 every further mapped start, and every unmapped start while a map may still be in force |
+| `filament_mapping` not an array, an entry not an object, a field missing, of the wrong type or out of range, or a duplicate `filament_index` | `result` −19, no start |
+| An address does not resolve to a configured slot | `result` −19, no start |
+| An entry names a tool its slot cannot reach, or none for a slot that reaches several tools | `result` −19, no start |
+| On a Printer with more than 15 tools, an entry names a tool other than 0, or its slot cannot reach tool 0 | `result` −19, no start |
+| Mapping requested but not available on this Printer | `result` −19 (`"filament mapping is not configured"`), no start |
+| A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)) | `result` −19, no start, map unchanged |
+| The Printer cannot determine whether it is idle, or cannot verify that mapping is available | `result` −4, no start, map unchanged |
+| The map could not be applied | `result` −4, no start |
+| An unmapped start arrives while a map of an earlier job may still be in force, and the Printer cannot clear it or cannot verify that it is cleared | `result` −4, no start |
+| The start was sent to the firmware but its outcome is unknown | `result` −4; the Printer resolves the outcome itself. Until it has, it refuses with `result` −4 every further mapped start, and every unmapped start while a map may still be in force |
 
 ```json
-{ "print": { "command": "gcode_file", "sequence_id": "20056", "result": "success", "errno": 0 } }
+{ "print": { "command": "gcode_file", "sequence_id": "20056", "result": 0 } }
 ```
 
 ```json
-{ "print": { "command": "gcode_file", "sequence_id": "20057", "result": "fail", "errno": -19, "reason": "filament_mapping address does not resolve to a configured slot" } }
+{ "print": { "command": "gcode_file", "sequence_id": "20057", "result": -19, "reason": "filament_mapping address does not resolve to a configured slot" } }
 ```
 
 ```mermaid
@@ -710,13 +708,13 @@ sequenceDiagram
     alt valid
         Printer->>Firmware: install map atomically (replaces previous map)
         Printer->>Firmware: start file
-        Printer-->>Slicer: ack result=success
+        Printer-->>Slicer: ack result=0
         Printer-->>Slicer: push_status gcode_state RUNNING
         Firmware->>Firmware: tool change to filament n feeds from its mapped slot
         Printer-->>Slicer: push_status FINISH / FAILED
         Printer->>Firmware: clear map
     else invalid / unavailable / busy
-        Printer-->>Slicer: ack result=fail errno=-19 (or -4), nothing started
+        Printer-->>Slicer: ack result=-19 (or -4), nothing started
     end
 ```
 
@@ -747,7 +745,7 @@ Asks the Printer to physically load a slot into a tool, or to unload a tool. Gat
 
 A Printer MUST NOT rely on them for safety: it heats to the temperatures its own records and firmware give, and MAY ignore the hints.
 
-So "unload" is `slot_id` 255 with the tool in `extruder_id`, whichever slot fed it, and "load tool *n*'s external spool" is `ams_id` 255 − *n*, `slot_id` 0, `extruder_id` *n*. The Printer refuses with `errno` −19 a load whose slot cannot reach the named tool ([Units](#units)), an `extruder_id` that names no tool, and, on a Printer with more than 15 tools, any `extruder_id` other than 0. For a unit behind a switch, a load to another tool in its `feeds` makes the Printer route the unit to that tool first, and the unit's `tool_now` then names it.
+So "unload" is `slot_id` 255 with the tool in `extruder_id`, whichever slot fed it, and "load tool *n*'s external spool" is `ams_id` 255 − *n*, `slot_id` 0, `extruder_id` *n*. The Printer refuses with `result` −19 a load whose slot cannot reach the named tool ([Units](#units)), an `extruder_id` that names no tool, and, on a Printer with more than 15 tools, any `extruder_id` other than 0. For a unit behind a switch, a load to another tool in its `feeds` makes the Printer route the unit to that tool first, and the unit's `tool_now` then names it.
 
 The Printer acknowledges acceptance of the request, then reports progress through status: `ams_status` and the loading bits of `device.extruder.state` while the change runs, the tool's `star` naming the slot being loaded, or the none value during an unload, and its `snow` once the load is done ([Filament change progress](04-status-reporting.md#filament-change-progress), [Active slot](#active-slot)).
 
@@ -800,7 +798,7 @@ A Printer that refuses a load because the filament would soften answers `-2` whe
 A reply refusing a load of PLA because the feeder unit is too warm:
 
 ```json
-{ "print": { "command": "ams_change_filament", "sequence_id": "20059", "result": "fail", "errno": -4, "reason": "feeder unit above the filament's softening temperature", "soft_temp": 45 } }
+{ "print": { "command": "ams_change_filament", "sequence_id": "20059", "result": -4, "reason": "feeder unit above the filament's softening temperature", "soft_temp": 45 } }
 ```
 
 ```mermaid
@@ -809,7 +807,7 @@ sequenceDiagram
     participant Printer
     participant Firmware
     Slicer->>Printer: print.ams_change_filament {ams_id, slot_id, extruder_id, curr_temp, tar_temp}
-    Printer-->>Slicer: ack result=success (or fail errno=-19, -4 or -2)
+    Printer-->>Slicer: ack result=0 (or -19, -4 or -2)
     Printer->>Firmware: heat, unload current filament, load target slot
     Printer-->>Slicer: push_status: ams_status main 1, state bit 19, the tool's star = slot being loaded
     Firmware-->>Printer: load complete
@@ -818,7 +816,7 @@ sequenceDiagram
 
 ### Box control and maintenance commands
 
-All are gated by `fms` and the command listing, and are acknowledged with the plain ack. A Printer that receives one of these commands without supporting it MUST answer `errno` −19 and MUST NOT acknowledge success. It MUST NOT list a command in `supported_commands` that it would refuse as unsupported.
+All are gated by `fms` and the command listing, and are acknowledged with the plain ack. A Printer that receives one of these commands without supporting it MUST answer `result` −19 and MUST NOT acknowledge success. It MUST NOT list a command in `supported_commands` that it would refuse as unsupported.
 
 | Command | Fields the Slicer sends | Meaning |
 |---|---|---|
@@ -922,10 +920,10 @@ The hash covers `capabilities.topology` only: a change elsewhere in the manifest
 - [ ] Send the topology's `structure_hash` in status, and change it whenever the topology changes.
 - [ ] Store and echo back `tray_info_idx` verbatim; report Orca `filament_id`s (or an empty id plus `tray_type`) for materials learned on the Printer.
 - [ ] Advertise `filament_slots`, `fms` and `filament_mapping` truthfully in `info.get_capabilities`, and list only commands you accept.
-- [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `errno` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
+- [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `result` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
 - [ ] If you advertise `filament_mapping`: validate every entry, refuse one whose slot cannot reach its `extruder_id` or that names no tool for a slot that reaches several, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped.
 - [ ] If you implement loading: accept `print.ams_change_filament` with `extruder_id` (`slot_id` 255 = unload of that tool; `ams_id` 255 − *n* + `slot_id` 0 = tool *n*'s external spool), refuse a slot that cannot reach the tool, never rely on `curr_temp` and `tar_temp` for safety, give `soft_temp` in a `-2` or `-4` that refuses a load because the filament would soften, and keep each tool's `snow`, `star` and `spre` in `device.extruder` current.
 - [ ] If you report `ams_status`: `main` 1 and the loading bits of `device.extruder.state` from accepting a load or an unload until it ends; a step's `sub` only when you can see it, else `0x09`.
 - [ ] With more than 15 tools: report tool 0's external slot alone and only the units that reach tool 0, with a switched unit's `tool_now` only while it is 0; list every tool and unit in the manifest; refuse any `extruder_id` other than 0, and any mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
-- [ ] Refuse with `errno` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise.
+- [ ] Refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise.
 - [ ] If you report spool inventory: send `filament_state` in every report of the slot group, with an empty `slots[]` when no slot has any.

@@ -13,14 +13,14 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
 6. MUST list in `supported_commands` only commands you accept, and SHOULD list every one of them ([`info.get_capabilities`](#infoget_capabilities)).
 7. MUST answer `pushing.pushall`, `info.get_version` and `info.get_capabilities` from current state, never from a duplicate cache ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
-8. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the commands OPCP does not define, with `errno -19`, and leave it out of `supported_commands` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
+8. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the commands OPCP does not define, with `result -19`, and leave it out of `supported_commands` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
 9. SHOULD treat `print.emergency_stop`, and a `print.gcode_line` script that contains `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running ([`print.emergency_stop`](#printemergency_stop), [`print.gcode_line`](#printgcode_line)).
 10. SHOULD report which fans `print.set_fan` sets: the printer-wide ones, `fan_index` `2` and `3`, in `capabilities.fan_indexes`, and whether each tool has a part-cooling fan, `fan_index` `1`, in its topology entry's `part_fan` ([`print.set_fan`](#printset_fan)).
-11. SHOULD use `errno -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
+11. SHOULD use `result -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 12. MUST, when you implement `print.select_extruder`, refuse it while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
-13. MUST refuse [`print.home`](#printhome), [`print.xyz_ctrl`](#printxyz_ctrl), [`print.set_extrusion_length`](#printset_extrusion_length) and [`print.motors_off`](#printmotors_off) with `errno -19` in the job states their entries name, and report how a homing ends in `home_state`.
+13. MUST refuse [`print.home`](#printhome), [`print.xyz_ctrl`](#printxyz_ctrl), [`print.set_extrusion_length`](#printset_extrusion_length) and [`print.motors_off`](#printmotors_off) with `result -19` in the job states their entries name, and report how a homing ends in `home_state`.
 14. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
-15. MUST, with more than 15 tools, leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `errno -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
+15. MUST, with more than 15 tools, leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `result -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
 16. MUST, when you list `info.get_print_history` in `supported_commands`, answer it from all the history you keep, never from a cached copy, within 48 KiB ([`info.get_print_history`](#infoget_print_history)).
 
 ## Summary
@@ -99,7 +99,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 
 The columns:
 
-- **Level**: the implementation level of the [overview](README.md#what-a-printer-has-to-implement) the command belongs to: 2 Connected, 3 Controllable, 4 Printable, 5 Multi-material, 6 Camera (level 1, Visible, has no commands). A Printer that implements a level answers that level's commands; a command for hardware the Printer does not have (a chamber heater, a light, a buzzer, a calibration routine) it answers with `errno -19`, and it leaves that command out of `supported_commands`. `—` marks the [commands outside the levels](#commands-outside-the-levels): commands the protocol defines that no level requires. This is the only level vocabulary of the specification. The [Implementation guide](implementation-guide.md) lists the same levels with everything else each one needs, and [Profiles and levels](13-conformance.md#profiles-and-levels) maps them onto the manifest's `profile` and `conformance_level`.
+- **Level**: the implementation level of the [overview](README.md#what-a-printer-has-to-implement) the command belongs to: 2 Connected, 3 Controllable, 4 Printable, 5 Multi-material, 6 Camera (level 1, Visible, has no commands). A Printer that implements a level answers that level's commands; a command for hardware the Printer does not have (a chamber heater, a light, a buzzer, a calibration routine) it answers with `result -19`, and it leaves that command out of `supported_commands`. `—` marks the [commands outside the levels](#commands-outside-the-levels): commands the protocol defines that no level requires. This is the only level vocabulary of the specification. The [Implementation guide](implementation-guide.md) lists the same levels with everything else each one needs, and [Profiles and levels](13-conformance.md#profiles-and-levels) maps them onto the manifest's `profile` and `conformance_level`.
 - **Direction**: S = Slicer, P = Printer. `→P` marks a request to the Printer that the schema defines and no client sends.
 - **Gate**: the wire signal by which the Printer says it accepts the command, and where it is reported: "manifest" is `capabilities.flags` of the capability manifest and "status" is `push_status`. [Capability flags](04-status-reporting.md#capability-flags) defines each flag.
 - **Schema**: whether the message schema defines the command ([Conformance artifacts](13-conformance.md#conformance-artifacts)). `Yes`, it does, so a request can be validated against it. `—`, it does not, and this specification is the command's only definition. A command without a schema definition is checked by hand ([Limits of the artifacts](13-conformance.md#limits-of-the-artifacts)).
@@ -156,7 +156,7 @@ No request fields.
 ```
 
 ```json
-{"info":{"command":"get_version","sequence_id":"20003","result":"success","errno":0,"module":[{"name":"ota","sw_ver":"v0.12.0-450","product_name":"printer-host","visible":true},{"name":"mcu","sw_ver":"v0.12.0-450","product_name":"stm32f446xx","sn":"SN-EXAMPLE-0001","visible":true}]}}
+{"info":{"command":"get_version","sequence_id":"20003","result":0,"module":[{"name":"ota","sw_ver":"v0.12.0-450","product_name":"printer-host","visible":true},{"name":"mcu","sw_ver":"v0.12.0-450","product_name":"stm32f446xx","sn":"SN-EXAMPLE-0001","visible":true}]}}
 ```
 
 ### `info.get_capabilities`
@@ -175,7 +175,7 @@ No request fields. The Slicer sends it at every connect and discards the previou
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":"success","errno":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["files.delete","files.list","files.metadata","files.space","info.get_capabilities","info.get_version","print.ams_filament_setting","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true,"fms":false,"filament_slots":true,"filament_mapping":false},"capabilities":{"flags_schema":"orca.capabilities.v1","flags":{"support_send_to_sd":true},"topology":{"topology_schema":"orca.topology.v1","structure_hash":"sha256:9fa93c6f58764cfe","tools":[{"id":"T0","part_fan":true}],"material_units":[]}}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["files.delete","files.list","files.metadata","files.space","info.get_capabilities","info.get_version","print.ams_filament_setting","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true,"fms":false,"filament_slots":true,"filament_mapping":false},"capabilities":{"flags_schema":"orca.capabilities.v1","flags":{"support_send_to_sd":true},"topology":{"topology_schema":"orca.topology.v1","structure_hash":"sha256:9fa93c6f58764cfe","tools":[{"id":"T0","part_fan":true}],"material_units":[]}}}}
 ```
 
 ### `print.push_status`
@@ -183,7 +183,7 @@ No request fields. The Slicer sends it at every connect and discards the previou
 The status stream.\
 Printer → Slicer · Level 2
 
-A status frame carries `command: "push_status"` and integer `msg`, `0` for a full snapshot or `1` for a diff. [Status reporting](04-status-reporting.md#printpush_status) defines the fields of a report of state, and `t_utc`, which a report may carry beside `print`; the [`pushing.pushall`](#pushingpushall) reply is an example. The idle keep-alive's `print` carries only `command` and `msg` ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)). A Printer MUST reject a status frame inbound with `errno -19`.
+A status frame carries `command: "push_status"` and integer `msg`, `0` for a full snapshot or `1` for a diff. [Status reporting](04-status-reporting.md#printpush_status) defines the fields of a report of state, and `t_utc`, which a report may carry beside `print`; the [`pushing.pushall`](#pushingpushall) reply is an example. The idle keep-alive's `print` carries only `command` and `msg` ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)). A Printer MUST reject a status frame inbound with `result -19`.
 
 ### `event.client.connected` / `event.client.disconnected`
 
@@ -216,7 +216,7 @@ Slicer → Printer · Level 3
 ```
 
 ```json
-{"print":{"command":"stop","sequence_id":"20021","result":"success","errno":0}}
+{"print":{"command":"stop","sequence_id":"20021","result":0}}
 ```
 
 ### `print.emergency_stop`
@@ -235,7 +235,7 @@ A client that offers an emergency stop sends `print.emergency_stop` when the man
 ```
 
 ```json
-{"print":{"command":"emergency_stop","sequence_id":"20022","result":"success","errno":0}}
+{"print":{"command":"emergency_stop","sequence_id":"20022","result":0}}
 ```
 
 An emergency stop while a script waits for heat:
@@ -250,7 +250,7 @@ sequenceDiagram
     Client->>Printer: emergency_stop (20024)
     Note over Printer: emergency_stop bypasses queued G-code
     Printer->>Firmware: emergency stop
-    Printer-->>Client: 20024 result "success"
+    Printer-->>Client: 20024 result 0
     Note over Printer,Firmware: the interrupted script (20023) ends with a firmware-dependent reply
 ```
 
@@ -275,7 +275,7 @@ Slicer → Printer · Level 3
 ```
 
 ```json
-{"print":{"command":"clean_print_error","sequence_id":"20032","result":"success","errno":0}}
+{"print":{"command":"clean_print_error","sequence_id":"20032","result":0}}
 ```
 
 ### `print.idle_ignore` / `print.ignore`
@@ -297,7 +297,7 @@ Slicer → Printer · Level 3
 ```
 
 ```json
-{"print":{"command":"idle_ignore","sequence_id":"20033","result":"success","errno":0}}
+{"print":{"command":"idle_ignore","sequence_id":"20033","result":0}}
 ```
 
 ### `system.uiop`
@@ -322,7 +322,7 @@ A client sends it when its user dismisses the error, and together with `print.cl
 ```
 
 ```json
-{"system":{"command":"uiop","sequence_id":"20034","result":"success","errno":0}}
+{"system":{"command":"uiop","sequence_id":"20034","result":0}}
 ```
 
 ### `print.buzzer_ctrl`
@@ -344,7 +344,7 @@ The Slicer sends only the silence form, `{mode: 0}`, from an error dialog.
 ```
 
 ```json
-{"print":{"command":"buzzer_ctrl","sequence_id":"20035","result":"success","errno":0}}
+{"print":{"command":"buzzer_ctrl","sequence_id":"20035","result":0}}
 ```
 
 ## Motion and temperature
@@ -365,7 +365,7 @@ Slicer → Printer · Level 3
 ```
 
 ```json
-{"print":{"command":"set_bed_temp","sequence_id":"20012","result":"success","errno":0}}
+{"print":{"command":"set_bed_temp","sequence_id":"20012","result":0}}
 ```
 
 ### `print.set_nozzle_temp`
@@ -385,7 +385,7 @@ Slicer → Printer · Level 3
 ```
 
 ```json
-{"print":{"command":"set_nozzle_temp","sequence_id":"20014","result":"success","errno":0}}
+{"print":{"command":"set_nozzle_temp","sequence_id":"20014","result":0}}
 ```
 
 ### `print.set_ctt`
@@ -406,7 +406,7 @@ Sent to a Printer that reports `support_chamber_temp_edit`.
 ```
 
 ```json
-{"print":{"command":"set_ctt","sequence_id":"20040","result":"success","errno":0}}
+{"print":{"command":"set_ctt","sequence_id":"20040","result":0}}
 ```
 
 ### `print.xyz_ctrl`
@@ -437,7 +437,7 @@ Before it moves an X, Y or Z axis, the Slicer asks its user to home that axis if
 ```
 
 ```json
-{"print":{"command":"xyz_ctrl","sequence_id":"20037","result":"success","errno":0}}
+{"print":{"command":"xyz_ctrl","sequence_id":"20037","result":0}}
 ```
 
 A move to a position:
@@ -447,7 +447,7 @@ A move to a position:
 ```
 
 ```json
-{"print":{"command":"xyz_ctrl","sequence_id":"20048","result":"success","errno":0}}
+{"print":{"command":"xyz_ctrl","sequence_id":"20048","result":0}}
 ```
 
 ### `print.home`
@@ -470,7 +470,7 @@ As for the other commands that may reply `running`, a sender learns how homing e
 ```
 
 ```json
-{"print":{"command":"home","sequence_id":"20039","result":"success","errno":0}}
+{"print":{"command":"home","sequence_id":"20039","result":0}}
 ```
 
 ### `print.set_extrusion_length`
@@ -493,7 +493,7 @@ The tool index guards against a stale screen: a client names the tool it shows, 
 ```
 
 ```json
-{"print":{"command":"set_extrusion_length","sequence_id":"20043","result":"success","errno":0}}
+{"print":{"command":"set_extrusion_length","sequence_id":"20043","result":0}}
 ```
 
 ### `print.motors_off`
@@ -510,7 +510,7 @@ No request fields. Afterwards `homed_axes` reports no axis homed ([Homed axes an
 ```
 
 ```json
-{"print":{"command":"motors_off","sequence_id":"20041","result":"success","errno":0}}
+{"print":{"command":"motors_off","sequence_id":"20041","result":0}}
 ```
 
 ## G-code passthrough
@@ -540,7 +540,7 @@ A script that contains an `M112` line (optionally `N`-numbered, `;` comments str
 ```
 
 ```json
-{"print":{"command":"gcode_line","sequence_id":"20011","result":"success","errno":0,"output":["T:25.0 /0.0 B:25.1 /0.0"]}}
+{"print":{"command":"gcode_line","sequence_id":"20011","result":0,"output":["T:25.0 /0.0 B:25.1 /0.0"]}}
 ```
 
 `output` is for a client to show the user, as a console does.
@@ -565,7 +565,7 @@ The speed factor each level selects is the Printer's choice, for example 50, 100
 ```
 
 ```json
-{"print":{"command":"print_speed","sequence_id":"20044","result":"success","errno":0}}
+{"print":{"command":"print_speed","sequence_id":"20044","result":0}}
 ```
 
 ### `print.print_option`
@@ -609,7 +609,7 @@ A Printer reports the setting in effect of the six boolean options in `print_opt
 ```
 
 ```json
-{"print":{"command":"print_option","sequence_id":"20045","result":"success","errno":0}}
+{"print":{"command":"print_option","sequence_id":"20045","result":0}}
 ```
 
 ### `print.set_fan`
@@ -633,7 +633,7 @@ Two manifest fields say which fans a Printer has. `capabilities.fan_indexes` lis
 ```
 
 ```json
-{"print":{"command":"set_fan","sequence_id":"20049","result":"success","errno":0}}
+{"print":{"command":"set_fan","sequence_id":"20049","result":0}}
 ```
 
 ### `system.ledctrl`
@@ -668,7 +668,7 @@ The light nodes:
 ```
 
 ```json
-{"system":{"command":"ledctrl","sequence_id":"20046","result":"success","errno":0}}
+{"system":{"command":"ledctrl","sequence_id":"20046","result":0}}
 ```
 
 ```json
@@ -676,7 +676,7 @@ The light nodes:
 ```
 
 ```json
-{"system":{"command":"ledctrl","sequence_id":"20092","result":"fail","errno":-19,"reason":"no light on toolhead_light"}}
+{"system":{"command":"ledctrl","sequence_id":"20092","result":-19,"reason":"no light on toolhead_light"}}
 ```
 
 ## Calibration
@@ -722,7 +722,7 @@ The Slicer follows the run through `gcode_file` (a name containing `auto_cali_fo
 ```
 
 ```json
-{"print":{"command":"calibration","sequence_id":"20036","result":"success","errno":0}}
+{"print":{"command":"calibration","sequence_id":"20036","result":0}}
 ```
 
 </details>
@@ -749,7 +749,7 @@ The older single-slot form sends `ams_id`, `slot_id`, `k_value` (number) and `n_
 ```
 
 ```json
-{"print":{"command":"extrusion_cali_set","sequence_id":"20061","result":"success","errno":0}}
+{"print":{"command":"extrusion_cali_set","sequence_id":"20061","result":0}}
 ```
 
 </details>
@@ -776,7 +776,7 @@ Slicer → Printer · Level 3, gated
 ```
 
 ```json
-{"print":{"command":"extrusion_cali_del","sequence_id":"20062","result":"success","errno":0}}
+{"print":{"command":"extrusion_cali_del","sequence_id":"20062","result":0}}
 ```
 
 </details>
@@ -805,7 +805,7 @@ Slicer → Printer · Level 3, gated
 ```
 
 ```json
-{"print":{"command":"extrusion_cali_get","sequence_id":"20063","result":"success","errno":0,"nozzle_diameter":"0.4","filaments":[{"filament_id":"OFDSrzZ8","name":"PLA 0.4","cali_idx":3,"k_value":"0.040","n_coef":"0.000"}]}}
+{"print":{"command":"extrusion_cali_get","sequence_id":"20063","result":0,"nozzle_diameter":"0.4","filaments":[{"filament_id":"OFDSrzZ8","name":"PLA 0.4","cali_idx":3,"k_value":"0.040","n_coef":"0.000"}]}}
 ```
 
 </details>
@@ -827,7 +827,7 @@ No request fields. **Reply:** plain ack.
 ```
 
 ```json
-{"print":{"command":"refresh_nozzle","sequence_id":"20068","result":"success","errno":0}}
+{"print":{"command":"refresh_nozzle","sequence_id":"20068","result":0}}
 ```
 
 </details>
@@ -879,7 +879,7 @@ A client sends `upgrade_confirm` after its user agrees to an update the Printer 
 ```
 
 ```json
-{"upgrade":{"command":"upgrade_confirm","sequence_id":"20081","result":"success","errno":0}}
+{"upgrade":{"command":"upgrade_confirm","sequence_id":"20081","result":0}}
 ```
 
 ## System and settings
@@ -902,7 +902,7 @@ Sent to a Printer that reports `support_save_remote_print_file_to_storage` `true
 ```
 
 ```json
-{"system":{"command":"print_cache_set","sequence_id":"20091","result":"success","errno":0}}
+{"system":{"command":"print_cache_set","sequence_id":"20091","result":0}}
 ```
 
 ## Starting a print
@@ -926,7 +926,7 @@ Slicer → Printer · Level 4
 ```
 
 ```json
-{"print":{"command":"gcode_file","sequence_id":"20055","result":"success","errno":0}}
+{"print":{"command":"gcode_file","sequence_id":"20055","result":0}}
 ```
 
 ## Files
@@ -950,7 +950,7 @@ The byte transfers, [downloading a file](07-files-and-print-jobs.md#downloading-
 ```
 
 ```json
-{"files":{"command":"list","sequence_id":"20050","result":"success","errno":0,"root":"gcodes","path":"","entries":[{"name":"benchy.gcode","path":"benchy.gcode","is_dir":false,"size":1843200,"modified":1794815000.5}],"truncated":false}}
+{"files":{"command":"list","sequence_id":"20050","result":0,"root":"gcodes","path":"","entries":[{"name":"benchy.gcode","path":"benchy.gcode","is_dir":false,"size":1843200,"modified":1794815000.5}],"truncated":false}}
 ```
 
 ## Print history
@@ -1004,7 +1004,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 ```
 
 ```json
-{"info":{"command":"get_print_history","sequence_id":"20093","result":"success","errno":0,"stats":{"total_prints":12,"completed":9,"cancelled":2,"failed":1,"interrupted":0,"total_print_seconds":151200,"success_rate":0.9},"jobs":[{"id":"000014","file_name":"benchy.gcode","status":"printing","started_time":1800000000,"ended_time":null,"duration_seconds":null},{"id":"000013","file_name":"parts/bracket.gcode","status":"completed","started_time":1799990000,"ended_time":1799997300,"duration_seconds":7140}],"truncated":false}}
+{"info":{"command":"get_print_history","sequence_id":"20093","result":0,"stats":{"total_prints":12,"completed":9,"cancelled":2,"failed":1,"interrupted":0,"total_print_seconds":151200,"success_rate":0.9},"jobs":[{"id":"000014","file_name":"benchy.gcode","status":"printing","started_time":1800000000,"ended_time":null,"duration_seconds":null},{"id":"000013","file_name":"parts/bracket.gcode","status":"completed","started_time":1799990000,"ended_time":1799997300,"duration_seconds":7140}],"truncated":false}}
 ```
 
 ## Filament
@@ -1025,7 +1025,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 ```
 
 ```json
-{"print":{"command":"ams_control","sequence_id":"20047","result":"success","errno":0}}
+{"print":{"command":"ams_control","sequence_id":"20047","result":0}}
 ```
 
 ## Camera and AI detection
@@ -1044,12 +1044,12 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 ```
 
 ```json
-{"camera":{"command":"ipcam_timelapse","sequence_id":"20070","result":"success","errno":0}}
+{"camera":{"command":"ipcam_timelapse","sequence_id":"20070","result":0}}
 ```
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them, and `print.project_prepare` and the last three are schema entries that no client sends (Direction `→P` in the [summary](#summary)). A Printer that implements one follows its entry below; a Printer that does not answers it `errno -19` `"unsupported command"` and leaves it out of `supported_commands` ([What a Printer must do](#what-a-printer-must-do), item 8).
+These commands belong to no level: the protocol defines them, but no level requires them, and `print.project_prepare` and the last three are schema entries that no client sends (Direction `→P` in the [summary](#summary)). A Printer that implements one follows its entry below; a Printer that does not answers it `result -19` `"unsupported command"` and leaves it out of `supported_commands` ([What a Printer must do](#what-a-printer-must-do), item 8).
 
 ### `print.skip_objects`
 
@@ -1067,7 +1067,7 @@ Slicer → Printer · outside the levels
 ```
 
 ```json
-{"print":{"command":"skip_objects","sequence_id":"20031","result":"success","errno":0}}
+{"print":{"command":"skip_objects","sequence_id":"20031","result":0}}
 ```
 
 ### `print.back_to_center`
@@ -1084,7 +1084,7 @@ No request fields. The Printer homes the toolhead, as Bambu's printers do: Bambu
 ```
 
 ```json
-{"print":{"command":"back_to_center","sequence_id":"20038","result":"success","errno":0}}
+{"print":{"command":"back_to_center","sequence_id":"20038","result":0}}
 ```
 
 ### `print.select_extruder`
@@ -1107,7 +1107,7 @@ A Printer MUST refuse the switch while a job is in progress (`PREPARE`, `SLICING
 ```
 
 ```json
-{"print":{"command":"select_extruder","sequence_id":"20042","result":"success","errno":0}}
+{"print":{"command":"select_extruder","sequence_id":"20042","result":0}}
 ```
 
 ### `print.project_prepare`
@@ -1126,7 +1126,7 @@ Prepares a job from a vendor's cloud service. Defined by the message schema; no 
 ```
 
 ```json
-{"print":{"command":"project_prepare","sequence_id":"20030","result":"success","errno":0}}
+{"print":{"command":"project_prepare","sequence_id":"20030","result":0}}
 ```
 
 ### `print.extrusion_cali`
@@ -1150,7 +1150,7 @@ Slicer → Printer · outside the levels
 ```
 
 ```json
-{"print":{"command":"extrusion_cali","sequence_id":"20060","result":"success","errno":0}}
+{"print":{"command":"extrusion_cali","sequence_id":"20060","result":0}}
 ```
 
 </details>
@@ -1174,7 +1174,7 @@ Slicer → Printer · outside the levels
 ```
 
 ```json
-{"print":{"command":"extrusion_cali_get_result","sequence_id":"20064","result":"success","errno":0,"nozzle_diameter":"0.4","filaments":[{"filament_id":"OFDSrzZ8","setting_id":"","ams_id":0,"slot_id":2,"k_value":"0.038","n_coef":"0.000","confidence":0}]}}
+{"print":{"command":"extrusion_cali_get_result","sequence_id":"20064","result":0,"nozzle_diameter":"0.4","filaments":[{"filament_id":"OFDSrzZ8","setting_id":"","ams_id":0,"slot_id":2,"k_value":"0.038","n_coef":"0.000","confidence":0}]}}
 ```
 
 </details>
@@ -1201,7 +1201,7 @@ Slicer → Printer · outside the levels
 ```
 
 ```json
-{"print":{"command":"extrusion_cali_sel","sequence_id":"20065","result":"success","errno":0}}
+{"print":{"command":"extrusion_cali_sel","sequence_id":"20065","result":0}}
 ```
 
 </details>
@@ -1227,7 +1227,7 @@ Slicer → Printer · outside the levels
 ```
 
 ```json
-{"print":{"command":"flowrate_cali","sequence_id":"20066","result":"success","errno":0}}
+{"print":{"command":"flowrate_cali","sequence_id":"20066","result":0}}
 ```
 
 </details>
@@ -1251,7 +1251,7 @@ Slicer → Printer · outside the levels
 ```
 
 ```json
-{"print":{"command":"flowrate_get_result","sequence_id":"20067","result":"success","errno":0,"nozzle_diameter":"0.4","filaments":[{"ams_id":0,"slot_id":2,"filament_id":"OFDSrzZ8","setting_id":"","flow_ratio":"0.975","confidence":1}]}}
+{"print":{"command":"flowrate_get_result","sequence_id":"20067","result":0,"nozzle_diameter":"0.4","filaments":[{"ams_id":0,"slot_id":2,"filament_id":"OFDSrzZ8","setting_id":"","flow_ratio":"0.975","confidence":1}]}}
 ```
 
 </details>
@@ -1272,16 +1272,16 @@ Slicer → Printer · outside the levels
 ```
 
 ```json
-{"system":{"command":"set_door_stat","sequence_id":"20090","result":"success","errno":0}}
+{"system":{"command":"set_door_stat","sequence_id":"20090","result":0}}
 ```
 
 ### Vendor cloud binding
 
-`system.bind` (`access_code` string), `system.connect` and `system.disconnect` are defined in the message schema for binding to a vendor's cloud service but have no implementation: no client sends them, and a Printer answers them `errno -19`.
+`system.bind` (`access_code` string), `system.connect` and `system.disconnect` are defined in the message schema for binding to a vendor's cloud service but have no implementation: no client sends them, and a Printer answers them `result -19`.
 
 ## Commands outside the protocol
 
-A Slicer may send commands that OPCP does not define. A Printer answers them `errno -19` `"unsupported command"`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do), item 8).
+A Slicer may send commands that OPCP does not define. A Printer answers them `result -19` `"unsupported command"`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do), item 8).
 
 ## Implementation checklist
 
@@ -1299,8 +1299,8 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `er
 - [ ] Pass every other `gcode_line` script to the firmware unchanged.
 - [ ] Implement `print.set_fan` for `fan_index` `1`, the active tool's part-cooling fan, `2` auxiliary and `3` chamber, rounding `speed`, a percentage, to your fan's steps; list `2` and `3` in `capabilities.fan_indexes` when you have them, set each tool's `part_fan`, and answer `-19` for a fan you do not have.
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
-- [ ] Use `set_ctt` / `ams_change_filament` `errno -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
-- [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `errno -19`.
+- [ ] Use `set_ctt` / `ams_change_filament` `result -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
+- [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `result -19`.
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to.
 - [ ] With more than 15 tools: leave `print.select_extruder` out of `supported_commands`, refuse it for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.
 - [ ] Address every slot in a command, a reply or a calibration entry by `ams_id` and `slot_id`, ignore `tray_id` and `target`, and keep `extruder_id` and `nozzle_id` where an entry carries them.

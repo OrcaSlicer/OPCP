@@ -65,7 +65,7 @@ sequenceDiagram
     Printer->>Printer: resolve, refuse if busy, extract .gcode.3mf, apply mapping
     Printer->>Firmware: start file
     Firmware-->>Printer: accepted
-    Printer-->>Slicer: MQTT report {"print":{"command":"gcode_file","result":"success"}}
+    Printer-->>Slicer: MQTT report {"print":{"command":"gcode_file","result":0}}
     Printer-->>Slicer: print.push_status gcode_state=RUNNING, subtask_name, mc_percent…
     Printer-->>Slicer: print.push_status gcode_state=FINISH
 ```
@@ -102,7 +102,7 @@ Names reach the firmware's start command, so the Printer MUST also refuse names 
 | `.3mf` (unsliced project) | yes | no |
 | anything else | yes (an upload stores what it is given) | no |
 
-When asked to print a `.gcode.3mf`, the Printer MUST open the archive and print the sliced G-code inside it, `Metadata/plate_<N>.gcode`. `print.gcode_file` carries no plate number, so the Printer MUST print `Metadata/plate_1.gcode`. What it does when that entry is missing (refuse with `errno -19`, or fall back to another plate) is its own choice.
+When asked to print a `.gcode.3mf`, the Printer MUST open the archive and print the sliced G-code inside it, `Metadata/plate_<N>.gcode`. `print.gcode_file` carries no plate number, so the Printer MUST print `Metadata/plate_1.gcode`. What it does when that entry is missing (refuse with `result -19`, or fall back to another plate) is its own choice.
 
 The Slicer uploads plain G-code under a `.gcode` name. A `.gcode.3mf` reaches the Printer only from other tools, but a Slicer can start one that is stored.
 
@@ -131,9 +131,9 @@ A client reads and changes the Printer's storage with commands in the `files` na
 | Download a file or its picture | `GET /files/download?root&path`, optionally `&part=thumbnail` | The file's bytes, or its picture ([Downloading a file](#downloading-a-file)) | MUST |
 | Upload a file | `POST /files/uploads`, then a `PUT` to its `upload_url` and `POST /files/uploads/{upload_id}/commit` | `{upload_id, upload_url, expires_at}`, then `201 {path, size}` at the commit ([Uploading a file](#uploading-a-file)) | MUST |
 
-**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list` and `files.metadata` read the `gcodes` and the `timelapse` root; the writes, `files.delete`, `files.move`, `files.mkdir` and `files.rmdir`, take only `gcodes`. A success reply carries the fields its section below gives. A failure is `result: "fail"` with an `errno` and a `reason` ([Error model](03-message-envelope.md#error-model)):
+**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list` and `files.metadata` read the `gcodes` and the `timelapse` root; the writes, `files.delete`, `files.move`, `files.mkdir` and `files.rmdir`, take only `gcodes`. A success reply carries the fields its section below gives. A failure is `result: "fail"` with an `result` and a `reason` ([Error model](03-message-envelope.md#error-model)):
 
-| Condition | `errno` | `reason`, for example |
+| Condition | `result` | `reason`, for example |
 |---|---|---|
 | A required field missing or empty, or a field of the wrong type | `-19` | `"path is required"`, `"to is required"` |
 | A `root` other than `gcodes` or `timelapse` | `-19` | `"root must be gcodes or timelapse"` |
@@ -183,7 +183,7 @@ Content-Type: application/json
 ```
 
 ```json
-{"files":{"command":"space","sequence_id":"20061","result":"success","errno":0,"free_bytes":31457280000}}
+{"files":{"command":"space","sequence_id":"20061","result":0,"free_bytes":31457280000}}
 ```
 
 The request carries no field but `command` and `sequence_id`.
@@ -192,7 +192,7 @@ The request carries no field but `command` and `sequence_id`.
 |---|---|---|---|
 | `free_bytes` | integer | yes | Bytes the Printer can still store in the `gcodes` root |
 
-`free_bytes` is nonnegative and representable as an unsigned 64-bit integer. The value is advisory and MUST NOT be truncated to 32 bits. The Printer MUST fail the command with `errno -4` if it cannot determine available space. The Slicer sends `files.space` before it uploads a job, and MUST fail closed if the command fails, the reply is malformed, or the available space is smaller than the file.
+`free_bytes` is nonnegative and representable as an unsigned 64-bit integer. The value is advisory and MUST NOT be truncated to 32 bits. The Printer MUST fail the command with `result -4` if it cannot determine available space. The Slicer sends `files.space` before it uploads a job, and MUST fail closed if the command fails, the reply is malformed, or the available space is smaller than the file.
 
 ### Listing a directory
 
@@ -210,8 +210,7 @@ The request carries no field but `command` and `sequence_id`.
   "files": {
     "command": "list",
     "sequence_id": "20062",
-    "result": "success",
-    "errno": 0,
+    "result": 0,
     "root": "gcodes",
     "path": "",
     "entries": [
@@ -249,7 +248,7 @@ The whole serialized reply MUST stay within 56 KiB, inside the 64 KiB that OPCP 
 | `path` | string | yes | A file's path relative to the root, as the list gives it |
 
 ```json
-{"files":{"command":"metadata","sequence_id":"20063","result":"success","errno":0,"path":"Cube.gcode","size":1834512,"modified":1763012345,"estimated_time":3725,"filament_total":10500.5,"filament_weight_total":31.6,"bed_temp":60,"nozzle_temp":220}}
+{"files":{"command":"metadata","sequence_id":"20063","result":0,"path":"Cube.gcode","size":1834512,"modified":1763012345,"estimated_time":3725,"filament_total":10500.5,"filament_weight_total":31.6,"bed_temp":60,"nozzle_temp":220}}
 ```
 
 | Reply field | Type | Required | Description |
@@ -269,7 +268,7 @@ The Printer derives these values from the file and leaves out a value the file d
 ```
 
 ```json
-{"files":{"command":"delete","sequence_id":"20064","result":"success","errno":0,"path":"Cube.gcode"}}
+{"files":{"command":"delete","sequence_id":"20064","result":0,"path":"Cube.gcode"}}
 ```
 
 ```json
@@ -277,7 +276,7 @@ The Printer derives these values from the file and leaves out a value the file d
 ```
 
 ```json
-{"files":{"command":"move","sequence_id":"20065","result":"success","errno":0,"path":"Cube.gcode","to":"archive/Cube.gcode"}}
+{"files":{"command":"move","sequence_id":"20065","result":0,"path":"Cube.gcode","to":"archive/Cube.gcode"}}
 ```
 
 ```json
@@ -285,7 +284,7 @@ The Printer derives these values from the file and leaves out a value the file d
 ```
 
 ```json
-{"files":{"command":"mkdir","sequence_id":"20066","result":"success","errno":0,"path":"archive/2026"}}
+{"files":{"command":"mkdir","sequence_id":"20066","result":0,"path":"archive/2026"}}
 ```
 
 ```json
@@ -293,7 +292,7 @@ The Printer derives these values from the file and leaves out a value the file d
 ```
 
 ```json
-{"files":{"command":"rmdir","sequence_id":"20067","result":"success","errno":0,"path":"archive/2026"}}
+{"files":{"command":"rmdir","sequence_id":"20067","result":0,"path":"archive/2026"}}
 ```
 
 | Request field | Type | Required | Description |
@@ -479,14 +478,14 @@ sequenceDiagram
 The success reply means the firmware accepted the start:
 
 ```json
-{"print":{"command":"gcode_file","sequence_id":"20051","result":"success","errno":0}}
+{"print":{"command":"gcode_file","sequence_id":"20051","result":0}}
 ```
 
 ```json
-{"print":{"command":"gcode_file","sequence_id":"20051","result":"fail","errno":-19,"reason":"cannot start a print while the printer is printing"}}
+{"print":{"command":"gcode_file","sequence_id":"20051","result":-19,"reason":"cannot start a print while the printer is printing"}}
 ```
 
-| Condition | `errno` | Retry |
+| Condition | `result` | Retry |
 |---|---|---|
 | `param` missing or empty | -19 | no |
 | Name escapes the root, is a dotfile, or contains control or reserved characters | -19 | no |
@@ -528,21 +527,21 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 
 | Command | Printer action | Reply | Status effect |
 |---|---|---|---|
-| `pause` | Pause the running job | `success` once the firmware paused | `gcode_state` → `PAUSE` |
-| `resume` | Resume a paused job | `success` once resumed | `gcode_state` → `RUNNING` |
-| `stop` | Cancel the running or paused job | `success` once cancelled | `gcode_state` → `FAILED` |
+| `pause` | Pause the running job | Success once the firmware paused | `gcode_state` → `PAUSE` |
+| `resume` | Resume a paused job | Success once resumed | `gcode_state` → `RUNNING` |
+| `stop` | Cancel the running or paused job | Success once cancelled | `gcode_state` → `FAILED` |
 
 Which command acts in which `gcode_state`, and what the Printer replies:
 
 | `gcode_state` | `pause` | `resume` | `stop` |
 |---|---|---|---|
-| `RUNNING` | Pauses: `success`, then `PAUSE` | Nothing to act on | Cancels: `success`, then `FAILED` |
-| `PAUSE` | Nothing to act on | Resumes: `success`, then `RUNNING` | Cancels: `success`, then `FAILED` |
+| `RUNNING` | Pauses: success, then `PAUSE` | Nothing to act on | Cancels: success, then `FAILED` |
+| `PAUSE` | Nothing to act on | Resumes: success, then `RUNNING` | Cancels: success, then `FAILED` |
 | `IDLE`, `FINISH`, `FAILED` | Nothing to act on | Nothing to act on | Nothing to act on |
 
-The reply comes before the status change: send the reply, then the status report with the new `gcode_state`. When the firmware has not finished the action within the reply time, the reply is an ack with `"running": true`, and the status change follows when the firmware finishes ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). Where the command acts and the firmware refuses it, the reply is `result: "fail"`, `errno: -4` and the firmware's reason. These are action commands: the Printer MUST NOT repeat them on its own, and the Slicer does not retry them. The rule for repeated requests is in [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency).
+The reply comes before the status change: send the reply, then the status report with the new `gcode_state`. When the firmware has not finished the action within the reply time, the reply is an ack with `"running": true`, and the status change follows when the firmware finishes ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). Where the command acts and the firmware refuses it, the reply is `result` `-4` with the firmware's reason. These are action commands: the Printer MUST NOT repeat them on its own, and the Slicer does not retry them. The rule for repeated requests is in [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency).
 
-*Nothing to act on* (pause outside `RUNNING`, resume outside `PAUSE`, stop with no job running or paused): the command MUST leave the job and the state unchanged, and MUST NOT change what a later command does. It SHOULD be answered `fail` with `errno -19` and a `reason`, since nothing ran ([Input validation](11-security.md#input-validation-and-path-confinement)). The Slicer never reads the reply, so a Printer that answers `success` still interoperates.
+*Nothing to act on* (pause outside `RUNNING`, resume outside `PAUSE`, stop with no job running or paused): the command MUST leave the job and the state unchanged, and MUST NOT change what a later command does. It SHOULD be answered `result -19` with a `reason`, since nothing ran ([Input validation](11-security.md#input-validation-and-path-confinement)). The Slicer never reads the reply, so a Printer that answers `success` still interoperates.
 
 ```json
 {"print":{"command":"pause","param":"","sequence_id":"20017"}}
@@ -565,7 +564,7 @@ The reply comes before the status change: send the reply, then the status report
 | `job_id` | string | no | Sent with `resume` and `stop` after a device error, as status `job_id` or `""` ([Error dialog](05-commands.md#error-dialog)); ignore it. |
 
 ```json
-{"print":{"command":"pause","sequence_id":"20017","result":"success","errno":0}}
+{"print":{"command":"pause","sequence_id":"20017","result":0}}
 ```
 
 Clients can send these commands in any state.
@@ -595,7 +594,7 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 
 | Interaction | Wire | Notes |
 |---|---|---|
-| Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`. The Printer replies `success` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
+| Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`. The Printer replies with `result` `0` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
 | List videos | `{"files":{"command":"list","sequence_id":"20022","root":"timelapse","path":""}}` | Videos are files in the `timelapse` root. A video there SHOULD be an MP4 file with H.264 video: clients play a fetched video as `video/mp4`. |
 | Fetch a video | `GET /files/download?root=timelapse&path=…` | Served as `video/mp4`. With ranges, a player streams the video while it downloads ([Downloading a file](#downloading-a-file)). |
 | A video's picture | `GET /files/download?root=timelapse&path=…&part=thumbnail` | The `<name>.jpg` stored beside `<name>.mp4`; `204` when there is none. |
@@ -607,9 +606,9 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 - [ ] Answer `files.space` with `free_bytes` as a nonnegative integer.
 - [ ] Take an upload in three requests: create, a `PUT` of exactly `size` bytes, commit. Accept at least 1 GiB, store the file atomically at the commit, replacing an existing file, answer `201` only once it is in place, and answer a repeated commit with the upload's outcome.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
-- [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `errno -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
+- [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
-- [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `errno -19` and let it affect nothing, and never replay cached replies across sessions.
+- [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Answer `files.list` with one directory level within 56 KiB for the whole reply, with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` only in the `gcodes` root, with no host path in a `reason` or an error `message`.
 - [ ] Serve downloads from the `gcodes` and `timelapse` roots with `Range`, `ETag` and `If-Range`; with `part=thumbnail`, serve the file's picture (a QOI image converted to PNG), and `204` when it has none.
 - [ ] Keep every reply under 64 KiB, and keep the MQTT session serviced during long downloads and uploads.

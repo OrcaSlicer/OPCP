@@ -92,8 +92,7 @@
     "info": {
      "command": "get_version",
      "sequence_id": "20003",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "module": [
       {
        "name": "ota",
@@ -133,8 +132,7 @@
     "info": {
      "command": "get_capabilities",
      "sequence_id": "20004",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "protocol_version": "1.1.0",
      "schema_version": "1.1.0",
      "profile": "vendor_backend",
@@ -213,7 +211,7 @@
     }
    },
    "res": null,
-   "notes": "Carries the Printer's own <code>sequence_id</code> (normally the next value of one counter, <code>30000</code>–<code>999999999</code>; the idle keep-alive carries none) and never a <code>result</code>. A diff carries only changed fields, arrays whole. Answer an inbound one with <code>errno</code> -19.",
+   "notes": "Carries the Printer's own <code>sequence_id</code> (normally the next value of one counter, <code>30000</code>–<code>999999999</code>; the idle keep-alive carries none) and never a <code>result</code>. A diff carries only changed fields, arrays whole. Answer an inbound one with <code>result</code> -19.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",
@@ -272,11 +270,10 @@
     "print": {
      "command": "pause",
      "sequence_id": "20017",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "Reply, then report <code>gcode_state</code> <code>PAUSE</code>. Outside <code>RUNNING</code> there is nothing to act on: change nothing; the command SHOULD be answered <code>fail</code> with <code>errno</code> -19 and a <code>reason</code>.",
+   "notes": "Reply, then report <code>gcode_state</code> <code>PAUSE</code>. Outside <code>RUNNING</code> there is nothing to act on: change nothing; the command SHOULD be answered <code>result</code> -19 and a <code>reason</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -299,13 +296,12 @@
     "print": {
      "command": "resume",
      "sequence_id": "20018",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "running": true,
      "reason": "accepted; still running"
     }
    },
-   "notes": "Reply, then report <code>RUNNING</code>. Outside <code>PAUSE</code>, change nothing and answer <code>errno</code> -19. Sent to handle a device error, it also carries the error code in <code>err</code>.",
+   "notes": "Reply, then report <code>RUNNING</code>. Outside <code>PAUSE</code>, change nothing and answer <code>result</code> -19. Sent to handle a device error, it also carries the error code in <code>err</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -329,8 +325,7 @@
     "print": {
      "command": "stop",
      "sequence_id": "20021",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Reply, then report <code>FAILED</code> with <code>print_error</code> <code>0x0300400C</code>, the cancel code. Ignore <code>job_id</code>.",
@@ -355,8 +350,7 @@
     "print": {
      "command": "emergency_stop",
      "sequence_id": "20022",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "No request fields. Stop the firmware ahead of queued commands and any running script, past any command rate limit; a running job never makes it refuse. Answer -6020 while the firmware is not connected. A client sends <code>M112</code> through <code>print.gcode_line</code> instead when the command is not listed, it has no manifest, or no success reply arrives within 2 s.",
@@ -383,8 +377,7 @@
     "print": {
      "command": "clean_print_error",
      "sequence_id": "20032",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent to handle a device error, together with <code>system.uiop</code>.",
@@ -411,8 +404,7 @@
     "print": {
      "command": "idle_ignore",
      "sequence_id": "20033",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent to handle a device error. <code>err</code> is the error code as a decimal string; <code>type</code> is always 0.",
@@ -439,8 +431,7 @@
     "print": {
      "command": "ignore",
      "sequence_id": "20039",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent to handle a device error, with <code>param</code> <code>\"reserve\"</code> and the decimal error code in <code>err</code>. Ignore <code>job_id</code> when present.",
@@ -470,8 +461,7 @@
     "system": {
      "command": "uiop",
      "sequence_id": "20034",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent with <code>print.clean_print_error</code>. Here <code>err</code> is 8 hex digits, not decimal.",
@@ -497,8 +487,7 @@
     "print": {
      "command": "buzzer_ctrl",
      "sequence_id": "20035",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "The Slicer sends only the silence form, <code>mode</code> 0, from an error dialog. A Printer without a buzzer answers -19.",
@@ -524,8 +513,7 @@
     "print": {
      "command": "set_bed_temp",
      "sequence_id": "20012",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>temp</code> is in °C; 0 turns the heater off.",
@@ -552,8 +540,7 @@
     "print": {
      "command": "set_nozzle_temp",
      "sequence_id": "20014",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>extruder_index</code> is optional: absent means the tool that is current when the command runs (tool 0 on a Printer with more than 15 tools). The Slicer always sends it.",
@@ -579,8 +566,7 @@
     "print": {
      "command": "set_ctt",
      "sequence_id": "20040",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Use -2 and -4 only with the meanings the error model gives them; a firmware failure is -1.",
@@ -608,8 +594,7 @@
     "print": {
      "command": "xyz_ctrl",
      "sequence_id": "20037",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Either <code>dir</code> and <code>distance</code> (a jog) or <code>position</code> (a move to a position, in G-code coordinates), for <code>axis</code> X, Y or Z. Apply <code>dir</code> as given. Refuse with -19 while printing, for an axis that is not homed and for a request with both forms or neither; -4 when the firmware refuses. The Slicer homes with <code>print.home</code>; extruding is <code>print.set_extrusion_length</code>.",
@@ -635,8 +620,7 @@
     "print": {
      "command": "home",
      "sequence_id": "20039",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>axes</code> holds the letters <code>x</code>, <code>y</code> and <code>z</code>; absent or <code>\"\"</code> homes all three. Refused with -19 while a job is preparing or printing, for <code>z</code> while a job is paused, and while another homing runs. May reply <code>\"running\": true</code>; status <code>home_state</code> then reports <code>homing</code>, <code>idle</code> or <code>failed</code>, and <code>homed_axes</code> the homed axes.",
@@ -664,8 +648,7 @@
     "print": {
      "command": "set_extrusion_length",
      "sequence_id": "20043",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>length</code> is in millimetres, negative to retract; <code>speed</code>, optional, in mm/s. <code>extruder_index</code> must be the current tool when the extrusion runs, or the Printer refuses with -19, as it does while printing and for an extrusion the firmware would refuse.",
@@ -690,8 +673,7 @@
     "print": {
      "command": "motors_off",
      "sequence_id": "20041",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "No request fields. Afterwards <code>homed_axes</code> reports no axis homed. Refused with -19 while a job is printing or paused.",
@@ -717,8 +699,7 @@
     "print": {
      "command": "gcode_line",
      "sequence_id": "20011",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "output": [
       "T:25.0 /0.0 B:25.1 /0.0"
      ]
@@ -747,8 +728,7 @@
     "print": {
      "command": "print_speed",
      "sequence_id": "20044",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>param</code> is a string, <code>\"1\"</code> to <code>\"4\"</code>. Report the level in <code>spd_lvl</code> and the speed factor in <code>spd_mag</code>.",
@@ -774,8 +754,7 @@
     "print": {
      "command": "print_option",
      "sequence_id": "20045",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "The Slicer sends one option per request.",
@@ -802,8 +781,7 @@
     "print": {
      "command": "set_fan",
      "sequence_id": "20049",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>fan_index</code> <code>1</code> is the active tool's part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage, 0 to 100, which the Printer rounds to its fan's steps. Answer -19 for a fan the Printer does not have or cannot set.",
@@ -834,8 +812,7 @@
     "system": {
      "command": "ledctrl",
      "sequence_id": "20046",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "One request per light; a client may switch <code>chamber_light</code> and <code>chamber_light2</code> together, and a Printer with one light answers the other with -19. <code>toolhead_light</code> is the active tool's light; <code>work_light</code> is answered -19 by a Printer without one, and -1 means the lights are not ready yet.",
@@ -861,8 +838,7 @@
     "print": {
      "command": "calibration",
      "sequence_id": "20036",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>option</code> is a bit mask: bit 1 bed levelling, bit 2 vibration compensation, bit 3 motor noise, and so on.",
@@ -901,8 +877,7 @@
     "print": {
      "command": "extrusion_cali_set",
      "sequence_id": "20061",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Coefficients inside <code>filaments[]</code> are strings. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; <code>extruder_id</code> and <code>nozzle_id</code> say where the result is stored.",
@@ -932,8 +907,7 @@
     "print": {
      "command": "extrusion_cali_del",
      "sequence_id": "20062",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "",
@@ -960,8 +934,7 @@
     "print": {
      "command": "extrusion_cali_get",
      "sequence_id": "20063",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "nozzle_diameter": "0.4",
      "filaments": [
       {
@@ -996,8 +969,7 @@
     "print": {
      "command": "refresh_nozzle",
      "sequence_id": "20068",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "",
@@ -1023,8 +995,7 @@
     "upgrade": {
      "command": "upgrade_confirm",
      "sequence_id": "20081",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent after the user agrees to an update the Printer offers: status <code>upgrade_state.new_version_state</code> <code>1</code>, or <code>upgrade_state.force_upgrade</code> <code>true</code>.",
@@ -1050,8 +1021,7 @@
     "upgrade": {
      "command": "consistency_confirm",
      "sequence_id": "20082",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent after the user agrees to the repair that <code>upgrade_state.consistency_request</code> <code>true</code> asks for.",
@@ -1077,8 +1047,7 @@
     "system": {
      "command": "print_cache_set",
      "sequence_id": "20091",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "",
@@ -1112,8 +1081,7 @@
     "print": {
      "command": "gcode_file",
      "sequence_id": "20055",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. The Slicer sends <code>filament_mapping</code> only when the Printer advertises it, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools.",
@@ -1138,8 +1106,7 @@
     "files": {
      "command": "space",
      "sequence_id": "20061",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "free_bytes": 31457280000
     }
    },
@@ -1167,8 +1134,7 @@
     "files": {
      "command": "list",
      "sequence_id": "20062",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "root": "gcodes",
      "path": "",
      "entries": [
@@ -1221,8 +1187,7 @@
     "files": {
      "command": "metadata",
      "sequence_id": "20063",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "path": "Cube.gcode",
      "size": 1834512,
      "modified": 1763012345,
@@ -1257,8 +1222,7 @@
     "files": {
      "command": "delete",
      "sequence_id": "20064",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "path": "Cube.gcode"
     }
    },
@@ -1287,8 +1251,7 @@
     "files": {
      "command": "move",
      "sequence_id": "20065",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "path": "Cube.gcode",
      "to": "archive/Cube.gcode"
     }
@@ -1317,8 +1280,7 @@
     "files": {
      "command": "mkdir",
      "sequence_id": "20066",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "path": "archive/2026"
     }
    },
@@ -1346,8 +1308,7 @@
     "files": {
      "command": "rmdir",
      "sequence_id": "20067",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "path": "archive/2026"
     }
    },
@@ -1374,8 +1335,7 @@
     "info": {
      "command": "get_print_history",
      "sequence_id": "20093",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "stats": {
       "total_prints": 12,
       "completed": 9,
@@ -1433,8 +1393,7 @@
     "print": {
      "command": "ams_change_filament",
      "sequence_id": "20050",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Load the slot <code>(ams_id, slot_id)</code> into the tool <code>extruder_id</code>; <code>slot_id</code> 255 unloads the tool <code>extruder_id</code>. Tool <em>n</em>'s external spool is <code>ams_id</code> 255 − <em>n</em>, <code>slot_id</code> 0. Refuse with -19 a slot that cannot reach the tool; ignore <code>target</code>. Report progress in <code>ams_status</code> and the tool's <code>star</code> and <code>snow</code> in <code>device.extruder</code>.",
@@ -1460,8 +1419,7 @@
     "print": {
      "command": "ams_control",
      "sequence_id": "20047",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>param</code> is <code>resume</code>, <code>reset</code>, <code>pause</code>, <code>done</code> or <code>abort</code>.",
@@ -1490,8 +1448,7 @@
     "print": {
      "command": "ams_user_setting",
      "sequence_id": "20053",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "The Slicer sends <code>ams_id</code> -1, meaning all boxes.",
@@ -1523,8 +1480,7 @@
     "print": {
      "command": "ams_filament_setting",
      "sequence_id": "20044",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "ams_id": 0,
      "slot_id": 2,
      "tray_info_idx": "OFY9muEs",
@@ -1559,8 +1515,7 @@
     "print": {
      "command": "ams_get_rfid",
      "sequence_id": "20054",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Address the slot by <code>ams_id</code> and <code>slot_id</code>; ignore <code>tray_id</code>. The tray's <code>rfid_state</code> shows the read.",
@@ -1585,8 +1540,7 @@
     "print": {
      "command": "auto_stop_ams_dry",
      "sequence_id": "20055",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "No request fields.",
@@ -1612,8 +1566,7 @@
     "camera": {
      "command": "ipcam_record_set",
      "sequence_id": "20071",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Report the value in <code>ipcam.ipcam_record</code>.",
@@ -1639,8 +1592,7 @@
     "camera": {
      "command": "ipcam_timelapse",
      "sequence_id": "20070",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Report the value in <code>ipcam.timelapse</code>.",
@@ -1666,8 +1618,7 @@
     "camera": {
      "command": "ipcam_resolution_set",
      "sequence_id": "20072",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Report the value in <code>ipcam.resolution</code>.",
@@ -1697,8 +1648,7 @@
     "xcam": {
      "command": "xcam_control_set",
      "sequence_id": "23002",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Accept the aliases, and report canonical module names in the <code>xcam</code> status object.",
@@ -1727,8 +1677,7 @@
     "print": {
      "command": "skip_objects",
      "sequence_id": "20031",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>obj_list</code> holds object ids from the print's object table.",
@@ -1753,8 +1702,7 @@
     "print": {
      "command": "back_to_center",
      "sequence_id": "20038",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "No request fields. It homes no axis; a client homes with <code>print.home</code>. Refused with -19 while printing.",
@@ -1780,8 +1728,7 @@
     "print": {
      "command": "select_extruder",
      "sequence_id": "20042",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "The manifest flag <code>support_tool_select</code> says whether the Printer accepts it. Refused while a job is printing or paused and for a tool the Printer cannot switch to.",
@@ -1807,8 +1754,7 @@
     "print": {
      "command": "project_prepare",
      "sequence_id": "20030",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Defined by the message schema; no OPCP client sends it.",
@@ -1848,8 +1794,7 @@
     "print": {
      "command": "extrusion_cali",
      "sequence_id": "20060",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>nozzle_diameter</code> is a string. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; for a slot that reaches several tools, its <code>extruder_id</code> decides.",
@@ -1875,8 +1820,7 @@
     "print": {
      "command": "extrusion_cali_get_result",
      "sequence_id": "20064",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "nozzle_diameter": "0.4",
      "filaments": [
       {
@@ -1918,8 +1862,7 @@
     "print": {
      "command": "extrusion_cali_sel",
      "sequence_id": "20065",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Apply it or answer -19.",
@@ -1960,8 +1903,7 @@
     "print": {
      "command": "flowrate_cali",
      "sequence_id": "20066",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "",
@@ -1987,8 +1929,7 @@
     "print": {
      "command": "flowrate_get_result",
      "sequence_id": "20067",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "nozzle_diameter": "0.4",
      "filaments": [
       {
@@ -2025,8 +1966,7 @@
     "system": {
      "command": "set_door_stat",
      "sequence_id": "20090",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>config</code>: 0 ignore, 1 warn, 2 pause the print.",

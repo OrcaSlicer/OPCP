@@ -96,7 +96,7 @@
    },
    {
     "id": "controllable-2",
-    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> -19 (SHOULD)."
+    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>result</code> -19 (SHOULD)."
    },
    {
     "id": "controllable-3",
@@ -124,7 +124,7 @@
    },
    {
     "id": "controllable-9",
-    "text": "Fail with <code>errno</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
+    "text": "Answer <code>result</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
    },
    {
     "id": "controllable-10",

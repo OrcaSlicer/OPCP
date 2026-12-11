@@ -75,8 +75,8 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `info.get_version` | `module[]` with at least one entry, the main firmware as `ota`, a non-empty `sw_ver` on every entry | MUST | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | The same | An `sn` on every module other than `ota` and `xm` | SHOULD | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | `info.get_capabilities` | The capability manifest (**Declare** below), never from a cache | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| Every accepted request | Exactly one reply on the report topic with the namespace, `command` and `sequence_id` unchanged, `result`, `errno` and, on failure, `reason` without an absolute host path; request parameters not echoed (SHOULD NOT), except the fields a command's reply defines, such as the stored slot in a `print.ams_filament_setting` reply | MUST | [Reply fields](03-message-envelope.md#reply-fields) |
-| A failure | `result` `"fail"`, `errno` `-19`, `-4`, `-1` or `-6020` | MUST | [Error model](03-message-envelope.md#error-model) |
+| Every accepted request | Exactly one reply on the report topic with the namespace, `command` and `sequence_id` unchanged, `result` and, on failure, `reason` without an absolute host path; request parameters not echoed (SHOULD NOT), except the fields a command's reply defines, such as the stored slot in a `print.ams_filament_setting` reply | MUST | [Reply fields](03-message-envelope.md#reply-fields) |
+| A failure | `result` `-19`, `-4`, `-1` or `-6020` | MUST | [Error model](03-message-envelope.md#error-model) |
 | An unknown command in a known namespace; an inbound `print.push_status` | `-19` `"unsupported command"`; `-19` `"push_status is outbound-only"` | MUST | [Malformed requests](03-message-envelope.md#malformed-requests) |
 | A malformed request: no one known namespace, no `command`, no `sequence_id`, or a `sequence_id` that is not a digit string | Never executed (MUST); dropped, except that a `sequence_id` sent as a whole number is answered `-19` `"sequence_id must be numeric string"` with its digits | SHOULD | [Malformed requests](03-message-envelope.md#malformed-requests) |
 | A repeated `sequence_id` | Executed again; an exact repeat of an Action or Job-start command MAY be replayed on the same LAN session within a few seconds, never more than 10 s after the first | MUST | [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency) |
@@ -147,7 +147,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Message | What the Printer sends back | Keyword | Specified in |
 |---|---|---|---|
 | `print.pause`, `print.resume`, `print.stop` | Plain ack once the firmware acted, then the status (`PAUSE`, `RUNNING`, `FAILED`); `-4` with the firmware's reason when it refuses | MUST | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
-| The same with nothing to act on | No change to the job or the state (MUST); `fail` `-19` with a `reason` | SHOULD | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
+| The same with nothing to act on | No change to the job or the state (MUST); `result` `-19` with a `reason` | SHOULD | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
 | `print.set_bed_temp` `{temp}`, `print.set_nozzle_temp` `{target_temp, extruder_index}`, an absent `extruder_index` meaning the current tool | Plain ack | MUST | [`print.set_bed_temp`](05-commands.md#printset_bed_temp), [`print.set_nozzle_temp`](05-commands.md#printset_nozzle_temp) |
 | `print.xyz_ctrl` `{axis, dir, distance}` or `{axis, position}`, for X, Y or Z | Plain ack; `-19` for an invalid value, an axis that is not homed, a move the Printer can tell is out of range, or while a job is preparing or printing (`PREPARE`, `SLICING`, `RUNNING`); `-4` when the firmware refuses the move | MUST | [`print.xyz_ctrl`](05-commands.md#printxyz_ctrl) |
 | `print.home` `{axes}` | A reply once the axes are homed; `-19` while a job is preparing or printing, for `z` while it is paused, and while another homing runs | MUST | [`print.home`](05-commands.md#printhome) |
@@ -216,8 +216,8 @@ Nothing beyond level 2: every command arrives on the LAN session.
 **Check it**
 
 1. Pause, resume and stop a print (from a Slicer, or by publishing the commands): each reply precedes its status report, and `gcode_state` goes `PAUSE`, `RUNNING`, then `FAILED` with `print_error` `0x0300400C` (50348044), the cancel code.
-2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `fail` `-19`, and the first pause of the next print still works.
-3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `success`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
+2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `result` `-19`, and the first pause of the next print still works.
+3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `result` `0`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
 4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `-19`, and `lights_report` follows.
 5. Publish a command outside the levels, such as `print.back_to_center`: the reply is `-19` `"unsupported command"`.
 
@@ -250,7 +250,7 @@ The file commands arrive on the LAN session, like every command.
 | The same with `part=thumbnail` | `200` with PNG or JPEG (a QOI image converted to PNG, MUST), `204` without a picture | MUST | [Downloading a file](07-files-and-print-jobs.md#downloading-a-file) |
 | `files.delete` `{root, path}` | One regular file in `gcodes` deleted; the reply echoes `path` | MUST | [Deleting and moving files](07-files-and-print-jobs.md#deleting-and-moving-files) |
 | `files.move` `{root, path, to}`, `files.mkdir` and `files.rmdir` `{root, path}` | The reply echoes `path`, and `to` for a move; `-19` `"unsupported command"` from a Printer without the command | MAY | [Deleting and moving files](07-files-and-print-jobs.md#deleting-and-moving-files) |
-| A file command that fails | `result` `"fail"`, with the `errno` and `reason` its section gives | MUST | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
+| A file command that fails | A negative `result`, with the code and `reason` its section gives | MUST | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
 | `info.get_print_history` `{limit}`, from a Printer that lists it | `stats`, the newest jobs first and `truncated`, from all the history the Printer keeps, within 48 KiB | MAY; MUST when listed | [`info.get_print_history`](05-commands.md#infoget_print_history) |
 
 **Report**
@@ -303,7 +303,7 @@ Nothing beyond levels 2 and 4.
 | `print.gcode_file` with `filament_mapping` `[{filament_index, ams_id, slot_id, extruder_id}]`, with `filament_mapping` advertised | Every entry validated, each slot checked against its `extruder_id` whenever one is given, the map applied atomically with the start, for that job only, never written to slot records or status | MUST | [Mapping rules](06-filament.md#mapping-rules) |
 | A non-empty `filament_mapping` without `filament_mapping` advertised; an address that names no configured slot; an entry whose slot cannot reach its `extruder_id`, or that names no tool for a slot that reaches several; above 15 tools, an entry whose slot cannot reach tool 0 | `-19`, no start | MUST | [Mapping rules](06-filament.md#mapping-rules), [Slot identity](06-filament.md#slot-identity) |
 | `print.ams_change_filament` `{ams_id, slot_id, extruder_id, curr_temp, tar_temp}` for a load, with `slot_id` `255` for an unload of the tool `extruder_id`, with `fms` and the command listed | Ack on acceptance, then the tool's `star` and `snow` in `device.extruder`; `-19` for a slot that cannot reach the tool; `target` ignored; `curr_temp` and `tar_temp` hints only, never relied on for safety (MUST NOT) | MUST, if the Printer loads filament | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) |
-| `print.ams_control` `{param}`, `print.ams_user_setting` `{ams_id: -1, …}`, `print.ams_get_rfid` `{ams_id, slot_id}`, `print.auto_stop_ams_dry`, with `fms` and the command listed | Plain ack; `-19`, never `success`, for one the Printer does not support | MUST | [Box control](06-filament.md#box-control-and-maintenance-commands) |
+| `print.ams_control` `{param}`, `print.ams_user_setting` `{ams_id: -1, …}`, `print.ams_get_rfid` `{ams_id, slot_id}`, `print.auto_stop_ams_dry`, with `fms` and the command listed | Plain ack; `-19`, never `0`, for one the Printer does not support | MUST | [Box control](06-filament.md#box-control-and-maintenance-commands) |
 | `print.ams_change_filament` failing | `-2` and `-4` only with the meanings the error model gives them, with `soft_temp` in the failure reply when the filament would soften | SHOULD | [Error model](03-message-envelope.md#error-model), [print.ams_change_filament](06-filament.md#printams_change_filament--load-or-unload) |
 
 **Report**

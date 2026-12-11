@@ -40,7 +40,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Printer band | The `sequence_id` range `30000`–`999999999` for the Printer's own status reports of state, taken from one counter, normally one value per report. The idle keep-alive carries no `sequence_id` ([`sequence_id`](03-message-envelope.md#sequence_id)). |
 | Producer band | A `sequence_id` range reserved for one sender: the Slicer, or the Printer's status reports ([`sequence_id`](03-message-envelope.md#sequence_id)). |
 | `profile` | The capability manifest's statement of how the Printer is built: `vendor_backend` when the firmware implements OPCP itself, `bridge_adapter` when a separate service translates ([The manifest's `profile` and `conformance_level`](13-conformance.md#the-manifests-profile-and-conformance_level)). |
-| Reply | The Printer's one answer to a request, on the report topic, with the request's namespace, `command` and `sequence_id` plus `result` and `errno` ([Reply fields](03-message-envelope.md#reply-fields)). |
+| Reply | The Printer's one answer to a request, on the report topic, with the request's namespace, `command` and `sequence_id` plus `result` ([Reply fields](03-message-envelope.md#reply-fields)). |
 | Report topic | `device/{id}/report`. The Printer publishes replies, status reports and events here ([Topics and QoS](02-lan-connection.md#topics-and-qos)). |
 | Request | A command sent to the Printer on the request topic: a namespace object with `command` and `sequence_id` ([Message classes](03-message-envelope.md#message-classes)). |
 | Request topic | `device/{id}/request`. Clients publish commands here ([Topics and QoS](02-lan-connection.md#topics-and-qos)). |

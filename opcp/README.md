@@ -86,7 +86,7 @@ A request and its reply look like this. The Slicer publishes to `device/{device_
 The Printer publishes the reply to `device/{device_id}/report`, echoing the command and the `sequence_id`:
 
 ```json
-{"print": {"command": "pause", "sequence_id": "20017", "result": "success", "errno": 0}}
+{"print": {"command": "pause", "sequence_id": "20017", "result": 0}}
 ```
 
 Status travels on the same report topic. A full snapshot carries `"msg": 0` and every field; a diff carries `"msg": 1` and only the fields that changed:

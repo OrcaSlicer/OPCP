@@ -316,7 +316,7 @@ While a job is loaded the Printer adds `subtask_name`, and `layer_num`/`total_la
 The `info.get_version` reply. A single `ota` module needs no `sn`, so the Slicer sends no re-requests:
 
 ```json
-{"info":{"command":"get_version","sequence_id":"20003","result":"success","errno":0,"module":[{"name":"ota","sw_ver":"1.0.0","product_name":"Example Printer","visible":true}]}}
+{"info":{"command":"get_version","sequence_id":"20003","result":0,"module":[{"name":"ota","sw_ver":"1.0.0","product_name":"Example Printer","visible":true}]}}
 ```
 
 The `info.get_capabilities` reply:
@@ -326,8 +326,7 @@ The `info.get_capabilities` reply:
   "info": {
     "command": "get_capabilities",
     "sequence_id": "20004",
-    "result": "success",
-    "errno": 0,
+    "result": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
     "profile": "vendor_backend",
@@ -664,8 +663,7 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
   "info": {
     "command": "get_version",
     "sequence_id": "20003",
-    "result": "success",
-    "errno": 0,
+    "result": 0,
     "module": [
       { "name": "ota", "sw_ver": "1.4.2", "product_name": "Example Printer", "visible": true },
       { "name": "mcu", "sw_ver": "v0.12.0-155-g4cfa266e", "hw_ver": "", "sn": "<mcu-serial>", "product_name": "stm32h723xx", "visible": true }
@@ -678,8 +676,7 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
 |---|---|---|---|
 | `command` | string | yes | `"get_version"` |
 | `sequence_id` | string | yes | Echo of the request |
-| `result` | string | yes | `"success"` or `"fail"`, as on every reply ([Reply fields](03-message-envelope.md#reply-fields)) |
-| `errno` | integer | yes | `0` on success |
+| `result` | integer | yes | `0` on success, as on every reply ([Reply fields](03-message-envelope.md#reply-fields)) |
 | `module` | array of object | yes | At least one entry. Each reply replaces the previous list |
 | `module[].name` | string | yes | Module id, unique within the list. `ota` is the main firmware: its `sw_ver` is the Printer's firmware version |
 | `module[].sw_ver` | string | yes | Version string. An empty value can make a client request the version again (below) |
@@ -691,7 +688,7 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
 
 A module field of another type than the table gives (for example a numeric `sw_ver` or a string `flag`) can leave a client without a module list, so it never treats the Printer as ready.
 
-If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an empty `sn`, a client may request `info.get_version` again, a bounded number of times. A reply with `result: "fail"` ends the requests. A Printer that reports a single `ota` module needs no `sn` and never triggers them.
+If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an empty `sn`, a client may request `info.get_version` again, a bounded number of times. A reply with a negative `result` ends the requests. A Printer that reports a single `ota` module needs no `sn` and never triggers them.
 
 ## Capability reporting (`info.get_capabilities`)
 
@@ -708,8 +705,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
   "info": {
     "command": "get_capabilities",
     "sequence_id": "20004",
-    "result": "success",
-    "errno": 0,
+    "result": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
     "profile": "vendor_backend",
@@ -766,7 +762,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `command`, `sequence_id`, `result`, `errno` | | yes | Standard ack fields, with `sequence_id` echoed |
+| `command`, `sequence_id`, `result` | | yes | Standard ack fields, with `sequence_id` echoed |
 | `protocol_version`, `schema_version` | string | yes | `"1.1.0"`, three dotted numbers. Informational |
 | `profile` | string | yes | `vendor_backend` when the firmware, or software on the printer's own controller, implements OPCP itself; `bridge_adapter` when a separate service translates OPCP to a firmware that speaks another protocol, for example a service that runs beside Klipper. Informational: it decides only which Core minimum the schema checks ([Profiles and levels](13-conformance.md#profiles-and-levels)) |
 | `conformance_level` | string | yes | `Core`, `Extended` or `Optional`. Informational. Only `Core` has machine-checked content ([Profiles and levels](13-conformance.md#profiles-and-levels)) |
@@ -806,7 +802,7 @@ A Printer SHOULD report identical values in the manifest and in `push_status`: a
 
 ### Manifest lifetime
 
-A client requests the manifest at every connect, and again until it has a usable reply: `result` `"success"` with a `supported_commands` array. Until then it sends no gated command, because a reply with `result: "fail"` advertises nothing. It uses the first usable reply until the connection ends, or until a status report carries a `structure_hash` that differs from the manifest's `capabilities.topology.structure_hash`.
+A client requests the manifest at every connect, and again until it has a usable reply: `result` `0` with a `supported_commands` array. Until then it sends no gated command, because a reply with a negative `result` advertises nothing. It uses the first usable reply until the connection ends, or until a status report carries a `structure_hash` that differs from the manifest's `capabilities.topology.structure_hash`.
 
 The hash changes whenever the hardware the topology describes changes, for example when a unit is plugged in, moved or removed. A Printer reports the new hash in status at once, and answers every later `info.get_capabilities` with the manifest that carries it. A client then keeps at most one manifest request in flight. It sends one when status advertises a hash that its manifest does not carry, and sends another after a failed request or a reply whose hash differs from the latest one status advertised, so it always ends with the manifest for the latest hash. While the two hashes differ it shows the slots but offers no load, unload, RFID read, calibration or slot mapping, and it offers them again once a manifest with the matching hash arrives.
 

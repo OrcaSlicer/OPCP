@@ -46,10 +46,10 @@ The rules below hold from the first public release of the protocol. Until that r
 - New commands, fields, namespaces and manifest keys MAY be added, and they share `protocol_version` `"1.1.0"` with the base set: the value marks the major and minor level, not a revision. Clients MUST NOT require an exact match on it.
 - Existing command names, field names, field types and meanings MUST NOT change or disappear. The Slicer reads most known fields without type checks: a known field with an unexpected JSON type can stop it from processing the rest of that message.
 - A receiver MUST ignore fields it does not know, in every namespace object and in the manifest.
-- A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `errno` `-19` and `reason` `"unsupported command"`, rather than staying silent:
+- A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `result` `-19` and `reason` `"unsupported command"`, rather than staying silent:
 
   ```json
-  {"print":{"command":"buzzer_ctrl","sequence_id":"20044","result":"fail","errno":-19,"reason":"unsupported command"}}
+  {"print":{"command":"buzzer_ctrl","sequence_id":"20044","result":-19,"reason":"unsupported command"}}
   ```
 
 - A request in a namespace the Printer does not know is dropped without a reply ([Malformed requests](03-message-envelope.md#malformed-requests)), so a client cannot tell it from a lost message.
@@ -70,12 +70,12 @@ sequenceDiagram
     Note over Slicer: client keeps the manifest until structure_hash changes or the session ends
     alt feature advertised
         Slicer->>Printer: print.ams_change_filament
-        Printer-->>Slicer: reply with result success
+        Printer-->>Slicer: reply with result 0
     else not advertised
         Note over Slicer: a client may withhold a command the manifest does not list
     end
     Slicer->>Printer: command the Printer does not implement
-    Printer-->>Slicer: result fail, errno -19, unsupported command
+    Printer-->>Slicer: result -19, unsupported command
 ```
 
 The manifest carries features and commands in two places: at the top level (`supported_features`, `supported_commands`) and under `capabilities.protocol` (`features`, `supported_commands`). Clients may read either place, so a Printer SHOULD send identical values in both.
@@ -106,7 +106,7 @@ The Slicer ignores `ext`, and the message schema accepts it. A `print` object's 
 
 - Name a vendor command `{namespace}.{vendor}_{name}` in an existing namespace, using `a`–`z` and `_` only, for example `print.acme_purge_nozzle`. The manifest schema accepts no other form in `supported_commands`.
 - List it in `supported_commands` so clients can discover it.
-- Answer it like any command: echo `command` and `sequence_id`, and include `result` and `errno`.
+- Answer it like any command: echo `command` and `sequence_id`, and include `result`.
 - The canonical message schema enumerates the commands it knows, so a vendor command does not validate against it. Validate vendor commands with a schema of your own.
 
 ```json
@@ -114,7 +114,7 @@ The Slicer ignores `ext`, and the message schema accepts it. A `print` object's 
 ```
 
 ```json
-{"print":{"command":"acme_purge_nozzle","sequence_id":"20031","result":"success","errno":0,"reason":""}}
+{"print":{"command":"acme_purge_nozzle","sequence_id":"20031","result":0,"reason":""}}
 ```
 
 ### Vendor capability flags and features

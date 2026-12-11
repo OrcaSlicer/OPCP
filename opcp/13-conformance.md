@@ -54,7 +54,7 @@ The table lists what the [Minimal conforming Printer](04-status-reporting.md#min
 | Answer `info.get_version` with at least one module, the main firmware named `ota`, a non-empty `sw_ver` on every module and an `sn` on every module other than `ota` and `xm` | Without modules the Slicer has no firmware list; with incomplete modules it re-sends `info.get_version` every 2 s, up to 11 times | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | Publish on the report topic at least every 10 s, whether or not anything changed (a minimal diff will do) | A client treats the Printer as gone after 30 s without a message | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 | Report the status fields the registry marks **yes**, with the documented JSON types | Values missing or the rest of a report ignored | [Field registry](04-status-reporting.md#field-registry) |
-| Reply to every command, echoing `command` and `sequence_id`, with `result` and `errno` | Clients cannot learn a command's outcome | [Reply fields](03-message-envelope.md#reply-fields) |
+| Reply to every command, echoing `command` and `sequence_id`, with `result` | Clients cannot learn a command's outcome | [Reply fields](03-message-envelope.md#reply-fields) |
 
 A Slicer connects without an `info.get_capabilities` answer, but level 2 includes it: without it the Slicer sends no filament commands and does not learn the Printer's tools, units and fans ([Command gating](04-status-reporting.md#command-gating), [Topology](06-filament.md#topology)). Levels 3 to 6 add controls, printing, filament and camera; each level's section of the [Implementation guide](implementation-guide.md) ends with the checks that prove it.
 
@@ -80,7 +80,7 @@ The schemas, traces and checklist are published in this specification's reposito
 
 | Artifact | Path | Kind | Content |
 |---|---|---|---|
-| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`; numeric-string `sequence_id`; ack fields `result`, `errno`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
+| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
 | Manifest schema | `orca_capability_manifest_v1_1.schema.json` | JSON Schema 2020-12 | Required manifest fields, the command-name pattern, the Core minimum per profile, the `capabilities` block |
 | Topology schema | `orca_topology_v1.schema.json` | JSON Schema 2020-12 | `orca.topology.v1`, the hardware that the manifest describes in `capabilities.topology` |
 | Filament schema | `orca_filament_v1.schema.json` | JSON Schema 2020-12 | `orca.filament.v1` spool inventory carried in `filament_state` |
@@ -102,11 +102,11 @@ The schemas, traces and checklist are published in this specification's reposito
 | `golden/09_slot_group` | A unit unplugged, then a spool holder edited | Every report of the group carries `ams`, `vir_slot`, `structure_hash` and `filament_state` whole; the receiver replaces each key, so the box keys of `ams` are gone; slot controls held until the manifest for the new `structure_hash` arrives |
 | `golden/10_motion_controls` | `home`, `xyz_ctrl` jog and move to a position, `set_extrusion_length`, `set_fan`, `motors_off` and `emergency_stop` | `home_state` from `homing` to `idle` and `homed_axes` from `""` to `xyz`; no axis homed after `motors_off`; the emergency stop is its own command, issued ahead of any queued work |
 | `golden/11_file_commands` | Browsing files with `files.list`, `files.metadata` and `files.delete` | Each reply echoes `command` and `sequence_id` with `result`; the list is one directory level with `entries` and `truncated`; the metadata carries the file's print time and filament; the delete echoes the deleted `path` |
-| `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `errno` `-19` |
-| `negative/02_unsupported_command` | Unknown command | Reply `errno` `-19`, `"unsupported command"`, not retried |
+| `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `result` `-19` |
+| `negative/02_unsupported_command` | Unknown command | Reply `result` `-19`, `"unsupported command"`, not retried |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |
 | `negative/06_filament_mapping_errors` | Mapping refusals and ambiguous starts | No start on refusal; retryable vs non-retryable errors |
-| `negative/08_slot_tool_reach` | Mappings and loads naming a tool a slot cannot reach, or none for a slot that reaches two | Refused with `errno` `-19`, nothing starts or moves; a load without `ams_id` and `extruder_id` fails the schema; a load to another tool of the unit's `feeds` is accepted |
+| `negative/08_slot_tool_reach` | Mappings and loads naming a tool a slot cannot reach, or none for a slot that reaches two | Refused with `result` `-19`, nothing starts or moves; a load without `ams_id` and `extruder_id` fails the schema; a load to another tool of the unit's `feeds` is accepted |
 | `negative/09_more_than_15_tools` | A Printer with 16 tools | The manifest lists every tool and status reports tool 0 alone; any other tool in a mapping, a load or `set_nozzle_temp`, every `select_extruder`, and a mapping entry whose slot cannot reach tool 0, named tool or not, refused with `-19`; an absent `extruder_index` means tool 0; a unit behind a switch leaves `tool_now` out while it feeds another tool, and a client still offers its lanes that reach tool 0 |
 
 ### Trace record format
@@ -125,11 +125,11 @@ Each line of a trace file is one JSON object:
 
 ```text
 {"trace_id":"golden_print_lifecycle","step":5,"direction":"client_to_printer","tunnel":"lan","expectation":"pause request","message":{"print":{"command":"pause","sequence_id":"21002"}}}
-{"trace_id":"golden_print_lifecycle","step":6,"direction":"printer_to_client","tunnel":"lan","expectation":"pause ack","message":{"print":{"command":"pause","sequence_id":"21002","result":"success","errno":0}}}
+{"trace_id":"golden_print_lifecycle","step":6,"direction":"printer_to_client","tunnel":"lan","expectation":"pause ack","message":{"print":{"command":"pause","sequence_id":"21002","result":0}}}
 {"trace_id":"neg_stale_diff_recovery","step":1,"direction":"printer_to_client","tunnel":"lan","expected_result":"diff_rejected_no_base","message":{"print":{"command":"push_status","sequence_id":"35001","msg":1,"mc_percent":44}}}
 ```
 
-Reading the example: step 5 is the Slicer's request as published on `device/{device_id}/request`; step 6 is the Printer's reply on the report topic, echoing `command` and `sequence_id` and adding `result` and `errno`. The negative record is a diff that arrives before any full snapshot; its label says the client must reject it, and the next step of that trace is the client's `pushing.pushall`.
+Reading the example: step 5 is the Slicer's request as published on `device/{device_id}/request`; step 6 is the Printer's reply on the report topic, echoing `command` and `sequence_id` and adding `result`. The negative record is a diff that arrives before any full snapshot; its label says the client must reject it, and the next step of that trace is the client's `pushing.pushall`.
 
 ### Limits of the artifacts
 
@@ -162,7 +162,7 @@ for n, line in enumerate(open(sys.argv[1]), 1):
         continue
     body = next(iter(rec["message"].values()))
     if isinstance(body, dict) and "result" in body:
-        continue  # replies: check command, sequence_id, result, errno by hand
+        continue  # replies: check command, sequence_id, result by hand
     for err in msg.iter_errors(rec["message"]):
         print(f"line {n}:", err.json_path, err.message)
 ```
@@ -248,7 +248,7 @@ The checklist records the outcome. What to build is in the implementation checkl
 **Versioning and extensions** ([Versioning and extensions](12-versioning.md))
 
 - [ ] Send `protocol_version` `"1.1.0"`, `schema_version`, `profile` and `conformance_level` in the manifest only; add no top-level keys of your own to messages.
-- [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `errno` `-19`, `"unsupported command"`.
+- [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `result` `-19`, `"unsupported command"`.
 - [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
 - [ ] If you send `capabilities.protocol`, give it the same commands and features as the top level.
 - [ ] Put vendor fields under `ext.{vendor}`, name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}`.

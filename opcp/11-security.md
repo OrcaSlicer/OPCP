@@ -84,7 +84,7 @@ A Printer receives commands from every authenticated client. It MUST validate ea
 - **Paths.** Interpret every file path received on the wire relative to a fixed root, and never let it leave that root: ignore a leading `/`, and reject a path whose `..` segments would leave the root or clamp it inside the root ([The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root)). Reject NUL, CR and LF. Resolve the path without following a symbolic link out of the root.
 - **G-code composition.** Never interpolate a string from the wire into a firmware command line. Reject control characters and any character the firmware treats as a separator or comment (`;` and `#` on Klipper-style firmware), then quote and escape. A file name that contains a newline is a G-code injection.
 - **Sizes.** Cap every upload and download. Keep every reply and report under 64 KiB ([Size limits](03-message-envelope.md#size-limits)).
-- **State and capability.** Refuse a command the hardware cannot execute in its present state or configuration. A command that did not run SHOULD get an error reply, not `success` ([Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the case of a command with nothing to act on).
+- **State and capability.** Refuse a command the hardware cannot execute in its present state or configuration. A command that did not run SHOULD get an error reply, not a success reply ([Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the case of a command with nothing to act on).
 
 ## Residual risks on an untrusted LAN
 

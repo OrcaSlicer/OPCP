@@ -209,7 +209,7 @@ Camera settings use the `camera` namespace, wrapped in the standard request/ack 
 | `control` | string | For `ipcam_record_set`, `ipcam_timelapse` | `enable` or `disable` |
 | `resolution` | string | For `ipcam_resolution_set` | `720p` or `1080p` |
 
-On success the Printer replies with `result: "success"` and `errno: 0`, and publishes the new value in `ipcam`. An invalid value is answered `result: "fail"` with a non-zero `errno` and a `reason`. The reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)); a client then takes the value from it.
+On success the Printer replies with `result` `0` and publishes the new value in `ipcam`. An invalid value is answered with a negative `result` and a `reason`. The reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)); a client then takes the value from it.
 
 A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` `"unsupported command"` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent and `sdcard` is `true` ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)), so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
 
@@ -218,11 +218,11 @@ A Printer with a camera SHOULD implement the command of each setting its camera 
 ```
 
 ```json
-{"camera":{"command":"ipcam_timelapse","sequence_id":"23001","result":"success","errno":0}}
+{"camera":{"command":"ipcam_timelapse","sequence_id":"23001","result":0}}
 ```
 
 ```json
-{"camera":{"command":"ipcam_resolution_set","sequence_id":"23003","result":"fail","errno":-19,"reason":"resolution must be 720p or 1080p"}}
+{"camera":{"command":"ipcam_resolution_set","sequence_id":"23003","result":-19,"reason":"resolution must be 720p or 1080p"}}
 ```
 
 ### Camera AI modules (`xcam`)

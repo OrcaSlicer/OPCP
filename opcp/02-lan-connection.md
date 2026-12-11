@@ -157,11 +157,11 @@ Example replies:
 ```
 
 ```json
-{"info":{"command":"get_version","sequence_id":"20003","module":[{"name":"ota","sw_ver":"1.4.2","product_name":"printer-host","visible":true},{"name":"mcu","sw_ver":"1.4.2","sn":"MCU0001","product_name":"stm32f446xx","visible":true}],"result":"success","errno":0}}
+{"info":{"command":"get_version","sequence_id":"20003","module":[{"name":"ota","sw_ver":"1.4.2","product_name":"printer-host","visible":true},{"name":"mcu","sw_ver":"1.4.2","sn":"MCU0001","product_name":"stm32f446xx","visible":true}],"result":0}}
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":"success","errno":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["files.delete","files.list","files.metadata","files.space","info.get_capabilities","info.get_version","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true,"fms":false,"filament_slots":false,"filament_mapping":false},"capabilities":{"flags_schema":"orca.capabilities.v1","flags":{"support_send_to_sd":true,"support_mqtt_alive":true}}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","supported_commands":["files.delete","files.list","files.metadata","files.space","info.get_capabilities","info.get_version","print.gcode_file","print.gcode_line","print.pause","print.push_status","print.resume","print.set_bed_temp","print.set_nozzle_temp","print.stop","pushing.pushall"],"required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"supported_features":{"lan":true,"diff_updates":true,"fms":false,"filament_slots":false,"filament_mapping":false},"capabilities":{"flags_schema":"orca.capabilities.v1","flags":{"support_send_to_sd":true,"support_mqtt_alive":true}}}}
 ```
 
 The three answers come from an idle single-tool Printer that takes prints but lists no axis commands, such as `print.home` and `print.xyz_ctrl`. The snapshot carries every field the [field registry](04-status-reporting.md#field-registry) requires of such a Printer: while idle it may leave out `subtask_name`, and with no `print.home` in its manifest and no topology it sends no `home_state` and no `structure_hash`. The trace `golden/01_connect_initial_sync` records this exchange ([What each trace covers](13-conformance.md#what-each-trace-covers)), and [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives the three answers of a Printer that also lists the axis commands.
@@ -172,14 +172,14 @@ Timing:
 - On the LAN nothing gates the report stream: the Printer publishes reports for every subscriber.
 - A Slicer may send `pushing.pushall` again at any time, for example when it cannot apply a diff ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
 
-A Slicer may probe a silent Printer with `pushing.start`, a command this protocol does not define. A Printer answers it `errno -19` `"unsupported command"`, like any command it does not implement, and the reply counts as a sign of life. A Printer that reports `support_mqtt_alive: true` is not probed.
+A Slicer may probe a silent Printer with `pushing.start`, a command this protocol does not define. A Printer answers it `result -19` `"unsupported command"`, like any command it does not implement, and the reply counts as a sign of life. A Printer that reports `support_mqtt_alive: true` is not probed.
 
 ```json
 {"pushing":{"command":"start","sequence_id":"20031"}}
 ```
 
 ```json
-{"pushing":{"command":"start","sequence_id":"20031","result":"fail","errno":-19,"reason":"unsupported command"}}
+{"pushing":{"command":"start","sequence_id":"20031","result":-19,"reason":"unsupported command"}}
 ```
 
 ```mermaid
