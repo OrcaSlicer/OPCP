@@ -572,6 +572,581 @@
     draw();
   })();
 
+  /* Links into the spec open beside the explorer, which sits in the spec's folder. */
+  function specLinks(root) {
+    for (const a of root.querySelectorAll('a[href]')) { a.target = '_blank'; a.rel = 'noopener'; }
+    return root;
+  }
+  const specLink = (href, text) => specLinks(h('a', { href, text }));
+  const hex = (v, digits = 0) => '0x' + v.toString(16).toUpperCase().padStart(digits, '0');
+
+  /* ---------------- bit decoders ----------------
+     Each decoder in D.fields.bits lists the bit ranges the spec defines for one field. Bits outside every
+     range are shown with the decoder's `rest` text, never given a meaning of their own. */
+  const PART_HUES = ['--ch-http', '--ch-ssdp', '--ch-ws', '--ch-mqtt', '--ch-fix', '--ch-int'];
+  function parseValue(text) {
+    const s = String(text).trim().replace(/_/g, '');
+    let v = null;
+    if (/^-?0x[0-9a-f]+$/i.test(s)) v = (s[0] === '-' ? -1 : 1) * parseInt(s.replace('-', ''), 16);
+    else if (/^-?\d+$/.test(s)) v = Number(s);
+    return v != null && Number.isSafeInteger(v) ? v : null;
+  }
+  const field = (v, lo, hi) => Math.floor(v / 2 ** lo) % 2 ** (hi - lo + 1);
+  const bitLength = (v) => (v > 0 ? Math.floor(Math.log2(v)) + 1 : 0);
+  function ranges(bits) {
+    const out = [];
+    for (const b of bits) {
+      const last = out[out.length - 1];
+      if (last && last[1] === b - 1) last[1] = b; else out.push([b, b]);
+    }
+    return out.map(([a, b]) => (a === b ? `bit ${a}` : `bits ${a}–${b}`));
+  }
+  // What a packed slot names, by the slot identity rules of the filament chapter.
+  function slotMeaning(v) {
+    const ams = field(v, 8, 15), slot = field(v, 0, 7);
+    if (ams <= 239) {
+      if (slot <= 63) return `Box slot (${ams}, ${slot}): unit ams_id ${ams}, slot_id ${slot}.`;
+      return `ams_id ${ams} is a box, and slot_id ${slot} is beyond its slots (0 to 63): not defined by OPCP.`;
+    }
+    if (ams === 240) return 'ams_id 240, a sixteenth tool’s external slot, stays unused: not defined by OPCP.';
+    const n = 255 - ams;
+    if (slot === 0) return `Tool ${n}’s external slot (${ams}, 0), its spool holder.`;
+    if (slot === 0xFF) return `None, or unknown, for tool ${n}: ((255 − ${n}) << 8) | 0xFF.`;
+    return `ams_id ${ams} is tool ${n}’s external slot, whose slot_id is 0; slot_id ${slot} is not defined by OPCP.`;
+  }
+  function decodeRows(def, v) {
+    const kids = [];
+    if (v == null) return [h('p', { class: 'note', text: 'Type a decimal number, or a hex number that starts with 0x.' })];
+    if (def.specials && def.specials[String(v)]) kids.push(h('p', { class: 'dec-say', text: def.specials[String(v)] }));
+    if (v <= 0 && def.nonPositive) return kids.concat(h('p', { class: 'dec-say', text: def.nonPositive }));
+    if (v < 0) return kids.concat(h('p', { class: 'dec-say', text: 'A negative value is not defined by OPCP for this field.' }));
+    const width = Math.max(def.width, Math.ceil(bitLength(v) / 4) * 4);
+    const owner = new Array(width).fill(-1);
+    def.parts.forEach((p, i) => { for (let b = p.lo; b <= Math.min(p.hi, width - 1); b++) owner[b] = i; });
+    const strip = h('div', { class: 'bitstrip', role: 'img', 'aria-label': `${v} in binary` });
+    for (let b = width - 1; b >= 0; b--) {
+      const on = field(v, b, b);
+      const cell = h('span', { class: 'bit' + (owner[b] < 0 ? ' undef' + (def.restZero ? ' zero' : '') : '') + (on ? ' on' : ''), title: `bit ${b}`, text: String(on) });
+      if (owner[b] >= 0) cell.style.setProperty('--c', `var(${PART_HUES[owner[b] % PART_HUES.length]})`);
+      if (b % 4 === 0 && b) cell.classList.add('gap');
+      strip.append(cell);
+    }
+    kids.push(h('p', { class: 'mono note', text: `${v} = ${hex(v)}` }));
+    kids.push(h('div', { class: 'bitaxis' }, strip, h('div', { class: 'bitnums' }, h('span', { text: `bit ${width - 1}` }), h('span', { text: 'bit 0' }))));
+    const tb = h('tbody');
+    def.parts.forEach((p, i) => {
+      const x = field(v, p.lo, p.hi);
+      let say, means = null;
+      if (p.only && field(v, p.only.lo, p.only.hi) !== p.only.value) say = p.only.text;
+      else if (p.values) say = p.values[String(x)] || p.other || 'not defined by OPCP';
+      else if (p.min != null && (x < p.min || x > p.max)) say = `outside ${p.min} to ${p.max}, the range the spec gives`;
+      else if (p.unit) say = `${x} ${p.unit}`;
+      else if (p.tool) say = `tool ${x}` + (p.text ? ', ' + p.text : '');
+      else if (p.lo === p.hi) { say = x ? 'set' : 'clear'; means = p.text ? 'set means: ' + p.text : null; }
+      else say = p.text || '';
+      if (p.validIf != null && !field(v, p.validIf, p.validIf)) say += ` (not valid now: bit ${p.validIf} is clear)`;
+      const sw = h('i');
+      sw.style.setProperty('--c', `var(${PART_HUES[i % PART_HUES.length]})`);
+      tb.append(h('tr', {},
+        h('td', { class: 'mono' }, sw, p.lo === p.hi ? `${p.lo}` : `${p.lo}–${p.hi}`),
+        h('td', { class: 'mono', text: p.hex ? `${x} (${hex(x, 2)})` : String(x) }),
+        h('td', {}, h('b', { text: p.name }), say ? ' · ' + say : '', means ? h('div', { class: 'note', text: means }) : null)));
+    });
+    const loose = [];
+    for (let b = 0; b < width; b++) if (owner[b] < 0) loose.push(b);
+    if (loose.length) {
+      const setBits = loose.filter((b) => field(v, b, b));
+      tb.append(h('tr', { class: setBits.length && def.restZero ? 'warn' : '' },
+        h('td', { class: 'mono', text: ranges(loose).join(', ') }),
+        h('td', { class: 'mono', text: setBits.length ? 'set: ' + ranges(setBits).join(', ') : '0' }),
+        h('td', { text: def.rest })));
+    }
+    kids.push(h('table', { class: 'dec-tbl' }, h('thead', {}, h('tr', {}, ['Bits', 'Value', 'Meaning'].map((t) => h('th', { text: t })))), tb));
+    if (def.kind === 'slot') kids.push(h('p', { class: 'dec-say', text: slotMeaning(v) + (v > 0xFFFF ? ' Bits 16 and up are not defined by OPCP.' : '') }));
+    if (def.kind === 'ipv4') kids.push(h('p', { class: 'dec-say', text: 'Address ' + [0, 8, 16, 24].map((lo) => field(v, lo, lo + 7)).join('.') }));
+    return kids;
+  }
+  const decoderInputs = {};
+  function decoder(def) {
+    const key = def.label;
+    const first = def.examples.length ? def.examples[0].value : '';
+    const input = h('input', { type: 'text', class: 'dec-in', spellcheck: 'false', autocomplete: 'off', value: decoderInputs[key] != null ? decoderInputs[key] : first,
+      placeholder: 'decimal or 0x hex', 'aria-label': 'Value of ' + def.label + ' to decode' });
+    const out = h('div', { class: 'dec-out', 'aria-live': 'polite' });
+    const update = () => { decoderInputs[key] = input.value; out.replaceChildren(...decodeRows(def, input.value.trim() ? parseValue(input.value) : null)); };
+    input.addEventListener('input', update);
+    const exs = def.examples.map((ex) => h('button', { type: 'button', class: 'dec-ex', title: ex.from, text: ex.value,
+      onclick: () => { input.value = ex.value; update(); input.focus(); } }));
+    update();
+    return h('div', { class: 'dec' },
+      h('div', { class: 'dec-head' }, h('h4', { text: 'Decode ' + def.label }),
+        h('span', { class: 'note' }, 'Bits as defined in ', specLink(def.anchor, def.section))),
+      h('div', { class: 'dec-row' }, input,
+        exs.length ? h('span', { class: 'note', text: 'Examples from the spec:' }) : h('span', { class: 'note', text: 'The spec gives no example value.' }), exs),
+      out,
+      def.note ? h('p', { class: 'note', text: def.note }) : null);
+  }
+
+  /* ---------------- field reference ---------------- */
+  D.fields && (function fields() {
+    const F = D.fields;
+    const G = Object.fromEntries(F.groups.map((g) => [g.name, g]));
+    $('#fld-lede').textContent = F.lede;
+    $('#fld-legend').replaceChildren(specLinks(h('div', { class: 'note' },
+      F.registry.intro.slice(0, 1).map((p) => h('span', { html: p + ' ' })),
+      h('ul', {}, F.registry.required.map((r) => h('li', { html: r }))),
+      F.registry.intro.slice(1).map((p) => h('p', { html: p })),
+      h('p', {}, 'Fields of the other chapters keep the Required column of their own tables. ', specLink(F.registry.anchor, 'Field registry')))));
+    const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const items = F.items.map((it) => ({ ...it,
+      chapters: new Set(it.groups.map((g) => G[g].chapter)),
+      text: [it.names.join(' '), it.alias.join(' '), plain(it.type), plain(it.html), it.also.map((a) => plain(a.html)).join(' ')].join(' ').toLowerCase() }));
+    const REQ = { all: () => true, required: (it) => it.req === 'yes' || it.req === 'print' || it.req === 'cond', optional: (it) => !(it.req === 'yes' || it.req === 'print' || it.req === 'cond') };
+    let q = '', chapter = 'all', group = 'all', req = 'all', open = null;
+
+    function nameCell(it) {
+      if (it.label) return h('td', { class: 'fname', html: it.label });
+      return h('td', { class: 'fname' }, it.names.flatMap((n, i) => {
+        const cut = n.lastIndexOf('.') + 1;
+        return [i ? ', ' : null, h('span', { class: 'pfx', text: n.slice(0, cut) }), h('b', { text: n.slice(cut) })];
+      }));
+    }
+    function detail(it) {
+      const kv = h('dl', { class: 'kv' },
+        h('dt', { text: 'Description' }), h('dd', { html: it.html || '—' }),
+        h('dt', { text: 'Type' }), h('dd', { html: it.type || '—' }),
+        h('dt', { text: 'Required' }), h('dd', { html: it.reqHtml || 'no Required column in its table' }),
+        it.alias.length ? h('dt', { text: 'Also at' }) : null,
+        it.alias.length ? h('dd', { class: 'mono', text: it.alias.join(', ') }) : null,
+        h('dt', { text: 'Specified in' }), h('dd', {}, specLink(it.anchor, it.section)),
+        ...it.also.flatMap((a) => [h('dt', { text: 'Also in' }), h('dd', {},
+          specLink(a.anchor, a.section),
+          h('div', { class: 'also', html: [a.type, a.reqHtml && 'Required ' + a.reqHtml, a.html].filter(Boolean).join(' · ') }))]));
+      const kids = [kv];
+      if (it.values) {
+        kids.push(h('div', { class: 'vals' },
+          h('h4', {}, 'Values, from ', specLink(it.values.anchor, it.values.section)),
+          h('div', { class: 'tbl-wrap' }, h('table', { class: 'grid mini' },
+            h('thead', {}, h('tr', {}, it.values.head.map((c) => h('th', { html: c })))),
+            h('tbody', {}, it.values.rows.map((r) => h('tr', {}, r.map((c) => h('td', { html: c })))))))));
+      }
+      for (const def of F.bits[it.name] || []) kids.push(decoder(def));
+      return specLinks(h('div', { class: 'fld-detail' }, kids));
+    }
+    function render() {
+      const list = items.filter((it) => (chapter === 'all' || it.chapters.has(chapter)) && (group === 'all' || it.groups.includes(group))
+        && REQ[req](it) && (!q || it.text.includes(q)));
+      $('#fld-count').textContent = `${list.length} of ${items.length}`;
+      const g = G[group];
+      $('#fld-intro').replaceChildren(...(g ? [specLinks(h('div', { class: 'note' },
+        g.intro.map((p) => h('p', { html: p })), h('p', {}, 'From ', specLink(g.anchor, g.section))))] : []));
+      const tb = h('tbody');
+      for (const it of list) {
+        const tr = h('tr', { class: 'clk', tabindex: 0, 'aria-expanded': String(open === it.name), 'data-name': it.name },
+          nameCell(it), h('td', { class: 'ftype', html: it.type || '—' }),
+          h('td', { class: 'c' + (it.req === 'yes' || it.req === 'print' ? ' must' : ''), html: it.reqHtml || '—' }),
+          h('td', {}, h('span', { class: 'tag', text: it.group }), (F.bits[it.name] ? h('span', { class: 'tag bits', text: 'bits' }) : null)));
+        const toggle = () => {
+          open = open === it.name ? null : it.name;
+          render();
+          const back = [...$('#fld-table').querySelectorAll('tr.clk')].find((r) => r.dataset.name === it.name);
+          if (back) back.focus();
+        };
+        tr.addEventListener('click', (e) => { if (!e.target.closest('a')) toggle(); });
+        tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+        for (const a of tr.querySelectorAll('a')) a.tabIndex = -1;
+        tb.append(specLinks(tr));
+        if (open === it.name) tb.append(h('tr', { class: 'exp' }, h('td', { colspan: 4 }, detail(it))));
+      }
+      if (!list.length) tb.append(h('tr', {}, h('td', { colspan: 4, class: 'note', text: 'No field matches.' })));
+      $('#fld-table').replaceChildren(
+        h('thead', {}, h('tr', {}, ['Field', 'Type', 'Required', 'Group'].map((t) => h('th', { text: t })))), tb);
+    }
+    const drawGroups = () => segmented($('#fld-group'), [['all', 'All groups'],
+      ...F.groups.filter((gr) => chapter === 'all' || gr.chapter === chapter).map((gr) => [gr.name, gr.name])], group, (v) => { group = v; render(); });
+    segmented($('#fld-chapter'), [['all', 'All chapters'], ...F.chapters.map((c) => [c.num, `${c.num} ${c.title.split(' ')[0]}`])], chapter, (v) => {
+      chapter = v;
+      if (group !== 'all' && G[group].chapter !== v && v !== 'all') group = 'all';
+      drawGroups(); render();
+    });
+    segmented($('#fld-req'), [['all', 'Any'], ['required', 'Required'], ['optional', 'Not required']], req, (v) => { req = v; render(); });
+    for (const b of $('#fld-chapter').children) { const c = F.chapters.find((x) => x.num === b.dataset.v); if (c) b.title = c.title; }
+    drawGroups();
+    $('#fld-q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
+    render();
+  })();
+
+  /* ---------------- topology ----------------
+     Draws one example printer from its manifest topology and its status: units on top, tools in the middle,
+     each tool's external slot below it, and an arrow for every way filament can reach a tool. */
+  D.topology && (function topology() {
+    const T = D.topology;
+    $('#topo-lede').textContent = T.lede;
+    let exIdx = 0, stIdx = 0, sel = 'tool:0';
+    const toolNum = (id) => Number(String(id).slice(1));
+    const rgba = (c) => {
+      if (!/^[0-9a-f]{8}$/i.test(c || '')) return null;
+      const [r, g, b, a] = [0, 2, 4, 6].map((i) => parseInt(c.slice(i, i + 2), 16));
+      return a ? `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(2)})` : null;
+    };
+    // The forms of the filament chapter's "Empty, unknown and unconfigured slots".
+    function trayState(tray, unit) {
+      if (unit && unit.present === false) return { cls: 'absent', text: 'Not in status: the unit is not listed in ams.ams[]' };
+      if (tray === undefined) return { cls: 'nostat', text: 'No status in this example' };
+      if (!tray) return { cls: 'unconf', text: 'Not configured: no tray entry; not selectable or mappable' };
+      if (Object.keys(tray).length === 1) return { cls: 'unknown', text: 'State not known: a tray object with only id' };
+      if (tray.tray_type && tray.tray_info_idx && tray.tray_color) return { cls: 'rec', text: 'Configured, filament recorded: known material, usable for sync and mapping' };
+      if (tray.tray_type === '' && tray.tray_info_idx === '' && tray.tray_color === '00000000' && /^0+$/.test(tray.tag_uid || '')) return { cls: 'empty', text: 'Configured, nothing loaded: empty' };
+      return { cls: 'other', text: 'None of the forms in Empty, unknown and unconfigured slots' };
+    }
+    const slotKey = (v) => {
+      const ams = field(v, 8, 15), slot = field(v, 0, 7);
+      if (ams <= 239 && slot <= 63) return `lane:${ams}:${slot}`;
+      if (ams >= 241 && slot === 0) return `ext:${255 - ams}`;
+      return null;
+    };
+    const slotText = (v) => {
+      const ams = field(v, 8, 15), slot = field(v, 0, 7);
+      return slotKey(v) ? `(${ams}, ${slot})` : 'none';
+    };
+
+    function build(st) {
+      const M = st.manifest ? st.manifest.topology : null;
+      const topo = M || (st.stated && st.stated.topology) || {};
+      const P = st.status ? st.status.print : null;
+      const dev = (P && P.device) || {};
+      const ext = dev.extruder || null;
+      const infos = new Map((ext ? ext.info : []).map((e) => [e.id, e]));
+      const nozzles = new Map(((dev.nozzle && dev.nozzle.info) || []).map((e) => [e.id, e]));
+      const vir = (P && P.vir_slot) || null;
+      const ids = topo.tools ? topo.tools.map((t) => toolNum(t.id))
+        : ext ? ext.info.map((e) => e.id)
+          : vir ? vir.map((v) => 255 - Number(v.id)).sort((a, b) => a - b) : [];
+      const toolsFrom = topo.tools ? (M ? 'the manifest’s tools[]' : 'the example’s text')
+        : ext ? 'device.extruder' : vir ? 'vir_slot, one entry per tool' : 'nothing';
+      const current = ext ? field(ext.state, 4, 7) : null;
+      const tools = ids.map((n, i) => {
+        const info = infos.get(n) || null;
+        return { n, id: 'T' + n, entry: topo.tools ? topo.tools[i] : null, info,
+          nozzle: info ? nozzles.get(info.hnow) || null : null, current: ext ? n === current : null,
+          inStatus: ext ? !!info : null };
+      });
+      const listed = (P && P.ams && P.ams.ams) || null;
+      const unitIds = (topo.material_units || []).map((u) => u.ams_id);
+      for (const u of listed || []) if (!unitIds.includes(Number(u.id))) unitIds.push(Number(u.id));
+      const units = unitIds.map((a) => {
+        const m = (topo.material_units || []).find((u) => u.ams_id === a) || null;
+        const s = listed ? listed.find((u) => Number(u.id) === a) || null : null;
+        return { ams: a, m, s, index: listed ? listed.indexOf(s) : -1, present: listed ? !!s : null,
+          lanes: m ? m.lane_count : s.tray.reduce((n, t) => Math.max(n, Number(t.id) + 1), 0),
+          reach: (lane) => (m ? (m.lane_feeds ? [m.lane_feeds[lane]] : m.feeds) : null),
+          tray: (lane) => (listed ? (s ? s.tray.find((t) => Number(t.id) === lane) || null : null) : undefined) };
+      });
+      // With a vir_slot, the holders it lists; with no status at all, one holder per tool, contents unknown.
+      const exts = tools.filter((t) => t.n <= 14).map((t) => ({ n: t.n, ams: 255 - t.n,
+        entry: vir ? vir.find((v) => Number(v.id) === 255 - t.n) || null : P ? null : undefined }))
+        .filter((e) => (vir ? e.entry : !P));
+      const loaded = new Map();
+      for (const t of tools) if (t.info) { const k = slotKey(t.info.snow); if (k) loaded.set(k, t.n); }
+      const spools = topo.spools || [];
+      const keys = new Set([...tools.map((t) => `tool:${t.n}`), ...exts.map((e) => `ext:${e.n}`), ...spools.map((sp) => `spool:${sp.id}`),
+        ...units.flatMap((u) => [`unit:${u.ams}`, ...Array.from({ length: u.lanes }, (_, i) => `lane:${u.ams}:${i}`)])]);
+      return { M, topo, P, ext, tools, units, exts, spools, loaded, toolsFrom, keys };
+    }
+
+    function head(ex, st, m) {
+      const kids = [h('h3', { text: ex.title })];
+      for (const p of ex.summary.concat(st.summary)) kids.push(h('p', { html: p }));
+      if (ex.states.length > 1) {
+        const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'State' });
+        segmented(seg, ex.states.map((x, i) => [String(i), x.label]), String(stIdx), (v) => { stIdx = Number(v); render(); });
+        kids.push(seg);
+      }
+      const rows = [];
+      if (st.manifest) rows.push(['Manifest', specLink(st.manifest.from.href, st.manifest.from.text),
+        st.manifest.complete ? null : ', part of the topology']);
+      else if (st.stated && st.stated.topology) rows.push(['Manifest', 'not printed in the example; its text says: ', h('q', { html: st.stated.html })]);
+      else if (st.held) rows.push(['Manifest', `not in the trace: the client holds the one for ${st.held}`]);
+      else rows.push(['Manifest', 'not in this example']);
+      if (st.status) rows.push(['Status', specLink(st.status.from.href, st.status.from.text), ', trimmed to device and the slot group']);
+      else rows.push(['Status', 'none in this example', st.stated ? h('span', {}, '; its text says: ', h('q', { html: st.stated.html })) : null]);
+      rows.push(['Tools', 'from ' + m.toolsFrom]);
+      const flags = st.manifest && st.manifest.flags;
+      if (flags && 'support_tool_select' in flags) rows.push(['support_tool_select', code(flags.support_tool_select), ' in the manifest’s capabilities.flags']);
+      const sh = m.P && m.P.structure_hash, mh = (m.M && m.M.structure_hash) || st.held || null;
+      if (sh || mh) {
+        const same = sh && mh && sh === mh;
+        rows.push(['structure_hash', h('span', { class: 'mono', text: `status ${sh || '—'} · manifest ${mh || '—'}` }),
+          sh && mh ? h('span', { class: 'hash ' + (same ? 'ok' : 'bad'), text: same ? ' match' : ' differ: the client shows the slots but offers no load, unload, RFID read, calibration or mapping until it holds the matching manifest' }) : null]);
+      }
+      kids.push(h('dl', { class: 'kv' }, rows.flatMap(([k, ...v]) => [h('dt', { text: k }), h('dd', {}, v)])));
+      return specLinks(h('div', {}, kids));
+    }
+
+    function draw(m) {
+      const nT = m.tools.length;
+      const toolW = nT <= 4 ? 116 : nT <= 8 ? 92 : 60, toolGap = nT <= 8 ? 28 : 10, toolH = 66;
+      const cell = 22, cgap = 5, upad = 12, ugap = 24;
+      const unitW = (u) => Math.max(u.lanes * (cell + cgap) - cgap + 2 * upad, 132);
+      const PAD = 20, yU = 26, unitH = 90, yT = yU + unitH + 86, yE = yT + toolH + 46, extW = 60, extH = 32;
+      const toolsW = nT * toolW + Math.max(0, nT - 1) * toolGap, spoolsW = m.spools.length * (extW + 18);
+      const unitsW = m.units.reduce((a, u) => a + unitW(u), 0) + Math.max(0, m.units.length - 1) * ugap;
+      const W = Math.max(toolsW + spoolsW, unitsW, 560) + 2 * PAD, H = yE + extH + 26;
+      const tx = new Map(m.tools.map((t, i) => [t.n, (W - toolsW - spoolsW) / 2 + i * (toolW + toolGap)]));
+      const tc = (n) => tx.get(n) + toolW / 2;
+      // Each unit sits over the tools it feeds, in that order, without overlapping its neighbours.
+      const want = (u) => {
+        const xs = (u.m ? u.m.lane_feeds || u.m.feeds : []).map((id) => tx.get(toolNum(id))).filter((x) => x != null);
+        return (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length + toolW / 2 : W / 2) - unitW(u) / 2;
+      };
+      const order = [...m.units].sort((a, b) => want(a) - want(b));
+      const left = order.map(want);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < order.length; i++) left[i] = Math.max(left[i], PAD, i ? left[i - 1] + unitW(order[i - 1]) + ugap : PAD);
+        for (let i = order.length - 1; i >= 0; i--) left[i] = Math.min(left[i], W - PAD - unitW(order[i]), i < order.length - 1 ? left[i + 1] - ugap - unitW(order[i]) : Infinity);
+      }
+      const ux = new Map(order.map((u, i) => [u.ams, Math.max(PAD, left[i])]));
+      const laneX = (u, i) => ux.get(u.ams) + upad + i * (cell + cgap) + cell / 2;
+      const extX = (n) => tc(n) - extW / 2;
+
+      const arrows = [];
+      for (const u of m.units) {
+        if (!u.m) continue;
+        const ghost = u.present === false;
+        if (u.m.lane_feeds) u.m.lane_feeds.forEach((id, i) => arrows.push({ x: laneX(u, i), y: yU + unitH, to: toolNum(id), cls: 'feed', ghost }));
+        else {
+          const switched = u.m.feeds.length > 1, now = u.s ? u.s.tool_now : undefined;
+          u.m.feeds.forEach((id, k) => arrows.push({ x: ux.get(u.ams) + unitW(u) / 2 + (k - (u.m.feeds.length - 1) / 2) * 16, y: yU + unitH,
+            to: toolNum(id), cls: !switched || now === toolNum(id) ? 'feed' : 'alt', ghost }));
+        }
+      }
+      for (const [key, n] of m.loaded) {
+        const [kind, a, i] = key.split(':').map((x, j) => (j ? Number(x) : x));
+        const u = kind === 'lane' && m.units.find((x) => x.ams === a);
+        if (u && ux.has(u.ams)) arrows.push({ x: laneX(u, i), y: yU + unitH, to: n, cls: 'load' });
+      }
+      for (const sp of m.spools) for (const id of sp.feeds || []) arrows.push({ spool: sp.id, to: toolNum(id), cls: 'feed' });
+      // Spread the heads that meet one tool across its top edge.
+      const into = {};
+      for (const a of arrows.filter((a) => !a.spool && tx.has(a.to))) (into[a.to] = into[a.to] || []).push(a);
+      for (const list of Object.values(into)) {
+        list.sort((p, q) => p.x - q.x);
+        const step = Math.min(12, (toolW - 24) / Math.max(1, list.length - 1));
+        list.forEach((a, k) => { a.ex = tc(a.to) + (k - (list.length - 1) / 2) * step; });
+      }
+
+      const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, role: 'group', 'aria-label': 'Tools, units and spool holders of the example printer' });
+      svg.style.minWidth = Math.round(W * 0.85) + 'px';
+      const wires = s('g', { class: 'topo-wires' });
+      const curve = (x1, y1, x2, y2) => { const k = (y2 - y1) / 2; return `M${x1} ${y1} C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2}`; };
+      for (const a of arrows.sort((p, q) => (p.cls === 'load') - (q.cls === 'load'))) {
+        if (!tx.has(a.to)) continue;
+        let x1 = a.x, y1 = a.y, x2 = a.ex, y2 = yT - 1, deg = 90;
+        if (a.spool) {
+          const i = m.spools.findIndex((sp) => sp.id === a.spool);
+          x1 = (W + toolsW - spoolsW) / 2 + 18 + i * (extW + 18) + extW / 2; y1 = yE; x2 = tc(a.to); y2 = yT + toolH + 1; deg = -90;
+        }
+        wires.append(s('g', { class: `topo-wire ${a.cls}${a.ghost ? ' ghost' : ''}` },
+          s('path', { d: curve(x1, y1, x2, y2 + (deg > 0 ? -7 : 7)) }), arrowHead(x2, y2, deg, 8)));
+      }
+      for (const e of m.exts) {
+        const cls = m.loaded.get(`ext:${e.n}`) === e.n ? 'load' : 'feed';
+        wires.append(s('g', { class: 'topo-wire ' + cls }, s('path', { d: `M${tc(e.n)} ${yE} V${yT + toolH + 8}` }), arrowHead(tc(e.n), yT + toolH + 1, -90, 8)));
+      }
+      svg.append(wires);
+
+      const focusable = (key, label, cls, kids) => {
+        const g = s('g', { class: cls + (sel === key ? ' sel' : ''), tabindex: 0, role: 'button', 'aria-label': label, 'aria-pressed': String(sel === key), 'data-key': key }, kids);
+        const pick = (ev) => { ev.stopPropagation(); sel = key; render(key); };
+        g.addEventListener('click', pick);
+        g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(ev); } });
+        return g;
+      };
+      if (!m.units.length) {
+        svg.append(s('text', { class: 'topo-empty', x: W / 2, y: yU + unitH / 2, 'text-anchor': 'middle',
+          text: m.topo.material_units ? 'material_units is []: no box' : m.P && m.P.ams ? 'ams.ams is []: no box in status' : 'no unit in this example' }));
+      }
+      for (const u of m.units) {
+        const x = ux.get(u.ams), w = unitW(u);
+        const sub = u.present === false ? 'not in status' : u.m ? (u.m.model || (u.m.lane_feeds ? 'lanes to several tools' : '')) : 'no manifest';
+        const lanes = [];
+        for (let i = 0; i < u.lanes; i++) {
+          const tray = u.tray(i), stt = trayState(tray, u), cx = laneX(u, i), key = `lane:${u.ams}:${i}`;
+          const fill = stt.cls === 'rec' ? rgba(tray.tray_color) : null;
+          const r = s('rect', { x: cx - cell / 2, y: yU + 44, width: cell, height: 28, rx: 3 });
+          if (fill) r.style.fill = fill;
+          lanes.push(focusable(key, `Slot (${u.ams}, ${i}): ${stt.text}`, `topo-lane ${stt.cls}${m.loaded.has(key) ? ' loaded' : ''}`, [
+            r, stt.cls === 'unknown' ? s('text', { class: 'q', x: cx, y: yU + 62, 'text-anchor': 'middle', text: '?' }) : null,
+            stt.cls === 'empty' ? s('path', { class: 'slash', d: `M${cx - 7} ${yU + 66} L${cx + 7} ${yU + 50}` }) : null,
+            s('text', { class: 'num', x: cx, y: yU + 84, 'text-anchor': 'middle', text: String(i) })]));
+        }
+        svg.append(focusable(`unit:${u.ams}`, `Unit ams_id ${u.ams}`, 'topo-unit' + (u.present === false ? ' ghost' : ''), [
+          s('rect', { class: 'box', x, y: yU, width: w, height: unitH, rx: 8 }),
+          s('text', { class: 't', x: x + 12, y: yU + 18, text: `ams_id ${u.ams}` }),
+          s('text', { class: 's', x: x + 12, y: yU + 33, text: sub }), ...lanes]));
+      }
+      for (const t of m.tools) {
+        const x = tx.get(t.n), narrow = toolW < 80;
+        const loadedText = t.info ? slotText(t.info.snow) : t.inStatus === false ? 'not in status' : '';
+        const noz = t.nozzle ? (narrow ? `${t.nozzle.diameter}` : `${t.nozzle.diameter} ${t.nozzle.type}`) : t.inStatus === false ? '' : '—';
+        svg.append(focusable(`tool:${t.n}`, `Tool ${t.id}`, 'topo-tool' + (t.inStatus === false ? ' ghost' : '') + (t.current ? ' current' : ''), [
+          s('rect', { class: 'box', x, y: yT, width: toolW, height: toolH, rx: 8 }),
+          s('text', { class: 't', x: x + 10, y: yT + 21, text: t.id }),
+          t.current ? s('text', { class: 'cur', x: x + toolW - 8, y: yT + 20, 'text-anchor': 'end', text: narrow ? '●' : 'current' }) : null,
+          s('text', { class: 's', x: x + 10, y: yT + 39, text: noz }),
+          s('text', { class: 's ld', x: x + 10, y: yT + 56, text: narrow && loadedText === 'not in status' ? '' : (t.info && !narrow ? 'snow ' : '') + loadedText })]));
+      }
+      for (const e of m.exts) {
+        const x = extX(e.n), stt = trayState(e.entry), key = `ext:${e.n}`;
+        const c = s('circle', { cx: x + 16, cy: yE + extH / 2, r: 9 });
+        if (stt.cls === 'rec') c.style.fill = rgba(e.entry.tray_color);
+        svg.append(focusable(key, `External slot of T${e.n}, ams_id ${e.ams}: ${stt.text}`, `topo-ext ${stt.cls}${m.loaded.has(key) ? ' loaded' : ''}`, [
+          s('rect', { class: 'box', x, y: yE, width: extW, height: extH, rx: extH / 2 }), c,
+          stt.cls === 'empty' ? s('path', { class: 'slash', d: `M${x + 10} ${yE + 22} L${x + 22} ${yE + 10}` }) : null,
+          s('text', { class: 't', x: x + 31, y: yE + extH / 2 + 4, text: String(e.ams) })]));
+      }
+      m.spools.forEach((sp, i) => {
+        const x = (W + toolsW - spoolsW) / 2 + 18 + i * (extW + 18);
+        svg.append(focusable(`spool:${sp.id}`, `Spool holder ${sp.id}`, 'topo-ext spool', [
+          s('rect', { class: 'box', x, y: yE, width: extW, height: extH, rx: 6 }),
+          s('text', { class: 't', x: x + extW / 2, y: yE + extH / 2 + 4, 'text-anchor': 'middle', text: sp.id })]));
+      });
+      svg.append(s('text', { class: 'topo-row', x: 6, y: yU - 10, text: 'units · ams.ams[] and material_units[]' }),
+        s('text', { class: 'topo-row', x: 6, y: yT - 10, text: 'tools · device.extruder' }),
+        m.exts.length || m.spools.length ? s('text', { class: 'topo-row', x: 6, y: yE - 10, text: 'spool holders · vir_slot' }) : null);
+      return svg;
+    }
+
+    const JSON_MAX = 60;
+    function json(title, obj) {
+      if (obj == null) return null;
+      let text = JSON.stringify(obj, null, 2);
+      const lines = text.split('\n');
+      if (lines.length > JSON_MAX) text = lines.slice(0, JSON_MAX).join('\n') + '\n…';
+      return h('div', { class: 'topo-json' }, h('h4', { text: title }), h('pre', { class: 'code', html: hlJSON(text) }));
+    }
+    const term = (name) => h('div', { class: 'term' }, h('b', { text: name + '. ' }), h('span', { html: T.terms[name] }));
+    const termsFrom = () => h('p', { class: 'note' }, 'Terms from ', specLink(T.termsAnchor, T.termsSection));
+    const kv = (rows) => h('dl', { class: 'kv' }, rows.filter(Boolean).flatMap(([k, v]) => [h('dt', { text: k }), h('dd', {}, v)]));
+    const code = (t) => h('code', { text: String(t) });
+    const packedRow = (ams, slot) => ['Packed', h('span', {}, code(`(${ams} << 8) | ${slot}`), ' = ', code(ams * 256 + slot), ` (${hex(ams * 256 + slot, 4)})`)];
+    const reachers = (m, n) => {
+      const out = [];
+      for (const u of m.units) for (let i = 0; i < u.lanes; i++) { const r = u.reach(i); if (r && r.includes('T' + n)) out.push(`(${u.ams}, ${i})`); }
+      if (m.exts.some((e) => e.n === n)) out.push(`(${255 - n}, 0)`);
+      for (const sp of m.spools) if ((sp.feeds || []).includes('T' + n)) out.push(sp.id);
+      return out.length ? out.join(', ') : 'none in this example';
+    };
+
+    function side(m) {
+      const [kind, a, b] = sel.split(':');
+      const kids = [];
+      if (kind === 'tool') {
+        const n = Number(a), t = m.tools.find((x) => x.n === n);
+        if (!t) return [h('p', { class: 'note', text: 'Select an element of the drawing.' })];
+        const info = t.info;
+        kids.push(h('h3', { text: `Tool ${t.id}` }),
+          kv([['Tool number', code(n)],
+            t.current != null ? ['Current tool', t.current ? 'yes (state bits 4–7)' : 'no'] : null,
+            t.entry && 'part_fan' in t.entry ? ['part_fan', code(t.entry.part_fan)] : null,
+            t.entry && 'filament_sensor' in t.entry ? ['filament_sensor', code(t.entry.filament_sensor)] : null,
+            info ? ['Temperature', `${field(info.temp, 0, 15)} °C, target ${field(info.temp, 16, 31)} °C (temp ${info.temp})`] : null,
+            info ? ['Nozzle mounted', field(info.info, 3, 3) ? 'yes (info bit 3)' : 'no (info bit 3 clear)'] : null,
+            info ? ['Filament in tool', field(info.info, 16, 16) ? (field(info.info, 1, 1) ? 'present (bits 1 and 16)' : 'not present (bit 16 set, bit 1 clear)') : 'unknown: no current reading (bit 16 clear)'] : null,
+            info ? ['Loaded now', h('span', {}, code(`snow ${info.snow}`), ' ', slotMeaning(info.snow))] : null,
+            info ? ['Being loaded', h('span', {}, code(`star ${info.star}`), ' ', info.star === info.snow ? 'equals snow: no change runs on this tool' : slotMeaning(info.star))] : null,
+            info ? ['Loaded before', h('span', {}, code(`spre ${info.spre}`), ' ', slotMeaning(info.spre))] : null,
+            t.nozzle ? ['Nozzle', h('span', {}, `${t.nozzle.diameter} mm, `, code(t.nozzle.type), ` (device.nozzle id ${t.nozzle.id}, named by hnow)`)] : null,
+            t.inStatus === false ? ['In status', 'not reported: a Printer with more than 15 tools reports tool 0 alone'] : null,
+            n <= 14 ? ['External slot', h('span', {}, code(`(${255 - n}, 0)`), ', packed ', code((255 - n) * 256), '; none is ', code((255 - n) * 256 + 255))] : ['External slot', 'none: ams_id 240 stays unused, and a sixteenth tool has no external slot id'],
+            ['Can be fed from', reachers(m, n)]]),
+          term('Tool'), termsFrom(),
+          json(`Manifest · capabilities.topology.tools[${m.tools.indexOf(t)}]`, t.entry),
+          json(`Status · device.extruder.info[${m.ext ? m.ext.info.indexOf(info) : 0}]`, info),
+          json('Status · device.nozzle.info entry', t.nozzle));
+        if (m.ext && t.current) kids.push(json('Status · device.extruder.state', m.ext.state));
+      } else if (kind === 'unit') {
+        const u = m.units.find((x) => x.ams === Number(a));
+        const mu = u.m || {};
+        kids.push(h('h3', { text: `Unit ams_id ${u.ams}` }),
+          kv([['Address', h('span', {}, 'slots ', code(`(${u.ams}, 0)`), ' to ', code(`(${u.ams}, ${u.lanes - 1})`))],
+            mu.model ? ['model', mu.model] : null,
+            'unit_name' in mu ? ['unit_name', code(JSON.stringify(mu.unit_name))] : null,
+            mu.sn ? ['sn', code(mu.sn)] : null,
+            mu.lane_count != null ? ['lane_count', code(mu.lane_count)] : ['Lanes', `${u.lanes}, counted from the trays in status`],
+            mu.feeds ? ['feeds', code(JSON.stringify(mu.feeds))] : ['feeds', 'not given in this example'],
+            mu.lane_feeds ? ['lane_feeds', h('span', {}, code(JSON.stringify(mu.lane_feeds)), ': each lane reaches the tool its entry names, in place of feeds')] : null,
+            mu.feeds && mu.feeds.length > 1 && !mu.lane_feeds ? ['Switch', u.s && u.s.tool_now != null ? h('span', {}, 'routed to ', code('T' + u.s.tool_now), ' now (tool_now)') : 'route not reported: no tool_now in status'] : null,
+            'dryer' in mu ? ['dryer', code(mu.dryer)] : null,
+            'rfid' in mu ? ['rfid', code(mu.rfid)] : null,
+            ['In status', u.present == null ? 'no status in this example' : u.present ? 'listed in ams.ams[]: present now' : 'not listed: absent now, or on a Printer with more than 15 tools, a unit none of whose lanes reaches tool 0'],
+            u.s && u.s.temp != null ? ['temp', `${u.s.temp} °C`] : null,
+            u.s && u.s.humidity != null ? ['humidity', `level ${u.s.humidity}, from 1 (wettest) to 5 (driest)`] : null]),
+          term('Box'), termsFrom(),
+          json(`Manifest · material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m),
+          json(`Status · ams.ams[${u.index}]`, u.s));
+      } else if (kind === 'lane') {
+        const u = m.units.find((x) => x.ams === Number(a)), i = Number(b), tray = u.tray(i), stt = trayState(tray, u);
+        const reach = u.reach(i), inv = m.P && m.P.filament_state && m.P.filament_state.slots.find((x) => x.ams_id === u.ams && x.slot_id === i);
+        const by = m.loaded.get(sel);
+        kids.push(h('h3', { text: `Slot (${u.ams}, ${i})` }),
+          kv([['Address', h('span', {}, code(`ams_id ${u.ams}`), ', ', code(`slot_id ${i}`))], packedRow(u.ams, i),
+            ['Reaches', reach ? reach.join(', ') + (u.m.lane_feeds ? ' (its lane_feeds entry)' : ' (the unit’s feeds)') : 'not given in this example'],
+            ['Slot state', stt.text],
+            tray && tray.tray_type ? ['Material', h('span', {}, code(tray.tray_type), ' ', code(tray.tray_info_idx), ' ', code(tray.tray_color))] : null,
+            ['Loaded now', by != null ? `in T${by} (its snow)` : 'in no tool'],
+            inv ? ['Inventory', `${inv.remaining_weight_g != null ? inv.remaining_weight_g + ' g left' : ''}${inv.remaining_source ? ', from ' + inv.remaining_source : ''}`] : null]),
+          term('Box slot'), termsFrom(),
+          json(`Status · ams.ams[${u.index}].tray[${tray && u.s ? u.s.tray.indexOf(tray) : ''}]`, tray),
+          json('Status · filament_state.slots[]', inv),
+          json(`Manifest · material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m));
+      } else if (kind === 'ext') {
+        const n = Number(a), e = m.exts.find((x) => x.n === n), stt = trayState(e.entry), by = m.loaded.get(sel);
+        kids.push(h('h3', { text: `External slot of T${n}` }),
+          kv([['Address', h('span', {}, code(`ams_id ${255 - n}`), ', ', code('slot_id 0'))], packedRow(255 - n, 0),
+            ['Virtual tray id', code(`"${255 - n}"`)], ['Reaches', `T${n} only`], ['Slot state', stt.text],
+            e.entry && e.entry.tray_type ? ['Material', h('span', {}, code(e.entry.tray_type), ' ', code(e.entry.tray_info_idx), ' ', code(e.entry.tray_color))] : null,
+            ['Loaded now', by != null ? `in T${by} (its snow)` : 'in no tool']]),
+          term('External slot'), term('Virtual tray id'), termsFrom(),
+          json(`Status · vir_slot[${m.P && m.P.vir_slot ? m.P.vir_slot.indexOf(e.entry) : ''}]`, e.entry));
+      } else if (kind === 'spool') {
+        const sp = m.spools.find((x) => x.id === a);
+        kids.push(h('h3', { text: `Spool holder ${sp.id}` }), kv([['kind', code(sp.kind)], ['feeds', code(JSON.stringify(sp.feeds))]]),
+          json('Manifest · capabilities.topology.spools[]', sp));
+      }
+      return kids.map((k) => (k && k.nodeType ? specLinks(k) : k));
+    }
+
+    function legend() {
+      const sw = (cls, kids) => s('svg', { class: 'sw ' + cls, viewBox: '0 0 22 16', width: 22, height: 16, 'aria-hidden': 'true' }, kids);
+      const lane = (cls, extra) => sw('topo-lane ' + cls, [s('rect', { x: 4, y: 1, width: 14, height: 14, rx: 2 }), extra]);
+      const wire = (cls) => sw('topo-wire ' + cls, [s('path', { d: 'M1 8 H15' }), arrowHead(21, 8, 0, 6)]);
+      return [
+        [lane('rec swatch'), 'filament recorded, in its colour'], [lane('empty', s('path', { class: 'slash', d: 'M7 12 L15 4' })), 'empty'],
+        [lane('unknown', s('text', { class: 'q', x: 11, y: 12, 'text-anchor': 'middle', text: '?' })), 'state not known'],
+        [lane('unconf'), 'not configured'], [lane('nostat'), 'no status'], [lane('rec swatch loaded'), 'loaded now (snow)'],
+        [wire('feed'), 'feeds'], [wire('alt'), 'can reach, through a switch routed elsewhere or not reported'], [wire('load'), 'feeding the loaded slot'],
+      ].map(([icon, text]) => h('span', {}, icon, text));
+    }
+
+    function render(focusKey) {
+      const ex = T.examples[exIdx], st = ex.states[stIdx], m = build(st);
+      if (!m.keys.has(sel)) sel = m.tools.length ? `tool:${m.tools[0].n}` : '';
+      for (const b of $('#topo-pick .opts').children) b.setAttribute('aria-pressed', String(Number(b.dataset.i) === exIdx));
+      $('#topo-head').replaceChildren(head(ex, st, m));
+      $('#topo-svg').replaceChildren(draw(m));
+      $('#topo-side').replaceChildren(...side(m).filter(Boolean));
+      if (focusKey) { const g = $(`#topo-svg [data-key="${focusKey}"]`); if (g) g.focus(); }
+    }
+    $('#topo-pick').append(h('div', { class: 'scn-row' }, h('span', { text: 'Printer' }),
+      h('div', { class: 'opts' }, T.examples.map((ex, i) => h('button', { type: 'button', 'data-i': i, 'aria-pressed': String(i === exIdx), text: ex.title,
+        onclick: () => { exIdx = i; stIdx = 0; sel = 'tool:0'; render(); } })))));
+    $('#topo-legend').replaceChildren(...legend());
+    $('#topo-rules').replaceChildren(...T.rules.map((r) => specLinks(h('li', {}, h('span', { html: r.html + ' ' }),
+      h('span', { class: 'note' }, r.links.flatMap((l, i) => [i ? ' · ' : '', h('a', { href: l.href, text: l.text })]))))));
+    render();
+  })();
+
   /* ---------------- command and route catalog ---------------- */
   D.commands && (function commands() {
     const C = D.commands;

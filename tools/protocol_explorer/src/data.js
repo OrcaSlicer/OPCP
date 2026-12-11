@@ -171,6 +171,15 @@
       ],
     },
 
+    fields: G.fields && Object.assign({
+      lede: 'Every field the specification defines for print.push_status, read from the tables of the status, filament, files and camera chapters. A field that several tables list has one row, from the table that specifies it; open the row to see the others, the values the spec gives it, and a decoder for a field packed into bits.',
+      bits: G.bits || {},
+    }, G.fields),
+
+    topology: G.topology && Object.assign({
+      lede: 'The manifest’s capabilities.topology describes the hardware: the tools, the units and spool holders, and which tools each can feed. What changes while the printer runs is in status: each tool in device.extruder and device.nozzle, each unit’s trays in ams, each external slot in vir_slot. Pick a printer from the specification or its traces, then select a tool, a unit, a lane or a spool holder.',
+    }, G.topology),
+
     commands: G.commands,
     routes: G.routes,
     checklist: G.checklist,

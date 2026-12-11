@@ -110,6 +110,45 @@
     </div>
   </section>
 
+  <section class="panel" id="fields" data-nav="Fields">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>Every field a Printer reports</h2>
+        <p id="fld-lede"></p>
+      </div>
+      <div class="fld-legend" id="fld-legend"></div>
+      <div class="tools">
+        <input type="search" id="fld-q" placeholder="Filter by field or description" aria-label="Filter fields">
+        <div class="seg" id="fld-chapter" role="group" aria-label="Chapter"></div>
+        <div class="seg" id="fld-req" role="group" aria-label="Required"></div>
+        <span class="note" id="fld-count"></span>
+      </div>
+      <div class="tools"><div class="seg" id="fld-group" role="group" aria-label="Group"></div></div>
+      <div class="fld-intro" id="fld-intro" aria-live="polite"></div>
+      <div class="card tbl-wrap tall"><table class="grid" id="fld-table"></table></div>
+    </div>
+  </section>
+
+  <section class="panel" id="topology" data-nav="Topology">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>Tools and filament units</h2>
+        <p id="topo-lede"></p>
+      </div>
+      <div class="scn" id="topo-pick"></div>
+      <div class="topo-grid">
+        <figure class="card topo-fig">
+          <div class="topo-head" id="topo-head"></div>
+          <div id="topo-svg"></div>
+          <figcaption class="topo-legend" id="topo-legend"></figcaption>
+        </figure>
+        <div class="card topo-side" id="topo-side" aria-live="polite"></div>
+      </div>
+      <h3 class="sub">Rules to read it by</h3>
+      <ol class="card topo-rules" id="topo-rules"></ol>
+    </div>
+  </section>
+
   <section class="panel" id="commands" data-nav="Commands">
     <div class="wrap">
       <div class="panel-head">
