@@ -135,7 +135,7 @@ Reading the example: step 5 is the Slicer's request as published on `device/{dev
 
 - The traces are examples of correct and incorrect exchanges. They are not scripts that drive a Printer: no published tool replays them against an implementation and checks the answers.
 - The message schema describes requests. Replies are validated only partly: a reply to a command whose request has required fields (for example the `print.gcode_file` reply, which has no `param`) does not validate. Check replies for `command`, `sequence_id`, `result`, `errno` and `reason` only.
-- The message schema has no definition for `info.get_capabilities`, the `files.*` commands, `timelapse.wake`, `system.get_settings`, `system.set_settings` or `system.set_update_policy` (the Schema column of the [command summary](05-commands.md#summary)), so it rejects the Slicer's own `info.get_capabilities` request and a Printer's replies to these commands. Validate the manifest with the manifest schema, and validate the other messages by hand against their chapters.
+- The message schema has no definition for `info.get_capabilities`, `info.get_print_history`, the `files.*` commands, `timelapse.wake`, `system.get_settings`, `system.set_settings` or `system.set_update_policy` (the Schema column of the [command summary](05-commands.md#summary)), so it rejects the Slicer's own `info.get_capabilities` request and a Printer's replies to these commands. Validate the manifest with the manifest schema, and validate the other messages by hand against their chapters.
 
 ## Validating an implementation
 

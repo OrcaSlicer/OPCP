@@ -59,6 +59,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | PA table | A Printer's table of pressure-advance calibration results, which the Slicer reads with `print.extrusion_cali_get` ([`print.extrusion_cali_get`](05-commands.md#printextrusion_cali_get)). |
 | Pairing code | The one-time code an owner gets from the Cloud and enters on the Printer to pair it; valid for 600 s by default ([Pairing codes](09-cloud-printer.md#pairing-codes)). |
 | Policy strike | A client command the Cloud drops for breaking its relay policy. Eight strikes within 60 s close the session ([Publishing commands](10-cloud-client.md#publishing-commands)). |
+| Print history | The jobs a Printer has printed, which it keeps itself and returns with `info.get_print_history`; jobs from before its current pairing are not returned ([`info.get_print_history`](05-commands.md#infoget_print_history)). |
 | Print job | A print through the Cloud: a file uploaded to the Cloud and delivered to the Printer with `print.project_file` ([Printing through the Cloud](10-cloud-client.md#printing-through-the-cloud)). |
 | Printer band | The `sequence_id` range `30000`–`999999999` for the Printer's own status reports of state, taken from one counter, normally one value per report on either leg. The idle keep-alive carries no `sequence_id` ([`sequence_id`](03-message-envelope.md#sequence_id)). |
 | Printer id | The identifier the Cloud assigns to a paired Printer. It replaces the device id in topic names on the Cloud path ([Identities and credentials](09-cloud-printer.md#identities-and-credentials)). |
@@ -81,7 +82,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Simulator | A simulated complete Printer to compare a Printer's answers against. It is not part of this specification ([Test tools outside this specification](13-conformance.md#test-tools-outside-this-specification)). |
 | Slot | One filament position: a lane of a box, or an external spool ([Slot identity](06-filament.md#slot-identity)). |
 | Stage | The current step of a job (heating, levelling, printing, …), reported as `stg_cur`, whose label the Slicer shows ([Stage fields](04-status-reporting.md#stage-fields)). |
-| Status checkpoint | A summary of printer state that a paired Printer posts to the Cloud over HTTPS for the dashboard, history and notifications ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). |
+| Status checkpoint | A summary of printer state that a paired Printer posts to the Cloud over HTTPS for the dashboard, events and notifications ([Status checkpoints](09-cloud-printer.md#status-checkpoints)). The print history is not taken from it: the Printer keeps that ([`info.get_print_history`](05-commands.md#infoget_print_history)). |
 | Status report | A `print.push_status` message: a full snapshot or a diff ([`print.push_status`](04-status-reporting.md#printpush_status)). |
 | Tool | An independent hotend, numbered from 0 like the G-code tool numbers ([Slot identity](06-filament.md#slot-identity)). |
 | Virtual tray id | An external slot's id in status: the string `"255"`, `"254"`, …, equal to its `ams_id` ([Slot identity](06-filament.md#slot-identity)). |

@@ -434,6 +434,7 @@ The Printer only dials out at this level.
 | Every other relayed command | Executed and echoed with its namespace and `sequence_id` unchanged, never suppressed as a duplicate; a frame without `sequence_id` dropped | MUST | [Commands the Printer receives](09-cloud-printer.md#commands-the-printer-receives) |
 | `print.project_file` `{url, param, subtask_name, size, expires_at, start, filament_mapping}` | Download with the token as a bearer header, store atomically, start unless `start` is `false` with any mapping applied, reply once with `filename` and `size` | MUST, to print through the Cloud | [`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer) |
 | `system.get_access_code` | `access_code` | MAY; SHOULD with `vendor_backend` at `Core` | [`system.get_access_code`](05-commands.md#systemget_access_code) |
+| `info.get_print_history` `{limit}`, with `print_history` set in the capability map | `stats`, the newest jobs first and `truncated`, from current history within 48 KiB, without jobs from before the current pairing | MAY; MUST with `print_history` | [`info.get_print_history`](05-commands.md#infoget_print_history) |
 | `files.thumbnails`, `files.move`, `files.mkdir`, `files.rmdir`, `files.upload`, `files.upload_cancel`, `timelapse.wake`, `system.set_update_policy`, `system.get_settings`, `system.set_settings`, `upgrade.start` `{module: "orcasonar"}` | As each entry defines | MAY | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Files](05-commands.md#files) |
 | The same, not implemented | `-19` `"unsupported command"`; `timelapse.wake` implemented but unable to serve a transfer `-1` | MUST | [Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility), [Timelapse](07-files-and-print-jobs.md#timelapse) |
 | `camera.start`, `camera.stop` `{viewer_count}` | The camera source running while `viewer_count` > 0 or any peer is open; `camera.started` or `camera.error`; peers kept when signaling is lost | MUST | [Demand](08-camera.md#demand) |
@@ -468,7 +469,7 @@ The Printer only dials out at this level.
 | Register `device_name` | The model name the Printer shows its owner | SHOULD | [Register request](09-cloud-printer.md#register-request) |
 | Register `model_id` | The `model_id` the Printer reports in discovery | SHOULD | [Register request](09-cloud-printer.md#register-request) |
 | Register `connector_name` | The name of the Printer's own firmware or connector | SHOULD | [Register request](09-cloud-printer.md#register-request) |
-| Connector capability map, in `register` and `POST /capabilities`, posted only when it changed (SHOULD) | booleans `files`, `file_download`, `file_thumbnails`, `timelapse`, `camera`, `macros`, `hibernate`, and `console_stream`, which needs `hibernate` | MAY | [Capabilities](09-cloud-printer.md#capabilities) |
+| Connector capability map, in `register` and `POST /capabilities`, posted only when it changed (SHOULD) | booleans `files`, `file_download`, `file_thumbnails`, `timelapse`, `camera`, `macros`, `print_history`, `hibernate`, and `console_stream`, which needs `hibernate` | MAY | [Capabilities](09-cloud-printer.md#capabilities) |
 | Manifest `supported_features.cloud` | `true` while the Cloud leg is enabled | MUST (required key) | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | Manifest `supported_features.console_stream` | `true` when the Printer streams its console on the Cloud leg, which needs `hibernate` in the connector capability map | MAY | [Console stream](09-cloud-printer.md#console-stream) |
 
@@ -494,7 +495,7 @@ The Printer only dials out at this level.
 1. Pair with a code from a Cloud account: `register` answers `201`, and the printer is listed (`GET /api/v1/printers`) under its `connector_name`.
 2. Watch the printer from a Cloud client (subscribe to its report topic): the Cloud's `pushing.awake` is acked and brings no snapshot, the Cloud's `pushing.pushall` brings a full one, and when the watching ends, its `pushing.hibernate` stops the reports while echoes still flow.
 3. Pause and resume with `POST /api/v1/printers/{printer_id}/commands` ([Commands over REST](10-cloud-client.md#commands-over-rest)): the answer is `200` with the echo.
-4. Start a print with the print-job routes ([Printing through the Cloud](10-cloud-client.md#printing-through-the-cloud)): `print.project_file` arrives, the download succeeds with the bearer token, one reply follows, status reaches `RUNNING`, and the printer's events show `job.started`.
+4. Start a print with the print-job routes ([Printing through the Cloud](10-cloud-client.md#printing-through-the-cloud)): `print.project_file` arrives, the download succeeds with the bearer token, one reply follows, status reaches `RUNNING`, and, from a Printer that sets `print_history`, `info.get_print_history` lists the job as `printing`.
 5. Open a camera viewer (live token, then the signaling socket): the `/camera` socket receives `camera.start` and an offer, the answer is sent, and frames appear.
 
 ## The minimal conforming Printer
