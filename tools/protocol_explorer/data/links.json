@@ -4,7 +4,7 @@
     ["Auth", "<code>Authorization: Bearer &lt;access-token&gt;</code> on the API host; the <code>apikey</code> header on the auth host"],
     ["Sign-in", "PKCE with a loopback redirect, then <code>POST {auth}/auth/v1/token?grant_type=pkce</code>. The client rejects a callback whose <code>state</code> differs from the one it generated. Refresh before <code>exp</code>."],
     ["Printers", "<code>GET /api/v1/printers</code>; presence is <code>relay.connector_online</code>, ids are Cloud UUIDs"],
-    ["Jobs", "<code>POST …/print-jobs/uploads</code>, <code>PUT</code> the G-code to <code>upload_url</code>, then <code>POST …/print-jobs/{job_id}/start</code>"],
+    ["Jobs", "<code>POST …/print-jobs/uploads</code>, <code>PUT</code> the G-code to <code>upload_url</code>, then <code>POST …/print-jobs/{job_id}/start</code>; its <code>print.project_file</code> progress and reply reach every relay session watching the printer, by the returned <code>sequence_id</code>"],
     ["Camera", "<code>POST …/printers/{printer_id}/live-token</code>, then the <code>…/camera/live?token=</code> signaling socket"]
   ],
   "relay": [
@@ -13,7 +13,7 @@
     ["Auth", "<code>Authorization: Bearer &lt;access-token&gt;</code> on the upgrade; CONNECT credentials are ignored"],
     ["Topics", "Subscribe <code>device/{printer_id}/report</code>, publish to <code>device/{printer_id}/request</code>, with the Cloud printer UUID"],
     ["Coverage", "The Cloud fixes the session's printers when the socket opens, and on a large account it may not cover them all. A printer outside that set gets SUBACK <code>0x80</code>. One paired or shared later needs a reconnect, and until then a publish to it counts as refused."],
-    ["Policy", "Catalogue commands only, one namespace, at most 32 KiB, with a <code>sequence_id</code> of 1 to 16 digits. The Cloud lets a command without one through, but cannot route an answer back, and a Printer drops it. Read commands pass for any role; the update commands (<code>upgrade.*</code>, <code>system.set_update_policy</code>) need <code>owner</code>; everything else needs <code>operator</code> or <code>owner</code>."],
+    ["Policy", "Catalogue commands only, one namespace, at most 32 KiB, with a <code>sequence_id</code> of 1 to 16 digits. The Cloud lets a command without one through, but cannot route an answer back, and a Printer drops it. Read commands, <code>info.get_print_history</code> among them, pass for any role; <code>info.get_print_history</code> is limited to a burst of 4 per session and printer, then one every 5 s, the excess dropped without a strike (<code>RATE_LIMITED</code> with relay replies); the update commands (<code>upgrade.*</code>, <code>system.set_update_policy</code>) need <code>owner</code>; everything else needs <code>operator</code> or <code>owner</code>."],
     ["Limits", "An answer reaches only its sender, within 60 s; 8 refused publishes in 60 s close the session with 4403"]
   ]
 }

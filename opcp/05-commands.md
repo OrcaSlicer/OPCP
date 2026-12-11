@@ -24,6 +24,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 16. MUST, when you advertise `console_stream`, also set `hibernate`, send console lines on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, and keep to the size and rate limits of [`event.console.output`](#eventconsoleoutput).
 17. MUST, when you implement `print.select_extruder`, refuse it while a job is printing or paused and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
 18. MUST, when you advertise the connector capability `macros`, answer `info.get_macros` within its count and length limits and 48 KiB, and set `truncated` when you cut anything ([`info.get_macros`](#infoget_macros)).
+19. MUST, when you advertise the connector capability `print_history`, answer `info.get_print_history` from your current history, never from a cached copy, within 48 KiB, and return no job recorded before your current pairing ([`info.get_print_history`](#infoget_print_history)).
 
 ## Summary
 
@@ -93,6 +94,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`system.set_settings`](#systemset_settings) | 7 | C→P | — | — |
 | [`system.get_settings`](#systemget_settings) | 7 | C→P | — | — |
 | [`info.get_macros`](#infoget_macros) | 7 | C→P | — | connector capability `macros` |
+| [`info.get_print_history`](#infoget_print_history) | 7 | S/C→P | — | Cloud: connector capability `print_history`; LAN: listed in `supported_commands` |
 | [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | — |
 | [`print.back_to_center`](#printback_to_center) | — | S→P | Yes | — |
 | [`print.select_extruder`](#printselect_extruder) | — | S/C→P | Yes | Cloud: manifest flag `support_tool_select` `true` |
@@ -1228,6 +1230,62 @@ A Printer leaves out the macros that are not meant to be run by hand: names that
 {"info":{"command":"get_macros","sequence_id":"2000004720","result":"success","errno":0,"macros":[{"name":"LIGHTS_ON","description":"Case light on"},{"name":"PURGE","description":"","params":[{"name":"LENGTH","default":"30"},{"name":"TEMP"}]}],"truncated":false}}
 ```
 
+## Print history
+
+### `info.get_print_history`
+
+Reads the print jobs the Printer keeps, newest first, with totals.\
+Slicer or Cloud → Printer · Level 7
+
+The print history lives on the Printer; the Cloud keeps none. A client reads it with this command only while a view needs it. Through the Cloud a client sends it only to a Printer whose connector capability map sets `print_history` ([Capabilities](09-cloud-printer.md#capabilities)), and any role may send it ([Publishing commands](10-cloud-client.md#publishing-commands)). A Printer that implements it sets that capability and lists the command in `supported_commands`.
+
+| Request field | Type | Required | Description |
+|---|---|---|---|
+| `limit` | integer | No | The most jobs to return, 1–50; default 50. A Printer clamps a value outside 1–50 into that range, and uses 50 when the field is absent or not an integer. The Cloud refuses a `limit` that is present and not an integer from 1 to 50 ([Publishing commands](10-cloud-client.md#publishing-commands)). |
+
+| Reply field | Type | Required | Description |
+|---|---|---|---|
+| `stats` | object | Yes | Totals over every finished job the Printer keeps and may return (**Visibility** below), including those that `limit` or `truncated` leave out of `jobs`. Jobs that are `printing` or `paused` are not counted. |
+| `stats.total_prints` | integer | Yes | `completed` + `cancelled` + `failed` + `interrupted`. |
+| `stats.completed`, `stats.cancelled`, `stats.failed`, `stats.interrupted` | integer | Yes | The number of finished jobs with that `status`. |
+| `stats.total_print_seconds` | integer | Yes | The sum of the counted jobs' `duration_seconds`. |
+| `stats.success_rate` | number | Yes | `completed` / (`completed` + `failed`), from 0 to 1; `0` when both are 0. |
+| `jobs` | array of object | Yes | The newest jobs, newest first by `started_time`, at most `limit`; `[]` when there are none. |
+| `jobs[].id` | string | Yes | The job's id, stable on this Printer. |
+| `jobs[].file_name` | string or null | Yes | The path of the printed file as the Printer stores it, relative to the `gcodes` root ([The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root)); `null` when unknown. |
+| `jobs[].status` | string | Yes | `printing`, `paused`, `completed`, `cancelled`, `failed` or `interrupted` (below). |
+| `jobs[].started_time` | integer | Yes | Unix seconds when the job started. |
+| `jobs[].ended_time` | integer or null | Yes | Unix seconds when the job ended; `null` while it is `printing` or `paused`. |
+| `jobs[].duration_seconds` | integer or null | Yes | Time spent printing, without pauses; `null` while the job is `printing` or `paused`, and when the Printer recorded no time for the job. |
+| `truncated` | boolean | Yes | `true` when older jobs were left out to keep within 48 KiB. |
+
+| `status` | Meaning |
+|---|---|
+| `printing` | The job is running now. |
+| `paused` | The job is paused now. |
+| `completed` | The job printed to the end. |
+| `cancelled` | A person stopped the job. |
+| `failed` | The job ended with an error. |
+| `interrupted` | The job ended because the firmware or the Printer service shut down, restarted or lost its connection. |
+
+A job that the Printer found cut off, for example by a restart, is `interrupted`, and its `ended_time` is when the Printer found it cut off.
+
+A Printer leaves out a job in any other state. One whose firmware keeps a Klipper job history, as Moonraker serves it, maps its statuses so: `completed` to `completed`, `cancelled` to `cancelled`, `error` to `failed`, `klippy_shutdown`, `klippy_disconnect`, `server_exit` and `interrupted` to `interrupted`, and `in_progress` to `paused` while the printer is paused and to `printing` otherwise. It takes `duration_seconds` from the job's `print_duration`, from `total_duration` only when `print_duration` is missing or 0, and sends `null` when both are.
+
+**Visibility.** A Printer MUST NOT return, or count in `stats`, a job it recorded before it was paired with its current Cloud printer, so that a re-pair or a new owner starts with an empty history. When a Printer first runs a version that implements this command, its pairing at that moment keeps the jobs recorded before it. A Printer that is not paired returns the jobs it recorded since it was last unpaired, or all of them when it was never paired.
+
+The serialized `info` object of the reply MUST stay within 48 KiB, so that it fits one packet on the Cloud leg with room to spare ([Report size](09-cloud-printer.md#report-size)); a Printer with more leaves out the oldest jobs and sets `truncated`. It answers from its current history, never from a cached copy of an earlier reply, and answers also while it has no connection to its firmware.
+
+**Errors:** `"unsupported command"` (`-19`) from a Printer that keeps no print history.
+
+```json
+{"info":{"command":"get_print_history","sequence_id":"2000004730","limit":2}}
+```
+
+```json
+{"info":{"command":"get_print_history","sequence_id":"2000004730","result":"success","errno":0,"stats":{"total_prints":12,"completed":9,"cancelled":2,"failed":1,"interrupted":0,"total_print_seconds":151200,"success_rate":0.9},"jobs":[{"id":"000014","file_name":"benchy.gcode","status":"printing","started_time":1800000000,"ended_time":null,"duration_seconds":null},{"id":"000013","file_name":"parts/bracket.gcode","status":"completed","started_time":1799990000,"ended_time":1799997300,"duration_seconds":7140}],"truncated":false}}
+```
+
 ## Commands outside the levels
 
 These commands belong to no level: the protocol defines them, but no level requires them, and the last three are schema entries that no client sends. A Printer that implements one follows its entry below; a Printer that does not answers it `errno -19` `"unsupported command"` and leaves it out of `supported_commands` ([What a Printer must do](#what-a-printer-must-do), item 11).
@@ -1503,5 +1561,6 @@ A Slicer may send commands that OPCP does not define, for example to a Printer w
 - [ ] If you advertise `console_stream`: set `hibernate` too, send `event.console.output` on the Cloud leg only from a Cloud `pushing.awake` that starts the stream until the next `pushing.hibernate`, with every line the firmware prints and none of the commands, at most 50 lines and 8 KiB per message and 10 messages in any 10 s, dropping the oldest unsent lines over that.
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is printing or paused and for a tool you cannot switch to.
 - [ ] If you advertise the connector capability `macros`: answer `info.get_macros` with the macros a person can run, sorted by name, at most 200, with names, descriptions, parameters and defaults within their limits, the whole reply within 48 KiB, and `truncated` when anything was cut.
+- [ ] If you keep a print history: advertise the connector capability `print_history`, list `info.get_print_history`, and answer it from your current history, also while the firmware is disconnected, with the newest jobs first, at most `limit`, `stats` over every finished job you may return, the `info` object within 48 KiB with the oldest jobs dropped and `truncated` set when over, and no job recorded before your current pairing. Without a history, answer it `-19`.
 - [ ] If the Printer uses the Cloud: implement `timelapse.wake`, `system.set_update_policy`, `system.set_settings`, `system.get_settings` or answer them `-19` `"unsupported command"`.
 - [ ] If the Cloud is to stop your status reports while nobody watches: advertise `hibernate` in the connector capability map, start every Cloud session awake, honour `pushing.hibernate` / `pushing.awake` on the Cloud channel whatever band their `sequence_id` is in and answer them `-19` on the LAN, and keep replies and `pushing.pushall` answers flowing while hibernating. Without `hibernate`, answer both `-19`, as any command you do not implement.

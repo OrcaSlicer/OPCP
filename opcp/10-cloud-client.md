@@ -23,6 +23,8 @@ The payloads themselves are defined in [Message envelope](03-message-envelope.md
 13. SHOULD, to show a Printer's console, read `event.console.output` on a relay session subscribed to the report topic, drop a line whose `run` and `n` it already holds, and show a gap marker where `n` jumps ([Console stream](#console-stream)).
 14. MUST, when it cannot set headers on the WebSocket upgrade, open the account session with a relay ticket requested for that upgrade, and MUST NOT store the ticket ([Relay ticket](#relay-ticket)).
 15. MAY ask for relay replies with `relay_replies=1`, and then MUST take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command ([Relay replies](#relay-replies)).
+16. SHOULD read a Printer's print history with `info.get_print_history` on the relay session, only while a view needs it and only when the Printer's capability map sets `print_history` ([Print history](#print-history)).
+17. SHOULD follow a print it started with the `print.project_file` progress frames and reply that the Cloud sends to sessions watching the printer, matched by the `sequence_id` that `/start` returns ([Print progress](#print-progress)).
 
 ## Overview
 
@@ -307,7 +309,7 @@ All routes are under `{api}/api/v1/`, take and return JSON, and answer `Cache-Co
 
 `GET /api/v1/printers/{printer_id}/status` returns one list entry. It carries no live status and does not count as watching: a client reads live status from a relay session subscribed to the printer's report topic ([Receiving reports](#receiving-reports)). The Cloud ignores a `watch` query parameter, which earlier clients send. A printer the caller cannot access answers `404 NOT_FOUND`.
 
-`GET /api/v1/printers/{printer_id}/info` returns identity, firmware modules and the capability manifest. `identity.access_code` (the Printer's LAN credential) is present only for `owner` and `operator` sessions.
+`GET /api/v1/printers/{printer_id}/info` returns identity, firmware modules and the capability manifest. The Cloud reads them from the Printer while it is online and keeps no copy of the firmware modules or the capability manifest, so for an offline Printer, or an online one whose answer the Cloud could not read, the answer has `online: false`, `source: "none"`, the identity and connector the Cloud stores, and no firmware modules or capability manifest. `connector.online` still says whether the Printer holds a relay session, so clients take presence from it, not from `online`. `identity.access_code` (the Printer's LAN credential) is present only for `owner` and `operator` sessions.
 
 ### Console stream
 
@@ -513,16 +515,17 @@ The Cloud runs every PUBLISH on a request topic through the same policy as [`POS
 | Envelope | A JSON object with exactly one key, the namespace: `pushing`, `print`, `system`, `info`, `upgrade`, `camera`, `xcam` or `files` |
 | `command` | String, 1–80 characters, on the catalogue below |
 | `sequence_id` | Optional; when present a string of 1 to 16 decimal digits (an empty string fails). The relay does not add one |
-| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; the update commands (`upgrade.start`, `upgrade.upgrade_confirm`, `upgrade.consistency_confirm`, `system.set_update_policy`) need `owner`; all others need `operator` or `owner` |
+| Role | Read commands (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, `info.get_print_history`, `files.list`, `files.metadata`, `files.thumbnails`) need any role; the update commands (`upgrade.start`, `upgrade.upgrade_confirm`, `upgrade.consistency_confirm`, `system.set_update_policy`) need `owner`; all others need `operator` or `owner` |
 | `print.project_file` | `url` must be the Cloud's own print-job download URL for this printer, in canonical form (`{api}/api/v1/printers/{printer_id}/print-jobs/{job_id}/download`, optional `?token=`) |
 | `upgrade.start` | Only `{"command":"start","module":"orcasonar"}` plus an optional `sequence_id` |
+| `info.get_print_history` | `limit`, when present, an integer from 1 to 50; a burst of 4 requests per session and printer, then one every 5 s, the excess dropped without a strike |
 | `files.*` roots | `list`, `metadata`: `gcodes` or `timelapse`; `delete`, `move`, `mkdir`, `rmdir`: `gcodes`; an absent or empty root means `gcodes` |
 | `files.thumbnails` | Root `gcodes`; `paths` 1–40 strings of at most 512 characters (16 KiB in total); `max_width` integer 16–512; `max_bytes` integer 1–40960; about 2 requests per second per printer (burst 4), the excess dropped without a strike |
 
 | Namespace | Commands on the catalogue |
 |---|---|
 | `pushing` | `pushall` |
-| `info` | `get_version`, `get_capabilities` |
+| `info` | `get_version`, `get_capabilities`, `get_print_history` |
 | `print` | `pause`, `resume`, `stop`, `gcode_line`, `gcode_file`, `set_bed_temp`, `set_nozzle_temp`, `select_extruder`, `set_ctt`, `xyz_ctrl`, `back_to_center`, `skip_objects`, `print_speed`, `print_option`, `set_extrusion_length`, `ams_change_filament`, `ams_control`, `ams_user_setting`, `ams_filament_setting`, `ams_get_rfid`, `auto_stop_ams_dry`, `extrusion_cali`, `extrusion_cali_set`, `extrusion_cali_del`, `extrusion_cali_get`, `extrusion_cali_get_result`, `flowrate_cali`, `flowrate_get_result`, `calibration`, `clean_print_error`, `idle_ignore`, `ignore`, `refresh_nozzle`, `buzzer_ctrl`, `project_prepare`, `project_file` |
 | `system` | `get_access_code`, `ledctrl`, `set_door_stat`, `print_cache_set`, `uiop`, `set_update_policy` |
 | `files` | `list`, `metadata`, `thumbnails`, `delete`, `move`, `mkdir`, `rmdir` |
@@ -545,6 +548,7 @@ A session upgraded with `relay_replies=1` ([Upgrade](#upgrade)) is told when the
 | The command fails a check of [Publishing commands](#publishing-commands) other than the role | `VALIDATION_ERROR` | `-19` |
 | The account's role does not allow the command | `FORBIDDEN` | `-19` |
 | A `files.thumbnails` request above its rate | `RATE_LIMITED` | `-1` |
+| An `info.get_print_history` request above its rate | `RATE_LIMITED` | `-1` |
 | The Printer has no session with the Cloud | `CONNECTOR_OFFLINE` | `-1` |
 
 ```json
@@ -556,7 +560,7 @@ A session upgraded with `relay_replies=1` ([Upgrade](#upgrade)) is told when the
 - A command that a Printer answers without an ack is answered the same way. A refused `pushing.pushall` gets its reply in the `pushing` namespace, although a Printer answers that command with a full status report ([Reply fields](03-message-envelope.md#reply-fields)), so a client that waits for the report takes the relay reply as the answer to its request.
 - The Cloud publishes the reply on `device/{printer_id}/report` at QoS 0, to the session that published the command and to no other, and only while that session is subscribed to that topic, as for a Printer's answer ([Receiving reports](#receiving-reports)). It sends nothing to the Printer.
 - The Cloud answers only a PUBLISH that it can read as a command: a JSON object of at most 32 KiB with exactly one of the namespace keys, a string `command` and a `sequence_id` of 1 to 16 digits, on the request topic of a printer the session covers. Any other refused PUBLISH is dropped without a reply, as on a session without relay replies.
-- Strikes are counted as before. A refused PUBLISH counts as one whether or not the Cloud answered it, and a `files.thumbnails` request above its rate counts as none.
+- Strikes are counted as before. A refused PUBLISH counts as one whether or not the Cloud answered it, and a `files.thumbnails` or `info.get_print_history` request above its rate counts as none.
 - The Cloud does not answer a command that it passed on, nor one for a Printer that has connected but not yet subscribed to its request topic, which `POST /commands` answers `504` and not `409`. When the Printer's session ends before the Printer answers, or the Printer stays silent, the client learns of it only from the missing answer.
 
 ### Receiving reports
@@ -564,7 +568,8 @@ A session upgraded with `relay_replies=1` ([Upgrade](#upgrade)) is told when the
 The Cloud sorts each Printer report by its namespace body:
 
 - A body without `result` is telemetry (for example `print.push_status`, including the msg 0 reply to `pushing.pushall`). It is sent to every session subscribed to the printer's report topic, byte for byte.
-- A body with `result` and a non-empty string `sequence_id` is a command answer. It is sent only to the session that most recently published a command with the same namespace and `sequence_id` for that printer within the last 60 s, and only if that session is subscribed to the report topic; otherwise it is dropped. Each published command is answered at most once this way. Answers to the Cloud's own commands never reach clients. A body with `result` but no `sequence_id` cannot be matched and is sent to every subscriber like telemetry.
+- A body with `result` and a non-empty string `sequence_id` is a command answer. It is sent only to the session that most recently published a command with the same namespace and `sequence_id` for that printer within the last 60 s, and only if that session is subscribed to the report topic; otherwise it is dropped. Each published command is answered at most once this way. Answers to the Cloud's own commands never reach clients, except the reply to a print job's `print.project_file`. A body with `result` but no `sequence_id` cannot be matched and is sent to every subscriber like telemetry.
+- The progress frames and the reply of a print job's `print.project_file` are sent to every subscribed session, as a frame the Cloud builds with only some of their fields ([Print progress](#print-progress)).
 
 A client therefore MUST subscribe to the report topic and wait for the SUBACK before publishing a command whose answer it needs.
 
@@ -657,8 +662,8 @@ sequenceDiagram
     Cloud->>Printer: {"print":{"command":"project_file","url":".../download?token=...","start":true,...}}
     Cloud-->>Client: 200 {accepted: true, job_id, sequence_id, filename, size, audit}
     Printer->>Cloud: GET .../print-jobs/{job_id}/download
-    Printer-->>Cloud: project_file answer (result success or fail)
-    Client->>Cloud: GET /api/v1/printers/{id}/events (command.acknowledged / command.failed with command_id = sequence_id)
+    Printer-->>Cloud: project_file progress frames, then the answer (result success or fail)
+    Cloud-->>Client: the same progress and answer, rebuilt, on device/{id}/report while the client watches
 ```
 
 | Step | Request | Answer |
@@ -724,7 +729,7 @@ The body is limited to 16 KiB; a missing or empty body counts as `{}`.
 {"accepted":true,"job_id":"5d0c7e2a-0000-4000-8000-000000000001","sequence_id":"2004211337","filename":"Cube.gcode","size":1834512,"audit":{"schema":"orca.print_audit.v1","status":"ok","etag":"\"a1b2c3\"","generated_at":1763012400,"findings":[],"summary":{"slicer":null,"flavor":null,"printer_model":null,"nozzle_temp_c":220,"bed_temp_c":60,"max_z_height_mm":20,"printable_height_mm":null,"estimated_time_seconds":3725,"filament_used_mm":10500.5}}}
 ```
 
-`accepted` means the command reached the Printer, not that printing started. The Printer answers once, after the download (and the start); that answer is recorded in `GET /api/v1/printers/{printer_id}/events` as `command.acknowledged` or `command.failed` with `payload.command_id` equal to the returned `sequence_id`, and is not delivered on the relay channel.
+`accepted` means the command reached the Printer, not that printing started. The Printer answers once, after the download (and the start). A client follows that answer, and the progress before it, on its relay session by the returned `sequence_id` ([Print progress](#print-progress)).
 
 Error bodies are `{"error":{"code":"…","message":"…"}}`.
 
@@ -742,6 +747,29 @@ Error bodies are `{"error":{"code":"…","message":"…"}}`.
 ### Single-request upload
 
 The Cloud also accepts a single request, `POST /api/v1/printers/{printer_id}/print-jobs?filename=…&start=true|false&stage=true|false`, with the raw G-code as the body (a non-zero `Content-Length` of at most 200 MiB; both query flags default to `true`). It does steps 1–3 in one request: it stores the file, sends the same `print.project_file` immediately, always auditing in `warn` mode, and answers like step 3. With `stage=false` it only stores the file and answers `{"job_id","filename","size","audit"}`, and a later `/start` dispatches it. The route refuses bodies over 209715200 bytes with `413 PAYLOAD_TOO_LARGE`, and a body over 100 MiB can be refused with `413` before it reaches the route, so larger files use the three steps.
+
+### Print progress
+
+A `print.project_file` that the Cloud sends for a print job, from `/start` or the single-request upload, MAY ask the Printer for progress frames with `report_progress` ([`print.project_file`](07-files-and-print-jobs.md#printproject_file-cloud--printer)). The Cloud sends each progress frame and the reply to every relay session subscribed to the printer's report topic, whichever session started the print. It does not pass on the Printer's frame: it rebuilds the frame with only these fields. It never forwards the download URL or a token, and it removes any URL from `reason`; otherwise `reason` is the Printer's own text.
+
+| Frame | Fields |
+|---|---|
+| Progress | `command` `"project_file"`, `sequence_id`, `stage` (the Printer's stage string), `percent` (integer 0–100, or `null`) |
+| Reply | `command` `"project_file"`, `sequence_id`, `result` (`"success"` or `"fail"`), `errno` (integer), `reason` (string, or `null`) |
+
+```json
+{"print":{"command":"project_file","sequence_id":"2004211337","stage":"downloading","percent":42}}
+```
+
+```json
+{"print":{"command":"project_file","sequence_id":"2004211337","result":"fail","errno":-1,"reason":"download gcode: unexpected status 401"}}
+```
+
+A client matches the frames by the `sequence_id` that `/start` or the single-request upload returned. The Cloud replays nothing: a session that was not watching when a frame went out never gets it. Such a client follows the job through live status, a `print.push_status` with the job printing that file, and otherwise gives up after its own timeout. Replies to other commands that no session is waiting for are not passed on ([Receiving reports](#receiving-reports)).
+
+### Print history
+
+The Cloud keeps no print history: the Printer keeps it, and a client reads it with [`info.get_print_history`](05-commands.md#infoget_print_history) on its relay session, only while a view needs it. It sends the command only to a Printer whose capability map (`connectors[].capabilities`) sets `print_history`; one without it, or one that answers `errno` `-19`, has no history to show, and a client SHOULD tell its owner to update the Printer's software. While the Printer is offline, a client SHOULD say that the history is kept on the Printer and shows when the Printer is online. For other failures it SHOULD offer a retry.
 
 ## Camera through the Cloud
 
@@ -912,6 +940,8 @@ For a client:
 - [ ] To show a console, read `event.console.output` on a subscribed relay session, drop lines whose `run` and `n` you already hold, and mark a gap where `n` jumps.
 - [ ] Where the upgrade cannot carry headers, request a relay ticket before each upgrade and pass it as `?token=`; never store it.
 - [ ] With `relay_replies=1`, take a reply that carries `relay_code` as the Cloud's own: the Printer did not receive the command. Map `relay_code` as you map the REST `error.code`.
+- [ ] Read the print history with `info.get_print_history` only while a view shows it, and only from a Printer whose capability map sets `print_history`.
+- [ ] Follow a Cloud print by the `sequence_id` that `/start` returns: the `print.project_file` progress frames and reply reach every session watching the printer, with no replay; without them, fall back to live status.
 
 For a Printer that is reached through the Cloud (each item is specified in [Cloud relay: printer side](09-cloud-printer.md) or in the chapter it links to):
 

@@ -30,7 +30,7 @@ All Printer calls go to the Cloud's API base URL, written `{api_url}` below (for
 |---|---|---|---|---|
 | `/register` | POST | Pairing code (in the body) | Redeem a pairing code; obtain printer id, connector id and token | Required |
 | `/{connector_id}/mqtt` | GET, WebSocket upgrade | Connector token | Command session: MQTT 3.1.1 over WebSocket | Required |
-| `/{connector_id}/status` | POST | Connector token | Durable status checkpoint (`orca.printer_state.v1`) | Required for the Cloud's printer list, history, events and notifications |
+| `/{connector_id}/status` | POST | Connector token | Durable status checkpoint (`orca.printer_state.v1`) | Required for the Cloud's printer list, events and notifications |
 | `/{connector_id}/capabilities` | POST | Connector token | Replace the advertised capability map | Optional |
 | `/{connector_id}/verify` | GET | Connector token | Read-only check that the stored pairing is live | Recommended |
 | `/{connector_id}/unpair` | POST | Connector token | The Printer drops its pairing (factory reset) | Recommended |
@@ -43,7 +43,7 @@ Every route answers errors with the same JSON envelope. A validation failure may
 { "error": { "code": "CONNECTOR_UNKNOWN", "message": "Printer connector no longer exists; re-pair to reconnect." } }
 ```
 
-A Printer is usable from a Cloud client once it implements `register`, the `/mqtt` session (subscribe, echo every command, ping, backoff, credential classification) and the command catalogue of the other chapters. The Cloud's printer list and events also need status checkpoints in `orca.printer_state.v1` with at least `job.state` ([Status checkpoints](#status-checkpoints)).
+A Printer is usable from a Cloud client once it implements `register`, the `/mqtt` session (subscribe, echo every command, ping, backoff, credential classification) and the command catalogue of the other chapters. The Cloud's printer list and events also need status checkpoints in `orca.printer_state.v1` with at least `job.state` ([Status checkpoints](#status-checkpoints)). The print history lives on the Printer, and clients read it with [`info.get_print_history`](05-commands.md#infoget_print_history).
 
 The Cloud is a hosted service; its limits (rate budgets, deadlines, `Retry-After` ranges) are operational values that can change. A Printer SHOULD follow `Retry-After` and the close codes it receives rather than hard-code them, and keep its own cadences (ping, redial) well inside the documented deadlines.
 
@@ -385,10 +385,11 @@ The request topic carries the same command frames as the LAN, relayed verbatim f
 | `files.list`, `files.metadata`, `files.thumbnails`, `files.delete`, `files.move`, `files.mkdir`, `files.rmdir`, `files.upload`, `files.upload_cancel` | Cloud file browser and downloads | [File browser](07-files-and-print-jobs.md#file-browser-the-files-namespace) |
 | `timelapse.wake` | Cloud timelapse viewer | [The timelapse socket](08-camera.md#the-timelapse-socket) |
 | `info.get_macros` | Cloud, to list the Printer's macros for its clients | Required with the capability `macros`: [`info.get_macros`](05-commands.md#infoget_macros) |
+| `info.get_print_history` | Cloud clients, relayed verbatim, while a view shows the history | Required with the capability `print_history`: [`info.get_print_history`](05-commands.md#infoget_print_history) |
 
 The Cloud correlates an echo with the request by namespace and `sequence_id`, so an echo MUST carry the request's namespace and its `sequence_id` string unchanged. `pushing.pushall` is the exception: the Cloud accepts any full `print.push_status` (`msg` 0) as its answer. Cloud round-trips wait 8 s by default and never more than 20 s for the echo (the REST `/commands` route waits the full 20 s, [Commands over REST](10-cloud-client.md#commands-over-rest)); an echo to a command an MQTT client published is delivered to that client only if it arrives within 60 s. An echo over the packet limit closes the session instead (see [Report size](#report-size)).
 
-The Cloud classifies every report before fanning it out. A report that answers one of the Cloud's own pending round trips (same namespace and `sequence_id`) is consumed by it, unless it is a `print.push_status`. The Cloud MUST NOT take a `print.push_status` as the answer to a sequence-keyed request; a full `msg` 0 report may still answer `pushing.pushall`. A status report that answers a `pushall` still fans out. A report whose namespace body has a `result` field is a command echo; so is a report whose text contains `"result"` anywhere (as a key or a string value) and whose namespace body carries a `sequence_id` in the Cloud-minted band (2000000000–2899999999). An echo goes only to the client that sent that command and is never broadcast. Everything else is status and reaches every watching client. A Printer therefore MUST NOT put a `result` field in `push_status` reports and MUST NOT stamp them with a `sequence_id` from the Cloud-minted band.
+The Cloud classifies every report before fanning it out. A report that answers one of the Cloud's own pending round trips (same namespace and `sequence_id`) is consumed by it, unless it is a `print.push_status`. The Cloud MUST NOT take a `print.push_status` as the answer to a sequence-keyed request; a full `msg` 0 report may still answer `pushing.pushall`. A status report that answers a `pushall` still fans out. A report whose namespace body has a `result` field is a command echo; so is a report whose text contains `"result"` anywhere (as a key or a string value) and whose namespace body carries a `sequence_id` in the Cloud-minted band (2000000000–2899999999). An echo goes only to the client that sent that command and is never broadcast. Everything else is status and reaches every watching client. The exception is a `print.project_file` progress frame or reply for a print job the Cloud sent: the Cloud sends every watching client a frame of its own with only the command, the `sequence_id` and the progress or outcome fields, never the Printer's frame ([Print progress](10-cloud-client.md#print-progress)). A Printer therefore MUST NOT put a `result` field in `push_status` reports and MUST NOT stamp them with a `sequence_id` from the Cloud-minted band.
 
 Commands reach the Printer with `sequence_id`s from the separate producer bands of [`sequence_id`](03-message-envelope.md#sequence_id): the Slicer's 20000–29999, the Cloud's own `pushing.hibernate`, `pushing.awake` and `pushing.pushall` and `timelapse.wake` in 90000–99999, the web dashboard's 1000000000–1899999999 and the Cloud-minted 2000000000–2899999999.
 
@@ -512,7 +513,7 @@ A Printer whose only egress is an HTTP proxy SHOULD route both its HTTPS calls a
 
 ## Status checkpoints
 
-For a Printer that sets `hibernate`, the command session carries live status from the start of each session and then only while someone watches ([Hibernation](#hibernation)); for one that does not, whenever the session is up. The Cloud's durable view of the printer (printer list, event timeline, print history, notifications) comes from status checkpoints the Printer posts over HTTP.
+For a Printer that sets `hibernate`, the command session carries live status from the start of each session and then only while someone watches ([Hibernation](#hibernation)); for one that does not, whenever the session is up. The Cloud's durable view of the printer (printer list, events, notifications) comes from status checkpoints the Printer posts over HTTP. The Cloud keeps no print history: the Printer keeps it, and clients read it with [`info.get_print_history`](05-commands.md#infoget_print_history).
 
 ```http
 POST /api/v1/printer-connectors/22222222-2222-4222-8222-222222222222/status HTTP/1.1
@@ -559,7 +560,7 @@ Accept: application/json
 | `status.sequence` | integer ≥ 0 | no | Printer-side sequence of the state. |
 | `status.observed_at` | integer ≥ 0 | no | Unix seconds when the state was observed. |
 | `status.job.state` | string | yes, for events | `printing`, `paused`, `complete`, `cancelled`, `error` or `standby`. The Cloud derives job events from changes of this value. |
-| `status.job.file_name` | string | no | Current or last job file; carried into events and history. |
+| `status.job.file_name` | string | no | Current or last job file; carried into events. |
 | `status.job.progress` | number | no | 0.0 to 1.0. |
 | `status.job.elapsed_seconds` | integer | no | Print time so far. |
 | `status.job.remaining_seconds`, `status.job.total_seconds` | integer | no | Omit when unknown. |
@@ -635,6 +636,7 @@ Content-Type: application/json
     "file_thumbnails": true,
     "timelapse": false,
     "macros": true,
+    "print_history": true,
     "hibernate": true,
     "camera_signaling_versions": [1]
   }
@@ -651,6 +653,7 @@ Content-Type: application/json
 | `capabilities.camera` | boolean | no | With `camera` or `timelapse` true, the Cloud hands camera viewers TURN relay credentials for the WebRTC path. |
 | `capabilities.console_stream` | boolean | no | The Printer streams its console as [Console stream](#console-stream) defines, and sets `hibernate` too; the Cloud relays the lines to the relay sessions that watch the Printer ([Console stream](10-cloud-client.md#console-stream)). |
 | `capabilities.macros` | boolean | no | The Printer answers [`info.get_macros`](05-commands.md#infoget_macros); the Cloud sends it only when it is `true`. |
+| `capabilities.print_history` | boolean | no | The Printer answers [`info.get_print_history`](05-commands.md#infoget_print_history); a client reads the print history through the Cloud only when it is `true`. |
 | `capabilities.hibernate` | boolean | no | The Printer implements [Hibernation](#hibernation). The Cloud sends `pushing.hibernate` and `pushing.awake` only to a Printer that sets it, and applies a map posted during a session to that session. |
 | other keys | any | no | Stored as sent and not read. `status`, `commands`, `status_snapshot`, `normalized_state_schema` and `camera_signaling_versions` in the examples are such keys. |
 
@@ -762,10 +765,10 @@ sequenceDiagram
 | Online / offline | A CONNECT-completed `/mqtt` session; it ends on close, idle reap (420 s) or replacement | `connector_online` in printer presence; `connector.online` (recorded when the upgrade is accepted) and `connector.offline` (when that socket closes) timeline events, none for a replacement |
 | Last seen | Any authenticated connector request | `last_seen_time` on the connector, within about 60 s |
 | Durable state | Status checkpoints | The printer's status snapshot in lists and detail views |
-| Job and error events | Consecutive checkpoints | `job.*` and `printer.error` events, print history, notifications |
+| Job and error events | Consecutive checkpoints | `job.*` and `printer.error` events and the notifications raised from them; no print history, which clients read from the Printer with [`info.get_print_history`](05-commands.md#infoget_print_history) |
 | Live state | `push_status` frames while a client watches | The frames themselves, on each relay session subscribed to the report topic; the Cloud keeps none |
 | Console | `event.console.output` messages while a client watches | The messages themselves, on each relay session subscribed to the report topic ([Console stream](10-cloud-client.md#console-stream)) |
-| Command outcome | Echoes on the report topic | Command responses; `command.acknowledged` / `command.failed` events for Cloud print jobs |
+| Command outcome | Echoes on the report topic | Command responses; for a Cloud print job, its `print.project_file` progress frames and reply, rebuilt with only `command`, `sequence_id` and the progress or outcome fields and sent to every relay session watching the printer, with no replay ([Print progress](10-cloud-client.md#print-progress)) |
 | Feature availability | The capability map | Which optional commands the Cloud sends and which features it offers its clients |
 | Orphaned | Re-pair handoff or `unpair` | `orphaned_reason`: `repaired` or `reset` |
 
