@@ -1657,6 +1657,61 @@
    "gateNote": ""
   },
   {
+   "name": "info.get_print_history",
+   "group": "Cloud",
+   "dir": "Slicer or Cloud → Printer",
+   "purpose": "Reads the print jobs the Printer keeps, newest first, with totals",
+   "req": {
+    "info": {
+     "command": "get_print_history",
+     "sequence_id": "2000004730",
+     "limit": 2
+    }
+   },
+   "res": {
+    "info": {
+     "command": "get_print_history",
+     "sequence_id": "2000004730",
+     "result": "success",
+     "errno": 0,
+     "stats": {
+      "total_prints": 12,
+      "completed": 9,
+      "cancelled": 2,
+      "failed": 1,
+      "interrupted": 0,
+      "total_print_seconds": 151200,
+      "success_rate": 0.9
+     },
+     "jobs": [
+      {
+       "id": "000014",
+       "file_name": "benchy.gcode",
+       "status": "printing",
+       "started_time": 1800000000,
+       "ended_time": null,
+       "duration_seconds": null
+      },
+      {
+       "id": "000013",
+       "file_name": "parts/bracket.gcode",
+       "status": "completed",
+       "started_time": 1799990000,
+       "ended_time": 1799997300,
+       "duration_seconds": 7140
+      }
+     ],
+     "truncated": false
+    }
+   },
+   "notes": "The history lives on the Printer; the Cloud keeps none. <code>limit</code> 1–50, default 50. Jobs newest first, with status <code>printing</code>, <code>paused</code>, <code>completed</code>, <code>cancelled</code>, <code>failed</code> or <code>interrupted</code>; <code>ended_time</code> is null only while printing or paused, <code>duration_seconds</code> also when the Printer recorded no time, and a job found cut off (for example by a restart) is <code>interrupted</code> with <code>ended_time</code> when it was found; <code>stats</code> count every finished job the Printer may return. The <code>info</code> object stays within 48 KiB, oldest jobs dropped first, with <code>truncated</code>. Jobs from before the current pairing are never returned. Answered from current history, also while the firmware is disconnected; <code>-19</code> from a Printer without a history.",
+   "level": "7",
+   "levelName": "7 · Cloud",
+   "gate": "Cloud: connector capability <code>print_history</code>; LAN: listed in <code>supported_commands</code>",
+   "anchor": "05-commands.md#infoget_print_history",
+   "gateNote": ""
+  },
+  {
    "name": "print.skip_objects",
    "group": "Print control",
    "dir": "Slicer → Printer",

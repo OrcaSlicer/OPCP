@@ -291,6 +291,7 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 | `sequence_id` through the Cloud | 1–16 digits | Cloud |
 | A file list (`GET /files/list`) | under 56 KiB serialized | Printer (keeps the answer within the Cloud's 64 KiB frame, [One file API at two addresses](07-files-and-print-jobs.md#one-file-api-at-two-addresses)) |
 | `info.get_macros` reply | within 48 KiB serialized | Printer ([`info.get_macros`](05-commands.md#infoget_macros)) |
+| `info.get_print_history` reply | `info` object within 48 KiB serialized, oldest jobs dropped first | Printer ([`info.get_print_history`](05-commands.md#infoget_print_history)) |
 | `event.console.output` | 1–50 lines, at most 8 KiB serialized, each `text` at most 512 characters | Printer ([`event.console.output`](05-commands.md#eventconsoleoutput)) |
 
 On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB: a Slicer drops a connection that carries one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)). A Printer that also serves the Cloud MUST keep every reply and status report under 64 KiB. A Printer whose reply would exceed that limit SHOULD send instead a `fail` reply for the same namespace, `command` and `sequence_id`, with `errno` `-1` and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published.
