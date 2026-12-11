@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://orcaslicer.org/schemas/orca_printer_comm_v1_1.schema.json",
   "title": "Orca Printing Communication Protocol v1.1 - Canonical Message Schema",
+  "$comment": "A command's definition serves its request and its reply. Its request fields are required only in a message without result, because every reply carries result (Message envelope: Reply fields).",
   "type": "object",
   "oneOf": [
     { "$ref": "#/$defs/PushingPushall" },
@@ -552,7 +553,23 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "axis"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": {
+            "required": ["axis"],
+            "oneOf": [
+              {
+                "description": "A jog by a relative distance.",
+                "required": ["dir", "distance"],
+                "not": { "required": ["position"] }
+              },
+              {
+                "description": "A move to a position.",
+                "required": ["position"],
+                "not": { "anyOf": [{ "required": ["dir"] }, { "required": ["distance"] }] }
+              }
+            ]
+          },
           "properties": {
             "command": { "const": "xyz_ctrl" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -562,18 +579,6 @@
             "distance": { "type": "number", "exclusiveMinimum": 0 },
             "position": { "type": "number", "description": "A move to a position, in the coordinates of the printer's G-code moves." }
           },
-          "oneOf": [
-            {
-              "description": "A jog by a relative distance.",
-              "required": ["dir", "distance"],
-              "not": { "required": ["position"] }
-            },
-            {
-              "description": "A move to a position.",
-              "required": ["position"],
-              "not": { "anyOf": [{ "required": ["dir"] }, { "required": ["distance"] }] }
-            }
-          ],
           "additionalProperties": true
         }
       },
@@ -642,7 +647,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "obj_list"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["obj_list"] },
           "properties": {
             "command": { "const": "skip_objects" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -664,7 +671,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "param"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["param"] },
           "properties": {
             "command": { "const": "print_speed" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -711,7 +720,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "fan_index", "speed"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["fan_index", "speed"] },
           "properties": {
             "command": { "const": "set_fan" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -751,7 +762,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "param"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["param"] },
           "properties": {
             "command": { "const": "gcode_file" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -771,7 +784,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "extruder_index", "length"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["extruder_index", "length"] },
           "properties": {
             "command": { "const": "set_extrusion_length" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -792,7 +807,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "extruder_index"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["extruder_index"] },
           "properties": {
             "command": { "const": "select_extruder" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -816,7 +833,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "ams_id", "slot_id", "extruder_id"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["ams_id", "slot_id", "extruder_id"] },
           "properties": {
             "command": { "const": "ams_change_filament" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -868,7 +887,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "ams_id", "slot_id"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["ams_id", "slot_id"] },
           "properties": {
             "command": { "const": "ams_filament_setting" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -897,7 +918,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "ams_id", "slot_id"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["ams_id", "slot_id"] },
           "properties": {
             "command": { "const": "ams_get_rfid" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1045,7 +1068,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "nozzle_diameter"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["nozzle_diameter"] },
           "properties": {
             "command": { "const": "extrusion_cali_get_result" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1065,7 +1090,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "cali_idx"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["cali_idx"] },
           "properties": {
             "command": { "const": "extrusion_cali_sel" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1088,7 +1115,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "nozzle_diameter"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["nozzle_diameter"] },
           "properties": {
             "command": { "const": "flowrate_cali" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1110,7 +1139,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "nozzle_diameter"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["nozzle_diameter"] },
           "properties": {
             "command": { "const": "flowrate_get_result" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1130,7 +1161,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "option"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["option"] },
           "properties": {
             "command": { "const": "calibration" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1169,7 +1202,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "err", "type"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["err", "type"] },
           "properties": {
             "command": { "const": "idle_ignore" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1189,7 +1224,9 @@
         "print": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "err"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["err"] },
           "properties": {
             "command": { "const": "ignore" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1287,7 +1324,9 @@
         "system": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "config"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["config"] },
           "properties": {
             "command": { "const": "set_door_stat" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1311,7 +1350,9 @@
         "system": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "config"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["config"] },
           "properties": {
             "command": { "const": "print_cache_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1335,7 +1376,9 @@
         "system": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "name", "action"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["name", "action"] },
           "properties": {
             "command": { "const": "uiop" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1413,7 +1456,9 @@
         "camera": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "control"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["control"] },
           "properties": {
             "command": { "const": "ipcam_record_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1432,7 +1477,9 @@
         "camera": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "control"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["control"] },
           "properties": {
             "command": { "const": "ipcam_timelapse" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1451,7 +1498,9 @@
         "camera": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "resolution"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["resolution"] },
           "properties": {
             "command": { "const": "ipcam_resolution_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1470,7 +1519,9 @@
         "xcam": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "module_name"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["module_name"] },
           "properties": {
             "command": { "const": "xcam_control_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1603,7 +1654,9 @@
         "files": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "path"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["path"] },
           "properties": {
             "command": { "const": "metadata" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1631,7 +1684,9 @@
         "files": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "path"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["path"] },
           "properties": {
             "command": { "const": "delete" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1652,7 +1707,9 @@
         "files": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "path", "to"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["path", "to"] },
           "properties": {
             "command": { "const": "move" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1674,7 +1731,9 @@
         "files": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "path"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["path"] },
           "properties": {
             "command": { "const": "mkdir" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1695,7 +1754,9 @@
         "files": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id", "path"],
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["path"] },
           "properties": {
             "command": { "const": "rmdir" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },

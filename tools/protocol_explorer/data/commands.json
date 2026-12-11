@@ -1174,7 +1174,7 @@
      "nozzle_temp": 220
     }
    },
-   "notes": "<code>path</code> is required, as the list gives it, in the <code>gcodes</code> or <code>timelapse</code> root. The Printer derives the values from the file: <code>estimated_time</code> in seconds, <code>filament_total</code> in millimetres, <code>filament_weight_total</code> in grams; missing or non-numeric values count as 0. A <code>path</code> that names a directory fails with -19.",
+   "notes": "<code>path</code> is required, as the list gives it, in the <code>gcodes</code> or <code>timelapse</code> root. The Printer derives the values from the file: <code>estimated_time</code> in seconds, <code>filament_total</code> in millimetres, <code>filament_weight_total</code> in grams; a value the file does not give is left out, and a client reads it as 0. A <code>path</code> that names a directory fails with -19.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",

@@ -131,7 +131,7 @@ A client reads and changes the Printer's storage with commands in the `files` na
 | Download a file or its picture | `GET /files/download?root&path`, optionally `&part=thumbnail` | The file's bytes, or its picture ([Downloading a file](#downloading-a-file)) | MUST |
 | Upload a file | `POST /files/uploads`, then a `PUT` to its `upload_url` and `POST /files/uploads/{upload_id}/commit` | `{upload_id, upload_url, expires_at}`, then `201 {path, size}` at the commit ([Uploading a file](#uploading-a-file)) | MUST |
 
-**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. `files.list` and `files.metadata` read the `gcodes` and the `timelapse` root; the writes, `files.delete`, `files.move`, `files.mkdir` and `files.rmdir`, take only `gcodes`. A success reply carries the fields its section below gives. A failure is `result: "fail"` with an `errno` and a `reason` ([Error model](03-message-envelope.md#error-model)):
+**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list` and `files.metadata` read the `gcodes` and the `timelapse` root; the writes, `files.delete`, `files.move`, `files.mkdir` and `files.rmdir`, take only `gcodes`. A success reply carries the fields its section below gives. A failure is `result: "fail"` with an `errno` and a `reason` ([Error model](03-message-envelope.md#error-model)):
 
 | Condition | `errno` | `reason`, for example |
 |---|---|---|
@@ -168,11 +168,12 @@ Content-Type: application/json
 | `403` | `FORBIDDEN` | A refused host or origin ([Topic and endpoint permissions](11-security.md#topic-and-endpoint-permissions)) |
 | `404` | `NOT_FOUND` | No such file, or no such upload |
 | `409` | `PRINTER_BUSY` | An upload the Printer refuses while a job is loaded |
+| `409` | `CONFLICT` | A commit before the Printer holds all the bytes, or a `PUT` to an upload already committed |
 | `410` | `GONE` | At a commit: the upload failed or expired |
 | `413` | `PAYLOAD_TOO_LARGE` | A file larger than the Printer accepts |
 | `416` | `RANGE_NOT_SATISFIABLE` | A range outside the file |
 | `429` | `RATE_LIMITED` | Too many failed authentication attempts; a Printer MAY limit them |
-| `503` | `TEMPORARILY_UNAVAILABLE` | The Printer is busy with another transfer; `Retry-After` says when to try again |
+| `503` | `TEMPORARILY_UNAVAILABLE` | The Printer cannot serve the transfer now: it is busy with another transfer, or its storage is unavailable. `Retry-After`, when present, says when to try again |
 | `507` | `STORAGE_FULL` | Storage full |
 
 ### Free space
@@ -259,7 +260,7 @@ The whole serialized reply MUST stay within 56 KiB, inside the 64 KiB that OPCP 
 | `filament_weight_total` | number | no | Grams |
 | `bed_temp`, `nozzle_temp` | integer | no | First-layer temperatures, °C |
 
-The Printer derives these values from the file. Missing or non-numeric values count as 0. The Slicer writes them into the G-code as comments: the estimated printing time, `filament used [mm]`, `filament used [g]` and the first-layer temperatures. A `path` that names a directory fails with `-19`.
+The Printer derives these values from the file and leaves out a value the file does not give; a client reads a value left out as 0. The Slicer writes them into the G-code as comments: the estimated printing time, `filament used [mm]`, `filament used [g]` and the first-layer temperatures. A `path` that names a directory fails with `-19`.
 
 ### Deleting and moving files
 
@@ -308,7 +309,7 @@ The Printer derives these values from the file. Missing or non-numeric values co
 | `files.mkdir` | `path` | MAY | Create a directory, with any missing parents. An existing directory is a success. |
 | `files.rmdir` | `path` | MAY | Remove one empty directory. A regular file, a directory that is not empty, and the root itself fail. |
 
-The success reply echoes the request's `path`, and for `files.move` its `to`. Writes are allowed in `gcodes` only: any other `root` answers `-19`, `reason: "only the gcodes root is writable"`, and so does a request that breaks a rule of the table. A write the Printer refuses while a job is loaded answers `-19` with a `reason` that says so. A Printer that does not implement `files.move`, `files.mkdir` or `files.rmdir` answers it `-19`, `reason: "unsupported command"` ([Malformed requests](03-message-envelope.md#malformed-requests)).
+The success reply gives `path`, and for `files.move` `to`, in the resolved form that [File commands and transfers](#file-commands-and-transfers) describes. Writes are allowed in `gcodes` only: any other `root` answers `-19`, `reason: "only the gcodes root is writable"`, and so does a request that breaks a rule of the table. A write the Printer refuses while a job is loaded answers `-19` with a `reason` that says so. A Printer that does not implement `files.move`, `files.mkdir` or `files.rmdir` answers it `-19`, `reason: "unsupported command"` ([Malformed requests](03-message-envelope.md#malformed-requests)).
 
 ### Downloading a file
 
@@ -400,7 +401,7 @@ Content-Type: application/json
 | Create field | Type | Required | Description |
 |---|---|---|---|
 | `root` | string | yes | `gcodes`, the only root a client writes |
-| `path` | string | yes | The destination, relative to the root ([The `gcodes` root](#the-gcodes-root)) |
+| `path` | string | yes | The destination, relative to the root ([The `gcodes` root](#the-gcodes-root)). The commit creates any directory on it that is missing. |
 | `size` | integer | yes | The number of bytes the client will send |
 
 | Answer field | Type | Description |
@@ -411,7 +412,7 @@ Content-Type: application/json
 
 - Before it creates the upload of a job, the Slicer checks free space with `files.space` ([Free space](#free-space)); the connectivity check sends its 16 bytes without one ([Connectivity check upload](#connectivity-check-upload)).
 - The Printer MUST accept files up to and including 1 GiB, and answers `413` to a `size` larger than it accepts.
-- The `PUT` carries exactly `size` bytes. The Printer answers it with a `2xx` once it holds them all, and `400` to another length. It keeps the bytes in a temporary file, out of listings, until the commit.
+- The `PUT` carries exactly `size` bytes. The Printer answers it with a `2xx` once it holds them all, `400` to another length, and `409` to a `PUT` to an upload already committed. A commit before the Printer holds all the bytes also answers `409`. It keeps the bytes in a temporary file, out of listings, until the commit.
 - At the commit the Printer atomically replaces the destination, then answers `201 {path, size}`. It MUST NOT answer `201` before the file is in place. An upload that fails before its commit MUST leave any existing destination intact.
 - The commit is idempotent. Repeated after a lost answer, it returns the upload's outcome: `201` once the file is in place, `410` when it failed or expired. A client that loses the answer repeats the commit to learn the outcome, and never resends the bytes for it.
 - An upload does not start a print. The Slicer starts it separately with `print.gcode_file`, and only after a `201`.
