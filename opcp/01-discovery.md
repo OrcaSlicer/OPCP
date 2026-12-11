@@ -64,6 +64,11 @@ Rules for `model_id`:
 - Before sending a print, a Slicer compares the Printer's `model_id` with the model of the printer preset the print was sliced for, and refuses to send when both name known models that differ.
 - A Printer whose users print from a vendor's system preset MUST therefore report that preset's `model_id`.
 
+Rules for `device_name` and `model_id`:
+
+- Each is UTF-8 text without control characters and without white space at either end, `device_name` at most 512 bytes and `model_id` at most 128 bytes, so the search response always fits in its 4096 bytes.
+- The search response and the identity page carry the same value. How a Printer keeps an owner's name within these rules, by refusing it or by cleaning it when it is set, is its own choice.
+
 `model_id` values come from the OrcaSlicer profile library. Adding a model there is outside this protocol, and version 1.1 defines no other way to register one.
 
 Discovery does not carry a firmware version or protocol capabilities. The Printer reports those after the LAN connection is up ([Status reporting](04-status-reporting.md)).
@@ -71,6 +76,8 @@ Discovery does not carry a firmware version or protocol capabilities. The Printe
 ## SSDP search
 
 The Printer MUST listen on UDP 1900, joined to the group `239.255.255.250` on its LAN interface. It MUST answer a search whose `ST` is `urn:orcaslicer-org:device:orcasonar`, the OPCP device type. Only an OPCP Printer answers that type, so a Slicer's search finds no routers, media servers or other UPnP devices.
+
+A Printer MAY also answer other search targets, such as `ssdp:all` or `urn:schemas-upnp-org:device:Basic:1`, for other tools, with the same headers as its search response. A Slicer sends no other search.
 
 A Slicer repeats its search while it looks for printers, so a Printer answers every search. The response carries the whole identity: the Slicer sends the Printer no other request before it connects.
 
@@ -115,7 +122,7 @@ MODEL-ID.ORCASLICER.ORG: Qidi-Q1Pro
 | `CACHE-CONTROL` | string | No | `max-age=<seconds>`. The Slicer does not read it. |
 | `EXT` | string | No | Empty, as UPnP requires. The Slicer does not read it. |
 
-Header names are case-insensitive. The values of the two identity headers are UTF-8 text without control characters, so each stays on its line, and the Slicer trims them. They carry the same values as the identity page ([Manual add by IP address](#manual-add-by-ip-address)). Other standard SSDP headers are allowed and ignored.
+Header names are case-insensitive. The values of the two identity headers follow the rules for `device_name` and `model_id` in [Device identity](#device-identity), so each stays on its line, and the Slicer trims them. They carry the same values as the identity page ([Manual add by IP address](#manual-add-by-ip-address)). Other standard SSDP headers are allowed and ignored.
 
 ### Announcements (optional)
 
