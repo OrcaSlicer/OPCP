@@ -419,7 +419,7 @@ Every viewer, the Slicer included, trickles its candidates in this form, which i
 ```
 
 ```json
-{"type":"webrtc.offer","viewer_id":"8d3e1c52-7a4b-4f0e-9c1d-2b6a5f4e3d21","sdp":"v=0\r\no=rtc 2915320453 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=msid-semantic:WMS *\r\na=ice-options:ice2,trickle\r\na=fingerprint:sha-256 4A:1F:9C:22:7B:3E:D0:85:6C:11:AF:93:5D:E2:08:B7:31:C4:6E:9A:F0:2D:17:58:BB:46:0C:E9:73:A5:12:DF\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\na=mid:0\r\na=sendrecv\r\na=sctp-port:5000\r\na=max-message-size:1048576\r\na=setup:actpass\r\na=ice-ufrag:pX3k\r\na=ice-pwd:Vt9QeL0Ww5yFhR2nC8sJm1aZ\r\n"}
+{"type":"webrtc.offer","viewer_id":"8d3e1c52-7a4b-4f0e-9c1d-2b6a5f4e3d21","scopes":["camera"],"sdp":"v=0\r\no=rtc 2915320453 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=msid-semantic:WMS *\r\na=ice-options:ice2,trickle\r\na=fingerprint:sha-256 4A:1F:9C:22:7B:3E:D0:85:6C:11:AF:93:5D:E2:08:B7:31:C4:6E:9A:F0:2D:17:58:BB:46:0C:E9:73:A5:12:DF\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\na=mid:0\r\na=sendrecv\r\na=sctp-port:5000\r\na=max-message-size:1048576\r\na=setup:actpass\r\na=ice-ufrag:pX3k\r\na=ice-pwd:Vt9QeL0Ww5yFhR2nC8sJm1aZ\r\n"}
 ```
 
 ```json
@@ -537,7 +537,7 @@ sequenceDiagram
     Cloud->>Printer: camera.start {viewer_count:1, relay_viewer_count:0}
     Printer->>Printer: start camera source
     Slicer->>Cloud: webrtc.offer {sdp}
-    Cloud->>Printer: webrtc.offer {viewer_id, sdp}
+    Cloud->>Printer: webrtc.offer {viewer_id, sdp, scopes}
     Printer->>Cloud: camera.started
     Cloud->>Slicer: camera.started
     Printer->>Cloud: webrtc.answer {viewer_id, sdp}

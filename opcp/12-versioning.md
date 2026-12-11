@@ -84,7 +84,7 @@ The manifest carries features and commands in two places: at the top level (`sup
 
 ### Versioned session handshakes
 
-One handshake on the Cloud leg negotiates a version explicitly. After the Cloud acknowledges its subscription to `device/{printer_id}/request`, a Printer with a camera MAY send `{"type":"camera.hello","versions":[1]}` on its Cloud session. A Cloud that supports one of the listed versions answers `{"type":"camera.hello_ack","version":1}`, and camera signaling then rides that session. Without an answer within 10 s the Printer falls back to the dedicated camera socket. Each new session negotiates again. A Printer MUST ignore Cloud text frames it does not understand. The frames are specified in [Printer side: signaling transports](08-camera.md#printer-side-signaling-transports) and [Frames on the socket](09-cloud-printer.md#frames-on-the-socket).
+One handshake on the Cloud leg negotiates a version explicitly. After the Cloud acknowledges its subscription to `device/{printer_id}/request`, a Printer MAY send `{"type":"camera.hello","versions":[1]}` on its Cloud session, and one whose capability map lists `file_api` sends it, camera or not ([File channels](08-camera.md#file-channels)). A Cloud that supports one of the listed versions answers `{"type":"camera.hello_ack","version":1}`, and camera signaling then rides that session. Without an answer within 10 s the Printer falls back to the dedicated camera socket. Each new session negotiates again. A Printer MUST ignore Cloud text frames it does not understand. The frames are specified in [Printer side: signaling transports](08-camera.md#printer-side-signaling-transports) and [Frames on the socket](09-cloud-printer.md#frames-on-the-socket).
 
 ```mermaid
 sequenceDiagram

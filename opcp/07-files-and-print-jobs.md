@@ -126,7 +126,7 @@ There is no MQTT command for disk usage. Free space is read with the file API, a
 
 ### One file API at two addresses
 
-Every file operation is a route with the same path, parameters and answers at two addresses, with one exception: at the Cloud, a commit may also answer `202` while the Printer fetches the file ([Through the Cloud](#through-the-cloud)). A client changes only the base URL and the credential.
+Every file operation is a route with the same path, parameters and answers at two addresses. The Cloud adds a few answers of its own, such as `202` on a commit while the Printer fetches the file ([Through the Cloud](#through-the-cloud)). A client changes only the base URL and the credential.
 
 | Address | Base URL | Credential |
 |---|---|---|
@@ -334,7 +334,7 @@ Content-Type: application/json
 | `upload_url` | string | Where the client `PUT`s the bytes. A Printer's is its own `/files/uploads/{upload_id}`, with the same credential as every route; a Cloud's names its storage ([Through the Cloud](#through-the-cloud)) |
 | `expires_at` | integer | Unix seconds after which an upload not committed expires |
 
-- The Printer MUST accept files up to and including 1 GiB, and answers `413` to a larger `size`.
+- The Printer MUST accept files up to and including 1 GiB, and answers `413` to a `size` larger than it accepts.
 - The `PUT` carries exactly `size` bytes. The Printer answers it with a `2xx` once it holds them all, and `400` to another length. It keeps the bytes in a temporary file, out of listings, until the commit.
 - At the commit the Printer atomically replaces the destination, then answers `201 {path, size}`. It MUST NOT answer `201` before the file is in place. An upload that fails before its commit MUST leave any existing destination intact.
 - The commit is idempotent. Repeated after a lost answer, or after a `202` at the Cloud, it returns the upload's outcome: `201` once the file is in place, `202` while the Cloud still delivers it, `410` when it failed or expired. A client that loses the answer repeats the commit to learn the outcome, and never resends the bytes for it.
