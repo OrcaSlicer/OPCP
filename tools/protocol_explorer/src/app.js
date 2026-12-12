@@ -1024,13 +1024,19 @@
     $('#mf-rules').replaceChildren(...M.rules.map((r) => specLinks(h('li', { html: r }))));
   })();
 
-  /* ---------------- topology ----------------
-     Draws one example printer from its manifest's topology and its status: units on top, tools in the middle,
-     each tool's external slot below it, and an arrow for every way filament can reach a tool. */
-  D.topology && (function topology() {
-    const T = D.topology;
-    $('#topo-lede').textContent = T.lede;
-    let exIdx = 0, stIdx = 0, sel = 'tool:0';
+  /* ---------------- printer drawing ----------------
+     Draws a printer from its manifest's topology and its status: units on top, tools in the middle, each tool's
+     external slot below it, an arrow for every way filament can reach a tool, and spare nozzles when there are any.
+     Every part is selectable, and side() explains the selected part. Any section can use it:
+
+       const kit = topoKit(D.topology, () => sel, (key) => { sel = key; repaint(); });
+       const m = kit.build({ topology: { value: capabilitiesTopology }, status: { print: pushStatusPrint } });
+       svgBox.replaceChildren(kit.draw(m));      // parts carry data-key, for marks such as .chg
+       sideBox.replaceChildren(...kit.side(m));  // the selected part: fields, decoded values, its JSON
+       legendBox.replaceChildren(...kit.legend());
+
+     Part keys: tool:n, ext:n (tool n's spool holder), unit:ams_id, lane:ams_id:slot_id, noz:id (a spare nozzle). */
+  function topoKit(T, getSel, onPick) {
     const toolNum = (id) => Number(String(id).slice(1));
     const rgba = (c) => {
       if (!/^[0-9a-f]{8}$/i.test(c || '')) return null;
@@ -1047,6 +1053,9 @@
       if (tray.tray_type === '' && tray.tray_info_idx === '' && tray.tray_color === '00000000' && /^0+$/.test(tray.tag_uid || '')) return { cls: 'empty', text: 'Configured, nothing loaded: empty' };
       return { cls: 'other', text: 'None of the forms in Empty, unknown and unconfigured slots' };
     }
+    // dry_status, from the filament chapter's Units table; DRY is the word the drawing shows while a unit is busy.
+    const DRY_TEXT = { 0: 'off', 1: 'checking', 2: 'drying', 3: 'cooling down after drying', 4: 'stopping', 5: 'failed', 6: 'the heater runs out of control' };
+    const DRY = { 1: 'checking', 2: 'drying', 3: 'cooling', 4: 'stopping', 5: 'dry failed', 6: 'heater fault' };
     const slotKey = (v) => {
       const ams = field(v, 8, 15), slot = field(v, 0, 7);
       if (ams <= 239 && slot <= 63) return `lane:${ams}:${slot}`;
@@ -1073,12 +1082,19 @@
       const toolsFrom = topo.tools ? (M ? 'the topology’s tools[]' : 'the example’s text')
         : ext ? 'device.extruder' : vir ? 'vir_slot, one entry per tool' : 'nothing';
       const current = ext ? field(ext.state, 4, 7) : null;
+      // The tool a load or an unload runs on: bits 15-18 of state, while bit 19 is set.
+      const changing = ext && field(ext.state, 19, 19) ? field(ext.state, 15, 18) : null;
       const tools = ids.map((n, i) => {
         const info = infos.get(n) || null;
-        return { n, id: 'T' + n, entry: topo.tools ? topo.tools[i] : null, info,
-          nozzle: info ? nozzles.get(info.hnow) || null : null, current: ext ? n === current : null,
+        const mounted = info ? !!field(info.info, 3, 3) : null;
+        return { n, id: 'T' + n, entry: topo.tools ? topo.tools[i] : null, info, mounted,
+          // hnow names a nozzle only while info bit 3 says one is mounted.
+          nozzle: mounted ? nozzles.get(info.hnow) || null : null, current: ext ? n === current : null,
+          change: changing === n ? (slotKey(info ? info.star : 0) ? 'load' : 'unload') : null,
           inStatus: ext ? !!info : null };
       });
+      const named = new Set(tools.filter((t) => t.nozzle).map((t) => t.nozzle.id));
+      const spares = [...nozzles.values()].filter((e) => !named.has(e.id)).sort((a, b) => a.id - b.id);
       const listed = (P && P.ams && P.ams.ams) || null;
       const unitIds = (topo.material_units || []).map((u) => u.ams_id);
       for (const u of listed || []) if (!unitIds.includes(Number(u.id))) unitIds.push(Number(u.id));
@@ -1094,32 +1110,15 @@
       const exts = tools.filter((t) => t.n <= 14).map((t) => ({ n: t.n, ams: 255 - t.n,
         entry: vir ? vir.find((v) => Number(v.id) === 255 - t.n) || null : P ? null : undefined }))
         .filter((e) => (vir ? e.entry : !P));
-      const loaded = new Map();
-      for (const t of tools) if (t.info) { const k = slotKey(t.info.snow); if (k) loaded.set(k, t.n); }
-      const keys = new Set([...tools.map((t) => `tool:${t.n}`), ...exts.map((e) => `ext:${e.n}`),
-        ...units.flatMap((u) => [`unit:${u.ams}`, ...Array.from({ length: u.lanes }, (_, i) => `lane:${u.ams}:${i}`)])]);
-      return { M, topo, P, ext, tools, units, exts, loaded, toolsFrom, keys };
-    }
-
-    function head(ex, st, m) {
-      const kids = [h('h3', { text: ex.title })];
-      for (const p of ex.summary.concat(st.summary)) kids.push(h('p', { html: p }));
-      if (ex.states.length > 1) {
-        const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'State' });
-        segmented(seg, ex.states.map((x, i) => [String(i), x.label]), String(stIdx), (v) => { stIdx = Number(v); render(); });
-        kids.push(seg);
+      const loaded = new Map(), loading = new Map();
+      for (const t of tools) if (t.info) {
+        const k = slotKey(t.info.snow); if (k) loaded.set(k, t.n);
+        const l = slotKey(t.info.star); if (l && t.info.star !== t.info.snow) loading.set(l, t.n);
       }
-      const rows = [];
-      if (st.topology) rows.push(['Topology', specLink(st.topology.from.href, st.topology.from.text)]);
-      else if (st.stated && st.stated.topology) rows.push(['Topology', 'not printed in the example; its text says: ', h('q', { html: st.stated.html })]);
-      else rows.push(['Topology', 'not in this example']);
-      if (st.status) rows.push(['Status', specLink(st.status.from.href, st.status.from.text), ', trimmed to device and the slot group']);
-      else rows.push(['Status', 'none in this example', st.stated ? h('span', {}, '; its text says: ', h('q', { html: st.stated.html })) : null]);
-      rows.push(['Tools', 'from ' + m.toolsFrom]);
-      const flags = st.flags && st.flags.value;
-      if (flags && 'support_tool_select' in flags) rows.push(['support_tool_select', code(flags.support_tool_select), ' in the manifest’s capabilities.flags']);
-      kids.push(h('dl', { class: 'kv' }, rows.flatMap(([k, ...v]) => [h('dt', { text: k }), h('dd', {}, v)])));
-      return specLinks(h('div', {}, kids));
+      const keys = new Set([...tools.map((t) => `tool:${t.n}`), ...exts.map((e) => `ext:${e.n}`),
+        ...units.flatMap((u) => [`unit:${u.ams}`, ...Array.from({ length: u.lanes }, (_, i) => `lane:${u.ams}:${i}`)]),
+        ...spares.map((e) => `noz:${e.id}`)]);
+      return { M, topo, P, ext, tools, units, exts, loaded, loading, spares, toolsFrom, keys };
     }
 
     function draw(m) {
@@ -1128,9 +1127,11 @@
       const cell = 22, cgap = 5, upad = 12, ugap = 24;
       const unitW = (u) => Math.max(u.lanes * (cell + cgap) - cgap + 2 * upad, 132);
       const PAD = 20, yU = 26, unitH = 90, yT = yU + unitH + 86, yE = yT + toolH + 46, extW = 60, extH = 32;
+      const nozW = 104, nozH = 26, nozGap = 10, yN = (m.exts.length ? yE + extH : yT + toolH) + 40;
       const toolsW = nT * toolW + Math.max(0, nT - 1) * toolGap;
       const unitsW = m.units.reduce((a, u) => a + unitW(u), 0) + Math.max(0, m.units.length - 1) * ugap;
-      const W = Math.max(toolsW, unitsW, 560) + 2 * PAD, H = yE + extH + 26;
+      const sparesW = m.spares.length * nozW + Math.max(0, m.spares.length - 1) * nozGap;
+      const W = Math.max(toolsW, unitsW, sparesW, 560) + 2 * PAD, H = m.spares.length ? yN + nozH + 16 : yE + extH + 26;
       const tx = new Map(m.tools.map((t, i) => [t.n, (W - toolsW) / 2 + i * (toolW + toolGap)]));
       const tc = (n) => tx.get(n) + toolW / 2;
       // Each unit sits over the tools it feeds, in that order, without overlapping its neighbours.
@@ -1159,10 +1160,10 @@
             to: toolNum(id), cls: !switched || now === toolNum(id) ? 'feed' : 'alt', ghost }));
         }
       }
-      for (const [key, n] of m.loaded) {
+      for (const [map, cls] of [[m.loaded, 'load'], [m.loading, 'star']]) for (const [key, n] of map) {
         const [kind, a, i] = key.split(':').map((x, j) => (j ? Number(x) : x));
         const u = kind === 'lane' && m.units.find((x) => x.ams === a);
-        if (u && ux.has(u.ams)) arrows.push({ x: laneX(u, i), y: yU + unitH, to: n, cls: 'load' });
+        if (u && ux.has(u.ams)) arrows.push({ x: laneX(u, i), y: yU + unitH, to: n, cls });
       }
       // Spread the heads that meet one tool across its top edge.
       const into = {};
@@ -1177,21 +1178,22 @@
       svg.style.minWidth = Math.round(W * 0.85) + 'px';
       const wires = s('g', { class: 'topo-wires' });
       const curve = (x1, y1, x2, y2) => { const k = (y2 - y1) / 2; return `M${x1} ${y1} C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2}`; };
-      for (const a of arrows.sort((p, q) => (p.cls === 'load') - (q.cls === 'load'))) {
+      const over = (a) => (a.cls === 'load' || a.cls === 'star' ? 1 : 0);
+      for (const a of arrows.sort((p, q) => over(p) - over(q))) {
         if (!tx.has(a.to)) continue;
         let x1 = a.x, y1 = a.y, x2 = a.ex, y2 = yT - 1, deg = 90;
         wires.append(s('g', { class: `topo-wire ${a.cls}${a.ghost ? ' ghost' : ''}` },
           s('path', { d: curve(x1, y1, x2, y2 + (deg > 0 ? -7 : 7)) }), arrowHead(x2, y2, deg, 8)));
       }
       for (const e of m.exts) {
-        const cls = m.loaded.get(`ext:${e.n}`) === e.n ? 'load' : 'feed';
+        const cls = m.loading.get(`ext:${e.n}`) === e.n ? 'star' : m.loaded.get(`ext:${e.n}`) === e.n ? 'load' : 'feed';
         wires.append(s('g', { class: 'topo-wire ' + cls }, s('path', { d: `M${tc(e.n)} ${yE} V${yT + toolH + 8}` }), arrowHead(tc(e.n), yT + toolH + 1, -90, 8)));
       }
       svg.append(wires);
 
       const focusable = (key, label, cls, kids) => {
-        const g = s('g', { class: cls + (sel === key ? ' sel' : ''), tabindex: 0, role: 'button', 'aria-label': label, 'aria-pressed': String(sel === key), 'data-key': key }, kids);
-        const pick = (ev) => { ev.stopPropagation(); sel = key; render(key); };
+        const g = s('g', { class: cls + (getSel() === key ? ' sel' : ''), tabindex: 0, role: 'button', 'aria-label': label, 'aria-pressed': String(getSel() === key), 'data-key': key }, kids);
+        const pick = (ev) => { ev.stopPropagation(); onPick(key); };
         g.addEventListener('click', pick);
         g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(ev); } });
         return g;
@@ -1214,21 +1216,27 @@
             stt.cls === 'empty' ? s('path', { class: 'slash', d: `M${cx - 7} ${yU + 66} L${cx + 7} ${yU + 50}` }) : null,
             s('text', { class: 'num', x: cx, y: yU + 84, 'text-anchor': 'middle', text: String(i) })]));
         }
-        svg.append(focusable(`unit:${u.ams}`, `Unit ams_id ${u.ams}`, 'topo-unit' + (u.present === false ? ' ghost' : ''), [
+        const dry = u.s && DRY[u.s.dry_status];
+        svg.append(focusable(`unit:${u.ams}`, `Unit ams_id ${u.ams}`, 'topo-unit' + (u.present === false ? ' ghost' : '') + (dry ? ' drying' : ''), [
           s('rect', { class: 'box', x, y: yU, width: w, height: unitH, rx: 8 }),
           s('text', { class: 't', x: x + 12, y: yU + 18, text: `ams_id ${u.ams}` }),
-          s('text', { class: 's', x: x + 12, y: yU + 33, text: sub }), ...lanes]));
+          s('text', { class: 's', x: x + 12, y: yU + 33, text: sub }),
+          u.s && u.s.humidity ? s('text', { class: 'st', x: x + w - 10, y: yU + 18, 'text-anchor': 'end', text: 'H' + u.s.humidity }) : null,
+          dry ? s('text', { class: 'st dry', x: x + w - 10, y: yU + 33, 'text-anchor': 'end', text: dry }) : null, ...lanes]));
       }
       for (const t of m.tools) {
         const x = tx.get(t.n), narrow = toolW < 80;
-        const loadedText = t.info ? slotText(t.info.snow) : t.inStatus === false ? 'not in status' : '';
-        const noz = t.nozzle ? (narrow ? `${t.nozzle.diameter}` : `${t.nozzle.diameter} ${t.nozzle.type}`) : t.inStatus === false ? '' : '—';
-        svg.append(focusable(`tool:${t.n}`, `Tool ${t.id}`, 'topo-tool' + (t.inStatus === false ? ' ghost' : '') + (t.current ? ' current' : ''), [
+        let loadedText = t.info ? slotText(t.info.snow) : t.inStatus === false ? 'not in status' : '';
+        if (t.change === 'load') loadedText = (narrow ? '→ ' : 'loading ') + slotText(t.info.star);
+        else if (t.change === 'unload') loadedText = 'unloading';
+        const noz = t.nozzle ? (narrow ? `${t.nozzle.diameter}` : `${t.nozzle.diameter} ${t.nozzle.type}`)
+          : t.mounted === false ? (narrow ? '∅' : 'no nozzle') : t.inStatus === false ? '' : '—';
+        svg.append(focusable(`tool:${t.n}`, `Tool ${t.id}`, 'topo-tool' + (t.inStatus === false ? ' ghost' : '') + (t.current ? ' current' : '') + (t.change ? ' busy' : ''), [
           s('rect', { class: 'box', x, y: yT, width: toolW, height: toolH, rx: 8 }),
           s('text', { class: 't', x: x + 10, y: yT + 21, text: t.id }),
           t.current ? s('text', { class: 'cur', x: x + toolW - 8, y: yT + 20, 'text-anchor': 'end', text: narrow ? '●' : 'current' }) : null,
           s('text', { class: 's', x: x + 10, y: yT + 39, text: noz }),
-          s('text', { class: 's ld', x: x + 10, y: yT + 56, text: narrow && loadedText === 'not in status' ? '' : (t.info && !narrow ? 'snow ' : '') + loadedText })]));
+          s('text', { class: 's ld', x: x + 10, y: yT + 56, text: narrow && loadedText === 'not in status' ? '' : (t.info && !narrow && !t.change ? 'snow ' : '') + loadedText })]));
       }
       for (const e of m.exts) {
         const x = extX(e.n), stt = trayState(e.entry), key = `ext:${e.n}`;
@@ -1239,6 +1247,13 @@
           stt.cls === 'empty' ? s('path', { class: 'slash', d: `M${x + 10} ${yE + 22} L${x + 22} ${yE + 10}` }) : null,
           s('text', { class: 't', x: x + 31, y: yE + extH / 2 + 4, text: String(e.ams) })]));
       }
+      m.spares.forEach((e, i) => {
+        const x = (W - sparesW) / 2 + i * (nozW + nozGap);
+        svg.append(focusable(`noz:${e.id}`, `Spare nozzle ${e.id}`, 'topo-noz', [
+          s('rect', { class: 'box', x, y: yN, width: nozW, height: nozH, rx: nozH / 2 }),
+          s('text', { class: 't', x: x + nozW / 2, y: yN + 17, 'text-anchor': 'middle', text: `#${e.id} ${e.diameter} ${e.type}` })]));
+      });
+      if (m.spares.length) svg.append(s('text', { class: 'topo-row', x: 6, y: yN - 10, text: 'spare nozzles · device.nozzle' }));
       svg.append(s('text', { class: 'topo-row', x: 6, y: yU - 10, text: 'units · ams.ams[] and material_units[]' }),
         s('text', { class: 'topo-row', x: 6, y: yT - 10, text: 'tools · device.extruder' }),
         m.exts.length ? s('text', { class: 'topo-row', x: 6, y: yE - 10, text: 'spool holders · vir_slot' }) : null);
@@ -1266,6 +1281,7 @@
     };
 
     function side(m) {
+      const sel = getSel();
       const [kind, a, b] = sel.split(':');
       const kids = [];
       if (kind === 'tool') {
@@ -1307,7 +1323,13 @@
             'rfid' in mu ? ['rfid', code(mu.rfid)] : null,
             ['In status', u.present == null ? 'no status in this example' : u.present ? 'listed in ams.ams[]: present now' : 'not listed: absent now, or on a Printer with more than 15 tools, a unit none of whose lanes reaches tool 0'],
             u.s && u.s.temp != null ? ['temp', `${u.s.temp} °C`] : null,
-            u.s && u.s.humidity != null ? ['humidity', `level ${u.s.humidity}, from 1 (wettest) to 5 (driest)`] : null]),
+            u.s && u.s.humidity != null ? ['humidity', `level ${u.s.humidity}, from 1 (wettest) to 5 (driest)`] : null,
+            u.s && u.s.dry_status != null ? ['dry_status', `${u.s.dry_status}: ${DRY_TEXT[u.s.dry_status] || 'not defined by OPCP'}`] : null,
+            u.s && u.s.dry_sub_status != null ? ['dry_sub_status', `${u.s.dry_sub_status}: ${{ 0: 'neither', 1: 'heating', 2: 'dehumidifying' }[u.s.dry_sub_status] || 'not defined by OPCP'}`] : null,
+            u.s && u.s.dry_time != null ? ['dry_time', `${u.s.dry_time} min left`] : null,
+            u.s && u.s.dry_setting ? ['dry_setting', `${u.s.dry_setting.dry_filament} at ${u.s.dry_setting.dry_temperature} °C for ${u.s.dry_setting.dry_duration} h`] : null,
+            u.s && u.s.dry_sf_reason ? ['dry_sf_reason', code(JSON.stringify(u.s.dry_sf_reason))] : null,
+            u.s && u.s.tool_now != null ? ['tool_now', code('T' + u.s.tool_now)] : null]),
           term('Box'), termsFrom(),
           json(`Status · ams.ams[${u.index}]`, u.s));
       } else if (kind === 'lane') {
@@ -1324,6 +1346,12 @@
           term('Box slot'), termsFrom(),
           json(`Status · ams.ams[${u.index}].tray[${tray && u.s ? u.s.tray.indexOf(tray) : ''}]`, tray),
           json('Status · filament_state.slots[]', inv));
+      } else if (kind === 'noz') {
+        const e = m.spares.find((x) => x.id === Number(a));
+        kids.push(h('h3', { text: `Nozzle ${e.id}` }),
+          kv([['id', code(e.id)], ['diameter', `${e.diameter} mm`], ['type', code(e.type)],
+            ['On a tool', 'no: no tool’s hnow names it, so it is a spare']]),
+          json('Status · device.nozzle.info entry', e));
       } else if (kind === 'ext') {
         const n = Number(a), e = m.exts.find((x) => x.n === n), stt = trayState(e.entry), by = m.loaded.get(sel);
         kids.push(h('h3', { text: `External slot of T${n}` }),
@@ -1337,7 +1365,7 @@
       return kids.map((k) => (k && k.nodeType ? specLinks(k) : k));
     }
 
-    function legend() {
+    function legend(player) {
       const sw = (cls, kids) => s('svg', { class: 'sw ' + cls, viewBox: '0 0 22 16', width: 22, height: 16, 'aria-hidden': 'true' }, kids);
       const lane = (cls, extra) => sw('topo-lane ' + cls, [s('rect', { x: 4, y: 1, width: 14, height: 14, rx: 2 }), extra]);
       const wire = (cls) => sw('topo-wire ' + cls, [s('path', { d: 'M1 8 H15' }), arrowHead(21, 8, 0, 6)]);
@@ -1346,78 +1374,23 @@
         [lane('unknown', s('text', { class: 'q', x: 11, y: 12, 'text-anchor': 'middle', text: '?' })), 'state not known'],
         [lane('unconf'), 'not configured'], [lane('nostat'), 'no status'], [lane('rec swatch loaded'), 'loaded now (snow)'],
         [wire('feed'), 'feeds'], [wire('alt'), 'can reach, through a switch routed elsewhere or not reported'], [wire('load'), 'feeding the loaded slot'],
+        ...(player ? [[wire('star'), 'being loaded (star)'], [lane('rec swatch chg-sw'), 'changed by this message']] : []),
       ].map(([icon, text]) => h('span', {}, icon, text));
     }
+    return { toolNum, field, slotText, build, draw, side, legend, code, DRY_TEXT };
+  }
 
-    // The example's whole capabilities.topology, as its manifest carries it: one row per tool and per unit. The row of
-    // the selected part (a tool or its spool holder, a unit or one of its lanes) is marked, and a row selects its part.
-    const inline = (v) => (Array.isArray(v) ? `[${v.map(inline).join(', ')}]`
-      : v && typeof v === 'object' ? (Object.keys(v).length ? `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${inline(x)}`).join(', ')} }` : '{}')
-        : JSON.stringify(v));
-    function manifestView(st, m) {
-      const title = h('h4', {}, 'Manifest · ', h('code', { text: 'capabilities.topology' }));
-      if (!m.M) {
-        const said = st.stated && st.stated.topology ? 'This example gives its topology only in words, quoted above.' : 'This example carries no topology.';
-        return [title, h('p', { class: 'note', text: said })];
-      }
-      const [kind, a] = sel.split(':');
-      const selTool = kind === 'tool' || kind === 'ext' ? 'T' + a : null;
-      const selUnit = kind === 'unit' || kind === 'lane' ? Number(a) : null;
-      const line = (text) => h('div', { class: 'mf-line', html: hlJSON(text) });
-      const row = (text, key, on, label) => {
-        const go = () => { if (m.keys.has(key)) { sel = key; render(); } };
-        const el = h('div', { class: 'mf-part', role: 'button', tabindex: 0, 'aria-pressed': String(on), 'aria-label': label, html: hlJSON(text), onclick: go });
-        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-        return el;
-      };
-      const box = h('div', { class: 'mf-json' }, line('{'));
-      const keys = Object.keys(m.M);
-      keys.forEach((k, i) => {
-        const comma = i < keys.length - 1 ? ',' : '', v = m.M[k];
-        if ((k === 'tools' || k === 'material_units') && Array.isArray(v) && v.length) {
-          box.append(line(`  ${JSON.stringify(k)}: [`));
-          v.forEach((e, j) => {
-            const text = '    ' + inline(e) + (j < v.length - 1 ? ',' : '');
-            box.append(k === 'tools' ? row(text, `tool:${toolNum(e.id)}`, e.id === selTool, `Tool ${e.id}`)
-              : row(text, `unit:${e.ams_id}`, e.ams_id === selUnit, `Unit ams_id ${e.ams_id}`));
-          });
-          box.append(line('  ]' + comma));
-        } else box.append(line(`  ${JSON.stringify(k)}: ${inline(v)}${comma}`));
-      });
-      box.append(line('}'));
-      return [title, h('p', { class: 'note' }, 'From ', specLink(st.topology.from.href, st.topology.from.text), '. Select a row to select its part in the drawing.'),
-        h('div', { class: 'topo-mf-code' }, box)];
-    }
-
-    function render(focusKey) {
-      const ex = T.examples[exIdx], st = ex.states[stIdx], m = build(st);
-      if (!m.keys.has(sel)) sel = m.tools.length ? `tool:${m.tools[0].n}` : '';
-      for (const b of $('#topo-pick .opts').children) b.setAttribute('aria-pressed', String(Number(b.dataset.i) === exIdx));
-      $('#topo-head').replaceChildren(head(ex, st, m));
-      $('#topo-svg').replaceChildren(draw(m));
-      $('#topo-side').replaceChildren(...side(m).filter(Boolean));
-      $('#topo-manifest').replaceChildren(...manifestView(st, m));
-      if (focusKey) { const g = $(`#topo-svg [data-key="${focusKey}"]`); if (g) g.focus(); }
-    }
-    $('#topo-pick').append(h('div', { class: 'scn-row' }, h('span', { text: 'Printer' }),
-      h('div', { class: 'opts' }, T.examples.map((ex, i) => h('button', { type: 'button', 'data-i': i, 'aria-pressed': String(i === exIdx), text: ex.title,
-        onclick: () => { exIdx = i; stIdx = 0; sel = 'tool:0'; render(); } })))));
-    $('#topo-legend').replaceChildren(...legend());
-    $('#topo-rules').replaceChildren(...T.rules.map((r) => specLinks(h('li', {}, h('span', { html: r.html + ' ' }),
-      h('span', { class: 'note' }, r.links.flatMap((l, i) => [i ? ' · ' : '', h('a', { href: l.href, text: l.text })]))))));
-    render();
-  })();
-
-  /* ---------------- what a change pushes ----------------
-     Each scenario starts from its printer's state. Every report is merged into a copy of that state as a receiver
-     merges it, so the values a report changes can be marked and each key it carries, or leaves out, explained. */
-  D.changes && (function changes() {
-    const C = D.changes;
-    $('#chg-lede').textContent = C.lede;
+  /* ---------------- printer lab ----------------
+     One printer at a time, drawn as the Slicer sees it. A printer from the specification's examples is a still: its
+     topology and status as the spec prints them. A printer to play runs a change message by message: each message is
+     merged into a copy of the printer's state as a receiver merges it, so every frame shows the printer after that
+     message, the parts it changed, and why each key is in it or left out. */
+  D.topology && (function lab() {
+    const T = D.topology, C = D.changes || { printers: {}, scenarios: [], groups: [], keys: [], rules: [], legend: {} };
+    $('#topo-lede').textContent = T.lede;
     const byId = Object.fromEntries(C.scenarios.map((sc) => [sc.id, sc]));
-    let cur = C.scenarios[0].id;
     const ENVELOPE = new Set(['command', 'msg', 'sequence_id']);
-    const clone = (v) => JSON.parse(JSON.stringify(v));
+    const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
     const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)
       ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
     const same = (a, b) => canon(a) === canon(b);
@@ -1425,14 +1398,15 @@
     const scalar = (v) => v === null || typeof v !== 'object';
     const flat = (v) => v && typeof v === 'object' && !Array.isArray(v)
       && Object.values(v).every((x) => scalar(x) || (Array.isArray(x) && x.every(scalar)));
-    // Array entries are matched by what names them, not by position, so a removed entry does not shift the marks.
     const ident = (it) => (it && typeof it === 'object'
       ? ('id' in it ? 'id:' + it.id : 'ams_id' in it ? `slot:${it.ams_id}:${it.slot_id}` : null) : null);
-    const partner = (prev, it, i) => {
-      if (!Array.isArray(prev)) return undefined;
-      const k = ident(it);
-      return k == null ? prev[i] : prev.find((p) => ident(p) === k);
-    };
+    const byIdent = (list) => new Map((list || []).map((it, i) => [ident(it) || 'i:' + i, it]));
+
+    // src: { ex, st } for a spec example, { pid, sc } for a printer to play (sc null at rest).
+    let src = { ex: 0, st: 0 }, at = 0, run = null, tab = 'part', sel = '', picked = false, playing = false, timer = null, speed = 1;
+    const kit = topoKit(T, () => sel, (key) => { sel = key; picked = true; if (tab !== 'mf') tab = 'part'; paint(key); });
+    const playing_ = () => src.pid != null;
+
     // A receiver's merge: the slot group's keys and each device block are replaced whole.
     function apply(state, p) {
       for (const [k, v] of Object.entries(p)) {
@@ -1441,16 +1415,81 @@
         else state[k] = clone(v);
       }
     }
-    // What the receiver held for each key the report carries.
-    function before(state, payload) {
-      const prev = clone(payload);
-      for (const k of Object.keys(prev.print)) {
-        if (ENVELOPE.has(k)) continue;
-        if (k === 'device') for (const dk of Object.keys(prev.print.device)) prev.print.device[dk] = clone((state.device || {})[dk]);
-        else prev.print[k] = clone(state[k]);
+    // How each tracked key fared in one message, against the state before it.
+    function fate(before, step) {
+      const res = Object.fromEntries(C.keys.map((k) => [k.key, 'none']));
+      if (step.kind === 'manifest') res.manifest = 'changed';
+      if (step.kind !== 'report') return res;
+      for (const k of C.keys) {
+        const nv = pick(step.payload.print, k.key);
+        if (nv !== undefined) res[k.key] = same(nv, pick(before, k.key)) ? 'whole' : 'changed';
       }
-      return prev;
+      return res;
     }
+    // The parts of the drawing a message changed, as the drawing's keys.
+    function touched(a, b, ta, tb) {
+      const out = new Set();
+      const ua = byIdent(a.ams && a.ams.ams), ub = byIdent(b.ams && b.ams.ams);
+      for (const id of new Set([...ua.keys(), ...ub.keys()])) {
+        const x = ua.get(id), y = ub.get(id), n = (x || y).id;
+        if (!x || !y) { out.add('unit:' + n); continue; }
+        const { tray: tx, ...rx } = x, { tray: ty, ...ry } = y;
+        if (!same(rx, ry)) out.add('unit:' + n);
+        const ta2 = byIdent(tx), tb2 = byIdent(ty);
+        for (const tid of new Set([...ta2.keys(), ...tb2.keys()])) if (!same(ta2.get(tid), tb2.get(tid))) out.add(`lane:${n}:${(ta2.get(tid) || tb2.get(tid)).id}`);
+      }
+      if (a.ams && b.ams) {
+        const { ams: _a, ...fa } = a.ams, { ams: _b, ...fb } = b.ams;
+        if (!same(fa, fb)) for (const id of ub.keys()) out.add('unit:' + ub.get(id).id);
+      }
+      const va = byIdent(a.vir_slot), vb = byIdent(b.vir_slot);
+      for (const id of new Set([...va.keys(), ...vb.keys()])) if (!same(va.get(id), vb.get(id))) out.add('ext:' + (255 - Number((va.get(id) || vb.get(id)).id)));
+      const fa = byIdent(a.filament_state && a.filament_state.slots), fb = byIdent(b.filament_state && b.filament_state.slots);
+      for (const id of new Set([...fa.keys(), ...fb.keys()])) if (!same(fa.get(id), fb.get(id))) {
+        const e = fa.get(id) || fb.get(id);
+        out.add(e.ams_id >= 241 ? 'ext:' + (255 - e.ams_id) : `lane:${e.ams_id}:${e.slot_id}`);
+      }
+      const ea = (a.device || {}).extruder, eb = (b.device || {}).extruder;
+      if (ea && eb) {
+        const ia = byIdent(ea.info), ib = byIdent(eb.info);
+        for (const id of new Set([...ia.keys(), ...ib.keys()])) if (!same(ia.get(id), ib.get(id))) out.add('tool:' + (ia.get(id) || ib.get(id)).id);
+        if (ea.state !== eb.state) for (const v of [ea.state, eb.state]) {
+          out.add('tool:' + kit.field(v, 4, 7));
+          if (kit.field(v, 19, 19)) out.add('tool:' + kit.field(v, 15, 18));
+        }
+      }
+      if (a.ams_status !== b.ams_status && eb) for (const v of [ea && ea.state, eb.state]) if (v != null && kit.field(v, 19, 19)) out.add('tool:' + kit.field(v, 15, 18));
+      const na = byIdent((a.device || {}).nozzle && a.device.nozzle.info), nb = byIdent((b.device || {}).nozzle && b.device.nozzle.info);
+      for (const id of new Set([...na.keys(), ...nb.keys()])) if (!same(na.get(id), nb.get(id))) {
+        const nid = (na.get(id) || nb.get(id)).id;
+        const holder = eb && eb.info.find((t) => kit.field(t.info, 3, 3) && t.hnow === nid);
+        out.add(holder ? 'tool:' + holder.id : 'noz:' + nid);
+      }
+      const ma = new Set(((ta || {}).material_units || []).map((u) => u.ams_id));
+      for (const u of (tb || {}).material_units || []) if (!ma.has(u.ams_id)) out.add('unit:' + u.ams_id);
+      return out;
+    }
+    // The frames of a printer to play: frame 0 is its state before the change, frame i the state after message i.
+    function frames(pid, sc) {
+      const pr = C.printers[pid];
+      let state = clone(pr.state), topo = clone(pr.topology);
+      const list = [{ state: clone(state), topo: clone(topo), res: null, parts: new Set() }];
+      for (const st of sc ? sc.steps : []) {
+        const before = clone(state), tBefore = clone(topo);
+        const res = fate(before, st);
+        if (st.kind === 'report') apply(state, st.payload.print);
+        if (st.kind === 'manifest') topo = clone(st.payload.info.capabilities.topology);
+        list.push({ step: st, before, tBefore, res, state: clone(state), topo: clone(topo), parts: touched(before, state, tBefore, topo) });
+      }
+      return list;
+    }
+    const total = (list) => {
+      const out = Object.fromEntries(C.keys.map((k) => [k.key, 'none']));
+      for (const f of list) if (f.res) for (const [k, r] of Object.entries(f.res)) if (r === 'changed' || (r === 'whole' && out[k] === 'none')) out[k] = r;
+      return out;
+    };
+    // What the drawing is built from in this frame.
+    const stOf = (f) => (playing_() ? { topology: { value: f.topo }, status: { print: f.state } } : T.examples[src.ex].states[src.st]);
 
     // JSON in the spec's layout, every value that differs from prev marked: the envelope and the top-level
     // objects one key per line, a nested object of plain values (a tray, a tool, a nozzle) on one line.
@@ -1462,99 +1501,284 @@
       const parts = Object.entries(v).map(([k, x]) => mark(keyHtml(k) + val(x), !fresh && !same(x, prev[k])));
       return mark('{ ' + parts.join(', ') + ' }', fresh);
     }
+    const partner = (prev, it, i) => {
+      if (!Array.isArray(prev)) return undefined;
+      const k = ident(it);
+      return k == null ? prev[i] : prev.find((p) => ident(p) === k);
+    };
     function lines(v, prev, ind, lead, tail) {
       const pad = ' '.repeat(ind);
-      if (scalar(v) || (Array.isArray(v) && v.every(scalar)))
-        return [pad + lead + mark(val(v), prev === undefined || !same(v, prev)) + tail];
+      if (scalar(v) || (Array.isArray(v) && v.every(scalar))) return [pad + lead + mark(val(v), prev === undefined || !same(v, prev)) + tail];
       if (flat(v) && ind >= 4) return [pad + lead + inline(v, prev && typeof prev === 'object' ? prev : undefined) + tail];
       if (Array.isArray(v)) {
         if (!v.length) return [pad + lead + mark('[]', prev === undefined || !same(v, prev)) + tail];
-        return [pad + lead + '[',
-          ...v.flatMap((it, i) => lines(it, partner(prev, it, i), ind + 2, '', i < v.length - 1 ? ',' : '')),
-          pad + ']' + tail];
+        return [pad + lead + '[', ...v.flatMap((it, i) => lines(it, partner(prev, it, i), ind + 2, '', i < v.length - 1 ? ',' : '')), pad + ']' + tail];
       }
       const ks = Object.keys(v);
       return [pad + lead + '{',
         ...ks.flatMap((k, i) => lines(v[k], prev && typeof prev === 'object' ? prev[k] : undefined, ind + 2, keyHtml(k), i < ks.length - 1 ? ',' : '')),
         pad + '}' + tail];
     }
-    const codeBlock = (payload, prev) => h('pre', { class: 'code chg-code',
-      // Long lines wrap under a hanging indent, so a marked value at the end of a tray stays in view.
-      html: lines(payload, prev, 0, '', '').map((l) => {
-        const ind = l.match(/^ */)[0].length;
-        return `<span class="cl${l.includes('<mark>') ? ' on' : ''}" style="padding-left: calc(14px + ${ind + 4}ch); text-indent: -4ch">${l.slice(ind) || ' '}</span>`;
-      }).join('') });
+    // Long lines wrap under a hanging indent, so a marked value at the end of a tray stays in view.
+    const codeBlock = (v, prev) => h('pre', { class: 'code chg-code', html: lines(v, prev, 0, '', '').map((l) => {
+      const ind = l.match(/^ */)[0].length;
+      return `<span class="cl${l.includes('<mark>') ? ' on' : ''}" style="padding-left: calc(14px + ${ind + 4}ch); text-indent: -4ch">${l.slice(ind) || ' '}</span>`;
+    }).join('') });
 
-    // Walk a scenario: the receiver's state before each report, and how each tracked key fared.
-    function walk(sc) {
-      const state = clone(C.printers[sc.printer].state);
-      const res = Object.fromEntries(C.keys.map((k) => [k.key, 'none']));
-      const steps = sc.steps.map((st) => {
-        if (st.kind !== 'report') return { st, prev: st.payload };
-        const prev = before(state, st.payload);
-        for (const k of C.keys) {
-          const nv = pick(st.payload.print, k.key);
-          if (nv === undefined) continue;
-          const changed = !same(nv, pick(prev.print, k.key));
-          if (changed) res[k.key] = 'changed'; else if (res[k.key] === 'none') res[k.key] = 'whole';
-        }
-        apply(state, st.payload.print);
-        return { st, prev };
-      });
-      return { steps, res };
-    }
+    const WHO = { command: 'Slicer → Printer · request', reply: 'Printer → Slicer · reply', report: 'Printer → Slicer · status', manifest: 'Printer → Slicer · manifest' };
     const SYM = { changed: ['●', 'chg-on'], whole: ['○', 'chg-whole'], none: ['—', 'chg-none'] };
-    const WHO = { command: 'Slicer → Printer · request', reply: 'Printer → Slicer · reply', report: 'Printer → Slicer · status report' };
+    const short = Object.fromEntries(C.keys.map((k) => [k.key, k.short]));
+    const keyChips = (f) => {
+      if (!f.res) return [];
+      if (f.step.kind === 'command' || f.step.kind === 'reply') return [h('span', { class: 'chg-k', text: f.step.payload.print.command })];
+      return C.keys.filter((k) => f.res[k.key] !== 'none').map((k) => h('span', { class: 'chg-k ' + f.res[k.key], text: short[k.key] }));
+    };
+    const amsStatusText = (v) => {
+      if (v === 0) return 'no filament change runs';
+      const def = D.fields && D.fields.bits && (D.fields.bits.ams_status || [])[0];
+      const step = def ? def.parts.find((p) => p.name === 'sub').values[String(kit.field(v, 0, 7))] : null;
+      return kit.field(v, 8, 31) === 1 ? `a change runs: ${step || 'step not defined by OPCP'}` : 'main not defined by OPCP';
+    };
+    const chip = (c, text) => h('span', { class: 'chip', style: `--c: var(${c})`, text });
 
-    function render() {
-      const sc = byId[cur], pr = C.printers[sc.printer], w = walk(sc);
-      for (const b of document.querySelectorAll('#chg-pick button')) b.setAttribute('aria-pressed', String(b.dataset.id === cur));
-      $('#chg-main').replaceChildren(
-        h('h3', { text: sc.title }),
-        h('p', { text: sc.summary }),
-        h('div', { class: 'chg-printer' }, h('b', { text: 'Printer: ' + pr.name + '. ' }), pr.text),
-        ...w.steps.map(({ st, prev }, i) => h('div', { class: 'chg-step' },
-          h('div', { class: 'hd' }, h('span', { class: 'n', text: String(i + 1) }), h('b', { text: st.label }),
-            h('span', { class: 'chip', style: '--c: var(--ch-mqtt)', text: WHO[st.kind] }),
-            copyButton(() => JSON.stringify(st.payload))),
-          h('p', { text: st.detail }),
-          codeBlock(st.payload, prev))));
-      $('#chg-side').replaceChildren(
-        h('h3', { text: 'Keys in these reports' }),
-        h('dl', { class: 'chg-keys' }, C.keys.map((k) => {
-          const r = w.res[k.key];
-          return h('div', {}, h('dt', {}, h('span', { class: SYM[r][1], text: SYM[r][0] }), h('code', { text: k.key })), h('dd', { text: k[r] || k.none }));
-        })),
-        h('h3', { text: 'What the client does' }),
-        h('p', { text: sc.client }),
-        specLinks(h('p', { class: 'links' }, 'In the spec: ', sc.links.flatMap((l, i) => [i ? ' · ' : '', h('a', { href: l.href, text: l.text })]))));
-      for (const tr of document.querySelectorAll('#chg-matrix tbody tr')) tr.setAttribute('aria-current', String(tr.dataset.id === cur));
-    }
-    function select(id, scroll) {
-      cur = id; render();
-      if (scroll) $('#chg-pick').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    // The line above the drawing: what runs on the printer in this frame.
+    function now(m) {
+      const P = m.P || {}, chips = [];
+      if (P.ams_status != null) chips.push(chip(P.ams_status ? '--warn' : '--ink-3', `ams_status ${P.ams_status}: ${amsStatusText(P.ams_status)}`));
+      for (const t of m.tools) if (t.change) chips.push(chip('--warn', t.change === 'load' ? `T${t.n} loading ${kit.slotText(t.info.star)}` : `T${t.n} unloading`));
+      for (const u of m.units) if (u.s && u.s.dry_status) chips.push(chip('--warn',
+        `box ${u.ams}: ${kit.DRY_TEXT[u.s.dry_status] || 'dry_status ' + u.s.dry_status}${u.s.dry_sub_status ? (u.s.dry_sub_status === 1 ? ', heating' : ', dehumidifying') : ''}${u.s.dry_time != null ? `, ${u.s.dry_time} min left` : ''}`));
+      for (const u of m.units) if (u.present === false) chips.push(chip('--ink-3', `box ${u.ams} absent`));
+      if (!chips.length) chips.push(chip('--ink-3', 'Nothing runs'));
+      return chips;
     }
 
-    $('#chg-pick').replaceChildren(...C.groups.map((g) => h('div', { class: 'scn-row' }, h('span', { text: g.name }),
-      h('div', { class: 'opts' }, C.scenarios.filter((sc) => sc.group === g.id).map((sc) => h('button', {
-        type: 'button', 'data-id': sc.id, 'aria-pressed': String(sc.id === cur), text: sc.title, onclick: () => select(sc.id),
-      }))))));
-    $('#chg-matrix').replaceChildren(
-      h('thead', {}, h('tr', {}, h('th', { text: 'Change' }), C.keys.map((k) => h('th', { class: 'c' }, h('code', { text: k.key }))))),
-      h('tbody', {}, C.scenarios.map((sc) => {
-        const res = walk(sc).res;
-        const tr = h('tr', { class: 'clk', tabindex: 0, 'data-id': sc.id },
-          h('td', { text: sc.title }),
-          C.keys.map((k) => h('td', { class: 'c ' + SYM[res[k.key]][1], title: C.legend[res[k.key]], text: SYM[res[k.key]][0] })));
-        tr.addEventListener('click', () => select(sc.id, true));
-        tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); select(sc.id, true); } });
-        return tr;
+    // What the receiver held for each key a report carries.
+    function heldFor(state, print) {
+      const out = {};
+      for (const k of Object.keys(print)) {
+        if (ENVELOPE.has(k)) out[k] = print[k];
+        else if (k === 'device') { out.device = {}; for (const dk of Object.keys(print.device)) out.device[dk] = clone((state.device || {})[dk]); }
+        else out[k] = clone(state[k]);
+      }
+      return out;
+    }
+    const sayP = (text) => h('p', { class: 'say', text });
+    function paneMessage(f) {
+      if (!f.res) return [sayP(src.sc ? 'The state the Slicer holds before the change. Play, or step through, to see each message.' : 'Pick a change above to play it on this printer.'),
+        h('h4', { text: 'The Slicer’s copy now' }), codeBlock(f.state, f.state)];
+      const p = f.step.payload;
+      let prev = p;
+      if (f.step.kind === 'report') prev = { print: heldFor(f.before, p.print) };
+      if (f.step.kind === 'manifest') { prev = clone(p); prev.info.capabilities.topology = f.tBefore; }
+      return [h('div', { class: 'chg-msg-head' }, chip('--ch-mqtt', WHO[f.step.kind]), copyButton(() => JSON.stringify(p))),
+        h('div', { class: 'chg-msg-head' }, h('b', { text: f.step.label })), sayP(f.step.detail), codeBlock(p, prev)];
+    }
+    function paneKeys(f) {
+      const sc = byId[src.sc], kids = [];
+      if (!f.res) kids.push(sayP('No message yet. Step forward to see which keys each message carries, and why.'));
+      else if (f.step.kind === 'command') kids.push(sayP('A request changes nothing the Slicer holds. The Printer answers it, and the status reports after it carry the change.'));
+      else if (f.step.kind === 'reply') kids.push(sayP('A reply changes nothing the Slicer holds: the Slicer updates from the status reports that follow.'));
+      else kids.push(h('dl', { class: 'chg-keys' }, C.keys.map((k) => {
+        const r = f.res[k.key];
+        return h('div', {}, h('dt', {}, h('span', { class: SYM[r][1], text: SYM[r][0] }), h('code', { text: k.key })), h('dd', { text: k[r] || k.none }));
       })));
-    $('#chg-legend').replaceChildren(...Object.entries(C.legend).flatMap(([k, t], i) =>
-      [i ? ' · ' : '', h('span', { class: SYM[k][1], text: SYM[k][0] }), ' ' + t]), '. Select a row to open its change.');
-    $('#chg-rules').replaceChildren(...C.rules.map((r) => specLinks(h('li', {}, h('span', { html: r.html + ' ' }),
+      kids.push(h('h4', { text: 'What the client does' }), sayP(sc.client),
+        specLinks(h('p', { class: 'links' }, 'In the spec: ', sc.links.flatMap((l, i) => [i ? ' · ' : '', h('a', { href: l.href, text: l.text })]))));
+      return kids;
+    }
+    function paneState(f, prevFrame) {
+      if (!playing_()) {
+        const st = stOf(f);
+        return st.status ? [sayP('The example’s status, trimmed to device and the slot group.'), specLinks(h('p', { class: 'links' }, 'From ', specLink(st.status.from.href, st.status.from.text))), codeBlock(st.status.print, st.status.print)]
+          : [sayP('This example carries no status.')];
+      }
+      return [sayP(f.res ? 'The Slicer’s copy after this message: a report merged in, the slot group and each device block replaced whole. Marked values differ from its copy before the message.'
+        : 'The Slicer’s copy before the change.'), codeBlock(f.state, prevFrame ? prevFrame.state : f.state)];
+    }
+    function paneDecode(m) {
+      const bits = (D.fields && D.fields.bits) || {}, P = m.P || {}, kids = [];
+      const one = (name, v) => { const def = (bits[name] || [])[0]; if (def && v != null) kids.push(h('div', { class: 'dec' }, h('div', { class: 'dec-head' }, h('h4', { text: `${name} = ${v}` })), h('div', { class: 'dec-out' }, decodeRows(def, v)))); };
+      one('device.extruder.state', m.ext && m.ext.state);
+      one('ams_status', P.ams_status);
+      const [kind, a] = sel.split(':');
+      const t = kind === 'tool' && m.ext ? m.ext.info.find((x) => x.id === Number(a)) : null;
+      if (t) { one('device.extruder.info[].info', t.info); one('device.extruder.info[].snow', t.star); }
+      if (!kids.length) return [sayP('No packed field to decode in this frame.')];
+      kids.unshift(sayP(t ? `The packed fields of this frame, and tool ${t.id}’s info and star, the slot it is loading, which equals snow when no change runs.` : 'The packed fields of this frame. Select a tool in the drawing to decode its info and star too.'));
+      return kids;
+    }
+    // The printer's whole capabilities.topology, as its manifest carries it: one row per tool and per unit. The row of
+    // the selected part (a tool or its spool holder, a unit or one of its lanes) is marked, and a row selects its part.
+    const mfInline = (v) => (Array.isArray(v) ? `[${v.map(mfInline).join(', ')}]`
+      : v && typeof v === 'object' ? (Object.keys(v).length ? `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${mfInline(x)}`).join(', ')} }` : '{}')
+        : JSON.stringify(v));
+    function paneManifest(st, m) {
+      if (!m.M) return [sayP(st.stated && st.stated.topology ? 'This example gives its topology only in words, quoted above.' : 'This example carries no topology.')];
+      const [kind, a] = sel.split(':');
+      const selTool = kind === 'tool' || kind === 'ext' ? 'T' + a : null;
+      const selUnit = kind === 'unit' || kind === 'lane' ? Number(a) : null;
+      const line = (text) => h('div', { class: 'mf-line', html: hlJSON(text) });
+      const row = (text, key, on, label) => {
+        const go = () => { if (m.keys.has(key)) { sel = key; picked = true; paint(); } };
+        const el = h('div', { class: 'mf-part', role: 'button', tabindex: 0, 'aria-pressed': String(on), 'aria-label': label, html: hlJSON(text), onclick: go });
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+        return el;
+      };
+      const box = h('div', { class: 'mf-json' }, line('{'));
+      const keys = Object.keys(m.M);
+      keys.forEach((k, i) => {
+        const comma = i < keys.length - 1 ? ',' : '', v = m.M[k];
+        if ((k === 'tools' || k === 'material_units') && Array.isArray(v) && v.length) {
+          box.append(line(`  ${JSON.stringify(k)}: [`));
+          v.forEach((e, j) => {
+            const text = '    ' + mfInline(e) + (j < v.length - 1 ? ',' : '');
+            box.append(k === 'tools' ? row(text, `tool:${kit.toolNum(e.id)}`, e.id === selTool, `Tool ${e.id}`)
+              : row(text, `unit:${e.ams_id}`, e.ams_id === selUnit, `Unit ams_id ${e.ams_id}`));
+          });
+          box.append(line('  ]' + comma));
+        } else box.append(line(`  ${JSON.stringify(k)}: ${mfInline(v)}${comma}`));
+      });
+      box.append(line('}'));
+      return [h('h4', {}, 'Manifest · ', h('code', { text: 'capabilities.topology' })),
+        specLinks(h('p', { class: 'note' }, st.topology.from ? ['From ', specLink(st.topology.from.href, st.topology.from.text), '. '] : 'The topology of the manifest the printer last sent. ', 'Select a row to select its part in the drawing.')),
+        h('div', { class: 'topo-mf-code' }, box)];
+    }
+
+    // The title: a spec example's text and source, or a printer to play and its change.
+    function title(m) {
+      if (!playing_()) {
+        const ex = T.examples[src.ex], st = ex.states[src.st];
+        const kids = [h('h3', { text: ex.title }), ...ex.summary.concat(st.summary).map((p) => h('p', { html: p }))];
+        if (ex.states.length > 1) {
+          const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'State' });
+          segmented(seg, ex.states.map((x, i) => [String(i), x.label]), String(src.st), (v) => load({ ex: src.ex, st: Number(v) }));
+          kids.push(seg);
+        }
+        const rows = [];
+        if (st.topology) rows.push(['Topology', specLink(st.topology.from.href, st.topology.from.text)]);
+        else if (st.stated && st.stated.topology) rows.push(['Topology', 'not printed in the example; its text says: ', h('q', { html: st.stated.html })]);
+        else rows.push(['Topology', 'not in this example']);
+        if (st.status) rows.push(['Status', specLink(st.status.from.href, st.status.from.text), ', trimmed to device and the slot group']);
+        else rows.push(['Status', 'none in this example', st.stated ? h('span', {}, '; its text says: ', h('q', { html: st.stated.html })) : null]);
+        rows.push(['Tools', 'from ' + m.toolsFrom]);
+        const flags = st.flags && st.flags.value;
+        if (flags && 'support_tool_select' in flags) rows.push(['support_tool_select', kit.code(flags.support_tool_select), ' in the manifest’s capabilities.flags']);
+        kids.push(h('dl', { class: 'kv' }, rows.flatMap(([k, ...v]) => [h('dt', { text: k }), h('dd', {}, v)])));
+        return [specLinks(h('div', { class: 'chg-title' }, kids))];
+      }
+      const pr = C.printers[src.pid], sc = byId[src.sc];
+      return [h('div', { class: 'chg-title' },
+        sc ? h('h3', { text: sc.title }) : h('h3', { text: pr.name }),
+        sc ? h('p', { text: sc.summary }) : h('p', { text: 'Pick a change above to play it on this printer.' }),
+        h('p', { class: 'printer' }, h('b', { text: 'Printer: ' + pr.name + '. ' }), pr.text))];
+    }
+    const TABS = { play: [['msg', 'Message'], ['keys', 'Keys'], ['part', 'Selected part'], ['state', 'Slicer’s copy'], ['dec', 'Decode'], ['mf', 'Manifest']],
+      rest: [['part', 'Selected part'], ['state', 'Status'], ['dec', 'Decode'], ['mf', 'Manifest']] };
+
+    function paint(focusKey) {
+      const f = run[at], prevFrame = at ? run[at - 1] : null, st = stOf(f), m = kit.build(st);
+      if (!m.keys.has(sel)) sel = m.tools.length ? `tool:${m.tools[0].n}` : '';
+      $('#lab-now').replaceChildren(...now(m));
+      const svg = kit.draw(m);
+      for (const key of f.parts) { const g = svg.querySelector(`[data-key="${key}"]`); if (g) g.classList.add('chg'); }
+      $('#lab-svg').replaceChildren(svg);
+      [...$('#lab-steps').children].forEach((li, i) => { li.setAttribute('aria-current', String(i === at)); li.classList.toggle('past', i < at); });
+      const curLi = $('#lab-steps').children[at], box = $('#lab-steps');
+      if (curLi && (curLi.offsetTop < box.scrollTop || curLi.offsetTop + curLi.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = curLi.offsetTop - 40;
+      $('#lab-scrub').value = String(at);
+      $('#lab-count').textContent = `${at} / ${run.length - 1}`;
+      $('#lab-prev').disabled = at === 0; $('#lab-next').disabled = at === run.length - 1;
+      const tabs = src.sc ? TABS.play : TABS.rest;
+      if (!tabs.some(([v]) => v === tab)) tab = tabs[0][0];
+      segmented($('#lab-tab'), tabs, tab, (v) => { tab = v; paint(); });
+      const pane = tab === 'msg' ? paneMessage(f) : tab === 'keys' ? paneKeys(f) : tab === 'state' ? paneState(f, prevFrame)
+        : tab === 'dec' ? paneDecode(m) : tab === 'mf' ? paneManifest(st, m) : kit.side(m).filter(Boolean);
+      $('#lab-pane').replaceChildren(...pane);
+      if (focusKey) { const g = $(`#lab-svg [data-key="${focusKey}"]`); if (g) g.focus(); }
+    }
+    function go(i) {
+      at = Math.max(0, Math.min(run.length - 1, i));
+      // Follow the change: select the first part this message changed, unless the user picked one.
+      if (!picked && run[at].parts.size) sel = [...run[at].parts][0];
+      paint();
+      $('#lab-pane').scrollTop = 0;
+    }
+    function setPlay(on) {
+      playing = on; clearTimeout(timer);
+      $('#lab-play span').textContent = on ? 'Pause' : 'Play';
+      $('#lab-play path').setAttribute('d', on ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M4 2l10 6-10 6z');
+      if (on) tick();
+    }
+    function tick() { timer = setTimeout(() => { if (at >= run.length - 1) { setPlay(false); return; } go(at + 1); tick(); }, 2600 / speed); }
+
+    function load(next) {
+      setPlay(false);
+      const keepSel = src.ex === next.ex && next.ex != null;
+      src = next; picked = keepSel && picked;
+      if (!keepSel) sel = '';
+      run = playing_() ? frames(src.pid, byId[src.sc]) : [{ state: (T.examples[src.ex].states[src.st].status || {}).print || {}, res: null, parts: new Set() }];
+      at = 0;
+      if (src.sc) tab = 'msg';
+      for (const b of $('#lab-pick').querySelectorAll('button[data-ex]')) b.setAttribute('aria-pressed', String(Number(b.dataset.ex) === src.ex));
+      for (const b of $('#lab-pick').querySelectorAll('button[data-pid]')) b.setAttribute('aria-pressed', String(b.dataset.pid === src.pid));
+      for (const b of $('#lab-pick').querySelectorAll('button[data-sc]')) b.setAttribute('aria-pressed', String(b.dataset.sc === src.sc));
+      for (const tr of $('#lab-matrix').querySelectorAll('tbody tr')) tr.setAttribute('aria-current', String(tr.dataset.id === src.sc));
+      $('#lab-title').replaceChildren(...title(kit.build(stOf(run[0]))));
+      $('#lab-ctl').hidden = !src.sc;
+      $('#lab-steps').hidden = !src.sc;
+      $('#lab-scrub').max = String(run.length - 1);
+      $('#lab-steps').replaceChildren(...(src.sc ? run.map((f, i) => {
+        const li = h('li', { tabindex: 0, 'aria-label': i ? `Message ${i}: ${f.step.label}` : 'Before the change' },
+          h('span', { class: 'n', text: String(i) }),
+          h('span', { class: 'who', text: i ? WHO[f.step.kind] : 'The Slicer’s copy' }),
+          h('span', {}, h('span', { class: 'lb', text: i ? f.step.label : 'Before the change' }), h('span', { class: 'ks' }, keyChips(f))));
+        li.addEventListener('click', () => { setPlay(false); go(i); });
+        li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPlay(false); go(i); } });
+        return li;
+      }) : []));
+      go(0);
+    }
+
+    const row = (label, buttons) => h('div', { class: 'scn-row' }, h('span', { text: label }), h('div', { class: 'opts' }, buttons));
+    $('#lab-pick').replaceChildren(
+      row('Spec', T.examples.map((ex, i) => h('button', { type: 'button', 'data-ex': i, text: ex.title, onclick: () => load({ ex: i, st: 0 }) }))),
+      ...(C.scenarios.length ? [row('Play', Object.entries(C.printers).map(([pid, pr]) => h('button', { type: 'button', 'data-pid': pid, text: pr.name, onclick: () => load({ pid, sc: null }) })))] : []),
+      ...C.groups.map((g) => row(g.name, C.scenarios.filter((sc) => sc.group === g.id).map((sc) => h('button', {
+        type: 'button', class: 'chg-btn', 'data-sc': sc.id, text: sc.title, onclick: () => load({ pid: sc.printer, sc: sc.id }) })))));
+    $('#lab-legend').replaceChildren(...kit.legend(true));
+    $('#lab-prev').addEventListener('click', () => { setPlay(false); go(at - 1); });
+    $('#lab-next').addEventListener('click', () => { setPlay(false); go(at + 1); });
+    $('#lab-play').addEventListener('click', () => { if (playing) setPlay(false); else { if (at >= run.length - 1) go(0); setPlay(true); } });
+    $('#lab-scrub').addEventListener('input', (e) => { setPlay(false); go(Number(e.target.value)); });
+    $('#lab-speed').addEventListener('change', (e) => { speed = Number(e.target.value); if (playing) setPlay(true); });
+    $('#lab-card').addEventListener('keydown', (e) => {
+      if (!src.sc || e.target.closest('input, select, textarea')) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); setPlay(false); go(at + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); setPlay(false); go(at - 1); }
+    });
+
+    const rules = (root, list) => root.replaceChildren(...list.map((r) => specLinks(h('li', {}, h('span', { html: r.html + ' ' }),
       h('span', { class: 'note' }, r.links.flatMap((l, i) => [i ? ' · ' : '', h('a', { href: l.href, text: l.text })]))))));
-    render();
+    rules($('#topo-rules'), T.rules);
+    if (C.scenarios.length) {
+      $('#lab-matrix').replaceChildren(
+        h('thead', {}, h('tr', {}, h('th', { text: 'Change' }), C.keys.map((k) => h('th', { class: 'c' }, h('code', { text: k.key }))))),
+        h('tbody', {}, C.scenarios.map((sc) => {
+          const res = total(frames(sc.printer, sc));
+          const tr = h('tr', { class: 'clk', tabindex: 0, 'data-id': sc.id },
+            h('td', { text: sc.title }),
+            C.keys.map((k) => h('td', { class: 'c ' + SYM[res[k.key]][1], title: C.legend[res[k.key]], text: SYM[res[k.key]][0] })));
+          const open = () => { load({ pid: sc.printer, sc: sc.id }); $('#lab-pick').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); };
+          tr.addEventListener('click', open);
+          tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); open(); } });
+          return tr;
+        })));
+      $('#lab-matrix-legend').replaceChildren(...Object.entries(C.legend).flatMap(([k, t], i) =>
+        [i ? ' · ' : '', h('span', { class: SYM[k][1], text: SYM[k][0] }), ' ' + t]), '. Select a row to play its change.');
+      rules($('#chg-rules'), C.rules);
+    } else for (const el of document.querySelectorAll('.lab-changes')) el.remove();
+    load({ ex: 0, st: 0 });
   })();
 
   /* ---------------- command and route catalog ---------------- */

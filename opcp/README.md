@@ -6,7 +6,7 @@ The Orca Printing Communication Protocol (OPCP) is how a slicer finds a 3D print
 
 This specification is written for printer manufacturers and community developers who want a printer to work with the programs that speak OPCP, such as OrcaSlicer's built-in **Orca** printer agent. Everything a printer has to do on the wire is described here: discovery, the connection handshake, the message format, status reporting, every command, file transfer and camera. Nothing but this document is needed to implement the protocol; the JSON Schema and reference traces that help to check an implementation are published with it ([Conformance artifacts](13-conformance.md#conformance-artifacts)). [Implementations](#implementations) names the programs that implement the roles; nothing in the protocol depends on any of them.
 
-The [Orca Protocol Explorer](orca-protocol-explorer.html) is an interactive companion to this document. It animates every message flow, shows a message byte by byte, and lets you experiment with status synchronisation. Open it in a browser alongside the text.
+The [Orca Protocol Explorer](orca-protocol-explorer.html) is an interactive companion to this document. It animates every message flow, shows a message byte by byte, lets you experiment with status synchronisation, and plays changes to a printer's filament units and nozzles message by message. Open it in a browser alongside the text.
 
 ## The system at a glance
 

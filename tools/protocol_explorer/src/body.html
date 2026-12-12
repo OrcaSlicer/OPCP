@@ -161,44 +161,49 @@
     </div>
   </section>
 
-  <section class="panel" id="topology" data-nav="Topology">
+  <section class="panel" id="topology" data-nav="Lab">
     <div class="wrap">
       <div class="panel-head">
-        <h2>Tools and filament units</h2>
+        <h2>Printer lab: tools, filament units and their changes</h2>
         <p id="topo-lede"></p>
       </div>
-      <div class="scn" id="topo-pick"></div>
-      <div class="topo-grid">
-        <figure class="card topo-fig">
-          <div class="topo-head" id="topo-head"></div>
-          <div id="topo-svg"></div>
-          <figcaption class="topo-legend" id="topo-legend"></figcaption>
-        </figure>
-        <div class="card topo-side" id="topo-side" aria-live="polite"></div>
+      <div class="scn" id="lab-pick"></div>
+      <div class="card chg-player" id="lab-card" tabindex="-1">
+        <div class="chg-top">
+          <div id="lab-title"></div>
+          <div class="ctl chg-ctl" id="lab-ctl">
+            <button class="btn icon" id="lab-prev" aria-label="Previous message"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+            <button class="btn primary" id="lab-play"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg><span>Play</span></button>
+            <button class="btn icon" id="lab-next" aria-label="Next message"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+            <input type="range" id="lab-scrub" min="0" max="0" value="0" step="1" aria-label="Message">
+            <span class="count" id="lab-count"></span>
+            <select class="sel" id="lab-speed" aria-label="Playback speed">
+              <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+            </select>
+          </div>
+        </div>
+        <div class="chg-body">
+          <div class="chg-left">
+            <figure class="chg-stage">
+              <div class="chg-now" id="lab-now" aria-live="polite"></div>
+              <div id="lab-svg"></div>
+              <figcaption class="topo-legend" id="lab-legend"></figcaption>
+            </figure>
+            <ol class="chg-steps" id="lab-steps"></ol>
+          </div>
+          <div class="chg-insp">
+            <div class="seg" id="lab-tab" role="group" aria-label="Inspector"></div>
+            <div class="chg-pane" id="lab-pane" aria-live="polite"></div>
+          </div>
+        </div>
       </div>
-      <h3 class="sub">The whole topology, from the manifest</h3>
-      <div class="card topo-mf" id="topo-manifest"></div>
-      <h3 class="sub">Rules to read it by</h3>
+      <h3 class="sub lab-changes">Which keys each change sends</h3>
+      <div class="card tbl-wrap lab-changes"><table class="grid chg-matrix" id="lab-matrix"></table></div>
+      <p class="note chg-legend lab-changes" id="lab-matrix-legend"></p>
+      <h3 class="sub">Rules to read the drawing by</h3>
       <ol class="card topo-rules" id="topo-rules"></ol>
-    </div>
-  </section>
-
-  <section class="panel" id="changes" data-nav="Changes">
-    <div class="wrap">
-      <div class="panel-head">
-        <h2>What a change in a slot or a nozzle pushes</h2>
-        <p id="chg-lede"></p>
-      </div>
-      <div class="scn" id="chg-pick"></div>
-      <div class="chg-grid">
-        <div class="card chg-main" id="chg-main" aria-live="polite"></div>
-        <div class="card chg-side" id="chg-side"></div>
-      </div>
-      <h3 class="sub">Which keys each change sends</h3>
-      <div class="card tbl-wrap"><table class="grid chg-matrix" id="chg-matrix"></table></div>
-      <p class="note chg-legend" id="chg-legend"></p>
-      <h3 class="sub">Rules to remember</h3>
-      <ol class="card topo-rules" id="chg-rules"></ol>
+      <h3 class="sub lab-changes">Rules for what a change sends</h3>
+      <ol class="card topo-rules lab-changes" id="chg-rules"></ol>
     </div>
   </section>
 

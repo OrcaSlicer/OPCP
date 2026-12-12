@@ -181,7 +181,7 @@
     manifest: G.manifest,
 
     topology: G.topology && Object.assign({
-      lede: 'The topology in the manifest describes the hardware: the tools, the units, and which tools each unit can feed. Status names each unit and tool by its id, and a client reads it against the topology the Printer last sent. What changes while the printer runs is in status: each tool in device.extruder and device.nozzle, each unit’s trays in ams, each external slot in vir_slot. Pick a printer from the specification or its traces, then select a tool, a unit, a lane or a spool holder.',
+      lede: 'A printer as the Slicer sees it: the hardware from the topology in its manifest (the tools, the units, and which tools each unit can feed), and what is in it from status, each unit and tool named by its id. Explore one of the specification\'s example printers, or play a change on a printer: a spool recorded or loaded, a box drying or plugged in, a nozzle swapped. Each message is merged into the Slicer\'s copy as a receiver merges it, the parts it changed light up, and the inspector shows the message, why each key is in it or left out, the Slicer\'s copy, and any part you select, decoded. A status diff carries only what changed, but the slot group (ams, vir_slot, filament_state) and each device block travel whole.',
     }, G.topology),
 
     changes: G.changes,

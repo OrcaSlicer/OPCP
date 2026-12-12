@@ -36,7 +36,7 @@ python3 -m unittest discover -s tools/spec_lint -p 'test_*.py'
 python3 tools/spec_lint/lint_spec.py opcp --also README.md conformance_checklist.md
 ```
 
-The [Orca Protocol Explorer](opcp/orca-protocol-explorer.html) is built from `tools/protocol_explorer/`. Its command catalogue, field reference and topology examples are copied from the specification by the sync scripts. Its message flows (`data/flows.json`) and the scenarios of its Changes section (`data/changes.json`) are written by hand, so a change to the rules they show is made there as well. After changing the command summary of [Commands](opcp/05-commands.md), a field table of the status, filament, files or camera chapters, an example or trace the topology section draws, or the explorer's sources, sync and rebuild it:
+The [Orca Protocol Explorer](opcp/orca-protocol-explorer.html) is built from `tools/protocol_explorer/`. Its command catalogue, field reference and topology examples are copied from the specification by the sync scripts. Its message flows (`data/flows.json`) and the changes its printer lab plays (`data/changes.json`) are written by hand, so a change to the rules they show is made there as well. After changing the command summary of [Commands](opcp/05-commands.md), a field table of the status, filament, files or camera chapters, an example or trace the printer lab draws, or the explorer's sources, sync and rebuild it:
 
 ```bash
 python3 tools/protocol_explorer/sync_commands.py opcp
