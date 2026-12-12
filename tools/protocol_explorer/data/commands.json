@@ -1261,7 +1261,7 @@
    "name": "files.delete",
    "group": "Files",
    "dir": "Slicer → Printer",
-   "purpose": "Deletes one regular file in the gcodes root",
+   "purpose": "Deletes one regular file in the gcodes root, or a timelapse video with its picture",
    "req": {
     "files": {
      "command": "delete",
@@ -1278,7 +1278,7 @@
      "path": "Cube.gcode"
     }
    },
-   "notes": "Writes take only the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. A directory fails, and so does a write the Printer refuses while a job is loaded. The reply echoes <code>path</code>.",
+   "notes": "Takes the <code>gcodes</code> and the <code>timelapse</code> root. In <code>timelapse</code> the file is a video, and its picture goes with it; a picture's path, and the video the Printer is still recording, answer -19. A directory fails, and so does a write the Printer refuses while a job is loaded. The reply echoes <code>path</code>.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",
@@ -1308,7 +1308,7 @@
      "to": "archive/Cube.gcode"
     }
    },
-   "notes": "<code>to</code> is the destination, relative to the same root: it must not exist yet, and its parent directory must. The reply echoes <code>path</code> and <code>to</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
+   "notes": "Only in the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. <code>to</code> is the destination, relative to the same root: it must not exist yet, and its parent directory must. The reply echoes <code>path</code> and <code>to</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
    "level": "4",
    "levelName": "4 · Printable (optional)",
    "gate": "",
@@ -1336,7 +1336,7 @@
      "path": "archive/2026"
     }
    },
-   "notes": "An existing directory is a success. The reply echoes <code>path</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
+   "notes": "Only in the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. An existing directory is a success. The reply echoes <code>path</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
    "level": "4",
    "levelName": "4 · Printable (optional)",
    "gate": "",
@@ -1364,7 +1364,7 @@
      "path": "archive/2026"
     }
    },
-   "notes": "A regular file, a directory that is not empty, and the root itself fail with -19. The reply echoes <code>path</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
+   "notes": "Only in the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. A regular file, a directory that is not empty, and the root itself fail with -19. The reply echoes <code>path</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
    "level": "4",
    "levelName": "4 · Printable (optional)",
    "gate": "",

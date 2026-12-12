@@ -1791,13 +1791,13 @@
       },
       "additionalProperties": true
     },
-    "FilesReadRoot": {
-      "description": "The root a files.list or files.metadata request reads: gcodes, the default when root is absent, or timelapse (OPCP, Files and print jobs: The gcodes root).",
+    "FilesRoot": {
+      "description": "The root a files.list, files.metadata or files.delete request names: gcodes, the default when root is absent, or timelapse (OPCP, Files and print jobs: The gcodes root).",
       "type": "string",
       "enum": ["gcodes", "timelapse"]
     },
     "FilesWriteRoot": {
-      "description": "The root of a write, files.delete, files.move, files.mkdir or files.rmdir: only gcodes, the default when root is absent (OPCP, Files and print jobs: File commands and transfers).",
+      "description": "The root of files.move, files.mkdir or files.rmdir: only gcodes, the default when root is absent (OPCP, Files and print jobs: File commands and transfers).",
       "type": "string",
       "enum": ["gcodes"]
     },
@@ -1852,7 +1852,7 @@
           "properties": {
             "command": { "const": "list" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "root": { "$ref": "#/$defs/FilesReadRoot" },
+            "root": { "$ref": "#/$defs/FilesRoot" },
             "path": { "type": "string", "description": "A directory relative to the root; omitted or empty, the root itself." },
             "entries": { "type": "array", "items": { "$ref": "#/$defs/FilesEntry" }, "description": "Reply: one directory level, never recursive; directories first, then files, each sorted by name." },
             "truncated": { "type": "boolean", "description": "Reply: true when entries were left out to fit the reply." }
@@ -1877,7 +1877,7 @@
           "properties": {
             "command": { "const": "metadata" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "root": { "$ref": "#/$defs/FilesReadRoot" },
+            "root": { "$ref": "#/$defs/FilesRoot" },
             "path": { "$ref": "#/$defs/FilesPath" },
             "size": { "type": "integer", "description": "Reply: bytes." },
             "modified": { "type": "number", "description": "Reply: Unix seconds; a fraction is allowed." },
@@ -1893,7 +1893,7 @@
       "additionalProperties": true
     },
     "FilesDelete": {
-      "description": "files.delete: delete one regular file (OPCP, Files and print jobs: Deleting and moving files). The success reply echoes path.",
+      "description": "files.delete: delete one regular file; in the timelapse root a video, with its picture (OPCP, Files and print jobs: Deleting and moving files; Timelapse). The success reply echoes path.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -1907,7 +1907,7 @@
           "properties": {
             "command": { "const": "delete" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "root": { "$ref": "#/$defs/FilesWriteRoot" },
+            "root": { "$ref": "#/$defs/FilesRoot" },
             "path": { "$ref": "#/$defs/FilesPath" }
           },
           "additionalProperties": true

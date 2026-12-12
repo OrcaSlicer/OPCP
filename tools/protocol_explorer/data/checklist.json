@@ -175,7 +175,7 @@
    },
    {
     "id": "printable-7",
-    "text": "Answer <code>files.list</code> (one level, the whole reply within 56 KiB), <code>files.metadata</code> and <code>files.delete</code>; answer <code>files.move</code>, <code>files.mkdir</code> and <code>files.rmdir</code>, or -19 to each you leave out."
+    "text": "Answer <code>files.list</code> (one level, the whole reply within 56 KiB), <code>files.metadata</code> and <code>files.delete</code>, which in the <code>timelapse</code> root deletes a video with its picture; answer <code>files.move</code>, <code>files.mkdir</code> and <code>files.rmdir</code>, or -19 to each you leave out."
    },
    {
     "id": "printable-8",

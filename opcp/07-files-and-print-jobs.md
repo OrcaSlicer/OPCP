@@ -16,7 +16,7 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 8. MUST pause, resume and stop the job, and MUST change nothing when a command has nothing to act on ([Job control](#job-control-pause-resume-stop)).
 9. MUST answer `files.list`, `files.metadata` and `files.delete`, and serve the download with ranges and with `part=thumbnail` ([Listing a directory](#listing-a-directory), [File metadata](#file-metadata), [Deleting and moving files](#deleting-and-moving-files), [Downloading a file](#downloading-a-file)).
 10. MAY implement `files.move`, `files.mkdir` and `files.rmdir`, and MUST answer one it does not implement `-19` ([Deleting and moving files](#deleting-and-moving-files)).
-11. MAY record timelapse videos into the `timelapse` root ([Timelapse](#timelapse)).
+11. MAY record timelapse videos into the `timelapse` root, where a client lists, fetches and deletes them ([Timelapse](#timelapse)).
 
 ## Endpoints and ports
 
@@ -82,7 +82,7 @@ Before a LAN print or store-only send, and when the user re-enters a Printer's a
 
 ### The `gcodes` root
 
-The Printer exposes one print storage area, the `gcodes` root. Every path in this chapter is relative to it: the `param` of `print.gcode_file`, and the `path` of every file command and transfer whose `root` is `gcodes`, the default. A Printer that records timelapse videos also exposes a `timelapse` root, which clients read with `files.list`, `files.metadata` and the download, and never write ([Timelapse](#timelapse)). A leading `/` is ignored.
+The Printer exposes one print storage area, the `gcodes` root. Every path in this chapter is relative to it: the `param` of `print.gcode_file`, and the `path` of every file command and transfer whose `root` is `gcodes`, the default. A Printer that records timelapse videos also exposes a `timelapse` root, which clients read with `files.list`, `files.metadata` and the download, and change only by deleting a video with `files.delete` ([Timelapse](#timelapse)). A leading `/` is ignored.
 
 A Printer MUST confine every client path to its root:
 
@@ -131,16 +131,17 @@ A client reads and changes the Printer's storage with commands in the `files` na
 | Download a file or its picture | `GET /files/download?root&path`, optionally `&part=thumbnail` | The file's bytes, or its picture ([Downloading a file](#downloading-a-file)) | MUST |
 | Upload a file | `POST /files/uploads`, then a `PUT` to its `upload_url` and `POST /files/uploads/{upload_id}/commit` | `{upload_id, upload_url, expires_at}`, then `201 {path, size}` at the commit ([Uploading a file](#uploading-a-file)) | MUST |
 
-**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list` and `files.metadata` read the `gcodes` and the `timelapse` root; the writes, `files.delete`, `files.move`, `files.mkdir` and `files.rmdir`, take only `gcodes`. A success reply carries the fields its section below gives. A failure is `result: "fail"` with an `result` and a `reason` ([Error model](03-message-envelope.md#error-model)):
+**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list`, `files.metadata` and `files.delete` take the `gcodes` and the `timelapse` root; `files.move`, `files.mkdir` and `files.rmdir` take only `gcodes`. A success reply carries `result` `0` and the fields its section below gives. A failure is a negative `result` with a `reason` ([Error model](03-message-envelope.md#error-model)):
 
 | Condition | `result` | `reason`, for example |
 |---|---|---|
 | A required field missing or empty, or a field of the wrong type | `-19` | `"path is required"`, `"to is required"` |
 | A `root` other than `gcodes` or `timelapse` | `-19` | `"root must be gcodes or timelapse"` |
-| A write with a `root` other than `gcodes` | `-19` | `"only the gcodes root is writable"` |
+| `files.move`, `files.mkdir` or `files.rmdir` with a `root` other than `gcodes` | `-19` | `"only the gcodes root is writable"` |
 | A path the [confinement rules](#the-gcodes-root) refuse | `-19` | `"path leaves the root"` |
 | No such file or directory, or a request that breaks a rule of its command | `-19` | `"no such file"`, `"directory not empty"` |
 | A write the Printer refuses while a job is loaded | `-19` | `"a job is loaded"` |
+| Deleting a video the Printer is still recording | `-19` | `"the video is being recorded"` |
 | An optional command the Printer does not implement | `-19` | `"unsupported command"` |
 | Storage failed: an I/O error, full storage, or free space it cannot determine | `-4` | `"storage is not readable"` |
 
@@ -163,7 +164,7 @@ Content-Type: application/json
 
 | Status | `code` | Meaning |
 |---|---|---|
-| `400` | `VALIDATION_ERROR` | A bad root or path, a malformed body, or a write outside the `gcodes` root |
+| `400` | `VALIDATION_ERROR` | A bad root or path, a malformed body, or an upload outside the `gcodes` root |
 | `401` | `UNAUTHORIZED` | The access code is missing or wrong |
 | `403` | `FORBIDDEN` | A refused host or origin ([Topic and endpoint permissions](11-security.md#topic-and-endpoint-permissions)) |
 | `404` | `NOT_FOUND` | No such file, or no such upload |
@@ -297,18 +298,18 @@ The Printer derives these values from the file and leaves out a value the file d
 
 | Request field | Type | Required | Description |
 |---|---|---|---|
-| `root` | string | no | `gcodes`, the default and the only root a client writes |
+| `root` | string | no | `gcodes`, the default; `files.delete` also takes `timelapse` |
 | `path` | string | yes | The file or directory, relative to the root; for `files.move`, the source |
 | `to` | string | on `files.move` | The destination, relative to the same root |
 
 | Command | Reply fields | Level 4 | Description |
 |---|---|---|---|
-| `files.delete` | `path` | MUST | Delete one regular file. A directory fails. |
+| `files.delete` | `path` | MUST | Delete one regular file. A directory fails. In the `timelapse` root the file is a video, and its picture goes with it ([Timelapse](#timelapse)). |
 | `files.move` | `path`, `to` | MAY | Rename or move inside the root. The destination MUST NOT already exist, and its parent directory must. |
 | `files.mkdir` | `path` | MAY | Create a directory, with any missing parents. An existing directory is a success. |
 | `files.rmdir` | `path` | MAY | Remove one empty directory. A regular file, a directory that is not empty, and the root itself fail. |
 
-The success reply gives `path`, and for `files.move` `to`, in the resolved form that [File commands and transfers](#file-commands-and-transfers) describes. Writes are allowed in `gcodes` only: any other `root` answers `-19`, `reason: "only the gcodes root is writable"`, and so does a request that breaks a rule of the table. A write the Printer refuses while a job is loaded answers `-19` with a `reason` that says so. A Printer that does not implement `files.move`, `files.mkdir` or `files.rmdir` answers it `-19`, `reason: "unsupported command"` ([Malformed requests](03-message-envelope.md#malformed-requests)).
+The success reply gives `path`, and for `files.move` `to`, in the resolved form that [File commands and transfers](#file-commands-and-transfers) describes. `files.delete` works in the `gcodes` and the `timelapse` root. `files.move`, `files.mkdir` and `files.rmdir` work in `gcodes` only: any other `root` answers them `-19`, `reason: "only the gcodes root is writable"`. A request that breaks a rule of the table answers `-19` too. A write the Printer refuses while a job is loaded answers `-19` with a `reason` that says so. A Printer that does not implement `files.move`, `files.mkdir` or `files.rmdir` answers it `-19`, `reason: "unsupported command"` ([Malformed requests](03-message-envelope.md#malformed-requests)).
 
 ### Downloading a file
 
@@ -399,7 +400,7 @@ Content-Type: application/json
 
 | Create field | Type | Required | Description |
 |---|---|---|---|
-| `root` | string | yes | `gcodes`, the only root a client writes |
+| `root` | string | yes | `gcodes`, the only root a client uploads to |
 | `path` | string | yes | The destination, relative to the root ([The `gcodes` root](#the-gcodes-root)). The commit creates any directory on it that is missing. |
 | `size` | integer | yes | The number of bytes the client will send |
 
@@ -590,14 +591,15 @@ sequenceDiagram
 
 ## Timelapse
 
-Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse flag. A Printer keeps the videos it records in the `timelapse` root, which a client reads with `files.list`, `files.metadata` and the download ([File commands and transfers](#file-commands-and-transfers)).
+Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse flag. A Printer keeps the videos it records in the `timelapse` root, which a client reads with `files.list`, `files.metadata` and the download, and from which it deletes a video with `files.delete` ([File commands and transfers](#file-commands-and-transfers)).
 
 | Interaction | Wire | Notes |
 |---|---|---|
 | Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`. The Printer replies with `result` `0` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
-| List videos | `{"files":{"command":"list","sequence_id":"20022","root":"timelapse","path":""}}` | Videos are files in the `timelapse` root. A video there SHOULD be an MP4 file with H.264 video: clients play a fetched video as `video/mp4`. |
+| List videos | `{"files":{"command":"list","sequence_id":"20022","root":"timelapse","path":""}}` | Videos are files in the `timelapse` root. A video there SHOULD be an MP4 file with H.264 video: clients play a fetched video as `video/mp4`. The list gives the videos only: a video's picture is not an entry of its own. |
 | Fetch a video | `GET /files/download?root=timelapse&path=…` | Served as `video/mp4`. With ranges, a player streams the video while it downloads ([Downloading a file](#downloading-a-file)). |
 | A video's picture | `GET /files/download?root=timelapse&path=…&part=thumbnail` | The `<name>.jpg` stored beside `<name>.mp4`; `204` when there is none. |
+| Delete a video | `{"files":{"command":"delete","sequence_id":"20023","root":"timelapse","path":"2026-12-10_cube.mp4"}}` | The Printer deletes the video and its picture, then replies with `result` `0` and `path`. A `path` that names a picture or a directory answers `-19`, and so does a video the Printer is still recording, with `reason: "the video is being recorded"`. A Printer that reports `device.cam.tl_free_kb` then reports the room the delete freed ([Timelapse storage](08-camera.md#timelapse-storage)). |
 
 Before a print while recording is on, a client may check that the timelapse storage has room for the print's video, and have the Printer delete its oldest videos to make room. [Timelapse storage](08-camera.md#timelapse-storage) gives the two commands, `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and the `device.cam` fields that report the room.
 
@@ -611,7 +613,7 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
-- [ ] Answer `files.list` with one directory level within 56 KiB for the whole reply, with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` only in the `gcodes` root, with no host path in a `reason` or an error `message`.
+- [ ] Answer `files.list` with one directory level within 56 KiB for the whole reply, with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.
 - [ ] Serve downloads from the `gcodes` and `timelapse` roots with `Range`, `ETag` and `If-Range`; with `part=thumbnail`, serve the file's picture (a QOI image converted to PNG), and `204` when it has none.
 - [ ] Keep every reply under 64 KiB, and keep the MQTT session serviced during long downloads and uploads.
-- [ ] Optional: `files.move`, `files.mkdir` and `files.rmdir` (`-19` without them), `camera.ipcam_timelapse` with videos in the `timelapse` root, and `gcode_file_prepare_percent` with `PREPARE` while the job is prepared.
+- [ ] Optional: `files.move`, `files.mkdir` and `files.rmdir` (`-19` without them), `camera.ipcam_timelapse` with videos in the `timelapse` root, listed without their pictures, and `gcode_file_prepare_percent` with `PREPARE` while the job is prepared.
