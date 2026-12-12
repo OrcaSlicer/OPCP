@@ -9,7 +9,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 1. MUST, for level 2, answer `pushing.pushall` with a full status frame, answer `info.get_version` and `info.get_capabilities`, and publish `print.push_status` ([Session and synchronisation](#session-and-synchronisation)).
 2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), and every gated level-3 command, such as a [`print.print_option`](#printprint_option) field, a [`print.set_fan`](#printset_fan) fan or an [update confirm](#upgradeupgrade_confirm--upgradeconsistency_confirm), whose gate signal you report ([Summary](#summary)).
 3. MUST, for level 4, implement [`print.gcode_file`](#printgcode_file), the file commands `files.space`, `files.list`, `files.metadata` and `files.delete`, [`info.get_print_history`](#infoget_print_history), and the byte transfers: download, and uploads with their commit ([Files](#files)).
-4. MUST, for level 5, implement `print.ams_filament_setting` when you report `support_filament_slots`, the feeder commands when you report `support_fms`, `filament_mapping` on `print.gcode_file` when you report `support_filament_mapping`, and `print.ams_filament_drying` for every unit whose manifest entry has `dryer` `true` when you report `support_remote_dry` ([Filament](#filament)).
+4. MUST, for level 5, implement `print.ams_filament_setting` when you report `support_filament_slots`, the feeder commands when you report `support_fms`, `filament_mapping` on `print.gcode_file` when you report `support_filament_mapping`, and `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true` when you report `support_remote_dry` ([Filament](#filament)).
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
 6. MUST answer `pushing.pushall`, `info.get_version` and `info.get_capabilities` from current state, never from a duplicate cache ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 7. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the commands OPCP does not define, with `result -19` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
@@ -55,7 +55,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.gcode_line`](#printgcode_line) | 3 | S→P | Yes | — |
 | [`print.print_speed`](#printprint_speed) | 3 | S→P | Yes | — |
 | [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field (manifest or status): `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup`; the other fields have no OPCP signal ([`print.print_option`](#printprint_option)) |
-| [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `capabilities.topology.tools[]` is `false`; `2` and `3` in the manifest's `capabilities.fan_indexes`, or, without that field, `support_aux_fan` and `support_chamber_fan` (manifest); with the manifest's `capabilities.airduct`, instead the fans the current mode's `ctrl` lists (status `device.airduct.modeCur`) ([`print.set_fan`](#printset_fan)) |
+| [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in status `topology.tools[]` is `false`; `2` and `3` in the manifest's `capabilities.fan_indexes`, or, without that field, `support_aux_fan` and `support_chamber_fan` (manifest); with the manifest's `capabilities.airduct`, instead the fans the current mode's `ctrl` lists (status `device.airduct.modeCur`) ([`print.set_fan`](#printset_fan)) |
 | [`print.set_airduct`](#printset_airduct) | 3 | S→P | Yes | the manifest's `capabilities.airduct`, for a mode its `modes[]` lists ([`print.set_airduct`](#printset_airduct)) |
 | [`print.close_air_filt`](#printclose_air_filt) | 3 | S→P | Yes | manifest flag `support_air_purification` `true`, while status `stg_cur` is `66` ([`print.close_air_filt`](#printclose_air_filt)) |
 | [`system.ledctrl`](#systemledctrl) | 3 | S→P | Yes | — |
@@ -82,7 +82,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.ams_filament_setting`](#filament) | 5 | S→P | Yes | manifest flag `support_filament_slots` `true` |
 | [`print.ams_get_rfid`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.auto_stop_ams_dry`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
-| [`print.ams_filament_drying`](#filament) | 5 | S→P | Yes | manifest flag `support_remote_dry` `true`, for a unit whose manifest entry has `dryer` `true` |
+| [`print.ams_filament_drying`](#filament) | 5 | S→P | Yes | manifest flag `support_remote_dry` `true`, for a unit whose topology entry has `dryer` `true` |
 | [`camera.ipcam_record_set`](#camera-and-ai-detection) | 6 | S→P | Yes | status `ipcam.ipcam_dev` `"1"` or absent, and status `sdcard` `true` |
 | [`camera.ipcam_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | — |
 | [`camera.ipcam_resolution_set`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_1080dpi` `true` (manifest or status) and more than one status `ipcam.resolution_supported` value |
@@ -136,7 +136,7 @@ Slicer → Printer · Level 2
 The full snapshot of an idle single-tool Printer whose manifest is the [`info.get_capabilities`](#infoget_capabilities) example below, with its spool holder empty. It carries every field a Printer that accepts prints always sends, and the slot group, because the Printer advertises `filament_slots` ([Required fields](04-status-reporting.md#required-fields), [The slot group](06-filament.md#the-slot-group)):
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"mc_remaining_time":0,"print_error":0,"nozzle_temper":24.2,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"N/A"}]}},"sdcard":true,"support_send_to_sd":true,"structure_hash":"sha256:9fa93c6f58764cfe","ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"","tray_info_idx":"","tray_color":"00000000","tag_uid":"0000000000000000"}]},"t_utc":1794816000000}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"mc_remaining_time":0,"print_error":0,"nozzle_temper":24.2,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"N/A"}]}},"sdcard":true,"support_send_to_sd":true,"topology":{"tools":[{"id":"T0","part_fan":true}],"material_units":[]},"ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"","tray_info_idx":"","tray_color":"00000000","tag_uid":"0000000000000000"}]},"t_utc":1794816000000}
 ```
 
 ### `info.get_version`
@@ -182,7 +182,7 @@ No request fields. The Slicer sends it at every connect and discards the previou
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"capabilities":{"flags_schema":"orca.capabilities.v1","flags":{"support_filament_slots":true,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true},"topology":{"topology_schema":"orca.topology.v1","structure_hash":"sha256:9fa93c6f58764cfe","tools":[{"id":"T0","part_fan":true}],"material_units":[]}}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"capabilities":{"flags":{"support_filament_slots":true,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true}}}}
 ```
 
 ### `print.push_status`
@@ -631,7 +631,7 @@ Each `fan_index` names a fixed fan:
 | `fan_index` | integer | Yes | `1` the active tool's part-cooling fan, `2` the auxiliary fan, `3` the chamber fan. On a Printer with an airduct, the id of any fan the current mode controls ([`print.set_airduct`](#printset_airduct)). |
 | `speed` | integer | Yes | Percent, `0` to `100`. The Printer rounds it to the steps its fan supports. |
 
-Two manifest fields say which fans a Printer has. `capabilities.fan_indexes` lists the printer-wide indexes it accepts, `2` and `3`: `[]` means neither, and without the field a client goes by the manifest's `support_aux_fan` and `support_chamber_fan`, never by their values in status ([Capability flags](04-status-reporting.md#capability-flags)). Each tool's `part_fan` in `capabilities.topology.tools[]` says whether that tool has a part-cooling fan, and absent means unknown, so a client offers `fan_index` `1` unless the current tool's `part_fan` is `false`. Like the rest of the manifest, these fields hold for the connection: a fan the owner remaps shows after the client reconnects, and until then a removed fan answers `-19`.
+Two fields say which fans a Printer has. The manifest's `capabilities.fan_indexes` lists the printer-wide indexes it accepts, `2` and `3`: `[]` means neither, and without the field a client goes by the manifest's `support_aux_fan` and `support_chamber_fan`, never by their values in status ([Capability flags](04-status-reporting.md#capability-flags)). Each tool's `part_fan` in the status `topology.tools[]` says whether that tool has a part-cooling fan, and absent means unknown, so a client offers `fan_index` `1` unless the current tool's `part_fan` is `false`. `capabilities.fan_indexes` holds for the connection, like the rest of the manifest: a fan the owner remaps shows after the client reconnects, and until then a removed fan answers `-19`.
 
 A Printer whose manifest carries `capabilities.airduct` sets its fans by airflow mode instead ([`print.set_airduct`](#printset_airduct)). A client then offers a speed control for each fan the current mode's `ctrl` lists, and sends that fan's id as `fan_index`, for example `10` for a second auxiliary fan. Without `capabilities.airduct`, `fan_index` is `1`, `2` or `3`.
 
@@ -674,7 +674,7 @@ Some Printers run their fans and air doors together in modes: one that cools the
 {"print":{"command":"set_airduct","sequence_id":"20094","result":0}}
 ```
 
-The modes are structure, so the manifest describes them and status never does. `capabilities.airduct`:
+The modes do not change while the Printer runs, so the manifest describes them and status never does. `capabilities.airduct`:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1105,7 +1105,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | `ams_id`, `slot_id`, `tray_type`, `tray_info_idx`, `tray_color`, `nozzle_temp_min`, `nozzle_temp_max` | Record the filament in the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
 | [`print.ams_get_rfid`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `slot_id` | Re-read the spool tag of the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
 | [`print.auto_stop_ams_dry`](06-filament.md#box-control-and-maintenance-commands) | — | Stop the drying of every unit. |
-| [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) | `ams_id`, `mode`, `filament`, `temp`, `duration` | Start or stop drying one unit whose manifest entry has `dryer` `true`, within its `dry_temp_min` to `dry_temp_max`. Gate: `support_remote_dry`. |
+| [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) | `ams_id`, `mode`, `filament`, `temp`, `duration` | Start or stop drying one unit whose topology entry has `dryer` `true`, within its `dry_temp_min` to `dry_temp_max`. Gate: `support_remote_dry`. |
 
 ```json
 {"print":{"command":"ams_control","sequence_id":"20047","param":"resume"}}

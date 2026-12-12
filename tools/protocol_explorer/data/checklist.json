@@ -81,7 +81,7 @@
    },
    {
     "id": "connected-10",
-    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code> and its nozzle in <code>device.nozzle</code>, a single-tool Printer included; with more than 15 tools, report tool 0 alone. With a topology in the manifest, send its <code>structure_hash</code> in status."
+    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code> and its nozzle in <code>device.nozzle</code>, a single-tool Printer included; with more than 15 tools, report tool 0 alone. With a topology, send it whole in every full snapshot and in a diff when it changes."
    }
   ]
  },
@@ -194,7 +194,7 @@
   "items": [
    {
     "id": "multi-material-1",
-    "text": "Send the slot group, <code>ams</code>, one <code>vir_slot</code> entry per tool and <code>structure_hash</code>, in every full snapshot, also with no multi-material unit."
+    "text": "Send the slot group, <code>ams</code>, one <code>vir_slot</code> entry per tool and <code>topology</code>, in every full snapshot, also with no multi-material unit."
    },
    {
     "id": "multi-material-2",
@@ -210,7 +210,7 @@
    },
    {
     "id": "multi-material-5",
-    "text": "Send the whole slot group in every diff that changes any part of it, and change <code>structure_hash</code> whenever the topology changes."
+    "text": "Send the whole slot group in every diff that changes any part of it, and send the new topology at once whenever the hardware changes."
    },
    {
     "id": "multi-material-6",

@@ -225,7 +225,7 @@ A Slicer publishes a command and learns its outcome from the reply and the statu
 |---|---|
 | `pushing.pushall` | at connect, and again at any time, for example when it cannot apply a diff ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)) |
 | `pushing.start` | only as a silence probe, never at connect |
-| `info.get_capabilities` | at connect; again once 10 s have passed since its last request while it has no usable manifest, and when status advertises another `structure_hash` ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)) |
+| `info.get_capabilities` | at connect; again once 10 s have passed since its last request while it has no usable manifest ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)) |
 | A `files.*` command | waits 15 s for the reply, then fails the operation; a reply that comes later is ignored |
 | Online state | any inbound message other than a `files.*` reply marks the printer online; `event.client.disconnected` marks it offline |
 

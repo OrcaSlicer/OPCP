@@ -4,7 +4,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 
 The filament system tells the Slicer what material sits in every place the Printer can feed from: one external spool per tool, and the slots of any multi-material boxes (AMS, MMU, AFC and similar feeders). It also lets the Slicer edit those records, load and unload filament, and bind the filaments of a sliced job to physical slots when a print starts. A Printer needs this part of the protocol as soon as a Slicer should show its spools, copy them into a project, or map a multi-material print onto its slots. This is level 5 of [What a printer has to implement](README.md#what-a-printer-has-to-implement): a Printer that implements it, including one with no multi-material hardware at all, reports one external slot per tool. A Printer below level 5 reports no filament at all: a Slicer then shows only an empty placeholder spool holder for each tool, with no record to copy or map.
 
-Filament state travels in the slot group of `print.push_status`: the `ams`, `vir_slot` and `structure_hash` keys, and `filament_state` from a Printer that reports spool inventory. What each unit is, and which tools it can feed, is in the manifest's topology. This chapter defines those objects, the slot addressing rules, the capability gating of the filament commands, the per-print `filament_mapping` field and the topology.
+Filament state travels in the slot group of `print.push_status`: the `ams`, `vir_slot` and `topology` keys, and `filament_state` from a Printer that reports spool inventory. What each unit is, and which tools it can feed, is in the topology. This chapter defines those objects, the slot addressing rules, the capability gating of the filament commands, the per-print `filament_mapping` field and the topology.
 
 ## What a Printer must do
 
@@ -22,9 +22,9 @@ Filament state travels in the slot group of `print.push_status`: the `ams`, `vir
 12. MUST, if you load filament, accept `print.ams_change_filament` with the tool in `extruder_id`, refuse a slot that cannot reach that tool, never rely on its `curr_temp` and `tar_temp` for safety, and keep each tool's slot fields in `device.extruder` current ([Loading, unloading and box control](#loading-unloading-and-box-control), [Active slot](#active-slot)).
 13. MUST refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` while you do not report `support_filament_mapping` `true` ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
 14. MUST, when you report spool inventory, send it as `filament_state` in every report of the slot group, also when no slot has any ([Spool inventory](#spool-inventory-filament_state)).
-15. MUST describe every unit in the manifest's `capabilities.topology.material_units[]`, a unit that dries with its drying temperature range, and send the topology's `structure_hash` in status, changed whenever the topology changes ([Units](#units), [`structure_hash`](#structure_hash)).
+15. MUST describe every unit in the topology's `material_units[]`, a unit that dries with its drying temperature range, and send the new topology at once whenever it changes ([Units](#units), [Topology changes](#topology-changes)).
 16. MUST, if you report `ams_status`, keep its `main` at 1, and the loading bits of `device.extruder.state` set, from accepting a load or an unload until the change ends ([Filament change progress](04-status-reporting.md#filament-change-progress)).
-17. MUST, when you report `support_remote_dry` `true`, accept `print.ams_filament_drying` for every unit whose manifest entry has `dryer` `true`, refuse with `result` −19 a `temp` outside that entry's `dry_temp_min` to `dry_temp_max`, and report each such unit's drying in its `ams.ams[]` entry ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
+17. MUST, when you report `support_remote_dry` `true`, accept `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true`, refuse with `result` −19 a `temp` outside that entry's `dry_temp_min` to `dry_temp_max`, and report each such unit's drying in its `ams.ams[]` entry ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
 
 ## Slot identity
 
@@ -35,7 +35,7 @@ Every slot has a two-part address `(ams_id, slot_id)`. The same address is used 
 | Tool | An independent hotend. Tools are numbered 0 to *n* − 1 in the same order as the G-code tool numbers. A Printer reports at most 15 tools ([Tool status](04-status-reporting.md#tool-status)). |
 | External slot | The spool holder of a tool (no box). Tool *n*'s external slot is `ams_id = 255 − n`, `slot_id = 0`; a receiver ignores `slot_id` for `ams_id` 241..255, except that in `snow`, `star` and `spre` slot `0xFF` marks the none value ([Active slot](#active-slot)). Tool 0 → 255, tool 1 → 254, tool 2 → 253, … down to 241 for tool 14. `ams_id` 240, a sixteenth tool's, stays unused. |
 | Virtual tray id | The external slot's id in status: the string `"255"`, `"254"`, … (the same number as its `ams_id`). |
-| Box | A multi-material unit: a multi-slot material source (AMS, MMU, AFC unit). A box has a numeric `ams_id` from 0 to 239 that is unique on the Printer and kept for the unit; ids may be sparse. It reaches the tools its manifest entry names ([Units](#units)). |
+| Box | A multi-material unit: a multi-slot material source (AMS, MMU, AFC unit). A box has a numeric `ams_id` from 0 to 239 that is unique on the Printer and kept for the unit; ids may be sparse. It reaches the tools its topology entry names ([Units](#units)). |
 | Box slot | `(ams_id, slot_id)` with `slot_id` = 0 .. `lane_count` − 1 inside the box, at most 63. |
 
 `device.extruder`'s `snow`, `star` and `spre` pack the same pair as `(ams_id << 8) | slot_id` ([Active slot](#active-slot)). No field numbers a slot with a single flat index, and no bit mask lists units or slots: a unit or tray listed in status is present. A Printer sends no `ams_exist_bits`, `tray_exist_bits`, `tray_read_done_bits`, `tray_reading_bits`, `tray_is_bbl_bits`, `ams.ams[].info`, `ams.tray_now` or `ams.tray_tar`, and it ignores `target` and `tray_id` wherever a client sends them, addressing the slot by `ams_id` and `slot_id`.
@@ -44,36 +44,36 @@ A unit has 1 to 64 lanes, so `slot_id` never reaches the 255 that marks an unloa
 
 An address that names no configured slot (an unknown `ams_id`, a `slot_id` beyond the box's slot count, or a tool the Printer does not have) is invalid everywhere and is refused with `result` −19.
 
-A Printer with more than 15 tools reports as a single-tool Printer ([Tool status](04-status-reporting.md#tool-status)): one `vir_slot` entry, `"255"`, and in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays. Its manifest still lists every tool and every unit, because the manifest describes the hardware, and a client offers only the slots that reach tool 0. A unit it reports that sits behind a switch carries `tool_now` only while the switch routes it to tool 0, and leaves `tool_now` out while it feeds another tool. A client still offers the unit's lanes that reach tool 0, whatever its route: a load into tool 0 routes the switch there ([Loading, unloading and box control](#loading-unloading-and-box-control)). The Printer refuses with `result` −19 any `extruder_id` other than 0, in a load, an unload or a mapping entry, and a mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
+A Printer with more than 15 tools reports as a single-tool Printer ([Tool status](04-status-reporting.md#tool-status)): one `vir_slot` entry, `"255"`, and in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays. Its topology still lists every tool and every unit, because the topology describes the hardware, and a client offers only the slots that reach tool 0. A unit it reports that sits behind a switch carries `tool_now` only while the switch routes it to tool 0, and leaves `tool_now` out while it feeds another tool. A client still offers the unit's lanes that reach tool 0, whatever its route: a load into tool 0 routes the switch there ([Loading, unloading and box control](#loading-unloading-and-box-control)). The Printer refuses with `result` −19 any `extruder_id` other than 0, in a load, an unload or a mapping entry, and a mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
 
 ## Status model
 
-Filament state is not a message of its own. It travels inside `print.push_status` on the report topic as the slot group, top-level keys of the `print` object: `ams` (boxes and their slots), `vir_slot` (external slots), `structure_hash` (the topology the report goes with) and, from a Printer that reports spool inventory, `filament_state` ([Spool inventory](#spool-inventory-filament_state)). Which slot each tool holds is in `device.extruder` ([Active slot](#active-slot)). This section starts with a Printer that has no box, then adds boxes and a second tool.
+Filament state is not a message of its own. It travels inside `print.push_status` on the report topic as the slot group, top-level keys of the `print` object: `ams` (boxes and their slots), `vir_slot` (external slots), `topology` (the hardware the report describes) and, from a Printer that reports spool inventory, `filament_state` ([Spool inventory](#spool-inventory-filament_state)). Which slot each tool holds is in `device.extruder` ([Active slot](#active-slot)). This section starts with a Printer that has no box, then adds boxes and a second tool.
 
 ### A Printer without a multi-material unit
 
 The simplest Printer has one tool and a spool holder. It still takes part:
 
-- It reports `ams` with `"ams": []`, one `vir_slot` entry per tool and `structure_hash`, and its manifest's `material_units` is `[]` ([Example: single tool, no box](#example-single-tool-no-box)). Sending the empty `ams` object lets the Slicer clear any boxes it remembered.
+- It reports `ams` with `"ams": []`, one `vir_slot` entry per tool, and a `topology` whose `material_units` is `[]` ([Example: single tool, no box](#example-single-tool-no-box)). Sending the empty `ams` object lets the Slicer clear any boxes it remembered.
 - It SHOULD report `support_filament_slots` `true` and accept `print.ams_filament_setting` for `ams_id` 255 (and 254 … for further tools), so users can record what is on the spool holder and sync it ([Slot editing](#slot-editing)).
 - It advertises `fms: false` and `filament_mapping: false` unless it implements them; the Slicer never sends `filament_mapping` to a Printer that reports no box.
 
 ### Delivery rules
 
 - A Printer that reports any filament slot, its spool holder included, implements level 5, and every full snapshot it sends (`msg` 0, for example the reply to `pushing.pushall`) MUST carry the slot group ([The slot group](#the-slot-group)). A Printer below level 5 sends no `ams`, `vir_slot` or `filament_state`.
-- A differential frame (`msg` 1) carries the slot group only when something inside it changed, and then MUST carry the whole group: every unit with every tray, every external slot, `structure_hash`, and `filament_state` from a Printer that reports inventory. A receiver replaces `ams` and `vir_slot` whole ([The slot group](#the-slot-group)), so a unit, a tray or a spool holder missing from a report of the group is gone, also when a Printer moves to the one-tool report of more than 15 tools ([Slot identity](#slot-identity)).
+- A differential frame (`msg` 1) carries the slot group only when something inside it changed, and then MUST carry the whole group: every unit with every tray, every external slot, the `topology`, and `filament_state` from a Printer that reports inventory. A receiver replaces `ams`, `vir_slot` and `topology` whole ([The slot group](#the-slot-group)), so a unit, a tray or a spool holder missing from a report of the group is gone, also when a Printer moves to the one-tool report of more than 15 tools ([Slot identity](#slot-identity)).
 - After a slot record changes (by any means) the Printer SHOULD publish the new slot group promptly; the Slicer relies on the status frame, not on the command ack, to update the slot.
 - The types in the tables below are REQUIRED, including the numbers sent as strings. The Slicer does not convert a field of the wrong JSON type (a number where a string is expected, or the reverse). Such a field in `ams` can stop it reading the slot group there, so the units, trays and external slots after it are not updated from that report; such a field in a `vir_slot` entry makes it drop that entry.
 
 ### The slot group
 
-`ams`, `vir_slot` and `structure_hash`, with `filament_state` from a Printer that reports spool inventory, form one group at the top level of the `print` object.
+`ams`, `vir_slot` and `topology`, with `filament_state` from a Printer that reports spool inventory, form one group at the top level of the `print` object.
 
 - A report that carries any key of the group carries the whole group: every full snapshot of a level-5 Printer, and every diff in which anything in the group changed.
 - A Printer that reports inventory sends `filament_state` in every report of the group, with an empty `slots[]` when no slot has any. A Printer that reports none never sends it.
-- The group is an exception to the key-by-key merge of [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs): a receiver replaces each key of the group whole, and never merges inside `ams` or `filament_state`. A key the new report leaves out, such as `ams.cfs` after a feeder is removed, is gone. The receiver's copy of the group therefore always comes from one report: a missed diff leaves it stale until the next report that carries the group, never mixed. A diff for one slot's change is the size of the whole group.
-- `structure_hash` equals the `structure_hash` of the manifest's `capabilities.topology` ([`structure_hash`](#structure_hash)).
-- A Printer below level 5 sends none of `ams`, `vir_slot` and `filament_state`. When its manifest carries a topology, it sends `structure_hash` alone, in every full snapshot and in a diff when it changes.
+- The group is an exception to the key-by-key merge of [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs): a receiver replaces each key of the group whole, and never merges inside `ams`, `topology` or `filament_state`. A key the new report leaves out, such as `ams.cfs` after a feeder is removed, is gone. The receiver's copy of the group therefore always comes from one report: a missed diff leaves it stale until the next report that carries the group, never mixed. A diff for one slot's change is the size of the whole group.
+- `topology` describes the hardware the rest of the group reports on ([Topology](#topology)). Because the group travels whole, a client always reads the trays against the topology of the same report.
+- A Printer below level 5 sends none of `ams`, `vir_slot` and `filament_state`. When it reports a topology, it sends `topology` alone, in every full snapshot and in a diff when it changes.
 
 ### Status flow
 
@@ -83,16 +83,14 @@ sequenceDiagram
     participant Printer
     Slicer->>Printer: pushing.pushall
     Slicer->>Printer: info.get_capabilities
-    Printer-->>Slicer: print.push_status msg=0 (the whole slot group)
-    Printer-->>Slicer: reply with flags and topology (material_units, structure_hash)
+    Printer-->>Slicer: print.push_status msg=0 (the whole slot group, topology included)
+    Printer-->>Slicer: reply with the flags
     Note over Printer: a slot record changes
     Printer-->>Slicer: print.push_status msg=1 (the whole slot group)
     Note over Slicer: each key of the group replaced whole:<br/>units, trays and spool holders it leaves out are gone
     Note over Printer: a unit is plugged in
-    Printer-->>Slicer: print.push_status msg=1 (slot group, new structure_hash)
-    Note over Slicer: slot controls held until the matching manifest
-    Slicer->>Printer: info.get_capabilities
-    Printer-->>Slicer: reply with the topology for the new structure_hash
+    Printer-->>Slicer: print.push_status msg=1 (slot group with the new topology)
+    Note over Slicer: the new unit shows as the new topology describes it
 ```
 
 ### External slots (`vir_slot`)
@@ -127,7 +125,7 @@ Box trays and external slots carry the same fields. The only difference is `id`.
 
 ### Example: single tool, no box
 
-A Printer with one hotend and a spool of PETG on its holder. Its manifest's `material_units` is `[]`. Other `push_status` fields are trimmed.
+A Printer with one hotend and a spool of PETG on its holder. Its topology's `material_units` is `[]`. Other `push_status` fields are trimmed.
 
 ```json
 {
@@ -136,7 +134,10 @@ A Printer with one hotend and a spool of PETG on its holder. Its manifest's `mat
     "msg": 0,
     "sequence_id": "30001",
     "gcode_state": "IDLE",
-    "structure_hash": "sha256:9fa93c6f58764cfe",
+    "topology": {
+      "tools": [ { "id": "T0", "part_fan": true } ],
+      "material_units": []
+    },
     "ams": {
       "ams": []
     },
@@ -178,13 +179,13 @@ A tray that lacks either `tray_type` or `tray_info_idx` is treated as "no materi
 
 ### Units
 
-A unit is described in two places, linked by its `ams_id`. Status lists in `ams.ams[]` the units present now, with what is in them; the manifest's `capabilities.topology.material_units[]` ([Topology](#topology)) says what each unit is and which tools it can feed. Every unit in `ams.ams[]` has a manifest entry with the same `ams_id`. A unit the manifest lists and status does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its lanes reaches tool 0 ([Slot identity](#slot-identity)).
+A unit is described in two places of the slot group, linked by its `ams_id`. `ams.ams[]` lists the units present now, with what is in them; the topology's `material_units[]` ([Topology](#topology)) says what each unit is and which tools it can feed. Every unit in `ams.ams[]` has a topology entry with the same `ams_id`. A unit the topology lists and `ams` does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its lanes reaches tool 0 ([Slot identity](#slot-identity)).
 
 Each unit in `ams.ams[]`:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `id` | string (decimal) | yes | The box's `ams_id`, e.g. `"0"`, the same as its manifest entry's. |
+| `id` | string (decimal) | yes | The box's `ams_id`, e.g. `"0"`, the same as its topology entry's. |
 | `tray` | array of tray objects | yes | One entry per configured slot of the box, `id` the `slot_id`, below the unit's `lane_count`, each id once. A slot that is not configured is not listed ([Empty, unknown and unconfigured slots](#empty-unknown-and-unconfigured-slots)). |
 | `tool_now` | integer | no | For a unit behind a switch, the tool the switch routes it to now. On a Printer with more than 15 tools, sent only while that tool is 0 ([Slot identity](#slot-identity)). |
 | `temp` | string (decimal °C) | no | Box temperature. |
@@ -221,16 +222,14 @@ The Printer assigns the ids:
 - A unit keeps its `ams_id` for its serial. The Printer remembers each serial's id while the unit is plugged in and after, so a unit re-plugged, moved to another tool or swapped with another keeps its id. A new serial takes the lowest id that is not reserved.
 - A configured unit without a serial reserves the id its configuration gives.
 - When all 240 ids are reserved, the Printer forgets the serial it saw least recently among the units not connected now, and reuses its id. It never takes the id of a connected unit.
-- A Printer reports at most 64 box slots in all, counting each configured unit whether it is connected or not. A unit that would take it past 64 is not reported, in the manifest or in status, and the Printer tells the user through its own interface. Every unit has a lane, so the units present or configured hold at most 64 ids, and at least 176 of the 240 are always free or held by an absent unit with a serial: the ids cannot run out.
-- Any change to the units, a unit plugged in, moved or removed or an id reused, changes `structure_hash` ([`structure_hash`](#structure_hash)). A client SHOULD compare `sn` before it keeps a record for a unit, because a reused id can name another unit.
+- A Printer reports at most 64 box slots in all, counting each configured unit whether it is connected or not. A unit that would take it past 64 is not reported, in the topology or in `ams`, and the Printer tells the user through its own interface. Every unit has a lane, so the units present or configured hold at most 64 ids, and at least 176 of the 240 are always free or held by an absent unit with a serial: the ids cannot run out.
+- Any change to the units, a unit plugged in, moved or removed or an id reused, is reported at once with the new topology ([Topology changes](#topology-changes)). A client SHOULD compare `sn` before it keeps a record for a unit, because a reused id can name another unit.
 
-A four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at 45 to 65 °C, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3.
+The topology of a four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at 45 to 65 °C, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3.
 
 ```json
 {
   "topology": {
-    "topology_schema": "orca.topology.v1",
-    "structure_hash": "sha256:8a95df057a4bb014",
     "tools": [ { "id": "T0" }, { "id": "T1" }, { "id": "T2" }, { "id": "T3" } ],
     "motion": { "kind": "toolchanger" },
     "material_units": [
@@ -242,11 +241,11 @@ A four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at
 }
 ```
 
-Its status lists the trays of each unit present under the same ids, nine for unit 1, and `vir_slot` one external slot per tool, `"255"` to `"252"`.
+Its `ams` lists the trays of each unit present under the same ids, nine for unit 1, and `vir_slot` one external slot per tool, `"255"` to `"252"`.
 
 ### Example: one 4-slot box
 
-One tool fed by box 0, which its manifest entry describes with `lane_count` 4 and `feeds` `["T0"]`. Slots 0 and 1 hold filament, slot 2 is empty, slot 3 has not been reported yet; the external slot is empty.
+One tool fed by box 0, which its topology entry describes with `lane_count` 4 and `feeds` `["T0"]`. Slots 0 and 1 hold filament, slot 2 is empty, slot 3 has not been reported yet; the external slot is empty.
 
 ```json
 {
@@ -255,7 +254,13 @@ One tool fed by box 0, which its manifest entry describes with `lane_count` 4 an
     "msg": 0,
     "sequence_id": "30002",
     "gcode_state": "IDLE",
-    "structure_hash": "sha256:22ab478ca601cb4c",
+    "topology": {
+      "tools": [ { "id": "T0" } ],
+      "motion": { "kind": "single" },
+      "material_units": [
+        { "ams_id": 0, "model": "Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": false, "rfid": false }
+      ]
+    },
     "ams": {
       "ams": [
         {
@@ -322,18 +327,7 @@ Which slot feeds each tool is reported in `device.extruder`, from the Printer's 
 
 ### Example: two tools, a box on each
 
-Tool 0 is fed by a 4-slot box with `ams_id` 0; tool 1 by a 2-slot box with `ams_id` 1. Each tool also has an external slot. Tool 0 has slot 1 of box 0 loaded and a sensor that sees it; tool 1 has its external spool loaded, which it has no sensor to see. Its manifest lists the two boxes:
-
-```json
-{
-  "material_units": [
-    { "ams_id": 0, "model": "Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": false, "rfid": false },
-    { "ams_id": 1, "model": "Box 2", "lane_count": 2, "feeds": ["T1"], "dryer": false, "rfid": false }
-  ]
-}
-```
-
-Status, with other `push_status` fields trimmed. `state` 2 says two tools, tool 0 current, no switch or load running.
+Tool 0 is fed by a 4-slot box with `ams_id` 0; tool 1 by a 2-slot box with `ams_id` 1. Each tool also has an external slot. Tool 0 has slot 1 of box 0 loaded and a sensor that sees it; tool 1 has its external spool loaded, which it has no sensor to see. Status, with other `push_status` fields trimmed; its topology lists the two boxes and says which tool has a filament sensor. `state` 2 says two tools, tool 0 current, no switch or load running.
 
 ```json
 {
@@ -357,7 +351,13 @@ Status, with other `push_status` fields trimmed. `state` 2 says two tools, tool 
         ]
       }
     },
-    "structure_hash": "sha256:e17b77025e0400bd",
+    "topology": {
+      "tools": [ { "id": "T0", "filament_sensor": true }, { "id": "T1", "filament_sensor": false } ],
+      "material_units": [
+        { "ams_id": 0, "model": "Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": false, "rfid": false },
+        { "ams_id": 1, "model": "Box 2", "lane_count": 2, "feeds": ["T1"], "dryer": false, "rfid": false }
+      ]
+    },
     "ams": {
       "ams": [
         {
@@ -451,7 +451,7 @@ Four manifest flags in `capabilities.flags` of the `info.get_capabilities` reply
 | `support_filament_slots` | boolean | The Printer stores slot records and accepts `print.ams_filament_setting`. |
 | `support_fms` | boolean | The Printer bridges physical filament commands (load/unload, box control, RFID refresh, drying stop). |
 | `support_filament_mapping` | boolean | The Printer accepts the `filament_mapping` field on `print.gcode_file`. |
-| `support_remote_dry` | boolean | The Printer accepts `print.ams_filament_drying` for every unit whose manifest entry has `dryer` `true`. |
+| `support_remote_dry` | boolean | The Printer accepts `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true`. |
 
 The four are independent: a Printer with only external spools typically reports `support_filament_slots: true`, `support_fms: false`, `support_filament_mapping: false`. A Printer reports them in the manifest only. The Slicer reads only JSON booleans here, and treats each as `false` until the capabilities reply arrives.
 
@@ -830,7 +830,7 @@ All are gated by `support_fms`, and are acknowledged with the plain ack. A Print
 
 ### `print.ams_filament_drying` — dry a unit
 
-Starts or stops drying the filament in one unit. A client offers it for a unit whose manifest entry has `dryer` `true` when the manifest flag `support_remote_dry` is `true`; `support_fms` does not gate it. A Printer that reports the flag accepts the command for every unit whose entry has `dryer` `true`.
+Starts or stops drying the filament in one unit. A client offers it for a unit whose topology entry has `dryer` `true` when the manifest flag `support_remote_dry` is `true`; `support_fms` does not gate it. A Printer that reports the flag accepts the command for every unit whose entry has `dryer` `true`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -850,12 +850,12 @@ With `mode` `0` the Printer stops the unit's drying and ignores every field but 
 
 The Printer acknowledges once the unit has started or stopped, then reports the drying in the unit's `ams.ams[]` entry ([Units](#units)):
 
-- `dry_status` for every unit whose manifest entry has `dryer` `true`, and `dry_time`, the minutes left, while it dries.
+- `dry_status` for every unit whose topology entry has `dryer` `true`, and `dry_time`, the minutes left, while it dries.
 - `dry_sub_status` while `dry_status` is `2`, `dry_setting` while `dry_status` is not `0`, and `dry_sf_reason` while any reason below holds. The drying fields travel in the slot group, which a Printer sends whole whenever any of it changes ([The slot group](#the-slot-group)), so it leaves out each of these three while it has nothing to report, and a receiver, which replaces the group whole, then drops it.
 
 | Condition | Result |
 |---|---|
-| `ams_id` names no unit, or a unit whose manifest entry does not have `dryer` `true` | `result` −19 |
+| `ams_id` names no unit, or a unit whose topology entry does not have `dryer` `true` | `result` −19 |
 | `mode` other than `0` and `1`; with `mode` `1`, `filament`, `temp` or `duration` missing, a `temp` outside the unit's `dry_temp_min` to `dry_temp_max`, or a `duration` outside 1 to 24 | `result` −19 |
 | `mode` `1` while the unit cannot start: `dry_status` other than `0` and `3`, or a reason in `dry_sf_reason` other than `6` | `result` −19 |
 | The unit failed to start or to stop | `result` −4 |
@@ -904,7 +904,12 @@ The slot group while unit 0 heats, eight hours to go, from a single-tool Printer
     "command": "push_status",
     "msg": 1,
     "sequence_id": "30210",
-    "structure_hash": "sha256:7ce8c2f1e2540fdd",
+    "topology": {
+      "tools": [ { "id": "T0", "part_fan": true } ],
+      "material_units": [
+        { "ams_id": 0, "sn": "SN-D0042", "model": "Dryer Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": true, "dry_temp_min": 45, "dry_temp_max": 65, "rfid": false }
+      ]
+    },
     "ams": {
       "ams": [
         {
@@ -937,13 +942,12 @@ Pressure-advance and flow calibration commands (`print.extrusion_cali`, `print.e
 
 ## Spool inventory (`filament_state`)
 
-Every client reads units from the manifest ([Units](#units)) and their trays from `ams` and `vir_slot`. A client may also read spool inventory from `filament_state`: the spool on each slot and how much filament it has left, which `ams` has no field for. The Slicer does not read `filament_state`, and a Printer that leaves it out stays fully compatible with it.
+Every client reads units from the topology ([Units](#units)) and their trays from `ams` and `vir_slot`. A client may also read spool inventory from `filament_state`: the spool on each slot and how much filament it has left, which `ams` has no field for. The Slicer does not read `filament_state`, and a Printer that leaves it out stays fully compatible with it.
 
 `filament_state` is a key of the slot group in `print.push_status` ([The slot group](#the-slot-group)). A Printer that reports inventory sends it in every report of the group; one that reports none never sends it. All integers are JSON numbers.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `filament_schema` | string | yes | `"orca.filament.v1"`. |
 | `revision_hash` | string | yes | Changes whenever any entry changes, and only then. Its form is the Printer's choice: a client compares it only for equality. |
 | `slots[]` | array | yes | One entry per slot with inventory; `[]` when no slot has any. A slot with no entry has no inventory, and a client clears the record it holds for it. On a Printer with more than 15 tools, only slots that the report lists in `ams` and `vir_slot` have an entry. |
 | `slots[].ams_id`, `slots[].slot_id` | integer | yes | The slot address. |
@@ -959,7 +963,6 @@ Example for the 4-slot box above, where slots 0 and 1 have inventory and slot 2,
 ```json
 {
   "filament_state": {
-    "filament_schema": "orca.filament.v1",
     "revision_hash": "sha256:9ba734e5ddf6543b",
     "slots": [
       { "ams_id": 0, "slot_id": 0, "spool_id": 42, "remaining_weight_g": 640, "initial_weight_g": 1000, "remaining_source": "spoolman" },
@@ -971,12 +974,10 @@ Example for the 4-slot box above, where slots 0 and 1 have inventory and slot 2,
 
 ## Topology
 
-`capabilities.topology`, in the `info.get_capabilities` reply ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)), describes the hardware: the tools, how they move, the units, and which tools each unit can feed. It says what the printer is, not which firmware object stands behind each part. What changes while the printer runs is in status: each tool in `device.extruder` and `device.nozzle` ([Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status)), each unit's trays and climate in `ams`, and each external slot in `vir_slot`. An absent field means unknown.
+`topology`, at the top level of the `print` object in status, describes the hardware: the tools, how they move, the units, and which tools each unit can feed. It says what the printer is, not which firmware object stands behind each part. It travels in the slot group ([The slot group](#the-slot-group)): a Printer sends it whole in every report that carries the group, so a client reads the trays against the topology of the same report. What changes while the printer runs is in the rest of status: each tool in `device.extruder` and `device.nozzle` ([Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status)), each unit's trays and climate in `ams`, and each external slot in `vir_slot`. An absent field means unknown.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `topology_schema` | string | yes | `"orca.topology.v1"`. |
-| `structure_hash` | string | yes | A hash of the block ([`structure_hash`](#structure_hash)). |
 | `tools[]` | array | no | One entry per tool, every tool listed, on a Printer with more than 15 tools too. |
 | `tools[].id` | string | yes | `"T0"`, `"T1"`, …, as the Printer numbers its tools, 0 to *n* − 1. |
 | `tools[].filament_sensor` | boolean | no | `true` when the tool has a filament sensor. |
@@ -985,29 +986,24 @@ Example for the 4-slot box above, where slots 0 and 1 have inventory and slot 2,
 | `motion.carriages` | integer | no | `2` when `kind` is `idex`. |
 | `material_units[]` | array | no | The units ([Units](#units)). `[]` means the Printer has none. |
 
-Slot records come from `ams` and `vir_slot`; what each unit is, and which tools each slot reaches, come from the topology. Like the rest of the manifest, the topology holds for the connection, except that a client reads it again when status advertises another `structure_hash`.
+Slot records come from `ams` and `vir_slot`; what each unit is, and which tools each slot reaches, come from the topology.
 
-### `structure_hash`
+### Topology changes
 
-`structure_hash` is `"sha256:"` followed by 16 lower-case hex digits, a hash of the topology block computed as [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) defines. The Printer sends the same value in two places: in the manifest's `capabilities.topology`, and at the top level of the `print` object in status, as part of the slot group ([The slot group](#the-slot-group)). It changes whenever the topology does, for example when a unit is plugged in, moved to another tool or removed, or an id is reused ([Units](#units)).
+When the hardware the topology describes changes, for example when a unit is plugged in, moved to another tool or removed, or an id is reused ([Units](#units)), the Printer sends the new topology at once, with the rest of the slot group, in one report. A client replaces its copy and reads that report's slots against it, so the unit shows as the new topology describes it.
 
-A client compares the hash of the manifest it holds with the latest one status advertised:
-
-- It keeps at most one `info.get_capabilities` request in flight. It sends one when status advertises a hash its manifest does not carry, and again after a failed request or a reply whose hash differs from the latest one status advertised, so it always ends with the manifest for the latest hash.
-- While the hashes differ, it shows slots but offers no load, unload, RFID read, drying, calibration or mapping, and it shows a status unit its manifest does not list too, without controls. It resumes when a manifest with the matching hash arrives, and a unit plugged in, moved or removed then shows as that manifest describes it.
-- No command carries `structure_hash`. A command sent in the moment before a client sees a new hash can reach a unit that took a reused id; a Printer refuses a slot that cannot reach the named tool.
-
-The hash covers `capabilities.topology` only: a change elsewhere in the manifest takes effect at the next connection ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)).
+- No command carries the topology. A command sent in the moment before a client sees a new topology can reach a unit that took a reused id; a Printer refuses a slot that cannot reach the named tool.
+- A missed diff leaves the client's copy of the whole group stale, topology included, until the next report that carries the group ([The slot group](#the-slot-group)).
 
 ## Implementation checklist
 
 - [ ] Address every slot as `(ams_id, slot_id)`: external slots as `ams_id = 255 − tool`, `slot_id = 0`, with one `vir_slot` entry per tool, `id` `"255"`, `"254"`, …; send no slot masks, flat index, `ams.ams[].info`, `tray_now` or `tray_tar`.
 - [ ] A Printer without a box: report `ams` with an empty `ams[]`, `material_units` `[]` and the external slots, and support slot edits on them.
 - [ ] Describe every unit in `material_units[]` with `ams_id`, `sn` when it has one, `model`, `lane_count`, `feeds`, `lane_feeds` where its lanes go to different tools, `dryer`, `dry_temp_min` and `dry_temp_max` with `dryer` `true`, and `rfid`. Keep each unit's id for its serial, within 0–239; give each unit 1–64 lanes, and report at most 64 box slots in all, configured units included.
-- [ ] Send the slot group (`ams`, `vir_slot`, `structure_hash`, and `filament_state` if you report inventory) whole in every full snapshot and in every diff that changes any part of it.
+- [ ] Send the slot group (`ams`, `vir_slot`, `topology`, and `filament_state` if you report inventory) whole in every full snapshot and in every diff that changes any part of it.
 - [ ] Use the exact JSON types: string ids, string temperatures in status, `RRGGBBAA` colours, 16-digit `tag_uid`.
 - [ ] Report an empty configured slot with empty `tray_type`/`tray_info_idx`, `"00000000"` colour and a zero `tag_uid`; keep it listed.
-- [ ] Send the topology's `structure_hash` in status, and change it whenever the topology changes.
+- [ ] Send the new topology at once whenever the hardware it describes changes.
 - [ ] Store and echo back `tray_info_idx` verbatim; report Orca `filament_id`s (or an empty id plus `tray_type`) for materials learned on the Printer.
 - [ ] Report `support_filament_slots`, `support_fms`, `support_filament_mapping` and `support_remote_dry` truthfully in `info.get_capabilities`.
 - [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `result` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
@@ -1015,6 +1011,6 @@ The hash covers `capabilities.topology` only: a change elsewhere in the manifest
 - [ ] If you implement loading: accept `print.ams_change_filament` with `extruder_id` (`slot_id` 255 = unload of that tool; `ams_id` 255 − *n* + `slot_id` 0 = tool *n*'s external spool), refuse a slot that cannot reach the tool, never rely on `curr_temp` and `tar_temp` for safety, give `soft_temp` in a `-2` or `-4` that refuses a load because the filament would soften, and keep each tool's `snow`, `star` and `spre` in `device.extruder` current.
 - [ ] If you report `support_remote_dry` `true`: accept `print.ams_filament_drying` for every unit with `dryer` `true`; refuse with −19 a unit without a dryer, a `temp` outside its range, a `duration` outside 1 to 24 and a start the unit cannot make; ignore `humidity` and `close_power_conflict`; report `dry_status` for each such unit, and `dry_sub_status`, `dry_setting` and `dry_sf_reason` while they hold anything.
 - [ ] If you report `ams_status`: `main` 1 and the loading bits of `device.extruder.state` from accepting a load or an unload until it ends; a step's `sub` only when you can see it, else `0x09`.
-- [ ] With more than 15 tools: report tool 0's external slot alone and only the units that reach tool 0, with a switched unit's `tool_now` only while it is 0; list every tool and unit in the manifest; refuse any `extruder_id` other than 0, and any mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
+- [ ] With more than 15 tools: report tool 0's external slot alone and only the units that reach tool 0, with a switched unit's `tool_now` only while it is 0; list every tool and unit in the topology; refuse any `extruder_id` other than 0, and any mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
 - [ ] Refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` while you do not report `support_filament_mapping` `true`.
 - [ ] If you report spool inventory: send `filament_state` in every report of the slot group, with an empty `slots[]` when no slot has any.

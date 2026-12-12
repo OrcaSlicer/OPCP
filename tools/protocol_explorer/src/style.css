@@ -401,8 +401,6 @@ table.grid.mini th, table.grid.mini td { padding: 5px 10px; }
 .topo-head .seg { justify-self: start; }
 .topo-head .kv { font-size: 13px; }
 .topo-head q { font-style: italic; }
-.hash.ok { color: var(--ok); font-weight: 500; }
-.hash.bad { color: var(--bad); }
 #topo-svg { overflow-x: auto; padding: 6px 4px 0; }
 #topo-svg svg { display: block; width: 100%; height: auto; }
 #topo-svg [role="button"] { cursor: pointer; }

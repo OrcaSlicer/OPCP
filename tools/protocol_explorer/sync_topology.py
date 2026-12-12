@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
 """Write data/topology.json, the example printers of the explorer's Topology section, from the spec and its traces.
 
-Every example is a printer the specification or a reference trace describes: its manifest topology and its
-status are copied from the JSON blocks and trace steps named below, never written by hand. A diff is merged
-into the snapshot before it the way a receiver merges it ([Full snapshots and diffs] in the status chapter),
-so a state after a diff shows what a client holds. Where an example gives part of its manifest only in words,
-the words are quoted and checked against the chapter, and only what they state is drawn. Each complete
-topology's structure_hash is recomputed and must match. The terms of the filament chapter's slot identity table
-and the rules listed below come with their links, every one checked against the headings it names.
+Every example is a printer the specification or a reference trace describes: its status, topology included,
+is copied from the JSON blocks and trace steps named below, never written by hand. A diff is merged into the
+snapshot before it the way a receiver merges it ([Full snapshots and diffs] in the status chapter), so a state
+after a diff shows what a client holds. Where an example gives part of its status only in words, the words are
+quoted and checked against the chapter. The terms of the filament chapter's slot identity table and the rules
+listed below come with their links, every one checked against the headings it names.
 
 Usage: sync_topology.py <spec-dir>
 """
-import hashlib
 import html
 import json
 import pathlib
@@ -21,7 +19,7 @@ from sync_fields import FILAMENT, STATUS, Spec, inline, tables
 
 ROOT = pathlib.Path(__file__).resolve().parent
 REPO = ROOT.parent.parent
-SLOT_GROUP = ("ams", "vir_slot", "structure_hash", "filament_state")
+SLOT_GROUP = ("ams", "vir_slot", "topology", "filament_state")
 STATUS_KEYS = ("device",) + SLOT_GROUP
 
 
@@ -34,61 +32,50 @@ def trace(file, *steps, path=()):
 
 
 MANIFEST = ("info", "capabilities")
+PRINT = ("print",)
 EXAMPLES = [
     {"id": "one-tool-spool", "title": "One tool, its spool loaded",
      "summary": [md(STATUS, "Example: full snapshot", 0)],
-     "states": [{"manifest": md(STATUS, "Capability reporting (`info.get_capabilities`)", 1, MANIFEST),
-                 "status": md(STATUS, "Example: full snapshot", 0, ("print",))}]},
+     "states": [{"status": md(STATUS, "Example: full snapshot", 0, PRINT)}]},
     {"id": "one-tool-no-box", "title": "One tool, no box",
      "summary": [md(FILAMENT, "Example: single tool, no box", 0)],
-     "states": [{"status": md(FILAMENT, "Example: single tool, no box", 0, ("print",)),
-                 "stated": {"quote": "Its manifest's `material_units` is `[]`.",
-                            "topology": {"material_units": []}}}]},
+     "states": [{"status": md(FILAMENT, "Example: single tool, no box", 0, PRINT)}]},
     {"id": "one-box", "title": "One tool, one 4-slot box",
      "summary": [md(FILAMENT, "Example: one 4-slot box", 0)],
-     "states": [{"status": md(FILAMENT, "Example: one 4-slot box", 0, ("print",)),
-                 "stated": {"quote": "One tool fed by box 0, which its manifest entry describes with `lane_count` 4 and `feeds` `[\"T0\"]`.",
-                            "topology": {"tools": [{"id": "T0"}], "material_units": [{"ams_id": 0, "lane_count": 4, "feeds": ["T0"]}]}}}]},
+     "states": [{"status": md(FILAMENT, "Example: one 4-slot box", 0, PRINT)}]},
     {"id": "two-tools", "title": "Two tools, a box on each",
-     "summary": [md(FILAMENT, "Example: two tools, a box on each", 0), md(FILAMENT, "Example: two tools, a box on each", 1)],
-     "states": [{"manifest": md(FILAMENT, "Example: two tools, a box on each", 0),
-                 "status": md(FILAMENT, "Example: two tools, a box on each", 1, ("print",))}]},
+     "summary": [md(FILAMENT, "Example: two tools, a box on each", 0)],
+     "states": [{"status": md(FILAMENT, "Example: two tools, a box on each", 0, PRINT)}]},
     {"id": "toolchanger-lanes", "title": "Four tools, lanes to different tools",
      "summary": [md(FILAMENT, "Units", 0)],
-     "states": [{"manifest": md(FILAMENT, "Units", 0, ("topology",)),
-                 "stated": {"quote": "Its status lists the trays of each unit present under the same ids, nine for unit 1, and `vir_slot` one external slot per tool, `\"255\"` to `\"252\"`."}}]},
+     "states": [{"topology": md(FILAMENT, "Units", 0, ("topology",)),
+                 "stated": {"quote": "Its `ams` lists the trays of each unit present under the same ids, nine for unit 1, and `vir_slot` one external slot per tool, `\"255\"` to `\"252\"`."}}]},
     {"id": "idex-unit", "title": "IDEX, a 6-lane unit on T0",
-     "summary": [trace("golden/06_filament_slots.jsonl", 2), trace("golden/06_filament_slots.jsonl", 7)],
-     "states": [{"manifest": trace("golden/06_filament_slots.jsonl", 2, path=MANIFEST),
-                 "status": trace("golden/06_filament_slots.jsonl", 7, path=("print",))}]},
+     "summary": [trace("golden/06_filament_slots.jsonl", 3), trace("golden/06_filament_slots.jsonl", 8)],
+     "states": [{"status": trace("golden/06_filament_slots.jsonl", 8, path=PRINT)}]},
     {"id": "unit-unplugged", "title": "A unit unplugged",
      "summary": [],
      "states": [
          {"label": "Unit plugged in", "summary": [trace("golden/09_slot_group.jsonl", 1)],
-          "status": trace("golden/09_slot_group.jsonl", 1, path=("print",)),
-          "held": trace("golden/09_slot_group.jsonl", 4, path=("internal", "manifest_hash"))},
-         {"label": "Unplugged, old manifest", "summary": [trace("golden/09_slot_group.jsonl", 2), trace("golden/09_slot_group.jsonl", 4)],
-          "status": trace("golden/09_slot_group.jsonl", 1, 2, path=("print",)),
-          "held": trace("golden/09_slot_group.jsonl", 4, path=("internal", "manifest_hash"))},
-         {"label": "New manifest", "summary": [trace("golden/09_slot_group.jsonl", 6), trace("golden/09_slot_group.jsonl", 7)],
-          "manifest": trace("golden/09_slot_group.jsonl", 6, path=MANIFEST),
-          "status": trace("golden/09_slot_group.jsonl", 1, 2, path=("print",))}]},
+          "status": trace("golden/09_slot_group.jsonl", 1, path=PRINT)},
+         {"label": "Unit unplugged", "summary": [trace("golden/09_slot_group.jsonl", 2), trace("golden/09_slot_group.jsonl", 4)],
+          "status": trace("golden/09_slot_group.jsonl", 1, 2, path=PRINT)}]},
     {"id": "switched-unit", "title": "Four tools, a unit behind a switch",
-     "summary": ["A four-tool toolchanger whose unit 1 sits behind a switch that routes it to T1 or T3. The trace "
-                 "refuses a mapping whose slot cannot reach the tool it names (step 2), a mapping that names no tool "
-                 "for a slot that reaches several (step 4) and a load into a tool the slot cannot reach (step 6), and "
-                 "accepts the load of unit 1 into T3 (step 10). It gives no status."],
-     "states": [{"manifest": trace("negative/08_slot_tool_reach.jsonl", 1, path=MANIFEST)}]},
+     "summary": ["A four-tool toolchanger whose unit 1 sits behind a switch that routes it to T1 or T3; the full snapshot "
+                 "(step 2) has it routed to T1. The trace refuses a mapping whose slot cannot reach the tool it names "
+                 "(step 3), a mapping that names no tool for a slot that reaches several (step 5) and a load into a tool "
+                 "the slot cannot reach (step 7), and accepts the load of unit 1 into T3 (step 11)."],
+     "states": [{"status": trace("negative/08_slot_tool_reach.jsonl", 2, path=PRINT)}]},
     {"id": "sixteen-tools", "title": "16 tools: tool 0 alone",
      "summary": ["A toolchanger with 16 tools reports as a single-tool Printer: status carries tool 0 alone, one "
                  "vir_slot entry and only units 0 and 2, whose lanes reach T0; unit 1 feeds T5 alone and is left "
-                 "out. Its manifest still lists every tool and unit, with support_tool_select false."],
+                 "out. Its topology still lists every tool and unit, and its manifest has support_tool_select false."],
      "states": [
-         {"label": "Unit 2 routed to T0", "manifest": trace("negative/09_more_than_15_tools.jsonl", 1, path=MANIFEST),
-          "status": trace("negative/09_more_than_15_tools.jsonl", 2, path=("print",))},
+         {"label": "Unit 2 routed to T0", "flags": trace("negative/09_more_than_15_tools.jsonl", 1, path=MANIFEST),
+          "status": trace("negative/09_more_than_15_tools.jsonl", 2, path=PRINT)},
          {"label": "Unit 2 routed to T15", "summary": [trace("negative/09_more_than_15_tools.jsonl", 16, path=("internal", "note"))],
-          "manifest": trace("negative/09_more_than_15_tools.jsonl", 1, path=MANIFEST),
-          "status": trace("negative/09_more_than_15_tools.jsonl", 2, 15, path=("print",))}]},
+          "flags": trace("negative/09_more_than_15_tools.jsonl", 1, path=MANIFEST),
+          "status": trace("negative/09_more_than_15_tools.jsonl", 2, 15, path=PRINT)}]},
 ]
 
 # The rules a reader needs to read a drawing, each with the sections that state it.
@@ -109,18 +96,18 @@ RULES = [
      "in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
      ["06-filament.md#units"]),
     ("A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a "
-     "manifest entry with the same <code>ams_id</code>, and a unit the manifest lists and status does not is absent now, or, on a "
+     "topology entry with the same <code>ams_id</code>, and a unit the topology lists and <code>ams</code> does not is absent now, or, on a "
      "Printer with more than 15 tools, not reported because none of its lanes reaches tool 0.",
      ["06-filament.md#slot-identity", "06-filament.md#units"]),
-    ("The slot group, <code>ams</code>, <code>vir_slot</code>, <code>structure_hash</code> and <code>filament_state</code>, travels whole, "
+    ("The slot group, <code>ams</code>, <code>vir_slot</code>, <code>topology</code> and <code>filament_state</code>, travels whole, "
      "and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",
      ["06-filament.md#the-slot-group"]),
-    ("Status carries the topology's <code>structure_hash</code>. When it differs from the manifest's, a client requests the manifest "
-     "again and, until a matching one arrives, shows the slots but offers no load, unload, RFID read, calibration or mapping.",
-     ["06-filament.md#structure_hash", "04-status-reporting.md#manifest-lifetime"]),
+    ("The topology travels in the slot group, so a client reads the trays against the topology of the same report. "
+     "A unit plugged in, moved or removed shows at once: the next report carries the new topology.",
+     ["06-filament.md#topology", "06-filament.md#topology-changes"]),
     ("A Printer with more than 15 tools reports as a single-tool Printer: tool 0 alone in <code>device.extruder</code> and "
      "<code>device.nozzle</code>, one <code>vir_slot</code> entry, <code>\"255\"</code>, and only the units with a lane that reaches tool 0. "
-     "Its manifest still lists every tool and unit, and a client offers only the lanes that reach T0.",
+     "Its topology still lists every tool and unit, and a client offers only the lanes that reach T0.",
      ["04-status-reporting.md#tool-status", "06-filament.md#slot-identity"]),
 ]
 
@@ -141,11 +128,6 @@ def merge(base, diff):
             out[key] = value
     return out
 
-
-def structure_hash(topology: dict) -> str:
-    block = {k: v for k, v in topology.items() if k != "structure_hash"}
-    text = json.dumps(block, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
-    return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 class Sources:
@@ -209,26 +191,25 @@ def main() -> None:
         states = []
         for st in ex["states"]:
             state = {"label": st.get("label", ""), "summary": [src.prose(p) for p in st.get("summary", [])]}
-            if "manifest" in st:
-                caps, where = src.load(st["manifest"])
-                topology = caps.get("topology", caps) if st["manifest"]["path"] else caps
-                if "topology_schema" in topology and structure_hash(topology) != topology["structure_hash"]:
-                    raise SystemExit(f"{ex['id']}: the manifest's structure_hash is not the hash of its topology")
-                state["manifest"] = {"topology": topology, "flags": caps.get("flags") if "topology" in caps else None,
-                                     "from": where, "complete": "topology_schema" in topology}
             if "status" in st:
                 status, where = src.load(st["status"])
                 state["status"] = {"print": {k: status[k] for k in STATUS_KEYS if k in status}, "from": where}
+                if "topology" in status:
+                    state["topology"] = {"value": status["topology"], "from": where, "inStatus": True}
+            if "topology" in st:
+                topology, where = src.load(st["topology"])
+                state["topology"] = {"value": topology, "from": where, "inStatus": False}
+            if "flags" in st:
+                caps, where = src.load(st["flags"])
+                state["flags"] = {"value": caps.get("flags"), "from": where}
             if "stated" in st:
-                file, heading, _ = (st.get("status") or st.get("manifest"))["md"]
+                file, heading, _ = (st.get("status") or st.get("topology"))["md"]
                 chapter = spec[file]
                 text = " ".join(line.strip() for _, line in chapter.section(heading)["lines"])
                 if st["stated"]["quote"] not in text:
                     raise SystemExit(f"{ex['id']}: the quoted text is not in {file}, {heading}")
                 state["stated"] = {"html": inline(st["stated"]["quote"], spec, chapter),
                                    "topology": st["stated"].get("topology")}
-            if "held" in st:
-                state["held"], where = src.load(st["held"])
             states.append(state)
         examples.append({"id": ex["id"], "title": ex["title"],
                          "summary": [src.prose(p) for p in ex["summary"]], "states": states})

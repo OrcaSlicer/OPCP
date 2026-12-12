@@ -54,7 +54,6 @@
       "type": "object",
       "properties": {
         "source": { "type": "string" },
-        "flags_schema": { "type": "string", "enum": ["orca.capabilities.v1"] },
         "flags": {
           "description": "Feature flags. A gated command is sent only when the flag its gate names is true (OPCP, Status reporting: Command gating). The flags listed here are reported in the manifest only; the others also in push_status, with the same value.",
           "type": "object",
@@ -108,16 +107,6 @@
             "model_id": { "type": "string" }
           },
           "additionalProperties": false
-        },
-        "topology": {
-          "description": "Optional. The hardware: tools, material units, and which tools each unit can feed. Full contract: orca_topology_v1.schema.json \u2014 validated loosely here to keep this schema self-contained.",
-          "type": "object",
-          "required": ["topology_schema", "structure_hash"],
-          "properties": {
-            "topology_schema": { "const": "orca.topology.v1" },
-            "structure_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{16}$" }
-          },
-          "additionalProperties": true
         }
       },
       "additionalProperties": true

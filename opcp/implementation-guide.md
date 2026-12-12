@@ -99,7 +99,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `subtask_name`, while a job is loaded | string | MUST | [Required fields](04-status-reporting.md#required-fields) |
 | `nozzle_temper`, `nozzle_target_temper` (tool 0), `bed_temper`, `bed_target_temper`, in every full snapshot | number | MUST | [Temperatures](04-status-reporting.md#temperatures) |
 | `device.extruder` with every tool, numbered 0 to n − 1, and `device.nozzle` with each tool's nozzle, a diameter above 0 and `type` `"N/A"` for a nozzle the Printer does not know, a single tool included, whole in every full snapshot and in every diff that changes them; tool 0 alone above 15 tools | object | MUST | [Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status) |
-| `structure_hash`, equal to the manifest's, in every full snapshot and in a diff when it changes, when the manifest carries `capabilities.topology` | string | MUST | [Manifest lifetime](04-status-reporting.md#manifest-lifetime) |
+| `topology` with `tools[]`, whole, in every full snapshot and in a diff when it changes, from a Printer that reports one | object | MUST | [Topology](06-filament.md#topology) |
 | `job_id`; `task_id`, `subtask_id`, `project_id` and `profile_id`, the task ids of a vendor's cloud service; `net` | — | SHOULD NOT | [Field registry](04-status-reporting.md#field-registry) |
 | `homed_axes`, and `print_options` for each option whose setting the Printer can read back, in every full snapshot and in a diff when they change | string, object | SHOULD | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
 | `wifi_signal` (`"-52dBm"`) | string | optional | [Connectivity](04-status-reporting.md#connectivity) |
@@ -116,7 +116,6 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `bridge_requirements` | Six booleans, all `true` | MUST, for `bridge_adapter` at `Core` | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `capabilities.flags` | `null` or no key for an unknown flag, never `false` (MUST NOT); the same values as in `push_status` | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `capabilities.flags.support_mqtt_alive` | `true` when the Printer publishes at least every 10 s on the LAN session | SHOULD | [Capability flags](04-status-reporting.md#capability-flags) |
-| `capabilities.topology` with `tools[]` and `structure_hash` | object | optional | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), [Topology](06-filament.md#topology) |
 | The whole manifest validates against the manifest schema | — | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 
 **Optional at this level**
@@ -191,7 +190,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 |---|---|---|---|
 | `capabilities.flags.support_*` of the features below | `true` only for a feature the Printer implements, which it then MUST implement; `null` or no key when unknown | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Capability flags](04-status-reporting.md#capability-flags) |
 | `capabilities.fan_indexes` | The printer-wide fans `print.set_fan` sets, `2` and `3`; `[]` for neither | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| `capabilities.topology.tools[].part_fan` | `true` for a tool with its own part-cooling fan, `false` for one without | SHOULD | [Topology](06-filament.md#topology) |
+| `topology.tools[].part_fan`, in status | `true` for a tool with its own part-cooling fan, `false` for one without | SHOULD | [Topology](06-filament.md#topology) |
 | `capabilities.airduct` | `modes[]` with each mode's `id`, `ctrl` and `off` fan ids, and `cooling_filter`, from a Printer that runs its fans in airflow modes | MUST, with airflow modes | [`print.set_airduct`](05-commands.md#printset_airduct) |
 
 **Optional at this level**
@@ -199,7 +198,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Feature | Signal that enables it (field or flag, where read) | Command the Printer then receives | Status field the Slicer reads back |
 |---|---|---|---|
 | Chamber target temperature | `support_chamber_temp_edit` `true` or `{min, max}` (manifest; status with `support_chamber_temp_edit_range`) | `print.set_ctt` `{ctt_val}` | `ctt` |
-| Part-cooling fan | `part_fan` of the current tool not `false` (manifest) | `print.set_fan` `fan_index` `1` | `fan_gear` bits 0–7, or `cooling_fan_speed` |
+| Part-cooling fan | `part_fan` of the current tool not `false` (status `topology`) | `print.set_fan` `fan_index` `1` | `fan_gear` bits 0–7, or `cooling_fan_speed` |
 | Auxiliary and chamber fans | `capabilities.fan_indexes` with `2` or `3` (manifest); without it, `support_aux_fan`, `support_chamber_fan` `true` (manifest) | `print.set_fan` `fan_index` `2`, `3` | `fan_gear` bits 8–15 and 16–23, or `big_fan1_speed`, `big_fan2_speed` |
 | Airflow modes and the cooling filter | `capabilities.airduct` (manifest); the filter switch with `cooling_filter` `true`; a mode change while no job is in progress (status `gcode_state`) | `print.set_airduct`, and `print.set_fan` for each fan the current mode's `ctrl` lists | `device.airduct` |
 | Skip the chamber-air purification | `support_air_purification` `true` (manifest), while `stg_cur` is `66` (status) | `print.close_air_filt` | `stg_cur` |
@@ -316,7 +315,7 @@ Nothing beyond levels 2 and 4.
 
 | Field or message | Type | Keyword | Specified in |
 |---|---|---|---|
-| The slot group: `ams` (`ams[]`), one `vir_slot` entry per tool, `structure_hash`, and `filament_state` from a Printer that reports a spool inventory, in every full snapshot, also without a box | object, array, string | MUST | [The slot group](06-filament.md#the-slot-group), [Delivery rules](06-filament.md#delivery-rules) |
+| The slot group: `ams` (`ams[]`), one `vir_slot` entry per tool, `topology`, and `filament_state` from a Printer that reports a spool inventory, in every full snapshot, also without a box | object, array, object | MUST | [The slot group](06-filament.md#the-slot-group), [Delivery rules](06-filament.md#delivery-rules) |
 | The whole slot group in every diff in which any part of it changes | — | MUST | [The slot group](06-filament.md#the-slot-group) |
 | Every filament field in its exact JSON type, the string ids and temperatures included | as tabled | MUST | [Trays](06-filament.md#trays-amsamstray-and-vir_slot), [The `ams` object](06-filament.md#the-ams-object) |
 | Every slot as the pair `(ams_id, slot_id)`; external slot of tool *n* `ams_id` 255 − *n*; box `ams_id`s 0 to 239, each kept for its unit's serial; 1 to 64 lanes per unit and at most 64 box slots in all | — | MUST | [Slot identity](06-filament.md#slot-identity), [Units](06-filament.md#units) |
@@ -335,7 +334,7 @@ Nothing beyond levels 2 and 4.
 |---|---|---|---|
 | `capabilities.flags.support_filament_slots`, `support_fms`, `support_filament_mapping`, `support_remote_dry` | booleans, truthful, in the manifest | MUST | [Capability advertisement](06-filament.md#capability-advertisement) |
 | `capabilities.flags.support_filament_slots` | `true` also without a box | SHOULD | [A Printer without a multi-material unit](06-filament.md#a-printer-without-a-multi-material-unit) |
-| `capabilities.topology.material_units[]` | One entry per unit: `ams_id`, `model`, `lane_count`, `feeds`, `lane_feeds` where lanes go to different tools, `dryer`, `dry_temp_min` and `dry_temp_max` with `dryer` `true`, `rfid`, and `sn` when the hardware has one | MUST | [Units](06-filament.md#units) |
+| `topology.material_units[]`, in status | One entry per unit: `ams_id`, `model`, `lane_count`, `feeds`, `lane_feeds` where lanes go to different tools, `dryer`, `dry_temp_min` and `dry_temp_max` with `dryer` `true`, `rfid`, and `sn` when the hardware has one | MUST | [Units](06-filament.md#units) |
 
 **Optional at this level**
 
@@ -348,7 +347,7 @@ Nothing beyond levels 2 and 4.
 | RFID and remaining-filament options | `support_fms` `true` (manifest); the remaining-filament option also `support_update_remain` (manifest or status) | `print.ams_user_setting` | `ams.power_on_flag`, `ams.insert_flag`, `ams.calibrate_remain_flag` |
 | Re-read a spool tag | `support_fms` `true` (manifest) | `print.ams_get_rfid` | The slot's tray fields and `rfid_state` |
 | Stop drying | `support_fms` `true` (manifest) | `print.auto_stop_ams_dry` | — |
-| Dry a unit | `support_remote_dry` `true` and the unit's `dryer` `true` (manifest); a start while `dry_status` is `0` or `3` and `dry_sf_reason` holds no reason but `6` (status) | `print.ams_filament_drying` | `dry_status`, `dry_sub_status`, `dry_setting`, `dry_time`, `dry_sf_reason` |
+| Dry a unit | `support_remote_dry` `true` (manifest) and the unit's `dryer` `true` (status `topology`); a start while `dry_status` is `0` or `3` and `dry_sf_reason` holds no reason but `6` (status) | `print.ams_filament_drying` | `dry_status`, `dry_sub_status`, `dry_setting`, `dry_time`, `dry_sf_reason` |
 | Slot mapping for a print | `support_filament_mapping` `true` (manifest) and at least one box in `ams.ams[]` (status) | `print.gcode_file` with `filament_mapping` | — (the map is never reported) |
 
 **Check it**
@@ -425,4 +424,4 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 
 ## The minimal conforming Printer
 
-The [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) of chapter 4 (its idle full snapshot, `info.get_version` reply and capability manifest) is exactly levels 1 to 4 of this guide for a single-tool printer. Its manifest lists the level 2 to 4 commands such a printer accepts and leaves out the level-3 commands for hardware it does not have, which it answers `-19`. [Minimal conforming Printer: requirements](13-conformance.md#minimal-conforming-printer-requirements) and [Validating an implementation](13-conformance.md#validating-an-implementation) say how to check it.
+The [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) of chapter 4 (its idle full snapshot, `info.get_version` reply and capability manifest) is exactly levels 1 to 4 of this guide for a single-tool printer. It answers the level-3 commands for hardware it does not have with `-19`. [Minimal conforming Printer: requirements](13-conformance.md#minimal-conforming-printer-requirements) and [Validating an implementation](13-conformance.md#validating-an-implementation) say how to check it.

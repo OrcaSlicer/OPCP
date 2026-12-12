@@ -10,8 +10,6 @@ This repository holds the Orca Printing Communication Protocol (OPCP) and the fi
 
 - `orca_printer_comm_v1_1.schema.json`: the message schema
 - `orca_capability_manifest_v1_1.schema.json`: the capability manifest schema
-- `orca_topology_v1.schema.json`: the device topology, the hardware the capability manifest describes
-- `orca_filament_v1.schema.json`: the spool inventory carried in `filament_state`
 - `golden/*.jsonl`: traces of valid exchanges
 - `negative/*.jsonl`: traces of malformed input, refusals and recovery
 - `conformance_checklist.md`: requirement, check and artifact for each requirement

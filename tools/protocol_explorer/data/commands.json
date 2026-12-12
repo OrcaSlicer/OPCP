@@ -54,7 +54,15 @@
      },
      "sdcard": true,
      "support_send_to_sd": true,
-     "structure_hash": "sha256:9fa93c6f58764cfe",
+     "topology": {
+      "tools": [
+       {
+        "id": "T0",
+        "part_fan": true
+       }
+      ],
+      "material_units": []
+     },
      "ams": {
       "ams": []
      },
@@ -147,7 +155,6 @@
       "bed_temper"
      ],
      "capabilities": {
-      "flags_schema": "orca.capabilities.v1",
       "flags": {
        "support_filament_slots": true,
        "support_fms": false,
@@ -155,8 +162,15 @@
        "support_send_to_sd": true
       },
       "topology": {
-       "topology_schema": "orca.topology.v1",
-       "structure_hash": "sha256:9fa93c6f58764cfe",
+       "topology": {
+        "tools": [
+         {
+          "id": "T0",
+          "part_fan": true
+         }
+        ],
+        "material_units": []
+       },
        "tools": [
         {
          "id": "T0",
@@ -168,7 +182,7 @@
      }
     }
    },
-   "notes": "The Slicer gates the optional commands on the manifest's flags, such as <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code>, <code>support_remote_dry</code> and <code>support_air_purification</code>; the manifest lists no commands. Should validate against the manifest schema; never served from a cache. A client requests it again when status carries a <code>structure_hash</code> its manifest does not.",
+   "notes": "The Slicer gates the optional commands on the manifest's flags, such as <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code>, <code>support_remote_dry</code> and <code>support_air_purification</code>; the manifest lists no commands. Should validate against the manifest schema; never served from a cache.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",
@@ -765,7 +779,7 @@
    "notes": "<code>fan_index</code> <code>1</code> is the active tool's part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage, 0 to 100, which the Printer rounds to its fan's steps. Answer -19 for a fan the Printer does not have or cannot set.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>capabilities.topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> in the manifest's <code>capabilities.fan_indexes</code>, or, without that field, <code>support_aux_fan</code> and <code>support_chamber_fan</code> (manifest); with the manifest's <code>capabilities.airduct</code>, instead the fans the current mode's <code>ctrl</code> lists (status <code>device.airduct.modeCur</code>) (<code>print.set_fan</code>)",
+   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in status <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> in the manifest's <code>capabilities.fan_indexes</code>, or, without that field, <code>support_aux_fan</code> and <code>support_chamber_fan</code> (manifest); with the manifest's <code>capabilities.airduct</code>, instead the fans the current mode's <code>ctrl</code> lists (status <code>device.airduct.modeCur</code>) (<code>print.set_fan</code>)",
    "anchor": "05-commands.md#printset_fan",
    "gateNote": ""
   },
@@ -1610,7 +1624,7 @@
    "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours, 1 to 24; <code>mode</code> <code>0</code> stops. The unit reports <code>dry_status</code>, <code>dry_sub_status</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code> in <code>ams.ams[]</code>.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "manifest flag <code>support_remote_dry</code> <code>true</code>, for a unit whose manifest entry has <code>dryer</code> <code>true</code>",
+   "gate": "manifest flag <code>support_remote_dry</code> <code>true</code>, for a unit whose topology entry has <code>dryer</code> <code>true</code>",
    "gateNote": "",
    "anchor": "05-commands.md#filament"
   },

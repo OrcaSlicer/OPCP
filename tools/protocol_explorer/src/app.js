@@ -804,7 +804,7 @@
     });
 
     /* When the Slicer asks for it: one connection as a ladder, one row per step. */
-    const GATE_C = { closed: '--ink-3', open: '--ok', held: '--warn' };
+    const GATE_C = { closed: '--ink-3', open: '--ok' };
     const steps = M.life.steps;
     let cur = 0;
     const W = 620, rowH = 40, top = 52, H = top + steps.length * rowH + 8, xs = 130, xp = W - 130;
@@ -939,7 +939,7 @@
     const L = {
       manifest: true, f_slots: true, f_fms: true, f_map: true, f_dry: true, f_purge: true, f_tl: true,
       airduct: true, filter: true, ctt: true, aux: false, chamber: false,
-      fan_idx: 'absent', dryer: true, part_fan: 'true', hash: true, stg66: false, tl: true, mode: String(modes[0].id),
+      fan_idx: 'absent', dryer: true, part_fan: 'true', stg66: false, tl: true, mode: String(modes[0].id),
     };
     const KNOBS = [
       ['The manifest', [
@@ -956,11 +956,10 @@
         ['aux', '`support_aux_fan`', 'flags'],
         ['chamber', '`support_chamber_fan`', 'flags'],
         ['fan_idx', '`capabilities.fan_indexes`', [['absent', 'absent'], ['[]', '[]'], ['[2]', '[2]'], ['[2,3]', '[2, 3]']]],
-        ['dryer', '`material_units[0].dryer`', 'true'],
-        ['part_fan', '`tools[0].part_fan`', [['true', 'true'], ['false', 'false'], ['absent', 'absent']]],
       ]],
       ['Status right now', [
-        ['hash', '`structure_hash` equals the manifest’s', null],
+        ['dryer', '`topology.material_units[0].dryer`', 'true'],
+        ['part_fan', '`topology.tools[0].part_fan`', [['true', 'true'], ['false', 'false'], ['absent', 'absent']]],
         ['stg66', '`stg_cur` is `66`: purifying the air', null],
         ['tl', '`ipcam.timelapse` is `"enable"`', null],
         ['mode', '`device.airduct.modeCur`', modes.map((m) => [String(m.id), MODE_NAMES[m.id]])],
@@ -976,13 +975,12 @@
       return h('label', { class: 'mf-knob' }, box, h('span', { html: codeIds(label) }), kind ? h('span', { class: 'note', text: kind }) : null);
     }))));
 
-    const STATE = { on: ['Offered', '--ok'], off: ['Not offered', '--ink-3'], held: ['Held', '--warn'], shown: ['Shown off', '--ink-3'], auto: ['Automatic', '--ch-http'] };
+    const STATE = { on: ['Offered', '--ok'], off: ['Not offered', '--ink-3'], shown: ['Shown off', '--ink-3'], auto: ['Automatic', '--ch-http'] };
     const NO = 'No usable manifest yet: the Slicer sends no gated command.';
-    const HELD = 'The status hash differs from the manifest’s: held until the matching manifest arrives.';
     function rows() {
       const m = L.manifest, out = [];
       const add = (name, cmd, state, why) => out.push({ name, cmd, state, why });
-      const slotGate = (open, whyOpen, whyShut) => (!open ? ['off', m ? whyShut : NO] : L.hash ? ['on', whyOpen] : ['held', HELD]);
+      const slotGate = (open, whyOpen, whyShut) => (open ? ['on', whyOpen] : ['off', m ? whyShut : NO]);
       add('Edit a slot’s filament', 'print.ams_filament_setting', ...(!m ? ['off', NO] : L.f_slots
         ? ['on', '`support_filament_slots` is true.'] : ['off', '`support_filament_slots` is not true.']));
       add('Load and unload filament', 'print.ams_change_filament', ...slotGate(m && L.f_fms,
@@ -1007,7 +1005,7 @@
           add(name, cmd, in_ ? 'on' : off ? 'shown' : 'auto',
             in_ ? `The ${mn} mode’s \`ctrl\` lists fan ${f}.` : off ? `The ${mn} mode’s \`off\` lists fan ${f}.` : `Neither list of the ${mn} mode names fan ${f}: the Printer runs it.`);
         } else if (f === 1) {
-          const pf = m ? L.part_fan : 'absent';
+          const pf = L.part_fan;
           add(name, cmd, pf === 'false' ? 'off' : 'on', pf === 'false' ? 'The tool’s `part_fan` is false.' : pf === 'true' ? 'The tool’s `part_fan` is true.' : '`part_fan` is not known, so it is offered.');
         } else if (m && L.fan_idx !== 'absent') {
           const has = JSON.parse(L.fan_idx).includes(f);
@@ -1028,8 +1026,7 @@
       const count = (st) => list.filter((r) => r.state === st).length;
       $('#mf-out-head').replaceChildren(
         chip(L.manifest ? 'Manifest: usable reply' : 'Manifest: none yet', L.manifest ? '--ok' : '--ink-3'),
-        chip(L.hash ? 'Hashes match' : 'Hashes differ', L.hash ? '--ok' : '--warn'),
-        h('span', { class: 'note', text: `${count('on')} offered, ${count('held')} held, ${count('off')} not offered` }));
+        h('span', { class: 'note', text: `${count('on')} offered, ${count('off')} not offered` }));
       $('#mf-out').replaceChildren(
         h('thead', {}, h('tr', {}, ['Control and its command', 'The Slicer', 'Why'].map((t) => h('th', { text: t })))),
         h('tbody', {}, list.map((r) => h('tr', { class: 'mf-' + r.state },
@@ -1046,7 +1043,7 @@
   })();
 
   /* ---------------- topology ----------------
-     Draws one example printer from its manifest topology and its status: units on top, tools in the middle,
+     Draws one example printer from its topology and the rest of its status: units on top, tools in the middle,
      each tool's external slot below it, and an arrow for every way filament can reach a tool. */
   D.topology && (function topology() {
     const T = D.topology;
@@ -1080,7 +1077,7 @@
     };
 
     function build(st) {
-      const M = st.manifest ? st.manifest.topology : null;
+      const M = st.topology ? st.topology.value : null;
       const topo = M || (st.stated && st.stated.topology) || {};
       const P = st.status ? st.status.print : null;
       const dev = (P && P.device) || {};
@@ -1091,7 +1088,7 @@
       const ids = topo.tools ? topo.tools.map((t) => toolNum(t.id))
         : ext ? ext.info.map((e) => e.id)
           : vir ? vir.map((v) => 255 - Number(v.id)).sort((a, b) => a - b) : [];
-      const toolsFrom = topo.tools ? (M ? 'the manifest’s tools[]' : 'the example’s text')
+      const toolsFrom = topo.tools ? (M ? 'the topology’s tools[]' : 'the example’s text')
         : ext ? 'device.extruder' : vir ? 'vir_slot, one entry per tool' : 'nothing';
       const current = ext ? field(ext.state, 4, 7) : null;
       const tools = ids.map((n, i) => {
@@ -1131,22 +1128,15 @@
         kids.push(seg);
       }
       const rows = [];
-      if (st.manifest) rows.push(['Manifest', specLink(st.manifest.from.href, st.manifest.from.text),
-        st.manifest.complete ? null : ', part of the topology']);
-      else if (st.stated && st.stated.topology) rows.push(['Manifest', 'not printed in the example; its text says: ', h('q', { html: st.stated.html })]);
-      else if (st.held) rows.push(['Manifest', `not in the trace: the client holds the one for ${st.held}`]);
-      else rows.push(['Manifest', 'not in this example']);
+      if (st.topology && st.topology.inStatus) rows.push(['Topology', 'in the status, with the rest of the slot group']);
+      else if (st.topology) rows.push(['Topology', specLink(st.topology.from.href, st.topology.from.text)]);
+      else if (st.stated && st.stated.topology) rows.push(['Topology', 'not printed in the example; its text says: ', h('q', { html: st.stated.html })]);
+      else rows.push(['Topology', 'not in this example']);
       if (st.status) rows.push(['Status', specLink(st.status.from.href, st.status.from.text), ', trimmed to device and the slot group']);
       else rows.push(['Status', 'none in this example', st.stated ? h('span', {}, '; its text says: ', h('q', { html: st.stated.html })) : null]);
       rows.push(['Tools', 'from ' + m.toolsFrom]);
-      const flags = st.manifest && st.manifest.flags;
+      const flags = st.flags && st.flags.value;
       if (flags && 'support_tool_select' in flags) rows.push(['support_tool_select', code(flags.support_tool_select), ' in the manifest’s capabilities.flags']);
-      const sh = m.P && m.P.structure_hash, mh = (m.M && m.M.structure_hash) || st.held || null;
-      if (sh || mh) {
-        const same = sh && mh && sh === mh;
-        rows.push(['structure_hash', h('span', { class: 'mono', text: `status ${sh || '—'} · manifest ${mh || '—'}` }),
-          sh && mh ? h('span', { class: 'hash ' + (same ? 'ok' : 'bad'), text: same ? ' match' : ' differ: the client shows the slots but offers no load, unload, RFID read, calibration or mapping until it holds the matching manifest' }) : null]);
-      }
       kids.push(h('dl', { class: 'kv' }, rows.flatMap(([k, ...v]) => [h('dt', { text: k }), h('dd', {}, v)])));
       return specLinks(h('div', {}, kids));
     }
@@ -1231,7 +1221,7 @@
       }
       for (const u of m.units) {
         const x = ux.get(u.ams), w = unitW(u);
-        const sub = u.present === false ? 'not in status' : u.m ? (u.m.model || (u.m.lane_feeds ? 'lanes to several tools' : '')) : 'no manifest';
+        const sub = u.present === false ? 'not in status' : u.m ? (u.m.model || (u.m.lane_feeds ? 'lanes to several tools' : '')) : 'no topology entry';
         const lanes = [];
         for (let i = 0; i < u.lanes; i++) {
           const tray = u.tray(i), stt = trayState(tray, u), cx = laneX(u, i), key = `lane:${u.ams}:${i}`;
@@ -1317,7 +1307,7 @@
             n <= 14 ? ['External slot', h('span', {}, code(`(${255 - n}, 0)`), ', packed ', code((255 - n) * 256), '; none is ', code((255 - n) * 256 + 255))] : ['External slot', 'none: ams_id 240 stays unused, and a sixteenth tool has no external slot id'],
             ['Can be fed from', reachers(m, n)]]),
           term('Tool'), termsFrom(),
-          json(`Manifest · capabilities.topology.tools[${m.tools.indexOf(t)}]`, t.entry),
+          json(`Topology · tools[${m.tools.indexOf(t)}]`, t.entry),
           json(`Status · device.extruder.info[${m.ext ? m.ext.info.indexOf(info) : 0}]`, info),
           json('Status · device.nozzle.info entry', t.nozzle));
         if (m.ext && t.current) kids.push(json('Status · device.extruder.state', m.ext.state));
@@ -1339,7 +1329,7 @@
             u.s && u.s.temp != null ? ['temp', `${u.s.temp} °C`] : null,
             u.s && u.s.humidity != null ? ['humidity', `level ${u.s.humidity}, from 1 (wettest) to 5 (driest)`] : null]),
           term('Box'), termsFrom(),
-          json(`Manifest · material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m),
+          json(`Topology · material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m),
           json(`Status · ams.ams[${u.index}]`, u.s));
       } else if (kind === 'lane') {
         const u = m.units.find((x) => x.ams === Number(a)), i = Number(b), tray = u.tray(i), stt = trayState(tray, u);
@@ -1355,7 +1345,7 @@
           term('Box slot'), termsFrom(),
           json(`Status · ams.ams[${u.index}].tray[${tray && u.s ? u.s.tray.indexOf(tray) : ''}]`, tray),
           json('Status · filament_state.slots[]', inv),
-          json(`Manifest · material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m));
+          json(`Topology · material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m));
       } else if (kind === 'ext') {
         const n = Number(a), e = m.exts.find((x) => x.n === n), stt = trayState(e.entry), by = m.loaded.get(sel);
         kids.push(h('h3', { text: `External slot of T${n}` }),

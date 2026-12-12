@@ -8,7 +8,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Active slot | The slot loaded in a tool at a given moment, reported as the tool's `snow` in `device.extruder` ([Active slot](06-filament.md#active-slot)). |
 | Agent | The part of a Slicer that speaks one printer protocol. The Slicer's **Orca agent** speaks this protocol. |
 | AMS | The name of the status object, `ams`, in which OPCP reports every box, whatever the hardware ([Status model](06-filament.md#status-model)). |
-| Box | A multi-material unit (an AMS, MMU or AFC unit) with a stable `ams_id`, 0 to 239, described in the manifest with the tools it can feed ([Units](06-filament.md#units)). |
+| Box | A multi-material unit (an AMS, MMU or AFC unit) with a stable `ams_id`, 0 to 239, described in the `topology` with the tools it can feed ([Units](06-filament.md#units)). |
 | Byte transfer | An HTTP request on the LAN session's port that moves a file's bytes: a download, a file's picture or an upload, each with the access code as `X-Api-Key` ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)). |
 | Capabilities | Two different things: the **capability manifest** and the manifest's **`capabilities.flags`** (each in this table). |
 | Capability flags (`capabilities.flags`) | The `support_*` hardware flags inside the capability manifest: `true`, `false`, an integer or an object is authoritative, `null` or absent means unknown ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). |
@@ -21,7 +21,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Event | A message the Printer publishes on its own initiative, with an `event` key instead of `command` and no `sequence_id`, such as `client.disconnected` ([Message classes](03-message-envelope.md#message-classes)). |
 | External slot | The spool holder of a tool, outside any box: `ams_id` 255 − tool number, `slot_id` 0 ([Slot identity](06-filament.md#slot-identity)). |
 | Filament id | The `filament_id` of an OrcaSlicer filament preset, carried in `tray_info_idx`: the key between a spool and a preset ([Filament identity](06-filament.md#filament-identity)). |
-| Filament track switch | An accessory that routes one box to either of two tools. The box's manifest entry lists both tools in `feeds`, and status reports the tool it is routed to now as `tool_now` ([Units](06-filament.md#units)). |
+| Filament track switch | An accessory that routes one box to either of two tools. The box's topology entry lists both tools in `feeds`, and status reports the tool it is routed to now as `tool_now` ([Units](06-filament.md#units)). |
 | File command | An MQTT command in the `files` namespace that reports free space or lists, describes or changes the Printer's files, such as `files.list`, sent on the LAN session like any other command ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)). |
 | `support_fms` | The manifest flag that says the Printer bridges physical filament commands (load and unload, box control, RFID refresh, drying stop) ([Capability advertisement](06-filament.md#capability-advertisement)). |
 | Full snapshot | A `print.push_status` report with `msg` 0 that carries the complete state ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)). |
@@ -48,10 +48,10 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Serial prefix | The first three characters of a device id, by which the Slicer looks up error texts ([Errors](04-status-reporting.md#errors)). |
 | Simulator | A simulated complete Printer to compare a Printer's answers against. It is not part of this specification ([Test tools outside this specification](13-conformance.md#test-tools-outside-this-specification)). |
 | Slot | One filament position: a lane of a box, or an external spool, always named by the pair `(ams_id, slot_id)` ([Slot identity](06-filament.md#slot-identity)). |
-| Slot group | `ams`, `vir_slot` and `structure_hash`, with `filament_state` from a Printer that reports spool inventory: the status keys a level-5 Printer sends together, and that a receiver replaces whole instead of merging them ([The slot group](06-filament.md#the-slot-group)). |
+| Slot group | `ams`, `vir_slot` and `topology`, with `filament_state` from a Printer that reports spool inventory: the status keys a level-5 Printer sends together, and that a receiver replaces whole instead of merging them ([The slot group](06-filament.md#the-slot-group)). |
 | Stage | The current step of a job (heating, levelling, printing, …), reported as `stg_cur`, whose label the Slicer shows ([Stage fields](04-status-reporting.md#stage-fields)). |
 | Status report | A `print.push_status` message: a full snapshot or a diff ([`print.push_status`](04-status-reporting.md#printpush_status)). |
-| `structure_hash` | A hash of the manifest's `capabilities.topology`, which status also carries; a client requests the manifest again when the two differ ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). |
+| Topology | The `topology` object in status: the Printer's tools, how they move, its units and which tools each unit can feed. It travels in the slot group, so a client reads the trays against the topology of the same report ([Topology](06-filament.md#topology)). |
 | Tool | An independent hotend, numbered from 0 like the G-code tool numbers. A Printer reports up to 15 tools in `device.extruder` ([Tool status](04-status-reporting.md#tool-status)). |
 | Virtual tray id | An external slot's id in status: the string `"255"`, `"254"`, …, equal to its `ams_id` ([Slot identity](06-filament.md#slot-identity)). |
 | `xm` | A module name that, like `ota`, needs no `sn` in an `info.get_version` reply. An OPCP Printer has no use for it ([Version reporting](04-status-reporting.md#version-reporting-infoget_version)). |

@@ -14,7 +14,7 @@ This chapter explains how OPCP evolves without breaking deployed Slicers and Pri
 - Keep a replaced field, command or route accepted for at least two minor protocol versions ([Deprecation](#deprecation)).
 - Put vendor data in an `ext` object, keyed by your vendor id, inside the namespace object ([Vendor fields](#vendor-fields)).
 - Name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}` ([Vendor commands](#vendor-commands), [Vendor capability flags](#vendor-capability-flags)).
-- Never define a new namespace, a command name without a vendor prefix or an `orca.*` schema identifier ([Reserved](#reserved)).
+- Never define a new namespace or a command name without a vendor prefix ([Reserved](#reserved)).
 
 ## Version identifiers
 
@@ -26,14 +26,9 @@ Individual messages carry no version. Version information exists in the places b
 | `schema_version` | Capability manifest | `"1.1.0"` | Not read by any client |
 | `conformance_level` | Capability manifest | e.g. `"Core"` | No client changes its behaviour on it |
 | `profile` | Capability manifest | e.g. `"bridge_adapter"` | Not read by any client |
-| `flags_schema` | `capabilities.flags_schema` in the manifest | `"orca.capabilities.v1"` | Identifies the flag tristate contract |
-| `topology_schema` | `capabilities.topology` in the manifest | `"orca.topology.v1"` | Consumers of the topology model |
-| `filament_schema` | `filament_state` in `push_status` | `"orca.filament.v1"` | Consumers of the spool inventory |
 | `version` | `pushing.pushall` request | `1` | Sent by the Slicer; Printers do not need to read it |
 | Firmware version | `info.get_version`, `module[]` entry named `ota`, field `sw_ver` | Free-form string | Read by clients |
 | Client version | The client's WebSocket and HTTP `User-Agent` | — | Informational |
-
-The `vN` suffix of the dotted schema identifiers (`orca.topology.v1` and the others) is a major version. The schemas pin each identifier to its exact value, so a block with another suffix does not validate, and a consumer SHOULD treat it as unknown rather than parse it.
 
 The manifest's optional `agent_id` names the implementation (for example `"example-firmware"`); no client reads it. Beyond that, the protocol carries a Printer's software version only in `sw_ver` and a client's only in `User-Agent`.
 
@@ -59,7 +54,7 @@ A breaking change requires protocol major version 2. Version 1 has no in-band wa
 
 ## Feature negotiation
 
-The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when a flag in it is `true`. The manifest lists no commands: a client sends every other command without a gate, and a Printer answers one it does not implement with `-19`. A client requests it when it connects, and again until it has a usable reply. It keeps that reply until the connection ends, except that it requests the manifest again when status advertises another `structure_hash` for the hardware topology ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). The protocol defines no notice of any other manifest change, so a Printer cannot count on such a change reaching a live session before the next connection.
+The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when a flag in it is `true`. The manifest lists no commands: a client sends every other command without a gate, and a Printer answers one it does not implement with `-19`. A client requests it when it connects, and again until it has a usable reply. It keeps that reply until the connection ends ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). The protocol defines no notice of a manifest change, so a Printer cannot count on such a change reaching a live session before the next connection. The hardware is not in the manifest: status carries it, and a change to it reaches every client at once ([Topology changes](06-filament.md#topology-changes)).
 
 ```mermaid
 sequenceDiagram
@@ -67,7 +62,7 @@ sequenceDiagram
     participant Printer
     Slicer->>Printer: info.get_capabilities (sequence_id 20004)
     Printer-->>Slicer: manifest (protocol_version, flags, topology)
-    Note over Slicer: client keeps the manifest until structure_hash changes or the session ends
+    Note over Slicer: client keeps the manifest until the session ends
     alt support_fms true
         Slicer->>Printer: print.ams_change_filament
         Printer-->>Slicer: reply with result 0
@@ -131,7 +126,6 @@ A manifest that advertises one vendor command and one vendor feature, each with 
   "conformance_level": "Extended",
   "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
   "capabilities": {
-    "flags_schema": "orca.capabilities.v1",
     "flags": { "support_send_to_sd": true, "support_chamber": null, "support_acme_purge_nozzle": true, "support_acme_enclosure": true }
   }
 }
@@ -139,4 +133,4 @@ A manifest that advertises one vendor command and one vendor feature, each with 
 
 ### Reserved
 
-New namespaces, command names without a vendor prefix, and new `orca.*` schema identifiers are reserved for the protocol. A vendor MUST NOT define them. A namespace of its own would not work anyway: Printers drop requests in a namespace they do not know without a reply, and the message schema knows no other namespace.
+New namespaces and command names without a vendor prefix are reserved for the protocol. A vendor MUST NOT define them. A namespace of its own would not work anyway: Printers drop requests in a namespace they do not know without a reply, and the message schema knows no other namespace.
