@@ -453,7 +453,9 @@
       "properties": {
         "print": {
           "type": "object",
-          "required": ["command", "msg"],
+          "required": ["command"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["msg"] },
           "properties": {
             "command": { "const": "push_status" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
