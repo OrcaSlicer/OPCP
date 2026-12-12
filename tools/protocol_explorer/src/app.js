@@ -936,8 +936,8 @@
     const codeIds = (text) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
     const L = {
       manifest: true, f_slots: true, f_fms: true, f_map: true, f_dry: true, f_purge: true, f_tl: true,
-      ctt: true, aux: false, chamber: false,
-      fan_idx: '[2,3]', dryer: true, part_fan: 'true', stg66: false, tl: true,
+      ctt: true, aux: true, chamber: true,
+      dryer: true, part_fan: 'true', stg66: false, tl: true,
     };
     const KNOBS = [
       ['The manifest', [
@@ -951,7 +951,6 @@
         ['ctt', '`support_chamber_temp_edit`', 'flags, or status'],
         ['aux', '`support_aux_fan`', 'flags'],
         ['chamber', '`support_chamber_fan`', 'flags'],
-        ['fan_idx', '`capabilities.fan_indexes`', [['absent', 'absent'], ['[]', '[]'], ['[2]', '[2]'], ['[2,3]', '[2, 3]']]],
       ]],
       ['Status right now', [
         ['dryer', '`topology.material_units[0].dryer`', 'true'],
@@ -993,12 +992,9 @@
         if (f === 1) {
           const pf = L.part_fan;
           add(name, cmd, pf === 'false' ? 'off' : 'on', pf === 'false' ? 'The tool’s `part_fan` is false.' : pf === 'true' ? 'The tool’s `part_fan` is true.' : '`part_fan` is not known, so it is offered.');
-        } else if (m && L.fan_idx !== 'absent') {
-          const has = JSON.parse(L.fan_idx).includes(f);
-          add(name, cmd, has ? 'on' : 'off', `\`capabilities.fan_indexes\` ${has ? 'lists' : 'does not list'} ${f}.`);
         } else {
           const flag = f === 2 ? 'support_aux_fan' : 'support_chamber_fan', on = m && L[f === 2 ? 'aux' : 'chamber'];
-          add(name, cmd, on ? 'on' : 'off', !m ? 'No manifest yet, so nothing names this fan.' : `No \`fan_indexes\`, so the manifest’s \`${flag}\` decides: ${on ? 'true' : 'not true'}.`);
+          add(name, cmd, on ? 'on' : 'off', !m ? 'No manifest yet, so nothing names this fan.' : `The manifest’s \`${flag}\` is ${on ? 'true' : 'not true'}.`);
         }
       }
       add('Skip the air purification', 'print.close_air_filt', m && L.f_purge && L.stg66 ? 'on' : 'off',

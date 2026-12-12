@@ -274,17 +274,13 @@
                 "support_filament_mapping": { "type": ["boolean", "null"], "description": "Accepts filament_mapping on print.gcode_file." },
                 "support_remote_dry": { "type": ["boolean", "null"], "description": "Accepts print.ams_filament_drying for every unit whose material_units entry has dryer true." },
                 "support_air_purification": { "type": ["boolean", "null"], "description": "Purifies the chamber air after a print, reporting stg_cur 66, and stops it on print.close_air_filt." },
-                "support_tool_select": { "type": ["boolean", "null"], "description": "Has two to fifteen tools, each reachable with print.select_extruder." }
+                "support_tool_select": { "type": ["boolean", "null"], "description": "Has two to fifteen tools, each reachable with print.select_extruder." },
+                "support_aux_fan": { "type": ["boolean", "null"], "description": "Has the auxiliary fan, fan_index 2 of print.set_fan. A client goes by the manifest's value, not by status." },
+                "support_chamber_fan": { "type": ["boolean", "null"], "description": "Has the chamber fan, fan_index 3 of print.set_fan. A client goes by the manifest's value, not by status." }
               },
               "additionalProperties": {
                 "type": ["boolean", "integer", "object", "null"]
               }
-            },
-            "fan_indexes": {
-              "description": "The printer-wide fans print.set_fan sets, by fan_index: 2 the auxiliary fan, 3 the chamber fan. [] means neither; absent means unknown, and a client then goes by support_aux_fan and support_chamber_fan (OPCP, Status reporting: Capability reporting).",
-              "type": "array",
-              "uniqueItems": true,
-              "items": { "type": "integer", "enum": [2, 3] }
             },
             "machine_model": {
               "description": "Optional. The printer's model as its operator declared it. A client takes the Printer's model from a non-empty model_id, the model_id of an OrcaSlicer system profile as discovery carries it; one it does not recognise leaves the model unknown. name is informational (OPCP, Status reporting: Capability reporting).",

@@ -2767,7 +2767,7 @@
    "type": "boolean",
    "req": "",
    "reqHtml": "",
-   "html": "Has the auxiliary or the chamber fan, which <a href=\"05-commands.md#printset_fan\"><code>print.set_fan</code></a> sets as <code>fan_index</code> <code>2</code> or <code>3</code>. A client goes by these flags only when the manifest has no <code>capabilities.fan_indexes</code>, and then by the manifest's values, not by status (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>)",
+   "html": "Has the auxiliary or the chamber fan, which <a href=\"05-commands.md#printset_fan\"><code>print.set_fan</code></a> sets as <code>fan_index</code> <code>2</code> or <code>3</code>. A client goes by the manifest's values, not by status (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",

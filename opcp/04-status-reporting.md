@@ -341,9 +341,9 @@ The `info.get_capabilities` reply:
     "capabilities": {
       "flags": {
         "support_send_to_sd": true,
-        "support_filament_slots": false, "support_fms": false, "support_filament_mapping": false
-      },
-      "fan_indexes": []
+        "support_filament_slots": false, "support_fms": false, "support_filament_mapping": false,
+        "support_aux_fan": false, "support_chamber_fan": false
+      }
     }
   }
 }
@@ -354,8 +354,7 @@ The `info.get_capabilities` reply:
 | `protocol_version`, `schema_version` | Required by the schema |
 | `profile` `vendor_backend`, `conformance_level` `Core` | Firmware that implements OPCP itself; at `Core` the schema checks the minimum status fields |
 | `required_status_fields` | The fields the `vendor_backend` Core minimum requires |
-| `capabilities.flags` | `support_send_to_sd`, matching the snapshot; the three filament flags `false`, because the Printer has no slots to edit; unknown flags are left out (absent means unknown) |
-| `capabilities.fan_indexes` | `[]`: no auxiliary or chamber fan, so `print.set_fan` sets only the part-cooling fan |
+| `capabilities.flags` | `support_send_to_sd`, matching the snapshot; the three filament flags `false`, because the Printer has no slots to edit; `support_aux_fan` and `support_chamber_fan` `false`, because it has no auxiliary or chamber fan, so `print.set_fan` sets only the part-cooling fan; unknown flags are left out (absent means unknown) |
 
 ## Field registry
 
@@ -714,8 +713,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
         "support_first_layer_inspect": null,
         "support_timelapse": null,
         "support_ai_monitoring": null
-      },
-      "fan_indexes": [2]
+      }
     }
   }
 }
@@ -731,7 +729,6 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
 | `required_status_fields` | array of string | yes | `push_status` fields always present. Informational |
 | `bridge_requirements` | object of boolean | for `bridge_adapter` at `Core` | Self-declaration that the translator meets the bridge pipeline. At `Core` the schema requires all six keys and requires each to be `true`: `native_transport_ingest` (it reads the firmware's own interface), `normalization` (it converts native types, enums and nulls to the canonical ones), `capability_mapping` (it maps the firmware's features onto the manifest's features and flags), `canonical_emit` (it emits canonical replies, status and events), `status_cache` (it keeps a status cache from which it builds full snapshots when the firmware delivers only changes) and `thread_safe_callbacks` (it delivers firmware callbacks without races). Informational |
 | `capabilities.flags` | object | no | Feature flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag, and [Command gating](#command-gating) gives the commands they gate |
-| `capabilities.fan_indexes` | array of integer | no | The printer-wide fans that [`print.set_fan`](05-commands.md#printset_fan) sets, by `fan_index`: `2` the auxiliary fan, `3` the chamber fan. `[]` means neither. Absent means unknown, and a client then goes by `support_aux_fan` and `support_chamber_fan` in the manifest's `capabilities.flags`. Each tool's part-cooling fan, `fan_index` `1`, is described by the tool's topology entry, `part_fan`, where absent means unknown: a client offers `fan_index` `1` unless the current tool's `part_fan` is `false` ([Topology](06-filament.md#topology)) |
 | `capabilities.machine_model` | object | no | `{name, model_id}`, the printer's model as its operator declared it. A client takes the Printer's model from a non-empty `model_id`, which follows the rules for `model_id` in [Device identity](01-discovery.md#device-identity) and SHOULD equal the one discovery carries: it looks the value up among the models it knows, and one it does not recognise leaves the Printer's model unknown, even when discovery named a known one, so the client makes no model check before a print. An absent or empty `model_id` leaves the model as it was. `name` is informational |
 
 Flags follow a tristate contract. `true`, `false`, an integer or an object is authoritative. `null` or an absent key means unknown, and a receiver keeps what it knew. A Printer MUST NOT send `false` to mean "unknown".
@@ -757,7 +754,7 @@ A Printer SHOULD report identical values in the manifest and in `push_status`: a
 
 A client requests the manifest at every connect, and again until it has a usable reply, one with `result` `0`. Until then it sends no gated command, because a reply with a negative `result` advertises nothing. It uses the first usable reply until the connection ends.
 
-The manifest, the flags and `capabilities.fan_indexes` included, holds for the connection: a Printer cannot change it within a session, and a change takes effect at the next connection. A fan the owner remaps therefore shows after the client reconnects, and until then `print.set_fan` for a fan that is gone answers `-19`. The tools and units can change within a session: status carries them, in `topology` ([Topology changes](06-filament.md#topology-changes)).
+The manifest, the flags included, holds for the connection: a Printer cannot change it within a session, and a change takes effect at the next connection. A fan the owner remaps therefore shows after the client reconnects, and until then `print.set_fan` for a fan that is gone answers `-19`. The tools and units can change within a session: status carries them, in `topology` ([Topology changes](06-filament.md#topology-changes)).
 
 ### Capability flags
 
@@ -774,7 +771,7 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_bed_leveling` | integer | `0` none, `1` on/off, `2` automatic. Non-zero: `print.calibration` bit 1 levels the bed |
 | `support_chamber` | boolean | The build space is enclosed |
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest; in `push_status` with `support_chamber_temp_edit_range` `[min, max]` | Accepts `print.set_ctt` within the range |
-| `support_aux_fan`, `support_chamber_fan` | boolean | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3`. A client goes by these flags only when the manifest has no `capabilities.fan_indexes`, and then by the manifest's values, not by status ([Capability reporting](#capability-reporting-infoget_capabilities)) |
+| `support_aux_fan`, `support_chamber_fan` | boolean | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3`. A client goes by the manifest's values, not by status ([Capability reporting](#capability-reporting-infoget_capabilities)) |
 | `support_mqtt_alive` | boolean | Publishes at least every 10 s, so a client needs no silence probe ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) |
 | `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse`, and answers the timelapse storage check ([Timelapse storage](08-camera.md#timelapse-storage)) |
 | `support_first_layer_inspect`, `support_ai_monitoring`, `support_build_plate_marker_detect` | boolean | Accepts `xcam.xcam_control_set` for `first_layer_inspector`, `printing_monitor` and `buildplate_marker_detector` respectively |
@@ -811,7 +808,7 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] Omit the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`).
 - [ ] Report `homed_axes`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
-- [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the message schema. Report each flag you know truthfully, the manifest-only ones such as `support_fms`, `support_filament_slots` and `support_filament_mapping` included. Use `null`, never `false`, for unknown flags. List your printer-wide fans in `capabilities.fan_indexes`.
+- [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the message schema. Report each flag you know truthfully, the manifest-only ones such as `support_fms`, `support_filament_slots` and `support_filament_mapping` included. Use `null`, never `false`, for unknown flags. Report your printer-wide fans with `support_aux_fan` and `support_chamber_fan`.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.
 - [ ] Send the manifest flag `support_tool_select`: `true` only with two to fifteen tools that the Printer can each switch to, `false` when it knows otherwise, and no flag until it knows.
 - [ ] Keep every report under 64 KiB serialized.

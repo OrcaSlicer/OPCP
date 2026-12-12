@@ -761,7 +761,7 @@
    "notes": "<code>fan_index</code> <code>1</code> is the active tool's part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage, 0 to 100, which the Printer rounds to its fan's steps. Answer -19 for a fan the Printer does not have or cannot set.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in status <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> in the manifest's <code>capabilities.fan_indexes</code>, or, without that field, <code>support_aux_fan</code> and <code>support_chamber_fan</code> (manifest) (<code>print.set_fan</code>)",
+   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in status <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> with the manifest flags <code>support_aux_fan</code> and <code>support_chamber_fan</code> (<code>print.set_fan</code>)",
    "anchor": "05-commands.md#printset_fan",
    "gateNote": ""
   },

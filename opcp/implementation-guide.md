@@ -187,7 +187,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Entry | Value | Keyword | Specified in |
 |---|---|---|---|
 | `capabilities.flags.support_*` of the features below | `true` only for a feature the Printer implements, which it then MUST implement; `null` or no key when unknown | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Capability flags](04-status-reporting.md#capability-flags) |
-| `capabilities.fan_indexes` | The printer-wide fans `print.set_fan` sets, `2` and `3`; `[]` for neither | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
+| `support_aux_fan`, `support_chamber_fan` in `capabilities.flags` | `true` for each printer-wide fan `print.set_fan` sets, `2` auxiliary and `3` chamber; `false` for one the Printer does not have | SHOULD | [Capability flags](04-status-reporting.md#capability-flags) |
 | `topology.tools[].part_fan`, in status | `true` for a tool with its own part-cooling fan, `false` for one without | SHOULD | [Topology](06-filament.md#topology) |
 
 **Optional at this level**
@@ -196,7 +196,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 |---|---|---|---|
 | Chamber target temperature | `support_chamber_temp_edit` `true` or `{min, max}` (manifest; status with `support_chamber_temp_edit_range`) | `print.set_ctt` `{ctt_val}` | `ctt` |
 | Part-cooling fan | `part_fan` of the current tool not `false` (status `topology`) | `print.set_fan` `fan_index` `1` | `fan_gear` bits 0–7, or `cooling_fan_speed` |
-| Auxiliary and chamber fans | `capabilities.fan_indexes` with `2` or `3` (manifest); without it, `support_aux_fan`, `support_chamber_fan` `true` (manifest) | `print.set_fan` `fan_index` `2`, `3` | `fan_gear` bits 8–15 and 16–23, or `big_fan1_speed`, `big_fan2_speed` |
+| Auxiliary and chamber fans | `support_aux_fan`, `support_chamber_fan` `true` (manifest) | `print.set_fan` `fan_index` `2`, `3` | `fan_gear` bits 8–15 and 16–23, or `big_fan1_speed`, `big_fan2_speed` |
 | Skip the chamber-air purification | `support_air_purification` `true` (manifest), while `stg_cur` is `66` (status) | `print.close_air_filt` | `stg_cur` |
 | Step-loss recovery | `support_auto_recovery_step_loss` `true` (manifest or status) | `print.print_option` `{auto_recovery, option}` | `print_options.auto_recovery` |
 | Prompt sound | `support_prompt_sound` `true` (manifest or status) | `print.print_option` `{sound_enable}` | `print_options.sound_enable` |

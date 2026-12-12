@@ -45,7 +45,7 @@
     "label": "the manifest waits for the next connection",
     "gates": "open",
     "title": "The manifest holds for the connection",
-    "html": "The flags and <code>capabilities.fan_indexes</code> hold for the connection: a Printer cannot change them within a session, and a change takes effect at the next connection. A fan the owner remaps shows after the Slicer reconnects; until then <code>print.set_fan</code> for a fan that is gone answers <code>-19</code>. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>"
+    "html": "The flags hold for the connection: a Printer cannot change them within a session, and a change takes effect at the next connection. A fan the owner remaps shows after the Slicer reconnects; until then <code>print.set_fan</code> for a fan that is gone answers <code>-19</code>. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>"
    }
   ]
  },
@@ -86,14 +86,12 @@
       "min": 0,
       "max": 60
      },
+     "support_aux_fan": true,
+     "support_chamber_fan": true,
      "support_mqtt_alive": true,
      "support_timelapse": true,
      "support_ai_monitoring": null
     },
-    "fan_indexes": [
-     2,
-     3
-    ],
     "machine_model": {
      "name": "Example Printer",
      "model_id": "Example-P1"
@@ -184,24 +182,10 @@
    "title": "Feature flags",
    "need": "Optional",
    "reads": "The Slicer, to decide which optional commands to send",
-   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature. The flags are the gates: a gated command goes out only when the flag its gate names is <code>true</code>, and the manifest lists no commands. Here <code>support_filament_slots</code>, <code>support_fms</code> and <code>support_filament_mapping</code> open slot editing, loading and unloading, and the mapping field of a print; <code>support_remote_dry</code> opens drying for a unit with a dryer; <code>support_air_purification</code> the skip of the purification in stage 66; <code>support_timelapse</code> the timelapse room check before a print; <code>support_chamber_temp_edit</code> <code>{min, max}</code> the chamber temperature within that range. Flags that describe how the Printer is built, such as <code>support_fms</code>, are sent in the manifest only; the others also in <code>push_status</code>, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
+   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature. The flags are the gates: a gated command goes out only when the flag its gate names is <code>true</code>, and the manifest lists no commands. Here <code>support_filament_slots</code>, <code>support_fms</code> and <code>support_filament_mapping</code> open slot editing, loading and unloading, and the mapping field of a print; <code>support_remote_dry</code> opens drying for a unit with a dryer; <code>support_air_purification</code> the skip of the purification in stage 66; <code>support_timelapse</code> the timelapse room check before a print; <code>support_chamber_temp_edit</code> <code>{min, max}</code> the chamber temperature within that range; <code>support_aux_fan</code> and <code>support_chamber_fan</code> the auxiliary and chamber fan controls. Flags that describe how the Printer is built, such as <code>support_fms</code>, are sent in the manifest only; the others also in <code>push_status</code>, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
    "link": [
     "04-status-reporting.md#command-gating",
     "Command gating"
-   ]
-  },
-  {
-   "id": "fanidx",
-   "keys": [
-    "capabilities.fan_indexes"
-   ],
-   "title": "Printer-wide fans",
-   "need": "Optional",
-   "reads": "The Slicer, for the auxiliary and chamber fan controls",
-   "html": "Which printer-wide fans <code>print.set_fan</code> sets: <code>2</code> the auxiliary fan, <code>3</code> the chamber fan; <code>[]</code> means neither. Absent means unknown, and a client then goes by the manifest's <code>support_aux_fan</code> and <code>support_chamber_fan</code>. The part-cooling fan, <code>1</code>, comes from each tool's <code>part_fan</code> in the status's <code>topology</code>. Here both: the auxiliary and the chamber fan.",
-   "link": [
-    "04-status-reporting.md#capability-reporting-infoget_capabilities",
-    "Capability reporting"
    ]
   },
   {
@@ -275,7 +259,7 @@
    ],
    [
     "Which fans can the user set?",
-    "<code>capabilities.fan_indexes</code>: the auxiliary and chamber fans",
+    "<code>support_aux_fan</code>, <code>support_chamber_fan</code>: the auxiliary and chamber fans",
     "<code>topology.tools[].part_fan</code>: each tool's part-cooling fan; the speeds in <code>fan_gear</code>"
    ],
    [

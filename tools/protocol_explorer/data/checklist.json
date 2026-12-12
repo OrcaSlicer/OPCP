@@ -112,7 +112,7 @@
    },
    {
     "id": "controllable-6",
-    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. List the printer-wide fans in <code>capabilities.fan_indexes</code> and each tool's <code>part_fan</code> in the topology."
+    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. Report the printer-wide fans with <code>support_aux_fan</code> and <code>support_chamber_fan</code>, and each tool's <code>part_fan</code> in the topology."
    },
    {
     "id": "controllable-7",
