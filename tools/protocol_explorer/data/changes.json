@@ -1,0 +1,1459 @@
+{
+ "lede": "A status diff carries only what changed, but some state travels in blocks that are always sent whole. When anything in a unit, a slot or a spool holder changes, the Printer sends the whole slot group: ams, vir_slot and, if it keeps spool inventory, filament_state. When a tool's state changes it sends device.extruder whole, and when a nozzle entry changes, comes or goes it sends device.nozzle whole. Pick a change to see each report; marked values are the ones that changed.",
+ "printers": {
+  "A": {
+   "name": "Two tools, a box on each",
+   "text": "Box 0, 4 slots, feeds tool 0 and reads spool tags; box 1, 2 slots, feeds tool 1. Each tool has a spool holder and its own nozzle. The printer keeps spool inventory.",
+   "state": {
+    "ams": {
+     "ams": [
+      {
+       "id": "0",
+       "humidity": "3",
+       "temp": "24",
+       "tray": [
+        {
+         "id": "0",
+         "tray_type": "PLA",
+         "tray_info_idx": "OFDSrzZ8",
+         "tray_color": "000000FF",
+         "nozzle_temp_min": "190",
+         "nozzle_temp_max": "230",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "1",
+         "tray_type": "PLA",
+         "tray_info_idx": "OFDSrzZ8",
+         "tray_color": "FFFFFFFF",
+         "nozzle_temp_min": "190",
+         "nozzle_temp_max": "230",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "2",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "3",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ]
+      },
+      {
+       "id": "1",
+       "tray": [
+        {
+         "id": "0",
+         "tray_type": "PETG",
+         "tray_info_idx": "OFYPdQJh",
+         "tray_color": "2850E0FF",
+         "nozzle_temp_min": "230",
+         "nozzle_temp_max": "260",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "1",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ]
+      }
+     ]
+    },
+    "vir_slot": [
+     {
+      "id": "255",
+      "tray_type": "",
+      "tray_info_idx": "",
+      "tray_color": "00000000",
+      "nozzle_temp_min": "0",
+      "nozzle_temp_max": "0",
+      "tag_uid": "0000000000000000",
+      "setting_id": ""
+     },
+     {
+      "id": "254",
+      "tray_type": "ABS",
+      "tray_info_idx": "OFY9muEs",
+      "tray_color": "E0E0E0FF",
+      "nozzle_temp_min": "240",
+      "nozzle_temp_max": "270",
+      "tag_uid": "0000000000000000",
+      "setting_id": ""
+     }
+    ],
+    "filament_state": {
+     "revision_hash": "sha256:41c07a9e5d2b",
+     "slots": [
+      {
+       "ams_id": 0,
+       "slot_id": 0,
+       "spool_id": 42,
+       "remaining_weight_g": 640,
+       "initial_weight_g": 1000,
+       "remaining_source": "spoolman"
+      },
+      {
+       "ams_id": 0,
+       "slot_id": 1,
+       "spool_id": 43,
+       "remaining_weight_g": 215,
+       "initial_weight_g": 1000,
+       "remaining_source": "spoolman"
+      }
+     ]
+    },
+    "device": {
+     "extruder": {
+      "state": 2,
+      "info": [
+       {
+        "id": 0,
+        "temp": 25,
+        "info": 65546,
+        "snow": 1,
+        "star": 1,
+        "spre": 65535,
+        "hnow": 0
+       },
+       {
+        "id": 1,
+        "temp": 25,
+        "info": 8,
+        "snow": 65024,
+        "star": 65024,
+        "spre": 65279,
+        "hnow": 1
+       }
+      ]
+     },
+     "nozzle": {
+      "info": [
+       {
+        "id": 0,
+        "diameter": 0.4,
+        "type": "HS01"
+       },
+       {
+        "id": 1,
+        "diameter": 0.4,
+        "type": "HS01"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "B": {
+   "name": "Two tools and a nozzle rack",
+   "text": "Tool 0 holds nozzle 0 and tool 1 holds nozzle 1; nozzles 2 and 3 wait in a rack.",
+   "state": {
+    "device": {
+     "extruder": {
+      "state": 2,
+      "info": [
+       {
+        "id": 0,
+        "temp": 25,
+        "info": 8,
+        "snow": 65535,
+        "star": 65535,
+        "spre": 65535,
+        "hnow": 0
+       },
+       {
+        "id": 1,
+        "temp": 25,
+        "info": 8,
+        "snow": 65279,
+        "star": 65279,
+        "spre": 65279,
+        "hnow": 1
+       }
+      ]
+     },
+     "nozzle": {
+      "info": [
+       {
+        "id": 0,
+        "diameter": 0.4,
+        "type": "HS01"
+       },
+       {
+        "id": 1,
+        "diameter": 0.4,
+        "type": "HS01"
+       },
+       {
+        "id": 2,
+        "diameter": 0.4,
+        "type": "HH01"
+       },
+       {
+        "id": 3,
+        "diameter": 0.6,
+        "type": "HS00"
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "groups": [
+  {
+   "id": "slot",
+   "name": "Slot"
+  },
+  {
+   "id": "nozzle",
+   "name": "Nozzle"
+  }
+ ],
+ "keys": [
+  {
+   "key": "ams",
+   "group": true,
+   "changed": "Changed, so the whole slot group goes out.",
+   "whole": "Unchanged, but sent: the slot group travels whole.",
+   "none": "Not sent: nothing in the slot group changed."
+  },
+  {
+   "key": "vir_slot",
+   "group": true,
+   "changed": "Changed, so the whole slot group goes out.",
+   "whole": "Unchanged, but sent: the slot group travels whole.",
+   "none": "Not sent: nothing in the slot group changed."
+  },
+  {
+   "key": "filament_state",
+   "group": true,
+   "changed": "Changed, so the whole slot group goes out.",
+   "whole": "Unchanged, but sent: the slot group travels whole.",
+   "none": "Not sent: nothing in the slot group changed, or the Printer keeps no spool inventory."
+  },
+  {
+   "key": "device.extruder",
+   "changed": "Sent whole: a tool's state changed.",
+   "none": "Not sent: no tool's state changed."
+  },
+  {
+   "key": "device.nozzle",
+   "changed": "Sent whole: a nozzle entry changed, came or went.",
+   "none": "Not sent: no nozzle entry changed."
+  }
+ ],
+ "legend": {
+  "changed": "changed, sent whole",
+  "whole": "unchanged, sent with its group",
+  "none": "not sent"
+ },
+ "scenarios": [
+  {
+   "id": "slot-record",
+   "group": "slot",
+   "title": "The user records the spool in a slot",
+   "printer": "A",
+   "summary": "The user picks PETG in red for slot 2 of box 0, which was empty. The Printer stores the record, answers, and pushes the slot group.",
+   "steps": [
+    {
+     "from": "slicer",
+     "kind": "command",
+     "label": "print.ams_filament_setting",
+     "detail": "Addressed by ams_id and slot_id. A Printer with support_filament_slots accepts it; a spool with a non-zero tag_uid is read-only.",
+     "payload": {
+      "print": {
+       "command": "ams_filament_setting",
+       "sequence_id": "20044",
+       "ams_id": 0,
+       "slot_id": 2,
+       "tray_info_idx": "OFYPdQJh",
+       "tray_type": "PETG",
+       "tray_color": "F72323FF",
+       "nozzle_temp_min": 230,
+       "nozzle_temp_max": 260,
+       "setting_id": ""
+      }
+     }
+    },
+    {
+     "from": "printer",
+     "kind": "reply",
+     "label": "The reply, result 0",
+     "detail": "The complete slot as stored. The Slicer does not take the slot from the reply.",
+     "payload": {
+      "print": {
+       "command": "ams_filament_setting",
+       "sequence_id": "20044",
+       "result": 0,
+       "ams_id": 0,
+       "slot_id": 2,
+       "tray_info_idx": "OFYPdQJh",
+       "setting_id": "",
+       "tray_type": "PETG",
+       "tray_color": "F72323FF",
+       "nozzle_temp_min": 230,
+       "nozzle_temp_max": 260
+      }
+     }
+    },
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: the whole slot group",
+     "detail": "Only tray 2 changed, but the diff carries every unit with every tray, both spool holders and filament_state.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30201",
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "humidity": "3",
+          "temp": "24",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "000000FF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "2",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "F72323FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         },
+         {
+          "id": "1",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "2850E0FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "254",
+         "tray_type": "ABS",
+         "tray_info_idx": "OFY9muEs",
+         "tray_color": "E0E0E0FF",
+         "nozzle_temp_min": "240",
+         "nozzle_temp_max": "270",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ],
+       "filament_state": {
+        "revision_hash": "sha256:41c07a9e5d2b",
+        "slots": [
+         {
+          "ams_id": 0,
+          "slot_id": 0,
+          "spool_id": 42,
+          "remaining_weight_g": 640,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         },
+         {
+          "ams_id": 0,
+          "slot_id": 1,
+          "spool_id": 43,
+          "remaining_weight_g": 215,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "client": "The Slicer replaces ams, vir_slot and filament_state with the ones in the report, and shows slot 2 from it. A record changed on the printer's own screen arrives the same way, without the command and the reply.",
+   "links": [
+    {
+     "href": "06-filament.md#printams_filament_setting--write-a-slot-record",
+     "text": "print.ams_filament_setting"
+    },
+    {
+     "href": "06-filament.md#the-slot-group",
+     "text": "The slot group"
+    }
+   ]
+  },
+  {
+   "id": "rfid-read",
+   "group": "slot",
+   "title": "A tagged spool goes into a slot",
+   "printer": "A",
+   "summary": "A spool with an RFID tag goes into slot 3 of box 0, a box that reads tags. The Printer reports the read, then the spool.",
+   "steps": [
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: tray 3 is being read",
+     "detail": "rfid_state \"reading\". The tray carries no tray_type or tray_info_idx, so there is no material information for it until the read ends.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30202",
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "humidity": "3",
+          "temp": "24",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "000000FF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "3",
+            "rfid_state": "reading"
+           }
+          ]
+         },
+         {
+          "id": "1",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "2850E0FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "254",
+         "tray_type": "ABS",
+         "tray_info_idx": "OFY9muEs",
+         "tray_color": "E0E0E0FF",
+         "nozzle_temp_min": "240",
+         "nozzle_temp_max": "270",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ],
+       "filament_state": {
+        "revision_hash": "sha256:41c07a9e5d2b",
+        "slots": [
+         {
+          "ams_id": 0,
+          "slot_id": 0,
+          "spool_id": 42,
+          "remaining_weight_g": 640,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         },
+         {
+          "ams_id": 0,
+          "slot_id": 1,
+          "spool_id": 43,
+          "remaining_weight_g": 215,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: the spool from its tag",
+     "detail": "rfid_state \"done\", the tag's uid, material and colour. This Printer keeps spool inventory, so filament_state gains slot 3 and a new revision_hash.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30203",
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "humidity": "3",
+          "temp": "24",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "000000FF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "3",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "1E7F3CFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "5A1C0E73B2D48F61",
+            "setting_id": "",
+            "rfid_state": "done",
+            "remain": 100,
+            "tray_weight": "1000",
+            "tray_diameter": "1.75"
+           }
+          ]
+         },
+         {
+          "id": "1",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "2850E0FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "254",
+         "tray_type": "ABS",
+         "tray_info_idx": "OFY9muEs",
+         "tray_color": "E0E0E0FF",
+         "nozzle_temp_min": "240",
+         "nozzle_temp_max": "270",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ],
+       "filament_state": {
+        "revision_hash": "sha256:8e3f1b07c4aa",
+        "slots": [
+         {
+          "ams_id": 0,
+          "slot_id": 0,
+          "spool_id": 42,
+          "remaining_weight_g": 640,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         },
+         {
+          "ams_id": 0,
+          "slot_id": 1,
+          "spool_id": 43,
+          "remaining_weight_g": 215,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         },
+         {
+          "ams_id": 0,
+          "slot_id": 3,
+          "remaining_weight_g": 1000,
+          "initial_weight_g": 1000,
+          "remaining_source": "rfid"
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "client": "The Slicer has no material for slot 3 while it is read, then shows the tagged spool, whose record it treats as read-only because tag_uid is not zero.",
+   "links": [
+    {
+     "href": "06-filament.md#trays-amsamstray-and-vir_slot",
+     "text": "Trays"
+    },
+    {
+     "href": "06-filament.md#empty-unknown-and-unconfigured-slots",
+     "text": "Empty, unknown and unconfigured slots"
+    },
+    {
+     "href": "06-filament.md#spool-inventory-filament_state",
+     "text": "Spool inventory"
+    }
+   ]
+  },
+  {
+   "id": "slot-cleared",
+   "group": "slot",
+   "title": "A spool is taken out of a slot",
+   "printer": "A",
+   "summary": "Slot 0 of box 0 is emptied, and the Printer clears its record.",
+   "steps": [
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: slot 0 empty",
+     "detail": "The tray stays listed, as a configured slot does while it is empty, with empty tray_type and tray_info_idx and a colour and tag_uid of all zeros. Its filament_state entry is gone, and revision_hash changes.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30204",
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "humidity": "3",
+          "temp": "24",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         },
+         {
+          "id": "1",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "2850E0FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "254",
+         "tray_type": "ABS",
+         "tray_info_idx": "OFY9muEs",
+         "tray_color": "E0E0E0FF",
+         "nozzle_temp_min": "240",
+         "nozzle_temp_max": "270",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ],
+       "filament_state": {
+        "revision_hash": "sha256:d29a64c1f380",
+        "slots": [
+         {
+          "ams_id": 0,
+          "slot_id": 1,
+          "spool_id": 43,
+          "remaining_weight_g": 215,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "client": "The Slicer shows slot 0 as empty. A client that reads spool inventory clears the record it held for the slot, because filament_state no longer lists it; the Slicer itself does not read filament_state.",
+   "links": [
+    {
+     "href": "06-filament.md#empty-unknown-and-unconfigured-slots",
+     "text": "Empty, unknown and unconfigured slots"
+    },
+    {
+     "href": "06-filament.md#spool-inventory-filament_state",
+     "text": "Spool inventory"
+    }
+   ]
+  },
+  {
+   "id": "humidity",
+   "group": "slot",
+   "title": "Only a box's humidity changes",
+   "printer": "A",
+   "summary": "Box 0 gets damper: its humidity level drops from 3 to 2. No slot changes.",
+   "steps": [
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: the whole slot group again",
+     "detail": "One value changed, so the diff is the size of the whole slot group.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30205",
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "humidity": "2",
+          "temp": "24",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "000000FF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         },
+         {
+          "id": "1",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "2850E0FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "254",
+         "tray_type": "ABS",
+         "tray_info_idx": "OFY9muEs",
+         "tray_color": "E0E0E0FF",
+         "nozzle_temp_min": "240",
+         "nozzle_temp_max": "270",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ],
+       "filament_state": {
+        "revision_hash": "sha256:41c07a9e5d2b",
+        "slots": [
+         {
+          "ams_id": 0,
+          "slot_id": 0,
+          "spool_id": 42,
+          "remaining_weight_g": 640,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         },
+         {
+          "ams_id": 0,
+          "slot_id": 1,
+          "spool_id": 43,
+          "remaining_weight_g": 215,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "client": "The Slicer replaces the slot group with the report's. It never merges inside the group, so its copy always comes from one report.",
+   "links": [
+    {
+     "href": "06-filament.md#the-slot-group",
+     "text": "The slot group"
+    },
+    {
+     "href": "06-filament.md#units",
+     "text": "Units"
+    }
+   ]
+  },
+  {
+   "id": "holder",
+   "group": "slot",
+   "title": "The spool on a tool's holder changes",
+   "printer": "A",
+   "summary": "On the printer's screen, the user records a black PETG spool on tool 1's spool holder, the external slot 254.",
+   "steps": [
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: the whole slot group",
+     "detail": "vir_slot is part of the slot group, so ams and filament_state come along unchanged.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30206",
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "humidity": "3",
+          "temp": "24",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "000000FF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         },
+         {
+          "id": "1",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "2850E0FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "254",
+         "tray_type": "PETG",
+         "tray_info_idx": "OFYPdQJh",
+         "tray_color": "101010FF",
+         "nozzle_temp_min": "230",
+         "nozzle_temp_max": "260",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ],
+       "filament_state": {
+        "revision_hash": "sha256:41c07a9e5d2b",
+        "slots": [
+         {
+          "ams_id": 0,
+          "slot_id": 0,
+          "spool_id": 42,
+          "remaining_weight_g": 640,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         },
+         {
+          "ams_id": 0,
+          "slot_id": 1,
+          "spool_id": 43,
+          "remaining_weight_g": 215,
+          "initial_weight_g": 1000,
+          "remaining_source": "spoolman"
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "client": "The Slicer replaces the slot group and shows the new spool on tool 1's holder.",
+   "links": [
+    {
+     "href": "06-filament.md#external-slots-vir_slot",
+     "text": "External slots"
+    },
+    {
+     "href": "06-filament.md#the-slot-group",
+     "text": "The slot group"
+    }
+   ]
+  },
+  {
+   "id": "nozzle-hand",
+   "group": "nozzle",
+   "title": "A different nozzle is fitted to a tool",
+   "printer": "A",
+   "summary": "Tool 1's 0.4 mm nozzle is replaced by hand with a 0.6 mm brass one, and the Printer learns of it, for example from its screen. Its nozzles stay on their tools, so nozzle 1 is tool 1's.",
+   "steps": [
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: device.nozzle",
+     "detail": "Entry 1 changed, so the whole list goes out. hnow is unchanged, so device.extruder stays out.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30207",
+       "device": {
+        "nozzle": {
+         "info": [
+          {
+           "id": 0,
+           "diameter": 0.4,
+           "type": "HS01"
+          },
+          {
+           "id": 1,
+           "diameter": 0.6,
+           "type": "brass"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "client": "The Slicer shows 0.6 mm brass on tool 1.",
+   "links": [
+    {
+     "href": "04-status-reporting.md#nozzle-status",
+     "text": "Nozzle status"
+    }
+   ]
+  },
+  {
+   "id": "rack-swap",
+   "group": "nozzle",
+   "title": "A tool swaps nozzles from its rack",
+   "printer": "B",
+   "summary": "Tool 1 puts nozzle 1 back in the rack and takes nozzle 3, the 0.6 mm one.",
+   "steps": [
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: tool 1 has no nozzle",
+     "detail": "Tool 1's info drops bit 3, from 8 to 0: no nozzle is mounted, so a client ignores its hnow. Only device.extruder changed.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30208",
+       "device": {
+        "extruder": {
+         "state": 2,
+         "info": [
+          {
+           "id": 0,
+           "temp": 25,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 0
+          },
+          {
+           "id": 1,
+           "temp": 25,
+           "info": 0,
+           "snow": 65279,
+           "star": 65279,
+           "spre": 65279,
+           "hnow": 1
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: tool 1 holds nozzle 3",
+     "detail": "Bit 3 is back and hnow is 3. No nozzle entry changed, so device.nozzle stays out; nozzle 1 is a spare now because no tool names it.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30209",
+       "device": {
+        "extruder": {
+         "state": 2,
+         "info": [
+          {
+           "id": 0,
+           "temp": 25,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 0
+          },
+          {
+           "id": 1,
+           "temp": 25,
+           "info": 8,
+           "snow": 65279,
+           "star": 65279,
+           "spre": 65279,
+           "hnow": 3
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "client": "The Slicer looks tool 1's hnow up in the device.nozzle it holds and shows 0.6 mm HS00 on tool 1.",
+   "links": [
+    {
+     "href": "04-status-reporting.md#tool-status",
+     "text": "Tool status"
+    },
+    {
+     "href": "04-status-reporting.md#nozzle-status",
+     "text": "Nozzle status"
+    }
+   ]
+  },
+  {
+   "id": "spare-out",
+   "group": "nozzle",
+   "title": "A spare nozzle is taken out of the rack",
+   "printer": "B",
+   "summary": "The user takes nozzle 2 out of the rack.",
+   "steps": [
+    {
+     "from": "printer",
+     "kind": "report",
+     "label": "push_status: device.nozzle without nozzle 2",
+     "detail": "An entry went, so the whole list goes out. The other nozzles keep their numbers, and the gap at 2 stays.",
+     "payload": {
+      "print": {
+       "command": "push_status",
+       "msg": 1,
+       "sequence_id": "30210",
+       "device": {
+        "nozzle": {
+         "info": [
+          {
+           "id": 0,
+           "diameter": 0.4,
+           "type": "HS01"
+          },
+          {
+           "id": 1,
+           "diameter": 0.4,
+           "type": "HS01"
+          },
+          {
+           "id": 3,
+           "diameter": 0.6,
+           "type": "HS00"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "client": "The Slicer replaces its nozzle list. Each tool's hnow still names the same nozzle, so nothing on the tools changes.",
+   "links": [
+    {
+     "href": "04-status-reporting.md#nozzle-status",
+     "text": "Nozzle status"
+    }
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "html": "A diff carries only what changed. The slot group and the two tool blocks are the exceptions: each is sent whole whenever any part of it changes.",
+   "links": [
+    {
+     "href": "04-status-reporting.md#full-snapshots-and-diffs",
+     "text": "Full snapshots and diffs"
+    }
+   ]
+  },
+  {
+   "html": "The slot group is <code>ams</code>, <code>vir_slot</code> and, from a Printer that keeps spool inventory, <code>filament_state</code>. A change to any of them sends all of them, and the receiver replaces each whole, so a diff for one slot is the size of the whole group.",
+   "links": [
+    {
+     "href": "06-filament.md#the-slot-group",
+     "text": "The slot group"
+    }
+   ]
+  },
+  {
+   "html": "The Slicer updates a slot from the status report, not from the reply to <code>print.ams_filament_setting</code>.",
+   "links": [
+    {
+     "href": "06-filament.md#delivery-rules",
+     "text": "Delivery rules"
+    }
+   ]
+  },
+  {
+   "html": "<code>device.extruder</code> goes whole when any tool's state changes, and <code>device.nozzle</code> goes whole when an entry changes, comes or goes. A nozzle swap moves only a tool's <code>hnow</code>, so it sends <code>device.extruder</code> alone.",
+   "links": [
+    {
+     "href": "04-status-reporting.md#tool-status",
+     "text": "Tool status"
+    },
+    {
+     "href": "04-status-reporting.md#nozzle-status",
+     "text": "Nozzle status"
+    }
+   ]
+  },
+  {
+   "html": "Loading a slot into a tool changes <code>device.extruder</code> and, on a Printer that reports it, <code>ams_status</code>, not the slot group: <code>ams</code> carries no active slot. The flow “Load a lane into the tool it feeds” shows it step by step.",
+   "links": [
+    {
+     "href": "06-filament.md#active-slot",
+     "text": "Active slot"
+    }
+   ]
+  },
+  {
+   "html": "When the topology changes, for example when a unit is plugged in, the Printer pushes its new manifest before the slot group that shows the change. The flow “A unit is plugged in or changes” shows it.",
+   "links": [
+    {
+     "href": "06-filament.md#topology-changes",
+     "text": "Topology changes"
+    }
+   ]
+  }
+ ]
+}

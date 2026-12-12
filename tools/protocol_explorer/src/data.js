@@ -184,6 +184,8 @@
       lede: 'The topology in the manifest describes the hardware: the tools, the units, and which tools each unit can feed. Status names each unit and tool by its id, and a client reads it against the topology the Printer last sent. What changes while the printer runs is in status: each tool in device.extruder and device.nozzle, each unit’s trays in ams, each external slot in vir_slot. Pick a printer from the specification or its traces, then select a tool, a unit, a lane or a spool holder.',
     }, G.topology),
 
+    changes: G.changes,
+
     commands: G.commands,
     routes: G.routes,
     checklist: G.checklist,

@@ -1408,6 +1408,155 @@
     render();
   })();
 
+  /* ---------------- what a change pushes ----------------
+     Each scenario starts from its printer's state. Every report is merged into a copy of that state as a receiver
+     merges it, so the values a report changes can be marked and each key it carries, or leaves out, explained. */
+  D.changes && (function changes() {
+    const C = D.changes;
+    $('#chg-lede').textContent = C.lede;
+    const byId = Object.fromEntries(C.scenarios.map((sc) => [sc.id, sc]));
+    let cur = C.scenarios[0].id;
+    const ENVELOPE = new Set(['command', 'msg', 'sequence_id']);
+    const clone = (v) => JSON.parse(JSON.stringify(v));
+    const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)
+      ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
+    const same = (a, b) => canon(a) === canon(b);
+    const pick = (obj, key) => key.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+    const scalar = (v) => v === null || typeof v !== 'object';
+    const flat = (v) => v && typeof v === 'object' && !Array.isArray(v)
+      && Object.values(v).every((x) => scalar(x) || (Array.isArray(x) && x.every(scalar)));
+    // Array entries are matched by what names them, not by position, so a removed entry does not shift the marks.
+    const ident = (it) => (it && typeof it === 'object'
+      ? ('id' in it ? 'id:' + it.id : 'ams_id' in it ? `slot:${it.ams_id}:${it.slot_id}` : null) : null);
+    const partner = (prev, it, i) => {
+      if (!Array.isArray(prev)) return undefined;
+      const k = ident(it);
+      return k == null ? prev[i] : prev.find((p) => ident(p) === k);
+    };
+    // A receiver's merge: the slot group's keys and each device block are replaced whole.
+    function apply(state, p) {
+      for (const [k, v] of Object.entries(p)) {
+        if (ENVELOPE.has(k)) continue;
+        if (k === 'device') { state.device = state.device || {}; for (const [dk, dv] of Object.entries(v)) state.device[dk] = clone(dv); }
+        else state[k] = clone(v);
+      }
+    }
+    // What the receiver held for each key the report carries.
+    function before(state, payload) {
+      const prev = clone(payload);
+      for (const k of Object.keys(prev.print)) {
+        if (ENVELOPE.has(k)) continue;
+        if (k === 'device') for (const dk of Object.keys(prev.print.device)) prev.print.device[dk] = clone((state.device || {})[dk]);
+        else prev.print[k] = clone(state[k]);
+      }
+      return prev;
+    }
+
+    // JSON in the spec's layout, every value that differs from prev marked: the envelope and the top-level
+    // objects one key per line, a nested object of plain values (a tray, a tool, a nozzle) on one line.
+    const keyHtml = (k) => `<span class="t-key">${esc(JSON.stringify(k))}</span>: `;
+    const val = (v) => hlJSON(JSON.stringify(v));
+    const mark = (html, on) => (on ? `<mark>${html}</mark>` : html);
+    function inline(v, prev) {
+      const fresh = prev === undefined;
+      const parts = Object.entries(v).map(([k, x]) => mark(keyHtml(k) + val(x), !fresh && !same(x, prev[k])));
+      return mark('{ ' + parts.join(', ') + ' }', fresh);
+    }
+    function lines(v, prev, ind, lead, tail) {
+      const pad = ' '.repeat(ind);
+      if (scalar(v) || (Array.isArray(v) && v.every(scalar)))
+        return [pad + lead + mark(val(v), prev === undefined || !same(v, prev)) + tail];
+      if (flat(v) && ind >= 4) return [pad + lead + inline(v, prev && typeof prev === 'object' ? prev : undefined) + tail];
+      if (Array.isArray(v)) {
+        if (!v.length) return [pad + lead + mark('[]', prev === undefined || !same(v, prev)) + tail];
+        return [pad + lead + '[',
+          ...v.flatMap((it, i) => lines(it, partner(prev, it, i), ind + 2, '', i < v.length - 1 ? ',' : '')),
+          pad + ']' + tail];
+      }
+      const ks = Object.keys(v);
+      return [pad + lead + '{',
+        ...ks.flatMap((k, i) => lines(v[k], prev && typeof prev === 'object' ? prev[k] : undefined, ind + 2, keyHtml(k), i < ks.length - 1 ? ',' : '')),
+        pad + '}' + tail];
+    }
+    const codeBlock = (payload, prev) => h('pre', { class: 'code chg-code',
+      // Long lines wrap under a hanging indent, so a marked value at the end of a tray stays in view.
+      html: lines(payload, prev, 0, '', '').map((l) => {
+        const ind = l.match(/^ */)[0].length;
+        return `<span class="cl${l.includes('<mark>') ? ' on' : ''}" style="padding-left: calc(14px + ${ind + 4}ch); text-indent: -4ch">${l.slice(ind) || ' '}</span>`;
+      }).join('') });
+
+    // Walk a scenario: the receiver's state before each report, and how each tracked key fared.
+    function walk(sc) {
+      const state = clone(C.printers[sc.printer].state);
+      const res = Object.fromEntries(C.keys.map((k) => [k.key, 'none']));
+      const steps = sc.steps.map((st) => {
+        if (st.kind !== 'report') return { st, prev: st.payload };
+        const prev = before(state, st.payload);
+        for (const k of C.keys) {
+          const nv = pick(st.payload.print, k.key);
+          if (nv === undefined) continue;
+          const changed = !same(nv, pick(prev.print, k.key));
+          if (changed) res[k.key] = 'changed'; else if (res[k.key] === 'none') res[k.key] = 'whole';
+        }
+        apply(state, st.payload.print);
+        return { st, prev };
+      });
+      return { steps, res };
+    }
+    const SYM = { changed: ['●', 'chg-on'], whole: ['○', 'chg-whole'], none: ['—', 'chg-none'] };
+    const WHO = { command: 'Slicer → Printer · request', reply: 'Printer → Slicer · reply', report: 'Printer → Slicer · status report' };
+
+    function render() {
+      const sc = byId[cur], pr = C.printers[sc.printer], w = walk(sc);
+      for (const b of document.querySelectorAll('#chg-pick button')) b.setAttribute('aria-pressed', String(b.dataset.id === cur));
+      $('#chg-main').replaceChildren(
+        h('h3', { text: sc.title }),
+        h('p', { text: sc.summary }),
+        h('div', { class: 'chg-printer' }, h('b', { text: 'Printer: ' + pr.name + '. ' }), pr.text),
+        ...w.steps.map(({ st, prev }, i) => h('div', { class: 'chg-step' },
+          h('div', { class: 'hd' }, h('span', { class: 'n', text: String(i + 1) }), h('b', { text: st.label }),
+            h('span', { class: 'chip', style: '--c: var(--ch-mqtt)', text: WHO[st.kind] }),
+            copyButton(() => JSON.stringify(st.payload))),
+          h('p', { text: st.detail }),
+          codeBlock(st.payload, prev))));
+      $('#chg-side').replaceChildren(
+        h('h3', { text: 'Keys in these reports' }),
+        h('dl', { class: 'chg-keys' }, C.keys.map((k) => {
+          const r = w.res[k.key];
+          return h('div', {}, h('dt', {}, h('span', { class: SYM[r][1], text: SYM[r][0] }), h('code', { text: k.key })), h('dd', { text: k[r] || k.none }));
+        })),
+        h('h3', { text: 'What the client does' }),
+        h('p', { text: sc.client }),
+        specLinks(h('p', { class: 'links' }, 'In the spec: ', sc.links.flatMap((l, i) => [i ? ' · ' : '', h('a', { href: l.href, text: l.text })]))));
+      for (const tr of document.querySelectorAll('#chg-matrix tbody tr')) tr.setAttribute('aria-current', String(tr.dataset.id === cur));
+    }
+    function select(id, scroll) {
+      cur = id; render();
+      if (scroll) $('#chg-pick').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    $('#chg-pick').replaceChildren(...C.groups.map((g) => h('div', { class: 'scn-row' }, h('span', { text: g.name }),
+      h('div', { class: 'opts' }, C.scenarios.filter((sc) => sc.group === g.id).map((sc) => h('button', {
+        type: 'button', 'data-id': sc.id, 'aria-pressed': String(sc.id === cur), text: sc.title, onclick: () => select(sc.id),
+      }))))));
+    $('#chg-matrix').replaceChildren(
+      h('thead', {}, h('tr', {}, h('th', { text: 'Change' }), C.keys.map((k) => h('th', { class: 'c' }, h('code', { text: k.key }))))),
+      h('tbody', {}, C.scenarios.map((sc) => {
+        const res = walk(sc).res;
+        const tr = h('tr', { class: 'clk', tabindex: 0, 'data-id': sc.id },
+          h('td', { text: sc.title }),
+          C.keys.map((k) => h('td', { class: 'c ' + SYM[res[k.key]][1], title: C.legend[res[k.key]], text: SYM[res[k.key]][0] })));
+        tr.addEventListener('click', () => select(sc.id, true));
+        tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); select(sc.id, true); } });
+        return tr;
+      })));
+    $('#chg-legend').replaceChildren(...Object.entries(C.legend).flatMap(([k, t], i) =>
+      [i ? ' · ' : '', h('span', { class: SYM[k][1], text: SYM[k][0] }), ' ' + t]), '. Select a row to open its change.');
+    $('#chg-rules').replaceChildren(...C.rules.map((r) => specLinks(h('li', {}, h('span', { html: r.html + ' ' }),
+      h('span', { class: 'note' }, r.links.flatMap((l, i) => [i ? ' · ' : '', h('a', { href: l.href, text: l.text })]))))));
+    render();
+  })();
+
   /* ---------------- command and route catalog ---------------- */
   D.commands && (function commands() {
     const C = D.commands;
