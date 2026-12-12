@@ -58,7 +58,9 @@
   const arrowHead = (x, y, deg, size = 9) =>
     s('polygon', { points: `0,0 ${-size},${-size * 0.5} ${-size},${size * 0.5}`, transform: `translate(${x} ${y}) rotate(${deg})` });
 
-  /* ---------------- header ---------------- */
+  /* ---------------- header and learning route ---------------- */
+  // Text with `code` spans, as the route's data writes identifiers.
+  const md = (str) => esc(str).replace(/`([^`]+)`/g, '<code>$1</code>');
   $('#ver').textContent = D.version;
   $('#lede').textContent = D.lede;
   $('#facts').replaceChildren(...D.facts.map(([k, v]) => h('div', {}, h('dt', { text: k }), h('dd', { text: v }))));
@@ -68,23 +70,71 @@
     if (!D[sec.id] && !(sec.id === 'flows' || sec.id === 'map')) sec.remove();
   }
   const sections = [...document.querySelectorAll('section.panel')];
+  const stops = D.path.stops.filter((st) => document.getElementById(st.id));
+  const refs = D.path.reference.filter((r) => document.getElementById(r.id));
+  const stopNo = Object.fromEntries(stops.map((st, i) => [st.id, i + 1]));
+  const navName = (id) => document.getElementById(id).dataset.nav;
+  // Stops the reader has reached are remembered in this browser, so a returning reader sees where they left off.
+  const SEEN_KEY = 'opcp-explorer-seen';
+  let seen = new Set();
+  try { seen = new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch (e) { /* storage unavailable */ }
+  const paintSeen = () => { for (const el of document.querySelectorAll('[data-stop-id]')) el.classList.toggle('seen', seen.has(el.dataset.stopId)); };
+
   const nav = $('#nav');
-  nav.replaceChildren(...sections.map((sec) => h('a', { href: '#' + sec.id, text: sec.dataset.nav })));
-  // Highlight the section whose top has most recently passed under the bar.
+  nav.replaceChildren(
+    h('span', { class: 'nav-group', text: 'Learn' }),
+    ...stops.map((st) => h('a', { href: '#' + st.id, 'data-stop-id': st.id, 'aria-label': `Stop ${stopNo[st.id]}: ${st.title}` },
+      h('span', { class: 'n', text: String(stopNo[st.id]) }), navName(st.id))),
+    h('span', { class: 'nav-group', text: 'Look up' }),
+    ...refs.map((r) => h('a', { href: '#' + r.id, 'aria-label': r.title }, navName(r.id))));
+
+  // The route: a strand of filament from the spool to the nozzle, one stop per section.
+  const spool = s('svg', { class: 'route-end spool', viewBox: '0 0 40 40', 'aria-hidden': 'true' },
+    s('circle', { cx: 20, cy: 20, r: 17 }), s('circle', { class: 'hub', cx: 20, cy: 20, r: 6 }),
+    s('path', { class: 'wind', d: 'M20 5 A15 15 0 0 1 35 20 M20 9 A11 11 0 0 1 31 20' }));
+  const nozzle = s('svg', { class: 'route-end nozzle', viewBox: '0 0 40 40', 'aria-hidden': 'true' },
+    s('rect', { x: 8, y: 6, width: 24, height: 16, rx: 3 }), s('path', { d: 'M13 22 H27 L22 33 H18 Z' }), s('circle', { class: 'hub', cx: 20, cy: 36, r: 2.2 }));
+  $('#route').replaceChildren(spool, h('ol', {}, stops.map((st) => h('li', { 'data-stop-id': st.id },
+    h('a', { href: '#' + st.id },
+      h('span', { class: 'dot', text: String(stopNo[st.id]) }),
+      h('b', { text: st.title }),
+      h('span', { class: 'short', html: md(st.short) }))))), nozzle);
+  const refLinks = () => refs.flatMap((r, i) => [i ? (i === refs.length - 1 ? ' and ' : ', ') : '', h('a', { href: '#' + r.id, text: r.title.toLowerCase() })]);
+  $('#intro-ref').replaceChildren('While you build, look things up in ', ...refLinks(), '.');
+
+  // Each stop opens with its number and its one-sentence idea, and ends with the way to the next stop.
+  stops.forEach((st, i) => {
+    const sec = document.getElementById(st.id), head = sec.querySelector('.panel-head');
+    head.querySelector('h2').prepend(h('span', { class: 'stop-n', 'data-stop-id': st.id, title: `Stop ${i + 1} of ${stops.length}`, text: String(i + 1) }));
+    head.append(h('p', { class: 'idea', html: md(st.idea) }));
+    const next = stops[i + 1];
+    sec.querySelector('.wrap').append(next
+      ? h('a', { class: 'next-stop', href: '#' + next.id },
+        h('span', { class: 'nx-label', text: `Next stop, ${i + 2} of ${stops.length}` }), h('span', { class: 'nx-title', text: next.title }))
+      : h('p', { class: 'next-stop done' }, 'That is the whole model. Keep ', ...refLinks(), ' at hand while you build.'));
+  });
+
+  // Highlight the section whose top has most recently passed under the bar, and count its stop as reached.
   let navTick = 0;
   const markNav = () => {
     navTick = 0;
     let current = null;
     for (const sec of sections) if (sec.getBoundingClientRect().top <= 140) current = sec.id;
-    for (const a of nav.children) {
+    for (const a of nav.querySelectorAll('a')) {
       const on = a.getAttribute('href') === '#' + current;
       if ((a.getAttribute('aria-current') === 'true') !== on) {
         a.setAttribute('aria-current', String(on));
         if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 40;
       }
     }
+    if (current && stopNo[current] && !seen.has(current)) {
+      seen.add(current);
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch (e) { /* storage unavailable */ }
+      paintSeen();
+    }
   };
   window.addEventListener('scroll', () => { if (!navTick) navTick = requestAnimationFrame(markNav); }, { passive: true });
+  paintSeen();
   markNav();
 
   /* ---------------- map ---------------- */
@@ -693,6 +743,45 @@
       def.note ? h('p', { class: 'note', text: def.note }) : null);
   }
 
+  /* ---------------- field and command details ----------------
+     What the field list and the command list show when a row is opened, and what an explanation shows. */
+  function fieldDetail(it) {
+    const bits = (D.fields && D.fields.bits) || {};
+    const kv = h('dl', { class: 'kv' },
+      h('dt', { text: 'Description' }), h('dd', { html: it.html || '—' }),
+      h('dt', { text: 'Type' }), h('dd', { html: it.type || '—' }),
+      h('dt', { text: 'Required' }), h('dd', { html: it.reqHtml || 'no Required column in its table' }),
+      it.alias.length ? h('dt', { text: 'Also at' }) : null,
+      it.alias.length ? h('dd', { class: 'mono', text: it.alias.join(', ') }) : null,
+      h('dt', { text: 'Specified in' }), h('dd', {}, specLink(it.anchor, it.section)),
+      ...it.also.flatMap((a) => [h('dt', { text: 'Also in' }), h('dd', {},
+        specLink(a.anchor, a.section),
+        h('div', { class: 'also', html: [a.type, a.reqHtml && 'Required ' + a.reqHtml, a.html].filter(Boolean).join(' · ') }))]));
+    const kids = [kv];
+    if (it.values) {
+      kids.push(h('div', { class: 'vals' },
+        h('h4', {}, 'Values, from ', specLink(it.values.anchor, it.values.section)),
+        h('div', { class: 'tbl-wrap' }, h('table', { class: 'grid mini' },
+          h('thead', {}, h('tr', {}, it.values.head.map((c) => h('th', { html: c })))),
+          h('tbody', {}, it.values.rows.map((r) => h('tr', {}, r.map((c) => h('td', { html: c })))))))));
+    }
+    for (const def of bits[it.name] || []) kids.push(decoder(def));
+    return specLinks(h('div', { class: 'fld-detail' }, kids));
+  }
+
+  function commandDetail(c) {
+    const req = payloadView(c.req), res = payloadView(c.res);
+    return [h('dl', { class: 'kv' },
+      h('dt', { text: 'Level' }), h('dd', { text: c.levelName || 'outside the levels' }),
+      c.gate ? h('dt', { text: 'Enabled by' }) : null, c.gate ? h('dd', { html: c.gate }) : null,
+      c.gateNote ? h('dt', { text: 'Not gated' }) : null, c.gateNote ? h('dd', { html: c.gateNote }) : null,
+      c.notes ? h('dt', { text: 'Notes' }) : null, c.notes ? h('dd', { html: c.notes }) : null,
+      h('dt', { text: 'Specified in' }), h('dd', {}, c.anchor ? specLink(c.anchor, c.section || 'Commands (05), ' + c.name) : h('span', { class: 'note', text: c.section || 'Commands (05), under ' + c.name }))),
+    h('div', { class: 'ex-grid' },
+      req ? h('div', {}, h('h4', { text: 'Request, ' + c.dir }), h('pre', { class: 'code', html: req.html })) : null,
+      res ? h('div', {}, h('h4', { text: 'Reply' }), h('pre', { class: 'code', html: res.html })) : null)];
+  }
+
   /* ---------------- field reference ---------------- */
   D.fields && (function fields() {
     const F = D.fields;
@@ -717,28 +806,7 @@
         return [i ? ', ' : null, h('span', { class: 'pfx', text: n.slice(0, cut) }), h('b', { text: n.slice(cut) })];
       }));
     }
-    function detail(it) {
-      const kv = h('dl', { class: 'kv' },
-        h('dt', { text: 'Description' }), h('dd', { html: it.html || '—' }),
-        h('dt', { text: 'Type' }), h('dd', { html: it.type || '—' }),
-        h('dt', { text: 'Required' }), h('dd', { html: it.reqHtml || 'no Required column in its table' }),
-        it.alias.length ? h('dt', { text: 'Also at' }) : null,
-        it.alias.length ? h('dd', { class: 'mono', text: it.alias.join(', ') }) : null,
-        h('dt', { text: 'Specified in' }), h('dd', {}, specLink(it.anchor, it.section)),
-        ...it.also.flatMap((a) => [h('dt', { text: 'Also in' }), h('dd', {},
-          specLink(a.anchor, a.section),
-          h('div', { class: 'also', html: [a.type, a.reqHtml && 'Required ' + a.reqHtml, a.html].filter(Boolean).join(' · ') }))]));
-      const kids = [kv];
-      if (it.values) {
-        kids.push(h('div', { class: 'vals' },
-          h('h4', {}, 'Values, from ', specLink(it.values.anchor, it.values.section)),
-          h('div', { class: 'tbl-wrap' }, h('table', { class: 'grid mini' },
-            h('thead', {}, h('tr', {}, it.values.head.map((c) => h('th', { html: c })))),
-            h('tbody', {}, it.values.rows.map((r) => h('tr', {}, r.map((c) => h('td', { html: c })))))))));
-      }
-      for (const def of F.bits[it.name] || []) kids.push(decoder(def));
-      return specLinks(h('div', { class: 'fld-detail' }, kids));
-    }
+    const detail = fieldDetail;
     function render() {
       const list = items.filter((it) => (chapter === 'all' || it.chapters.has(chapter)) && (group === 'all' || it.groups.includes(group))
         && REQ[req](it) && (!q || it.text.includes(q)));
@@ -1253,10 +1321,10 @@
           s('rect', { class: 'box', x, y: yN, width: nozW, height: nozH, rx: nozH / 2 }),
           s('text', { class: 't', x: x + nozW / 2, y: yN + 17, 'text-anchor': 'middle', text: `#${e.id} ${e.diameter} ${e.type}` })]));
       });
-      if (m.spares.length) svg.append(s('text', { class: 'topo-row', x: 6, y: yN - 10, text: 'spare nozzles · device.nozzle' }));
-      svg.append(s('text', { class: 'topo-row', x: 6, y: yU - 10, text: 'units · ams.ams[] and material_units[]' }),
-        s('text', { class: 'topo-row', x: 6, y: yT - 10, text: 'tools · device.extruder' }),
-        m.exts.length ? s('text', { class: 'topo-row', x: 6, y: yE - 10, text: 'spool holders · vir_slot' }) : null);
+      if (m.spares.length) svg.append(s('text', { class: 'topo-row', x: 6, y: yN - 10, text: 'Spare nozzles, from device.nozzle' }));
+      svg.append(s('text', { class: 'topo-row', x: 6, y: yU - 10, text: 'Units, from ams.ams[] and material_units[]' }),
+        s('text', { class: 'topo-row', x: 6, y: yT - 10, text: 'Tools, from device.extruder' }),
+        m.exts.length ? s('text', { class: 'topo-row', x: 6, y: yE - 10, text: 'Spool holders, from vir_slot' }) : null);
       return svg;
     }
 
@@ -1809,17 +1877,7 @@
         tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') toggle(); });
         tb.append(tr);
         if (open === k) {
-          const req = payloadView(c.req), res = payloadView(c.res);
-          tb.append(h('tr', { class: 'exp' }, h('td', { colspan: 5 },
-            h('dl', { class: 'kv' },
-              h('dt', { text: 'Level' }), h('dd', { text: c.levelName }),
-              c.gate ? h('dt', { text: 'Enabled by' }) : null, c.gate ? h('dd', { html: c.gate }) : null,
-              c.gateNote ? h('dt', { text: 'Not gated' }) : null, c.gateNote ? h('dd', { html: c.gateNote }) : null,
-              c.notes ? h('dt', { text: 'Notes' }) : null, c.notes ? h('dd', { html: c.notes }) : null,
-              h('dt', { text: 'Specified in' }), h('dd', { class: 'note', text: c.section || 'Command reference (05-commands), under ' + c.name })),
-            h('div', { class: 'ex-grid' },
-              req ? h('div', {}, h('h4', { text: 'Request · ' + c.dir }), h('pre', { class: 'code', html: req.html })) : null,
-              res ? h('div', {}, h('h4', { text: 'Reply' }), h('pre', { class: 'code', html: res.html })) : null))));
+          tb.append(h('tr', { class: 'exp' }, h('td', { colspan: 5 }, ...commandDetail(c))));
         }
       }
       $('#cmd-table').replaceChildren(
@@ -1856,5 +1914,214 @@
       }));
     }
     render();
+  })();
+
+  /* ---------------- explanations ----------------
+     Every field, command, route and glossary term the page names can be clicked for its full explanation. Code spans
+     are matched whole; prose is matched for identifiers (a dot or an underscore in them) and for the glossary's
+     terms of two words or more, once per paragraph. Content drawn later, such as a step of a flow, is linked as it
+     appears. An explanation can lead to another, with a way back. */
+  (function docs() {
+    const fields = (D.fields && D.fields.items) || [], commands = (D.commands && D.commands.items) || [];
+    const routes = (D.routes && D.routes.items) || [], terms = (D.glossary && D.glossary.items) || [];
+    const exact = new Map(), loose = new Map();      // exact: full names; loose: short names, used only when unique
+    const put = (map, key, entry) => { if (!key) return; map.set(key, map.has(key) && map.get(key) !== entry ? null : entry); };
+    for (const it of commands) {
+      const e = { kind: 'command', title: it.name, item: it };
+      put(exact, it.name, e); put(loose, it.name.split('.').slice(1).join('.'), e);
+    }
+    for (const it of routes) put(exact, it.name, { kind: 'route', title: it.name, item: it });
+    for (const it of fields) {
+      const e = { kind: 'field', title: it.names.length > 1 ? it.names.join(', ') : it.name, item: it };
+      for (const n of [...it.names, ...it.alias]) {
+        if (!exact.has(n)) put(exact, n, e);
+        const parts = n.split('.');
+        for (let i = 1; i < parts.length; i++) put(loose, parts.slice(i).join('.'), e);
+      }
+      // A field's named values, such as gcode_state's IDLE, lead to the field.
+      if (it.values) for (const row of it.values.rows) {
+        const v = row[0].replace(/<[^>]+>/g, '');
+        if (/^[A-Z][A-Z_]{2,}$/.test(v)) put(loose, v, { ...e, value: v });
+      }
+    }
+    const termOf = new Map();
+    for (const it of terms) {
+      const e = { kind: 'term', title: it.term, item: it };
+      for (const k of it.keys) { termOf.set(k.toLowerCase(), e); if (!exact.has(k)) put(loose, k, e); }
+    }
+    const resolve = (raw) => {
+      let k = String(raw).trim().replace(/^["'`]|["'`]$/g, '').replace(/[.,;:]+$/, '').replace(/\(\)$/, '');
+      if (!k) return null;
+      const tries = [k, k.replace(/\[\d+\]/g, '[]'), k.split(/\s+/)[0], k.replace(/^print\./, '')];
+      for (const x of tries) {
+        if (exact.get(x)) return exact.get(x);
+        if (loose.get(x)) return loose.get(x);
+      }
+      return null;
+    };
+    // Glossary terms of two words or more, longest first, matched in prose.
+    const phrases = terms.flatMap((it) => it.keys.filter((k) => /\s/.test(k) && /^[a-z][a-z ]+$/.test(k)));
+    phrases.sort((a, b) => b.length - a.length);
+    const phraseRe = phrases.length ? new RegExp(`\\b(${phrases.map((p) => p.replace(/\s+/g, '\\s+')).join('|')})\\b`, 'gi') : null;
+    const identRe = /[A-Za-z_][A-Za-z0-9_]*(?:\[\])?(?:\.[A-Za-z_][A-Za-z0-9_*]*(?:\[\])?)+|\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|\b(?:hnow|snow|star|spre|gcode_state)\b/g;
+    const SKIP = 'a, button, pre, svg, select, option, input, textarea, script, style, h1, h2, h3, [role="button"], tr.clk, .doc-link, .doc-pop-head, .bar, .route, .scn, .seg, .chg-steps, .nolink';
+
+    function link(el, entry) {
+      el.classList.add('doc-link');
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+      el.dataset.doc = entry.kind + ':' + entry.title + (entry.value ? ':' + entry.value : '');
+      el.title = 'Explain ' + entry.title.split(', ')[0];
+      docOf.set(el, entry);
+    }
+    const docOf = new WeakMap(), seenText = new WeakSet();
+    function linkCode(root) {
+      for (const c of root.querySelectorAll('code')) {
+        if (docOf.has(c) || c.closest(SKIP)) continue;
+        const e = resolve(c.textContent);
+        if (e) link(c, e);
+      }
+    }
+    function linkText(root) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => (!n.nodeValue.trim() || seenText.has(n) || !n.parentElement || n.parentElement.closest(SKIP + ', code')
+          ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      for (const n of nodes) {
+        seenText.add(n);
+        const text = n.nodeValue, hits = [];
+        for (const m of text.matchAll(identRe)) { const e = resolve(m[0]); if (e) hits.push([m.index, m[0], e]); }
+        if (phraseRe) {
+          const block = n.parentElement.closest('p, li, dd, td, .say, div') || n.parentElement;
+          const used = usedIn.get(block) || new Set();
+          for (const m of text.matchAll(phraseRe)) {
+            const e = termOf.get(m[0].toLowerCase().replace(/\s+/g, ' '));
+            if (!e || used.has(e.title) || hits.some(([i, s]) => m.index < i + s.length && i < m.index + m[0].length)) continue;
+            used.add(e.title); hits.push([m.index, m[0], e]);
+          }
+          usedIn.set(block, used);
+        }
+        if (!hits.length) continue;
+        hits.sort((a, b) => a[0] - b[0]);
+        const frag = document.createDocumentFragment();
+        let at = 0;
+        for (const [i, s, e] of hits) {
+          if (i < at) continue;
+          if (i > at) frag.append(text.slice(at, i));
+          const span = h('span', { text: s });
+          link(span, e); frag.append(span); at = i + s.length;
+        }
+        if (at < text.length) frag.append(text.slice(at));
+        for (const c of frag.childNodes) if (c.nodeType === 3) seenText.add(c);
+        n.replaceWith(frag);
+      }
+    }
+    const usedIn = new WeakMap();
+    const linkAll = (root) => { linkCode(root); linkText(root); };
+
+    // ---- the popup ----
+    const pop = h('div', { class: 'doc-pop', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'doc-title', tabindex: -1, hidden: true });
+    document.body.append(pop);
+    let trail = [], anchor = null;
+    const KIND = { field: 'Status field', command: 'Command', route: 'HTTP route', term: 'Term' };
+    const plainName = (e) => e.title.split(', ')[0];
+    function related(e) {
+      const out = [];
+      if (e.kind !== 'term') {
+        const names = e.kind === 'field' ? [...e.item.names, ...e.item.alias] : [e.item.name];
+        for (const n of names) { const t = termOf.get(n.toLowerCase()); if (t && !out.includes(t)) out.push(t); }
+      } else for (const k of e.item.keys) { const x = exact.get(k); if (x && x !== e && !out.includes(x)) out.push(x); }
+      return out;
+    }
+    function body(e) {
+      const it = e.item, kids = [];
+      if (e.kind === 'field') {
+        if (e.value) kids.push(h('p', { class: 'doc-say' }, h('code', { text: e.value }), ' is one of the values of ', h('code', { text: it.name }), '.'));
+        kids.push(fieldDetail(it));
+      } else if (e.kind === 'command' || e.kind === 'route') {
+        kids.push(h('p', { class: 'doc-say', text: it.purpose + '.' }), ...commandDetail(it));
+      } else {
+        kids.push(h('p', { class: 'doc-say', html: it.html }),
+          specLinks(h('p', { class: 'note' }, 'From the ', h('a', { href: D.glossary.anchor, text: 'glossary' }), ' of the specification.')));
+      }
+      const rel = related(e);
+      if (rel.length) kids.push(h('div', { class: 'doc-rel' }, h('h4', { text: 'See also' }),
+        h('p', {}, rel.flatMap((r, i) => [i ? ', ' : '', (() => { const c = h('code', { text: plainName(r) }); link(c, r); return c; })()]))));
+      const where = e.kind === 'field' ? ['#fields', '#fld-q', it.name, 'Show it in the field list'] : e.kind !== 'term' ? ['#commands', '#cmd-q', it.name, 'Show it in the command list'] : null;
+      if (where && document.querySelector(where[0])) kids.push(h('div', { class: 'doc-actions' }, h('button', { class: 'btn', type: 'button', text: where[3], onclick: () => {
+        const q = document.querySelector(where[1]); q.value = where[2]; q.dispatchEvent(new Event('input', { bubbles: true }));
+        close(false); document.querySelector(where[0]).scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      } })));
+      return kids.map((k) => (k && k.nodeType ? specLinks(k) : k));
+    }
+    function show() {
+      const e = trail[trail.length - 1];
+      pop.replaceChildren(
+        h('div', { class: 'doc-pop-head' },
+          trail.length > 1 ? h('button', { class: 'btn icon doc-back', type: 'button', 'aria-label': 'Back to ' + plainName(trail[trail.length - 2]), title: 'Back', text: '‹', onclick: () => { trail.pop(); show(); } }) : null,
+          h('div', { class: 'doc-name' }, h('span', { class: 'doc-kind', text: KIND[e.kind] }),
+            h('h3', { id: 'doc-title', class: e.kind === 'term' ? '' : 'mono', text: e.title })),
+          h('button', { class: 'btn icon doc-close', type: 'button', 'aria-label': 'Close', text: '×', onclick: () => close(true) })),
+        h('div', { class: 'doc-body' }, body(e)));
+      linkAll(pop.querySelector('.doc-body'));
+      // A name that leads back to the explanation open now is left as plain code.
+      for (const el of pop.querySelectorAll('.doc-body .doc-link')) if (docOf.get(el).item === e.item) {
+        el.classList.remove('doc-link'); el.removeAttribute('role'); el.removeAttribute('tabindex'); el.removeAttribute('title'); docOf.delete(el);
+      }
+      pop.querySelector('.doc-body').scrollTop = 0;
+      place();
+      pop.focus({ preventScroll: true });
+    }
+    function place() {
+      const narrow = window.innerWidth < 640;
+      pop.classList.toggle('sheet', narrow);
+      if (narrow || !anchor) { pop.style.left = pop.style.top = ''; return; }
+      const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, hgt = pop.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+      const left = Math.max(12, Math.min(r.left, vw - w - 12));
+      const below = r.bottom + 8, above = r.top - hgt - 8;
+      const top = below + hgt <= vh - 12 || above < 64 ? Math.min(below, Math.max(64, vh - hgt - 12)) : above;
+      pop.style.left = left + window.scrollX + 'px';
+      pop.style.top = top + window.scrollY + 'px';
+    }
+    function open(el) {
+      anchor = el; trail = [docOf.get(el)];
+      pop.hidden = false; show();
+    }
+    function close(refocus) {
+      if (pop.hidden) return;
+      pop.hidden = true; trail = [];
+      if (refocus && anchor && document.contains(anchor)) anchor.focus({ preventScroll: true });
+    }
+    // Capture, so a link inside a clickable row opens the explanation instead of the row.
+    document.addEventListener('click', (ev) => {
+      const el = ev.target.closest('.doc-link');
+      if (el && docOf.has(el)) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (pop.contains(el)) { trail.push(docOf.get(el)); show(); } else open(el);
+        return;
+      }
+      if (!pop.hidden && !pop.contains(ev.target)) close(false);
+    }, true);
+    document.addEventListener('keydown', (ev) => {
+      const el = ev.target.closest && ev.target.closest('.doc-link');
+      if (el && docOf.has(el) && (ev.key === 'Enter' || ev.key === ' ')) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (pop.contains(el)) { trail.push(docOf.get(el)); show(); } else open(el);
+      } else if (ev.key === 'Escape' && !pop.hidden) { ev.preventDefault(); close(true); }
+    }, true);
+    window.addEventListener('resize', () => { if (!pop.hidden) place(); });
+
+    linkAll($('main'));
+    // Link what the page draws later, as it appears.
+    let pending = new Set(), tick = 0;
+    new MutationObserver((list) => {
+      for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1 && !n.classList.contains('doc-link')) pending.add(n);
+      if (!tick && pending.size) tick = requestAnimationFrame(() => {
+        tick = 0;
+        const roots = [...pending].filter((n) => document.contains(n)); pending = new Set();
+        for (const r of roots) linkAll(r);
+      });
+    }).observe($('main'), { childList: true, subtree: true });
   })();
 })();

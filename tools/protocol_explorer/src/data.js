@@ -4,7 +4,31 @@
 
   window.OPCP = {
     version: (G.facts && G.facts.version) || 'OPCP 1.1',
-    lede: 'An interactive companion to the protocol specification. It shows the parties, the links between them, and the message exchanges from the first discovery datagram to a finished print.',
+    lede: 'OPCP, the Orca Printing Communication Protocol, is how a slicer finds a printer on the local network, sends it commands and print jobs, and follows what it is doing. Take the seven stops in order the first time, then keep the reference open while you build. Click any field, command or term in code type for its full explanation.',
+    // The learning route: each stop is a section, in the order a newcomer needs it; idea is its one-sentence takeaway.
+    path: {
+      stops: [
+        { id: 'map', title: 'Who talks to whom', short: 'Find the printer with SSDP, talk over MQTT, move file bytes over HTTP.',
+          idea: 'The Slicer finds a printer with SSDP, then holds one MQTT connection over a WebSocket: commands go to `device/{device_id}/request`, and replies and status come back on `device/{device_id}/report`. File bytes travel over HTTP, and camera video over HTTP or RTSP.' },
+        { id: 'flows', title: 'Message flows', short: 'A reply carries its request’s `sequence_id`; status arrives unasked.',
+          idea: 'A flow is a conversation: the Slicer sends a command, the Printer answers it, and status reports arrive whenever the Printer has news. A reply carries the `sequence_id` of the request it answers.' },
+        { id: 'anatomy', title: 'One message on the wire', short: 'One JSON object with one namespace key, inside an MQTT PUBLISH.',
+          idea: 'On the wire a message is one JSON object with a single namespace key, such as `print` or `info`, carried in an MQTT PUBLISH inside a WebSocket frame. Inside it, `command` names the operation.' },
+        { id: 'sync', title: 'Snapshots and diffs', short: 'One full snapshot, then only what changed, at least every 10 seconds.',
+          idea: 'The Printer sends a full snapshot first, then diffs that carry only what changed, and at least one report every 10 seconds. A Slicer that falls out of step asks for a full snapshot again with `pushing.pushall`.' },
+        { id: 'states', title: 'The print state machine', short: '`gcode_state` carries a job from `IDLE` to `FINISH` or `FAILED`.',
+          idea: 'One field, `gcode_state`, carries the job. A command or a printer event moves it, and every move shows in status.' },
+        { id: 'manifest', title: 'The capability manifest', short: '`support_*` flags and the hardware topology, pushed again when they change.',
+          idea: 'The manifest answers `info.get_capabilities`: `support_*` flags for what the printer can do, and a topology for its tools and filament units. The Printer pushes it again, unasked, whenever it changes.' },
+        { id: 'topology', title: 'Tools and filament', short: 'Status names tools and units by id; the slot group travels whole.',
+          idea: 'The topology says what the tools and units are; status says what is in them now, by id. The slot group and each device block are sent whole whenever any part of them changes.' },
+      ],
+      reference: [
+        { id: 'fields', title: 'Every status field', short: 'Types, meanings and bit decoders.' },
+        { id: 'commands', title: 'Commands and routes', short: 'Every request, its level and what gates it.' },
+        { id: 'checklist', title: 'What to implement', short: 'The levels, item by item.' },
+      ],
+    },
     ports: (G.facts && G.facts.ports) || null,
     facts: (G.facts && G.facts.facts) || [
       ['Discovery', 'SSDP M-SEARCH to 239.255.255.250:1900; the answer carries the id, name and model'],
@@ -186,6 +210,7 @@
 
     changes: G.changes,
 
+    glossary: G.glossary,
     commands: G.commands,
     routes: G.routes,
     checklist: G.checklist,

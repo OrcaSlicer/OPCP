@@ -8,12 +8,15 @@
 <main id="top">
   <section class="intro">
     <div class="wrap">
-      <div>
-        <p class="eyebrow">Orca Printing Communication Protocol</p>
-        <h1>How a Slicer finds a printer, connects to it and keeps talking</h1>
+      <div class="intro-text">
+        <h1>How OrcaSlicer talks to a printer</h1>
         <p class="lede" id="lede"></p>
       </div>
-      <dl class="facts" id="facts"></dl>
+      <nav class="route" id="route" aria-label="Learning route"></nav>
+      <div class="intro-foot">
+        <p class="intro-ref" id="intro-ref"></p>
+        <dl class="facts" id="facts"></dl>
+      </div>
     </div>
   </section>
 
@@ -40,7 +43,7 @@
   <section class="panel" id="flows" data-nav="Flows">
     <div class="wrap">
       <div class="panel-head">
-        <h2>Message flows, step by step</h2>
+        <h2>Message flows</h2>
         <p>The protocol's main conversations as ladder diagrams. Pick a flow, press play or step through it, and read the payload of each message on the right.</p>
       </div>
       <div class="scn" id="scn"></div>
@@ -90,7 +93,7 @@
   <section class="panel" id="sync" data-nav="Status">
     <div class="wrap">
       <div class="panel-head">
-        <h2>Status sync lab</h2>
+        <h2>Snapshots and diffs</h2>
         <p id="sync-lede"></p>
       </div>
       <div class="lab" id="lab"></div>
@@ -107,25 +110,6 @@
         <figure class="card sm-fig"><div id="sm-svg"></div><figcaption class="note" id="sm-cap"></figcaption></figure>
         <div class="card sm-side" id="sm-side" aria-live="polite"></div>
       </div>
-    </div>
-  </section>
-
-  <section class="panel" id="fields" data-nav="Fields">
-    <div class="wrap">
-      <div class="panel-head">
-        <h2>Every field a Printer reports</h2>
-        <p id="fld-lede"></p>
-      </div>
-      <div class="fld-legend" id="fld-legend"></div>
-      <div class="tools">
-        <input type="search" id="fld-q" placeholder="Filter by field or description" aria-label="Filter fields">
-        <div class="seg" id="fld-chapter" role="group" aria-label="Chapter"></div>
-        <div class="seg" id="fld-req" role="group" aria-label="Required"></div>
-        <span class="note" id="fld-count"></span>
-      </div>
-      <div class="tools"><div class="seg" id="fld-group" role="group" aria-label="Group"></div></div>
-      <div class="fld-intro" id="fld-intro" aria-live="polite"></div>
-      <div class="card tbl-wrap tall"><table class="grid" id="fld-table"></table></div>
     </div>
   </section>
 
@@ -164,7 +148,7 @@
   <section class="panel" id="topology" data-nav="Lab">
     <div class="wrap">
       <div class="panel-head">
-        <h2>Printer lab: tools, filament units and their changes</h2>
+        <h2>Tools and filament</h2>
         <p id="topo-lede"></p>
       </div>
       <div class="scn" id="lab-pick"></div>
@@ -204,6 +188,25 @@
       <ol class="card topo-rules" id="topo-rules"></ol>
       <h3 class="sub lab-changes">Rules for what a change sends</h3>
       <ol class="card topo-rules lab-changes" id="chg-rules"></ol>
+    </div>
+  </section>
+
+  <section class="panel" id="fields" data-nav="Fields">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>Every field a Printer reports</h2>
+        <p id="fld-lede"></p>
+      </div>
+      <div class="fld-legend" id="fld-legend"></div>
+      <div class="tools">
+        <input type="search" id="fld-q" placeholder="Filter by field or description" aria-label="Filter fields">
+        <div class="seg" id="fld-chapter" role="group" aria-label="Chapter"></div>
+        <div class="seg" id="fld-req" role="group" aria-label="Required"></div>
+        <span class="note" id="fld-count"></span>
+      </div>
+      <div class="tools"><div class="seg" id="fld-group" role="group" aria-label="Group"></div></div>
+      <div class="fld-intro" id="fld-intro" aria-live="polite"></div>
+      <div class="card tbl-wrap tall"><table class="grid" id="fld-table"></table></div>
     </div>
   </section>
 
