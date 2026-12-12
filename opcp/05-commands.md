@@ -75,7 +75,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`files.move`](#files) | 4 (optional) | S→P | Yes | — |
 | [`files.mkdir`](#files) | 4 (optional) | S→P | Yes | — |
 | [`files.rmdir`](#files) | 4 (optional) | S→P | Yes | — |
-| [`info.get_print_history`](#infoget_print_history) | 4 | S→P | — | — |
+| [`info.get_print_history`](#infoget_print_history) | 4 | S→P | Yes | — |
 | [`print.ams_change_filament`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_control`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_user_setting`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
@@ -1396,4 +1396,4 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `re
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to.
 - [ ] With more than 15 tools: report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.
 - [ ] Address every slot in a command, a reply or a calibration entry by `ams_id` and `slot_id`, ignore `tray_id` and `target`, and keep `extruder_id` and `nozzle_id` where an entry carries them.
-- [ ] Answer `info.get_print_history` from all the history you keep, also while the firmware is disconnected, with the newest jobs first, at most `limit`, `stats` over every finished job you keep, and the `info` object within 48 KiB with the oldest jobs dropped and `truncated` set when over. Without a history, answer it `-19`.
+- [ ] Answer `info.get_print_history` from all the history you keep, also while the firmware is disconnected, with the newest jobs first, at most `limit`, `stats` over every finished job you keep, and the `info` object within 48 KiB with the oldest jobs dropped and `truncated` set when over. Without jobs to report, answer with `jobs` `[]` and every total `0`.

@@ -7,6 +7,7 @@
   "oneOf": [
     { "$ref": "#/$defs/PushingPushall" },
     { "$ref": "#/$defs/InfoGetVersion" },
+    { "$ref": "#/$defs/InfoGetPrintHistory" },
     { "$ref": "#/$defs/PrintPushStatus" },
     { "$ref": "#/$defs/PrintPauseResumeStop" },
     { "$ref": "#/$defs/PrintEmergencyStop" },
@@ -220,6 +221,58 @@
           },
           "additionalProperties": true
         }
+      },
+      "additionalProperties": true
+    },
+    "InfoGetPrintHistory": {
+      "description": "info.get_print_history: the print jobs the Printer keeps, newest first, with totals (OPCP, Command reference: info.get_print_history). stats, jobs and truncated are fields of the success reply, whose info object stays within 48 KiB serialized; that limit is not expressible here.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["info"],
+      "properties": {
+        "info": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "properties": {
+            "command": { "const": "get_print_history" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "limit": { "description": "Request: the most jobs to return, 1 to 50, default 50. A Printer clamps a value outside that range and uses 50 for one that is absent or not an integer, so any value is valid here." },
+            "stats": { "$ref": "#/$defs/PrintHistoryStats" },
+            "jobs": { "type": "array", "items": { "$ref": "#/$defs/PrintHistoryJob" }, "description": "Reply: the newest jobs, newest first by started_time, at most limit; [] when there are none." },
+            "truncated": { "type": "boolean", "description": "Reply: true when older jobs were left out to keep within 48 KiB." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintHistoryStats": {
+      "description": "Totals over every finished job the Printer keeps, also those left out of jobs; jobs printing or paused are not counted.",
+      "type": "object",
+      "required": ["total_prints", "completed", "cancelled", "failed", "interrupted", "total_print_seconds", "success_rate"],
+      "properties": {
+        "total_prints": { "type": "integer", "minimum": 0, "description": "completed + cancelled + failed + interrupted." },
+        "completed": { "type": "integer", "minimum": 0 },
+        "cancelled": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "interrupted": { "type": "integer", "minimum": 0 },
+        "total_print_seconds": { "type": "integer", "minimum": 0, "description": "The sum of the counted jobs' duration_seconds." },
+        "success_rate": { "type": "number", "minimum": 0, "maximum": 1, "description": "completed / (completed + failed); 0 when both are 0." }
+      },
+      "additionalProperties": true
+    },
+    "PrintHistoryJob": {
+      "description": "One job of an info.get_print_history reply.",
+      "type": "object",
+      "required": ["id", "file_name", "status", "started_time", "ended_time", "duration_seconds"],
+      "properties": {
+        "id": { "type": "string", "description": "The job's id, stable on this Printer." },
+        "file_name": { "type": ["string", "null"], "description": "The printed file's path relative to the gcodes root; null when unknown." },
+        "status": { "type": "string", "enum": ["printing", "paused", "completed", "cancelled", "failed", "interrupted"] },
+        "started_time": { "type": "integer", "description": "Unix seconds when the job started." },
+        "ended_time": { "type": ["integer", "null"], "description": "Unix seconds when the job ended; null while printing or paused." },
+        "duration_seconds": { "type": ["integer", "null"], "description": "Time spent printing, without pauses; null while printing or paused, and when the Printer recorded no time." }
       },
       "additionalProperties": true
     },
