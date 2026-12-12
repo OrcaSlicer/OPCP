@@ -664,7 +664,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: tray 3 is being read",
-     "detail": "tag_state \"reading\". The tray carries no tray_type or tray_info_idx, so there is no material information for it until the read ends.",
+     "detail": "rfid_state \"reading\". The tray carries no tray_type or tray_info_idx, so there is no material information for it until the read ends.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -709,7 +709,7 @@
            },
            {
             "id": "3",
-            "tag_state": "reading"
+            "rfid_state": "reading"
            }
           ]
          },
@@ -768,7 +768,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: the spool from its tag",
-     "detail": "tag_state \"done\", and the tag's uid, material and colour.",
+     "detail": "rfid_state \"done\", and the tag's uid, material and colour.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -819,7 +819,7 @@
             "nozzle_temp_min": "190",
             "nozzle_temp_max": "230",
             "tag_uid": "5A1C0E73B2D48F61",
-            "tag_state": "done",
+            "rfid_state": "done",
             "remain": 100,
             "tray_weight": "1000",
             "tray_diameter": "1.75"

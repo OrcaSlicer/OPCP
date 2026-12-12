@@ -335,7 +335,7 @@ Nothing beyond levels 2 and 4.
 | Filament change progress | `ams_status` (status) | — | `ams_status`, and bits 15–19 of `device.extruder.state` |
 | Resume, retry or abort a stalled filament change | `support_fms` `true` (manifest) | `print.ams_control` | — |
 | RFID and remaining-filament options | `support_fms` `true` (manifest); the remaining-filament option also `support_update_remain` (manifest or status) | `print.ams_user_setting` | `ams.power_on_flag`, `ams.insert_flag`, `ams.calibrate_remain_flag` |
-| Re-read a spool tag | `support_fms` `true` (manifest) | `print.ams_get_rfid` | The slot's tray fields and `tag_state` |
+| Re-read a spool tag | `support_fms` `true` (manifest) | `print.ams_get_rfid` | The slot's tray fields and `rfid_state` |
 | Stop drying | `support_fms` `true` (manifest) | `print.auto_stop_ams_dry` | — |
 | Dry a unit | `support_remote_dry` `true` (manifest) and the unit's `dryer` `true` (manifest `topology`); a start while `dry_status` is `0` or `3` and `dry_sf_reason` holds no reason but `6` (status) | `print.ams_filament_drying` | `dry_status`, `dry_sub`, `dry_setting`, `dry_time`, `dry_sf_reason` |
 | Slot mapping for a print | `support_filament_mapping` `true` (manifest) and at least one box in `ams.ams[]` (status) | `print.gcode_file` with `filament_mapping` | — (the map is never reported) |

@@ -671,7 +671,7 @@
         "nozzle_temp_max": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$" },
         "tag_uid": { "type": "string", "pattern": "^[0-9A-Fa-f]{16}$" },
         "setting_id": { "type": "string" },
-        "tag_state": { "type": "string", "enum": ["reading", "done"] },
+        "rfid_state": { "type": "string", "enum": ["reading", "done"] },
         "remain": { "type": "integer", "minimum": -1, "maximum": 100 },
         "cols": { "type": "array", "items": { "type": "string", "pattern": "^[0-9A-Fa-f]{8}$" } },
         "ctype": { "type": "integer" },

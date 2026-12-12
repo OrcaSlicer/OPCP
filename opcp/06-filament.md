@@ -113,7 +113,7 @@ Box trays and external slots carry the same fields. The only difference is `id`.
 | `nozzle_temp_max` | string (decimal °C) | yes | `"0"` when unset. |
 | `tag_uid` | string (16 hex digits) | yes | RFID tag UID; `"0000000000000000"` when the spool has no tag. Any non-zero digit marks a vendor RFID spool, whose record a Slicer treats as read-only. |
 | `setting_id` | string | no | Filament preset `setting_id` when known. Informational: the Slicer stores it but does not match on it. |
-| `tag_state` | string | no | `"reading"` while the Printer reads the slot's spool tag, `"done"` once a read has ended. Absent before any read. |
+| `rfid_state` | string | no | `"reading"` while the Printer reads the slot's spool tag, `"done"` once a read has ended. Absent before any read. |
 | `remain` | integer | no | Percent of filament remaining, `-1` for unknown. |
 | `cols` | array of strings | no | Multi-colour filament: one `RRGGBBAA` per colour. |
 | `ctype` | integer | no | Colour type of a multi-colour spool. |
@@ -824,7 +824,7 @@ All are gated by `support_fms`, and are acknowledged with the plain ack. A Print
 |---|---|---|
 | `print.ams_control` | `param`: `"resume"`, `"reset"`, `"pause"`, `"done"` or `"abort"` (string) | Continue, retry or abort a stalled filament change. |
 | `print.ams_user_setting` | `ams_id`: `-1` (integer, meaning all boxes); `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` (booleans) | Box behaviour settings: read RFID at power-on, read RFID on insertion, estimate remaining filament. The Printer reports the current values back as `ams.power_on_flag`, `ams.insert_flag` and `ams.calibrate_remain_flag`. |
-| `print.ams_get_rfid` | `ams_id`, `slot_id` (integers) | Re-read the RFID tag of a slot. The Printer ignores `tray_id`. The tray's `tag_state` shows the read ([Trays](#trays-amsamstray-and-vir_slot)). |
+| `print.ams_get_rfid` | `ams_id`, `slot_id` (integers) | Re-read the RFID tag of a slot. The Printer ignores `tray_id`. The tray's `rfid_state` shows the read ([Trays](#trays-amsamstray-and-vir_slot)). |
 | `print.auto_stop_ams_dry` | none | Stop the drying of every unit; [`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit) stops one. |
 
 ```json

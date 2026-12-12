@@ -3305,13 +3305,13 @@
    ]
   },
   {
-   "name": "ams.ams[].tray[].tag_state",
+   "name": "ams.ams[].tray[].rfid_state",
    "names": [
-    "ams.ams[].tray[].tag_state"
+    "ams.ams[].tray[].rfid_state"
    ],
    "label": null,
    "alias": [
-    "vir_slot[].tag_state"
+    "vir_slot[].rfid_state"
    ],
    "type": "string",
    "req": "no",

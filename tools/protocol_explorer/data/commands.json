@@ -1506,7 +1506,7 @@
      "result": 0
     }
    },
-   "notes": "Address the slot by <code>ams_id</code> and <code>slot_id</code>; ignore <code>tray_id</code>. The tray's <code>tag_state</code> shows the read.",
+   "notes": "Address the slot by <code>ams_id</code> and <code>slot_id</code>; ignore <code>tray_id</code>. The tray's <code>rfid_state</code> shows the read.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_fms</code> <code>true</code>",
