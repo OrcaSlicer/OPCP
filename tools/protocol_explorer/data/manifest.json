@@ -1,0 +1,511 @@
+{
+ "lede": "Status reports what the printer is doing; the capability manifest says what it is and what it accepts. It is the reply to info.get_capabilities, which the Slicer sends at every connect. The Slicer reads it to decide which optional controls to offer, and keeps it for the whole connection, asking again when status shows that the hardware changed. Walk through when it is asked for, open each part of an example, and switch parts on and off to see what the Slicer offers.",
+ "hash": "sha256:f1c5df068cebc720",
+ "hash2": "sha256:eb987cf5b187869f",
+ "life": {
+  "caption": "One connection, from the first request to a box plugged in mid-session. Select a step.",
+  "steps": [
+   {
+    "dir": "s2p",
+    "label": "info.get_capabilities",
+    "gates": "closed",
+    "title": "Asked for at every connect",
+    "html": "Right after <code>pushing.pushall</code> and <code>info.get_version</code>, the Slicer asks for the manifest. Until a usable reply arrives it sends no gated command: a reply with a negative <code>result</code> advertises nothing, and the Slicer asks again once 10 s have passed since its last request. <a href=\"02-lan-connection.md#handshake\">Handshake</a>, <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+    "payload": {
+     "info": {
+      "command": "get_capabilities",
+      "sequence_id": "20004"
+     }
+    }
+   },
+   {
+    "dir": "p2s",
+    "label": "the manifest, result 0",
+    "gates": "open",
+    "title": "A usable reply opens the gated controls",
+    "html": "A reply is usable when it carries <code>result</code> <code>0</code> and a <code>supported_commands</code> array. The Slicer uses the first usable reply until the connection ends, or until status advertises a <code>structure_hash</code> that differs from the manifest's. The next part of this section opens the reply up. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+    "payload": "{\"info\":{\"command\":\"get_capabilities\",\"sequence_id\":\"20004\",\"result\":0,\"protocol_version\":\"1.1.0\",…,\"capabilities\":{…,\"topology\":{\"topology_schema\":\"orca.topology.v1\",\"structure_hash\":\"sha256:f1c5df068cebc720\",…}}}}"
+   },
+   {
+    "dir": "p2s",
+    "label": "push_status, same structure_hash",
+    "gates": "open",
+    "title": "Status carries the same hash",
+    "html": "Status sends the topology's <code>structure_hash</code> at the top level of <code>print</code>, as part of the slot group with <code>ams</code> and <code>vir_slot</code>. While it equals the manifest's, the manifest stands. The payload is shortened here; status always sends the slot group whole. <a href=\"06-filament.md#structure_hash\">structure_hash</a>",
+    "payload": "{\"print\":{\"command\":\"push_status\",\"msg\":1,\"sequence_id\":\"30010\",\"ams\":{…},\"vir_slot\":[…],\"structure_hash\":\"sha256:f1c5df068cebc720\"}}"
+   },
+   {
+    "dir": "p2s",
+    "label": "push_status, new structure_hash",
+    "gates": "held",
+    "title": "A box is plugged in",
+    "html": "Plugging in, moving or removing a unit changes the topology, so the Printer reports the new hash in status at once and answers every later request with the manifest that carries it. The Slicer's manifest no longer matches: it still shows the slots, the new unit too without controls, but offers no load, unload, RFID read, drying, calibration or slot mapping. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+    "payload": "{\"print\":{\"command\":\"push_status\",\"msg\":1,\"sequence_id\":\"30011\",\"ams\":{…},\"vir_slot\":[…],\"structure_hash\":\"sha256:eb987cf5b187869f\"}}"
+   },
+   {
+    "dir": "s2p",
+    "label": "info.get_capabilities",
+    "gates": "held",
+    "title": "One request in flight",
+    "html": "The Slicer keeps at most one manifest request in flight. It sends one when status advertises a hash its manifest does not carry, and another after a failed request or a reply whose hash differs from the latest one status advertised, so it always ends with the manifest for the latest hash. No command carries <code>structure_hash</code>. <a href=\"06-filament.md#structure_hash\">structure_hash</a>",
+    "payload": {
+     "info": {
+      "command": "get_capabilities",
+      "sequence_id": "20006"
+     }
+    }
+   },
+   {
+    "dir": "p2s",
+    "label": "the manifest, new hash",
+    "gates": "open",
+    "title": "The hashes match again",
+    "html": "With the matching manifest the controls come back, and the new unit shows as this manifest describes it: here unit 1, a 4-lane box on T0 without a dryer. <a href=\"06-filament.md#units\">Units</a>",
+    "payload": "{\"info\":{\"command\":\"get_capabilities\",\"sequence_id\":\"20006\",\"result\":0,…,\"capabilities\":{…,\"topology\":{\"topology_schema\":\"orca.topology.v1\",\"structure_hash\":\"sha256:eb987cf5b187869f\",…,\"material_units\":[{\"ams_id\":0,…},{\"ams_id\":1,\"sn\":\"SN-B0042\",\"model\":\"Box 4\",\"lane_count\":4,\"feeds\":[\"T0\"],\"dryer\":false,\"rfid\":false}]}}}}"
+   },
+   {
+    "dir": "note",
+    "label": "the rest waits for the next connection",
+    "gates": "open",
+    "title": "Only the topology changes mid-session",
+    "html": "The hash covers <code>capabilities.topology</code> alone. The commands, features, flags and <code>capabilities.fan_indexes</code> hold for the connection: a Printer cannot change them within a session, and a change takes effect at the next connection. A fan the owner remaps shows after the Slicer reconnects; until then <code>print.set_fan</code> for a fan that is gone answers <code>-19</code>. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>"
+   }
+  ]
+ },
+ "gateText": {
+  "closed": "No gated command yet",
+  "open": "Gated controls follow the manifest",
+  "held": "Slot controls held: hashes differ"
+ },
+ "example": {
+  "info": {
+   "command": "get_capabilities",
+   "sequence_id": "20004",
+   "result": 0,
+   "protocol_version": "1.1.0",
+   "schema_version": "1.1.0",
+   "profile": "vendor_backend",
+   "conformance_level": "Core",
+   "agent_id": "example-firmware",
+   "supported_commands": [
+    "camera.ipcam_delete_oldest_timelapse",
+    "camera.ipcam_get_media_info",
+    "camera.ipcam_timelapse",
+    "files.delete",
+    "files.list",
+    "files.metadata",
+    "files.space",
+    "info.get_capabilities",
+    "info.get_version",
+    "print.ams_change_filament",
+    "print.ams_filament_drying",
+    "print.ams_filament_setting",
+    "print.ams_get_rfid",
+    "print.close_air_filt",
+    "print.emergency_stop",
+    "print.gcode_file",
+    "print.gcode_line",
+    "print.pause",
+    "print.push_status",
+    "print.resume",
+    "print.set_airduct",
+    "print.set_bed_temp",
+    "print.set_ctt",
+    "print.set_fan",
+    "print.set_nozzle_temp",
+    "print.stop",
+    "pushing.pushall"
+   ],
+   "required_status_fields": [
+    "command",
+    "msg",
+    "gcode_state",
+    "mc_percent",
+    "print_error",
+    "nozzle_temper",
+    "bed_temper"
+   ],
+   "supported_features": {
+    "lan": true,
+    "diff_updates": true,
+    "filament_slots": true,
+    "fms": true,
+    "filament_mapping": true,
+    "camera": true,
+    "ai_detection": false,
+    "upgrade": false
+   },
+   "capabilities": {
+    "flags_schema": "orca.capabilities.v1",
+    "flags": {
+     "support_send_to_sd": true,
+     "support_bed_leveling": 2,
+     "support_chamber": true,
+     "support_chamber_temp_edit": {
+      "min": 0,
+      "max": 60
+     },
+     "support_mqtt_alive": true,
+     "support_timelapse": true,
+     "support_ai_monitoring": null
+    },
+    "airduct": {
+     "modes": [
+      {
+       "id": 0,
+       "ctrl": [
+        1,
+        2
+       ],
+       "off": [
+        3
+       ]
+      },
+      {
+       "id": 1,
+       "ctrl": [
+        1
+       ],
+       "off": [
+        2,
+        3
+       ]
+      }
+     ],
+     "cooling_filter": true
+    },
+    "topology": {
+     "topology_schema": "orca.topology.v1",
+     "structure_hash": "sha256:f1c5df068cebc720",
+     "tools": [
+      {
+       "id": "T0",
+       "filament_sensor": true,
+       "part_fan": true
+      }
+     ],
+     "motion": {
+      "kind": "single"
+     },
+     "material_units": [
+      {
+       "ams_id": 0,
+       "sn": "SN-A0017",
+       "model": "Dryer Box 4",
+       "lane_count": 4,
+       "feeds": [
+        "T0"
+       ],
+       "dryer": true,
+       "dry_temp_min": 45,
+       "dry_temp_max": 65,
+       "rfid": true
+      }
+     ]
+    },
+    "machine_model": {
+     "name": "Example Printer",
+     "model_id": "Example-P1"
+    }
+   }
+  }
+ },
+ "parts": [
+  {
+   "id": "envelope",
+   "keys": [
+    "command",
+    "sequence_id",
+    "result"
+   ],
+   "title": "The reply envelope",
+   "need": "Required",
+   "reads": "The Slicer, to match the reply and to know it is usable",
+   "html": "The manifest is merged into a success ack: <code>command</code> and <code>sequence_id</code> echo the request, and <code>result</code> <code>0</code> marks success. A reply with a negative <code>result</code> advertises nothing.",
+   "link": [
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
+   ]
+  },
+  {
+   "id": "versions",
+   "keys": [
+    "protocol_version",
+    "schema_version"
+   ],
+   "title": "Versions",
+   "need": "Required",
+   "reads": "Nobody: informational",
+   "html": "Three dotted numbers, <code>\"1.1.0\"</code>.",
+   "link": [
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
+   ]
+  },
+  {
+   "id": "profile",
+   "keys": [
+    "profile",
+    "conformance_level"
+   ],
+   "title": "Profile and conformance level",
+   "need": "Required",
+   "reads": "The manifest schema; no client changes its behaviour on either",
+   "html": "<code>profile</code> says who implements OPCP: <code>vendor_backend</code> when the firmware, or software on the printer's own controller, does it itself; <code>bridge_adapter</code> when a separate service translates OPCP for a firmware that speaks another protocol. <code>conformance_level</code> is <code>Core</code>, <code>Extended</code> or <code>Optional</code>. Only <code>Core</code> has machine-checked content: the schema then checks the profile's Core minimum, such as the commands a <code>vendor_backend</code> must list.",
+   "link": [
+    "13-conformance.md#the-manifests-profile-and-conformance_level",
+    "The manifest's profile and conformance_level"
+   ]
+  },
+  {
+   "id": "agent",
+   "keys": [
+    "agent_id"
+   ],
+   "title": "Implementation id",
+   "need": "Optional",
+   "reads": "Nobody: informational",
+   "html": "An id for the implementation that answers.",
+   "link": [
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
+   ]
+  },
+  {
+   "id": "commands",
+   "keys": [
+    "supported_commands"
+   ],
+   "title": "The commands it accepts",
+   "need": "Required",
+   "reads": "The Slicer, for the commands the gating rules name",
+   "html": "Every <code>namespace.command</code> the Printer accepts. For most commands the list is no gate: a client may send a command that is not listed, and a Printer answers one it does not implement with <code>-19</code>. It is the gate for the commands the gating rules name, such as <code>print.emergency_stop</code>, <code>print.close_air_filt</code>, <code>print.ams_filament_drying</code>, the <code>fms</code> commands and the timelapse storage check. The gate lab below shows each.",
+   "link": [
+    "04-status-reporting.md#command-gating",
+    "Command gating"
+   ]
+  },
+  {
+   "id": "statusfields",
+   "keys": [
+    "required_status_fields"
+   ],
+   "title": "Status fields always sent",
+   "need": "Required",
+   "reads": "Nobody: informational",
+   "html": "The <code>push_status</code> fields the Printer always sends.",
+   "link": [
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
+   ]
+  },
+  {
+   "id": "features",
+   "keys": [
+    "supported_features"
+   ],
+   "title": "Features of the whole printer",
+   "need": "Required",
+   "reads": "The Slicer, for the filament commands",
+   "html": "Booleans. <code>lan</code> and <code>diff_updates</code> are required. <code>filament_slots</code> gates editing a slot's record, <code>fms</code> the physical filament commands such as load and unload, and <code>filament_mapping</code> the mapping field of a print; the three are independent. <code>camera</code>, <code>ai_detection</code> and <code>upgrade</code> are informational. A missing or non-boolean value means <code>false</code>.",
+   "link": [
+    "06-filament.md#capability-advertisement",
+    "Capability advertisement"
+   ]
+  },
+  {
+   "id": "flagsschema",
+   "keys": [
+    "capabilities.flags_schema"
+   ],
+   "title": "Flag vocabulary",
+   "need": "Optional",
+   "reads": "Nobody: informational",
+   "html": "<code>\"orca.capabilities.v1\"</code>, the vocabulary of <code>capabilities.flags</code>.",
+   "link": [
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
+   ]
+  },
+  {
+   "id": "flags",
+   "keys": [
+    "capabilities.flags"
+   ],
+   "title": "Hardware flags",
+   "need": "Optional",
+   "reads": "The Slicer, per flag",
+   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature, and for most which command or field it then accepts: <code>support_chamber_temp_edit</code> <code>{min, max}</code> lets a client offer <code>print.set_ctt</code> within that range. A Printer reports each flag it knows in <code>push_status</code> too, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. A Printer never sends <code>false</code> to mean unknown. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
+   "link": [
+    "04-status-reporting.md#capability-flags",
+    "Capability flags"
+   ]
+  },
+  {
+   "id": "airduct",
+   "keys": [
+    "capabilities.airduct"
+   ],
+   "title": "Chamber airflow modes",
+   "need": "Optional",
+   "reads": "The Slicer, for the airflow and fan controls",
+   "html": "For a Printer that runs its fans and air doors together in modes: <code>0</code> cooling, <code>1</code> heating, <code>2</code> exhaust, <code>3</code> full cooling. Each mode's <code>ctrl</code> lists the fans the user sets in it, which a client offers speed controls for and sends as <code>fan_index</code> of <code>print.set_fan</code>; <code>off</code> lists the fans it keeps off, and a fan in neither list runs on its own. With <code>cooling_filter</code> <code>true</code> a client offers the filter switch. When present, a client shows the airflow controls and sends <code>print.set_airduct</code> for a listed mode; status reports the mode in effect as <code>device.airduct</code>. Here cooling lets the user set the part fan (1) and the auxiliary fan (2) and keeps the chamber fan (3) off; heating leaves only the part fan.",
+   "link": [
+    "05-commands.md#printset_airduct",
+    "print.set_airduct"
+   ]
+  },
+  {
+   "id": "topology",
+   "keys": [
+    "capabilities.topology"
+   ],
+   "title": "The hardware: tools and units",
+   "need": "Optional",
+   "reads": "The Slicer, for tools, slots and which tool each slot reaches",
+   "html": "What the printer is: the tools, how they move, the units, and which tools each unit can feed. Status says what is happening in it. Here one tool, <code>T0</code>, with a filament sensor and its own part fan, and unit <code>0</code>, a 4-lane box on <code>T0</code> that dries at 45 to 65 °C and reads spool tags. <code>structure_hash</code> is <code>sha256:</code> followed by the first 16 hex digits of SHA-256 over the block without <code>structure_hash</code>, serialised as compact JSON with the keys sorted, numbers in their shortest form and UTF-8 unescaped. Status carries the same hash, and the Slicer asks for the manifest again when the two differ. The Topology section draws examples.",
+   "link": [
+    "06-filament.md#topology",
+    "Topology"
+   ]
+  },
+  {
+   "id": "model",
+   "keys": [
+    "capabilities.machine_model"
+   ],
+   "title": "The printer's model",
+   "need": "Optional",
+   "reads": "The Slicer, for its model check before a print",
+   "html": "The model as the operator declared it. A client takes the Printer's model from a non-empty <code>model_id</code>, which follows discovery's rules for <code>model_id</code> and should equal the one discovery carries. A value it does not recognise leaves the model unknown, so it makes no model check before a print; an absent or empty one leaves the model as it was. <code>name</code> is informational.",
+   "link": [
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
+   ]
+  }
+ ],
+ "extras": [
+  {
+   "id": "fanidx",
+   "path": "capabilities.fan_indexes",
+   "title": "Printer-wide fans",
+   "need": "Optional",
+   "reads": "The Slicer, for the auxiliary and chamber fan controls",
+   "html": "Which printer-wide fans <code>print.set_fan</code> sets: <code>2</code> the auxiliary fan, <code>3</code> the chamber fan; <code>[]</code> means neither. Absent means unknown, and a client then goes by the manifest's <code>support_aux_fan</code> and <code>support_chamber_fan</code>. The part-cooling fan, <code>1</code>, comes from each tool's <code>part_fan</code> in the topology. With <code>capabilities.airduct</code>, as in this example, a client offers the current mode's <code>ctrl</code> fans instead, so the example leaves this out.",
+   "snippet": {
+    "fan_indexes": [
+     2,
+     3
+    ]
+   },
+   "link": [
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
+   ]
+  },
+  {
+   "id": "protocol",
+   "path": "capabilities.protocol",
+   "title": "A second copy of commands and features",
+   "need": "Optional",
+   "reads": "The Slicer, merged with the top-level fields",
+   "html": "<code>supported_commands</code> and <code>features</code> again, with the same meaning as the top-level fields. The command lists add up; for a feature in both, the <code>protocol</code> copy wins.",
+   "snippet": {
+    "protocol": {
+     "supported_commands": [
+      "print.ams_change_filament"
+     ],
+     "features": {
+      "fms": true
+     }
+    }
+   },
+   "link": [
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
+   ]
+  },
+  {
+   "id": "bridge",
+   "path": "bridge_requirements",
+   "title": "A bridge's self-declaration",
+   "need": "For bridge_adapter at Core",
+   "reads": "The manifest schema: informational",
+   "html": "A <code>bridge_adapter</code> at <code>Core</code> declares that its translator meets the bridge pipeline, with six keys that must each be <code>true</code>: it reads the firmware's own interface, converts native values to the canonical ones, maps the firmware's features onto the manifest, emits canonical replies, status and events, keeps a status cache for full snapshots, and delivers firmware callbacks without races.",
+   "snippet": {
+    "bridge_requirements": {
+     "native_transport_ingest": true,
+     "normalization": true,
+     "capability_mapping": true,
+     "canonical_emit": true,
+     "status_cache": true,
+     "thread_safe_callbacks": true
+    }
+   },
+   "link": [
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
+   ]
+  }
+ ],
+ "lab": {
+  "lede": "The Slicer's controls for the example printer above. Switch an entry of the manifest, or what status says right now, and see which controls the Slicer offers and why. Gates that status alone decides are left out."
+ },
+ "vs": {
+  "cols": [
+   "The question",
+   "Manifest: what the printer is",
+   "Status: what is happening now"
+  ],
+  "rows": [
+   [
+    "Which tools does it have?",
+    "<code>capabilities.topology.tools[]</code>",
+    "<code>device.extruder</code>: each tool's temperatures and filament state"
+   ],
+   [
+    "Which units, how many lanes, which tools they reach?",
+    "<code>material_units[]</code>: <code>lane_count</code>, <code>feeds</code>, <code>lane_feeds</code>",
+    "<code>ams.ams[]</code>: the units present now, their trays and climate"
+   ],
+   [
+    "Can a unit dry, and in what range?",
+    "<code>material_units[]</code>: <code>dryer</code>, <code>dry_temp_min</code>, <code>dry_temp_max</code>",
+    "<code>ams.ams[]</code>: <code>dry_status</code>, <code>dry_time</code>, <code>dry_setting</code>"
+   ],
+   [
+    "Which airflow modes exist, and which fans each controls?",
+    "<code>capabilities.airduct</code>",
+    "<code>device.airduct</code>: the mode in effect"
+   ],
+   [
+    "Has the hardware changed?",
+    "<code>capabilities.topology.structure_hash</code>",
+    "<code>structure_hash</code> in the slot group"
+   ],
+   [
+    "Which hardware features does it have?",
+    "<code>capabilities.flags</code>",
+    "The same flags with the same value; <code>support_tool_select</code> is in the manifest only"
+   ],
+   [
+    "Which commands does it accept?",
+    "<code>supported_commands</code>",
+    "Never in status"
+   ],
+   [
+    "Is there room for a timelapse video?",
+    "Both timelapse storage commands listed",
+    "<code>device.cam.tl_free_kb</code>, <code>tl_total_kb</code>"
+   ]
+  ]
+ },
+ "rules": [
+  "The Slicer asks at every connect and keeps asking, every 10 s, until a reply carries <code>result</code> <code>0</code> and a <code>supported_commands</code> array. Until then it sends no gated command. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+  "The manifest holds for the connection. Only <code>capabilities.topology</code> can change mid-session, and status announces it with a new <code>structure_hash</code>; every other change takes effect at the next connection. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+  "Listing a command is a gate only where the gating rules say so. A client may send any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
+  "Flags are tristate: <code>null</code> or absent is unknown, never <code>false</code>. A missing or non-boolean feature is <code>false</code>. <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
+  "A Printer should report the same values in the manifest and in <code>push_status</code>: a client may apply either. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
+  "Keys the specification does not define are allowed and ignored. The manifest should validate against <code>orca_capability_manifest_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
+ ]
+}

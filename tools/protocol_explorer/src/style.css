@@ -462,6 +462,56 @@ table.grid.mini th, table.grid.mini td { padding: 5px 10px; }
 footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var(--ink-3); font-size: 13px; }
 
 /* ---------- narrow ---------- */
+/* capability manifest */
+.mf-two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.mf-fig { margin: 0; overflow-x: auto; }
+.mf-fig #mf-life-svg { padding: 6px 8px 4px; }
+.mf-fig figcaption { padding: 8px 16px 12px; border-top: 1px solid var(--line-2); }
+.mf-side { padding: 16px 18px 18px; min-width: 0; }
+.mf-side-in { display: grid; gap: 10px; }
+.mf-side h3 { font-size: 19px; }
+.mf-side p { color: var(--ink-2); font-size: 14.5px; }
+.mf-side p.note { font-size: 13px; color: var(--ink-3); }
+.mf-side .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font: 500 12px var(--font-mono); color: var(--ink-3); }
+.mf-side .meta code { font-size: 12px; color: var(--ink); }
+.mf-reads b { color: var(--ink); font-weight: 600; }
+.mf-pay .pay-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.mf-pay .pay-head span { font: 500 10.5px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.mf-pay pre.code { max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mf-code { padding: 12px 0 6px; overflow: auto; max-height: min(760px, 86vh); }
+.mf-json { font: 12.5px/1.55 var(--font-mono); min-width: max-content; }
+.mf-line, .mf-part { white-space: pre; padding: 0 14px 0 11px; border-left: 3px solid transparent; }
+.mf-part { cursor: pointer; }
+.mf-part:hover { background: var(--surface-2); }
+.mf-part[aria-pressed="true"] { background: var(--accent-soft); border-left-color: var(--accent); }
+.mf-part:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mf-extras { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; padding: 10px 14px 6px; border-top: 1px solid var(--line-2); font-size: 12.5px; color: var(--ink-3); }
+.mf-extras button { font: 500 12px var(--font-mono); border: 1px dashed var(--line); background: var(--surface); border-radius: 999px; padding: 2px 9px; color: var(--ink-2); cursor: pointer; }
+.mf-extras button:hover { border-color: var(--accent); }
+.mf-extras button[aria-pressed="true"] { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.mf-note { color: var(--ink-2); max-width: 86ch; margin: -2px 0 12px; }
+.mf-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: 18px; align-items: start; }
+.mf-knobs { padding: 14px 16px 16px; display: grid; gap: 16px; }
+.mf-knobs .grp { display: grid; gap: 6px; }
+.mf-knobs h4 { font: 500 10.5px/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 2px; }
+.mf-knob { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 13.5px; cursor: pointer; }
+.mf-knob input { accent-color: var(--accent); margin: 0; transform: translateY(2px); }
+.mf-knob code, .mf-segrow code { font-size: 12px; overflow-wrap: anywhere; }
+.mf-knob .note { font-size: 11.5px; }
+.mf-segrow { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13.5px; }
+.mf-out-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.mf-out td code { font-size: 12px; overflow-wrap: anywhere; }
+.mf-out td.mf-ctl { min-width: 170px; }
+.mf-out td.mf-ctl code { display: inline-block; margin-top: 3px; }
+.mf-out td:nth-child(2) { white-space: nowrap; }
+.mf-knobs { position: sticky; top: 64px; }
+.mf-out tr.mf-off td, .mf-out tr.mf-shown td { color: var(--ink-3); }
+#mf-vs td:nth-child(2), #mf-vs td:nth-child(3) { min-width: 220px; }
+@media (max-width: 980px) {
+  .mf-two, .mf-lab { grid-template-columns: minmax(0, 1fr); }
+  .mf-knobs { position: static; }
+}
+
 @media (max-width: 980px) {
   .intro .wrap, .map-grid, .player, .ana-grid, .sm-grid, .topo-grid { grid-template-columns: minmax(0, 1fr); }
   .trace { border-right: 0; border-bottom: 1px solid var(--line); }

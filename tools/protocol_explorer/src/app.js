@@ -782,6 +782,272 @@
     render();
   })();
 
+  /* ---------------- capability manifest ----------------
+     When the Slicer asks for the manifest, the example reply opened part by part, and a lab that shows which
+     controls the Slicer offers for given manifest entries. The lab follows the status chapter's Command gating
+     table and print.set_fan's fan rules; gates that status alone decides are left out. */
+  D.manifest && (function manifest() {
+    const M = D.manifest;
+    $('#mf-lede').textContent = M.lede;
+    const chip = (text, c) => {
+      const el = h('span', { class: 'chip', text });
+      if (c) el.style.setProperty('--c', `var(${c})`);
+      return el;
+    };
+    const payloadBlock = (p, head) => {
+      const v = payloadView(p);
+      return v && h('div', { class: 'mf-pay' }, h('div', { class: 'pay-head' }, h('span', { text: head }), copyButton(() => v.text)),
+        h('pre', { class: 'code', html: v.html }));
+    };
+    const onKey = (el, fn) => el.addEventListener('keydown', (e) => {
+      if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); }
+    });
+
+    /* When the Slicer asks for it: one connection as a ladder, one row per step. */
+    const GATE_C = { closed: '--ink-3', open: '--ok', held: '--warn' };
+    const steps = M.life.steps;
+    let cur = 0;
+    const W = 620, rowH = 40, top = 52, H = top + steps.length * rowH + 8, xs = 130, xp = W - 130;
+    const ladder = s('svg', { class: 'ladder', width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: 'max-width:100%;height:auto',
+      role: 'group', 'aria-label': 'Manifest requests over one connection' });
+    for (const [x, name] of [[xs, 'Slicer'], [xp, 'Printer']]) {
+      ladder.append(s('g', { class: 'actor' }, s('rect', { x: x - 52, y: 12, width: 104, height: 28, rx: 5 }),
+        s('text', { x, y: 31, 'text-anchor': 'middle', text: name })), s('line', { class: 'life', x1: x, y1: 40, x2: x, y2: H }));
+    }
+    const lifeRows = steps.map((st, i) => {
+      const y0 = top + i * rowH, mid = y0 + rowH / 2;
+      const g = s('g', { class: 'row', 'data-ch': st.dir === 'note' ? 'internal' : 'MQTT', tabindex: 0, role: 'button',
+        'aria-label': `Step ${i + 1}: ${st.label}` });
+      g.append(s('rect', { class: 'band', x: 0, y: y0, width: W, height: rowH, rx: 4 }),
+        s('text', { class: 'num', x: 12, y: mid + 4, text: String(i + 1) }));
+      if (st.dir === 'note') {
+        g.append(s('rect', { class: 'selfbox', x: xs - 40, y: y0 + 8, width: xp - xs + 80, height: rowH - 16, rx: 4 }),
+          s('text', { class: 'lbl', x: (xs + xp) / 2, y: mid + 4, 'text-anchor': 'middle', text: st.label }));
+      } else {
+        const [x1, x2] = st.dir === 's2p' ? [xs, xp] : [xp, xs], dir = Math.sign(x2 - x1), y = mid + 7;
+        g.append(s('text', { class: 'lbl', x: (xs + xp) / 2, y: y - 7, 'text-anchor': 'middle', text: st.label }),
+          s('line', { class: 'wire', x1, y1: y, x2: x2 - dir * 8, y2: y }),
+          s('polygon', { class: 'head', points: `${x2},${y} ${x2 - dir * 9},${y - 4.5} ${x2 - dir * 9},${y + 4.5}` }));
+      }
+      g.addEventListener('click', () => setStep(i));
+      onKey(g, () => setStep(i));
+      g.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setStep(i + (e.key === 'ArrowDown' ? 1 : -1), true); }
+      });
+      ladder.append(g);
+      return g;
+    });
+    function setStep(i, focus) {
+      cur = Math.max(0, Math.min(steps.length - 1, i));
+      lifeRows.forEach((g, j) => { g.classList.toggle('cur', j === cur); g.setAttribute('aria-pressed', String(j === cur)); });
+      if (focus) lifeRows[cur].focus();
+      const st = steps[cur];
+      $('#mf-life-side').replaceChildren(specLinks(h('div', { class: 'mf-side-in' },
+        h('div', { class: 'meta' }, h('span', { text: `Step ${cur + 1} of ${steps.length}` }), chip(M.gateText[st.gates], GATE_C[st.gates])),
+        h('h3', { text: st.title }), h('p', { html: st.html }), payloadBlock(st.payload, 'Message'))));
+    }
+    $('#mf-life-svg').replaceChildren(ladder);
+    $('#mf-life-cap').textContent = M.life.caption;
+    setStep(0);
+
+    /* What is in it: the example reply, each part a selectable block. */
+    const IND = '  ';
+    const flat = (x) => x === null || typeof x !== 'object';
+    const depth = (x) => (flat(x) ? 0 : 1 + Math.max(0, ...Object.values(x).map(depth)));
+    const inline = (x) => (flat(x) ? JSON.stringify(x)
+      : Array.isArray(x) ? '[' + x.map(inline).join(', ') + ']'
+        : '{ ' + Object.entries(x).map(([k, v]) => JSON.stringify(k) + ': ' + inline(v)).join(', ') + ' }');
+    // Short values stay on one line; a long list of plain values wraps at about 66 columns.
+    function fmt(v, ind) {
+      if (flat(v)) return JSON.stringify(v);
+      const one = inline(v);
+      if (depth(v) <= 2 && ind.length + one.length <= 64) return one;
+      if (Array.isArray(v) && v.every(flat)) {
+        const lines = [''];
+        for (const x of v.map((y) => JSON.stringify(y) + ',')) {
+          const last = lines[lines.length - 1];
+          if (last && ind.length + IND.length + last.length + x.length + 1 > 66) lines.push(x);
+          else lines[lines.length - 1] = last ? last + ' ' + x : x;
+        }
+        lines[lines.length - 1] = lines[lines.length - 1].slice(0, -1);
+        return '[\n' + lines.map((l) => ind + IND + l).join('\n') + '\n' + ind + ']';
+      }
+      if (Array.isArray(v)) return '[\n' + v.map((x) => ind + IND + fmt(x, ind + IND)).join(',\n') + '\n' + ind + ']';
+      return '{\n' + Object.entries(v).map(([k, x]) => ind + IND + JSON.stringify(k) + ': ' + fmt(x, ind + IND)).join(',\n') + '\n' + ind + '}';
+    }
+    const partOf = new Map();
+    for (const p of M.parts) for (const k of p.keys) partOf.set(k, p);
+    const all = [...M.parts, ...M.extras];
+    let sel = 'commands';
+    const pickers = [];
+    function groups(obj, prefix, ind) {
+      const keys = Object.keys(obj), out = [];
+      keys.forEach((k, i) => {
+        const comma = i < keys.length - 1 ? ',' : '';
+        const part = partOf.get(prefix + k);
+        if (!part) {
+          out.push({ open: `${ind}${JSON.stringify(k)}: {`, inner: groups(obj[k], prefix + k + '.', ind + IND), close: ind + '}' + comma });
+          return;
+        }
+        const text = `${ind}${JSON.stringify(k)}: ${fmt(obj[k], ind)}${comma}`;
+        const last = out[out.length - 1];
+        if (last && last.part === part) last.text += '\n' + text;
+        else out.push({ part, text });
+      });
+      return out;
+    }
+    const line = (text) => h('div', { class: 'mf-line', html: hlJSON(text) });
+    function render(list, box) {
+      for (const g of list) {
+        if (g.inner) { box.append(line(g.open)); render(g.inner, box); box.append(line(g.close)); continue; }
+        const el = h('div', { class: 'mf-part', 'data-part': g.part.id, tabindex: 0, role: 'button', 'aria-label': g.part.title, html: hlJSON(g.text) });
+        el.addEventListener('click', () => pick(g.part.id));
+        onKey(el, () => pick(g.part.id));
+        pickers.push(el);
+        box.append(el);
+      }
+    }
+    const json = h('div', { class: 'mf-json' }, line('{'), line(IND + '"info": {'));
+    render(groups(M.example.info, '', IND + IND), json);
+    json.append(line(IND + '}'), line('}'));
+    const extras = h('div', { class: 'mf-extras' }, h('span', { text: 'Not in this example:' }), M.extras.map((x) => {
+      const b = h('button', { type: 'button', 'data-part': x.id, text: x.path, onclick: () => pick(x.id) });
+      pickers.push(b);
+      return b;
+    }));
+    $('#mf-code').replaceChildren(json, extras);
+    function pick(id) {
+      sel = id;
+      for (const el of pickers) el.setAttribute('aria-pressed', String(el.dataset.part === sel));
+      const p = all.find((x) => x.id === sel);
+      $('#mf-part').replaceChildren(specLinks(h('div', { class: 'mf-side-in' },
+        h('div', { class: 'meta' }, chip(p.need, p.need === 'Required' ? '--accent' : null), (p.keys || [p.path]).map((k) => h('code', { text: k }))),
+        h('h3', { text: p.title }),
+        h('p', { class: 'mf-reads' }, h('b', { text: 'Read by: ' }), p.reads),
+        h('p', { html: p.html }),
+        p.snippet ? payloadBlock(p.snippet, 'In a manifest') : null,
+        h('p', { class: 'note' }, 'Specification: ', h('a', { href: p.link[0], text: p.link[1] })))));
+    }
+    pick(sel);
+
+    /* What the Slicer offers: switches for manifest entries and status, and the controls they open. */
+    $('#mf-lab-lede').textContent = M.lab.lede;
+    // Text in the lab marks identifiers with backticks.
+    const codeIds = (text) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+    const modes = M.example.info.capabilities.airduct.modes;
+    const MODE_NAMES = { 0: 'cooling', 1: 'heating', 2: 'exhaust', 3: 'full cooling' };
+    const L = {
+      manifest: true, cmd_load: true, cmd_estop: true, cmd_purge: true, cmd_dry: true, cmd_media: true,
+      f_slots: true, f_fms: true, f_map: true, airduct: true, filter: true, ctt: true, aux: false, chamber: false,
+      fan_idx: 'absent', dryer: true, part_fan: 'true', hash: true, stg66: false, tl: true, mode: String(modes[0].id),
+    };
+    const KNOBS = [
+      ['The manifest', [
+        ['manifest', 'A usable reply has arrived', null],
+        ['cmd_load', '`print.ams_change_filament`', 'supported_commands'],
+        ['cmd_estop', '`print.emergency_stop`', 'supported_commands'],
+        ['cmd_purge', '`print.close_air_filt`', 'supported_commands'],
+        ['cmd_dry', '`print.ams_filament_drying`', 'supported_commands'],
+        ['cmd_media', 'the two timelapse storage commands', 'supported_commands'],
+        ['f_slots', '`filament_slots`', 'supported_features'],
+        ['f_fms', '`fms`', 'supported_features'],
+        ['f_map', '`filament_mapping`', 'supported_features'],
+        ['airduct', '`capabilities.airduct`', 'present'],
+        ['filter', '`airduct.cooling_filter`', 'true'],
+        ['ctt', '`support_chamber_temp_edit`', 'flags, or status'],
+        ['aux', '`support_aux_fan`', 'flags'],
+        ['chamber', '`support_chamber_fan`', 'flags'],
+        ['fan_idx', '`capabilities.fan_indexes`', [['absent', 'absent'], ['[]', '[]'], ['[2]', '[2]'], ['[2,3]', '[2, 3]']]],
+        ['dryer', '`material_units[0].dryer`', 'true'],
+        ['part_fan', '`tools[0].part_fan`', [['true', 'true'], ['false', 'false'], ['absent', 'absent']]],
+      ]],
+      ['Status right now', [
+        ['hash', '`structure_hash` equals the manifest’s', null],
+        ['stg66', '`stg_cur` is `66`: purifying the air', null],
+        ['tl', '`ipcam.timelapse` is `"enable"`', null],
+        ['mode', '`device.airduct.modeCur`', modes.map((m) => [String(m.id), MODE_NAMES[m.id]])],
+      ]],
+    ];
+    $('#mf-knobs').replaceChildren(...KNOBS.map(([title, list]) => h('div', { class: 'grp' }, h('h4', { text: title }), list.map(([key, label, kind]) => {
+      if (Array.isArray(kind)) {
+        const seg = h('div', { class: 'seg', role: 'group', 'aria-label': label });
+        segmented(seg, kind, L[key], (v) => { L[key] = v; update(); });
+        return h('div', { class: 'mf-segrow' }, h('span', { html: codeIds(label) }), seg);
+      }
+      const box = h('input', { type: 'checkbox', checked: L[key], onchange: (e) => { L[key] = e.target.checked; update(); } });
+      return h('label', { class: 'mf-knob' }, box, h('span', { html: codeIds(label) }), kind ? h('span', { class: 'note', text: kind }) : null);
+    }))));
+
+    const STATE = { on: ['Offered', '--ok'], off: ['Not offered', '--ink-3'], held: ['Held', '--warn'], shown: ['Shown off', '--ink-3'], auto: ['Automatic', '--ch-http'] };
+    const NO = 'No usable manifest yet: the Slicer sends no gated command.';
+    const HELD = 'The status hash differs from the manifest’s: held until the matching manifest arrives.';
+    function rows() {
+      const m = L.manifest, out = [];
+      const add = (name, cmd, state, why) => out.push({ name, cmd, state, why });
+      const slotGate = (open, whyOpen, whyShut) => (!open ? ['off', m ? whyShut : NO] : L.hash ? ['on', whyOpen] : ['held', HELD]);
+      add('Edit a slot’s filament', 'print.ams_filament_setting', ...(!m ? ['off', NO] : L.f_slots
+        ? ['on', '`filament_slots` is true.'] : ['off', '`filament_slots` is not true.']));
+      add('Load and unload filament', 'print.ams_change_filament', ...slotGate(m && L.f_fms && L.cmd_load,
+        '`fms` is true and the command is listed.', !L.f_fms ? '`fms` is not true.' : 'The command is not listed.'));
+      add('Map filaments to slots for a print', 'filament_mapping on print.gcode_file', ...slotGate(m && L.f_map,
+        '`filament_mapping` is true.', '`filament_mapping` is not true.'));
+      add('Dry the box', 'print.ams_filament_drying', ...slotGate(m && L.cmd_dry && L.dryer,
+        'The command is listed and the unit’s `dryer` is true; `fms` plays no part.', !L.cmd_dry ? 'The command is not listed.' : 'The unit’s `dryer` is not true.'));
+      add('Emergency stop', m && L.cmd_estop ? 'print.emergency_stop' : 'print.gcode_line M112', 'on',
+        m && L.cmd_estop ? '`print.emergency_stop` is listed.' : '`print.emergency_stop` is not listed, so the stop is sent as `M112`.');
+      add('Chamber temperature', 'print.set_ctt', L.ctt ? 'on' : 'off',
+        L.ctt ? '`support_chamber_temp_edit` is true or a `{min, max}` range.' : '`support_chamber_temp_edit` is not true in the manifest or status.');
+      const ad = m && L.airduct;
+      add('Airflow mode', 'print.set_airduct', ad ? 'on' : 'off', !m ? NO : ad ? '`capabilities.airduct` is present: a mode it lists, changed only while no job is in progress.' : 'No `capabilities.airduct`.');
+      add('Air filter switch', 'print.set_airduct submode', ad && L.filter && L.mode === '0' ? 'on' : 'off',
+        !m ? NO : !ad ? 'No `capabilities.airduct`.' : !L.filter ? '`cooling_filter` is not true.' : L.mode !== '0' ? 'The filter is set only in cooling mode, the mode in effect.' : '`cooling_filter` is true and cooling is the mode in effect; the switch works during a job too.');
+      const mode = modes.find((x) => String(x.id) === L.mode) || modes[0];
+      const FAN = { 1: 'Part-cooling fan', 2: 'Auxiliary fan', 3: 'Chamber fan' };
+      for (const f of [1, 2, 3]) {
+        const name = `${FAN[f]} (fan ${f})`, cmd = `print.set_fan fan_index ${f}`;
+        if (ad) {
+          const in_ = mode.ctrl.includes(f), off = mode.off.includes(f), mn = MODE_NAMES[mode.id];
+          add(name, cmd, in_ ? 'on' : off ? 'shown' : 'auto',
+            in_ ? `The ${mn} mode’s \`ctrl\` lists fan ${f}.` : off ? `The ${mn} mode’s \`off\` lists fan ${f}.` : `Neither list of the ${mn} mode names fan ${f}: the Printer runs it.`);
+        } else if (f === 1) {
+          const pf = m ? L.part_fan : 'absent';
+          add(name, cmd, pf === 'false' ? 'off' : 'on', pf === 'false' ? 'The tool’s `part_fan` is false.' : pf === 'true' ? 'The tool’s `part_fan` is true.' : '`part_fan` is not known, so it is offered.');
+        } else if (m && L.fan_idx !== 'absent') {
+          const has = JSON.parse(L.fan_idx).includes(f);
+          add(name, cmd, has ? 'on' : 'off', `\`capabilities.fan_indexes\` ${has ? 'lists' : 'does not list'} ${f}.`);
+        } else {
+          const flag = f === 2 ? 'support_aux_fan' : 'support_chamber_fan', on = m && L[f === 2 ? 'aux' : 'chamber'];
+          add(name, cmd, on ? 'on' : 'off', !m ? 'No manifest yet, so nothing names this fan.' : `No \`fan_indexes\`, so the manifest’s \`${flag}\` decides: ${on ? 'true' : 'not true'}.`);
+        }
+      }
+      add('Skip the air purification', 'print.close_air_filt', m && L.cmd_purge && L.stg66 ? 'on' : 'off',
+        !m ? NO : !L.cmd_purge ? 'The command is not listed.' : L.stg66 ? 'Listed, and `stg_cur` is `66`.' : 'Only while `stg_cur` is `66`.');
+      add('Check timelapse room before a print', 'camera.ipcam_get_media_info', m && L.cmd_media && L.tl ? 'on' : 'off',
+        !m ? NO : !L.cmd_media ? 'The two storage commands are not both listed.' : L.tl ? 'Both commands listed, and recording is on.' : 'Only while `ipcam.timelapse` is `"enable"`.');
+      return out;
+    }
+    function update() {
+      const list = rows();
+      const count = (st) => list.filter((r) => r.state === st).length;
+      $('#mf-out-head').replaceChildren(
+        chip(L.manifest ? 'Manifest: usable reply' : 'Manifest: none yet', L.manifest ? '--ok' : '--ink-3'),
+        chip(L.hash ? 'Hashes match' : 'Hashes differ', L.hash ? '--ok' : '--warn'),
+        h('span', { class: 'note', text: `${count('on')} offered, ${count('held')} held, ${count('off')} not offered` }));
+      $('#mf-out').replaceChildren(
+        h('thead', {}, h('tr', {}, ['Control and its command', 'The Slicer', 'Why'].map((t) => h('th', { text: t })))),
+        h('tbody', {}, list.map((r) => h('tr', { class: 'mf-' + r.state },
+          h('td', { class: 'mf-ctl' }, h('div', { text: r.name }), h('code', { text: r.cmd })),
+          h('td', {}, chip(STATE[r.state][0], STATE[r.state][1])), h('td', { html: codeIds(r.why) })))));
+    }
+    update();
+
+    /* Manifest or status, and the rules. */
+    $('#mf-vs').replaceChildren(
+      h('thead', {}, h('tr', {}, M.vs.cols.map((t) => h('th', { text: t })))),
+      h('tbody', {}, M.vs.rows.map((r) => h('tr', {}, r.map((c) => h('td', { html: c }))))));
+    $('#mf-rules').replaceChildren(...M.rules.map((r) => specLinks(h('li', { html: r }))));
+  })();
+
   /* ---------------- topology ----------------
      Draws one example printer from its manifest topology and its status: units on top, tools in the middle,
      each tool's external slot below it, and an arrow for every way filament can reach a tool. */
