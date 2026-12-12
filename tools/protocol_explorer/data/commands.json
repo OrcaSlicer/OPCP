@@ -129,7 +129,7 @@
    "name": "info.get_capabilities",
    "group": "Session",
    "dir": "Slicer → Printer",
-   "purpose": "Returns the capability manifest: the features as flags, the airflow modes and the printer-wide fans",
+   "purpose": "Returns the capability manifest: the features as flags and the printer-wide fans",
    "req": {
     "info": {
      "command": "get_capabilities",
@@ -761,36 +761,9 @@
    "notes": "<code>fan_index</code> <code>1</code> is the active tool's part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage, 0 to 100, which the Printer rounds to its fan's steps. Answer -19 for a fan the Printer does not have or cannot set.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in status <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> in the manifest's <code>capabilities.fan_indexes</code>, or, without that field, <code>support_aux_fan</code> and <code>support_chamber_fan</code> (manifest); with the manifest's <code>capabilities.airduct</code>, instead the fans the current mode's <code>ctrl</code> lists (status <code>device.airduct.modeCur</code>) (<code>print.set_fan</code>)",
+   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in status <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> in the manifest's <code>capabilities.fan_indexes</code>, or, without that field, <code>support_aux_fan</code> and <code>support_chamber_fan</code> (manifest) (<code>print.set_fan</code>)",
    "anchor": "05-commands.md#printset_fan",
    "gateNote": ""
-  },
-  {
-   "name": "print.set_airduct",
-   "group": "Fans and lights",
-   "dir": "Slicer → Printer",
-   "purpose": "Chooses the chamber airflow mode, and in cooling mode the filter",
-   "req": {
-    "print": {
-     "command": "set_airduct",
-     "sequence_id": "20094",
-     "modeId": 0,
-     "submode": 1
-    }
-   },
-   "res": {
-    "print": {
-     "command": "set_airduct",
-     "sequence_id": "20094",
-     "result": 0
-    }
-   },
-   "notes": "<code>modeId</code> <code>0</code> cooling, <code>1</code> heating, <code>2</code> exhaust, <code>3</code> full cooling; <code>submode</code> <code>-1</code> with a mode change, <code>0</code> or <code>1</code> to switch the filter in cooling mode. The manifest's <code>capabilities.airduct</code> lists the modes and the fans each lets the user set; status reports the mode in effect in <code>device.airduct</code>. A client changes the mode only while no job is in progress.",
-   "level": "3",
-   "levelName": "3 · Controllable",
-   "gate": "the manifest's <code>capabilities.airduct</code>, for a mode its <code>modes[]</code> lists (<code>print.set_airduct</code>)",
-   "gateNote": "",
-   "anchor": "05-commands.md#printset_airduct"
   },
   {
    "name": "print.close_air_filt",

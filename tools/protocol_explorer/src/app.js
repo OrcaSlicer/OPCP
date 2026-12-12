@@ -934,12 +934,10 @@
     $('#mf-lab-lede').textContent = M.lab.lede;
     // Text in the lab marks identifiers with backticks.
     const codeIds = (text) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
-    const modes = M.example.info.capabilities.airduct.modes;
-    const MODE_NAMES = { 0: 'cooling', 1: 'heating', 2: 'exhaust', 3: 'full cooling' };
     const L = {
       manifest: true, f_slots: true, f_fms: true, f_map: true, f_dry: true, f_purge: true, f_tl: true,
-      airduct: true, filter: true, ctt: true, aux: false, chamber: false,
-      fan_idx: 'absent', dryer: true, part_fan: 'true', stg66: false, tl: true, mode: String(modes[0].id),
+      ctt: true, aux: false, chamber: false,
+      fan_idx: '[2,3]', dryer: true, part_fan: 'true', stg66: false, tl: true,
     };
     const KNOBS = [
       ['The manifest', [
@@ -950,8 +948,6 @@
         ['f_dry', '`support_remote_dry`', 'flags'],
         ['f_purge', '`support_air_purification`', 'flags'],
         ['f_tl', '`support_timelapse`', 'flags, or status'],
-        ['airduct', '`capabilities.airduct`', 'present'],
-        ['filter', '`airduct.cooling_filter`', 'true'],
         ['ctt', '`support_chamber_temp_edit`', 'flags, or status'],
         ['aux', '`support_aux_fan`', 'flags'],
         ['chamber', '`support_chamber_fan`', 'flags'],
@@ -962,7 +958,6 @@
         ['part_fan', '`topology.tools[0].part_fan`', [['true', 'true'], ['false', 'false'], ['absent', 'absent']]],
         ['stg66', '`stg_cur` is `66`: purifying the air', null],
         ['tl', '`ipcam.timelapse` is `"enable"`', null],
-        ['mode', '`device.airduct.modeCur`', modes.map((m) => [String(m.id), MODE_NAMES[m.id]])],
       ]],
     ];
     $('#mf-knobs').replaceChildren(...KNOBS.map(([title, list]) => h('div', { class: 'grp' }, h('h4', { text: title }), list.map(([key, label, kind]) => {
@@ -975,7 +970,7 @@
       return h('label', { class: 'mf-knob' }, box, h('span', { html: codeIds(label) }), kind ? h('span', { class: 'note', text: kind }) : null);
     }))));
 
-    const STATE = { on: ['Offered', '--ok'], off: ['Not offered', '--ink-3'], shown: ['Shown off', '--ink-3'], auto: ['Automatic', '--ch-http'] };
+    const STATE = { on: ['Offered', '--ok'], off: ['Not offered', '--ink-3'] };
     const NO = 'No usable manifest yet: the Slicer sends no gated command.';
     function rows() {
       const m = L.manifest, out = [];
@@ -992,19 +987,10 @@
       add('Emergency stop', 'print.emergency_stop', 'on', 'Every Printer implements it: no flag gates it.');
       add('Chamber temperature', 'print.set_ctt', L.ctt ? 'on' : 'off',
         L.ctt ? '`support_chamber_temp_edit` is true or a `{min, max}` range.' : '`support_chamber_temp_edit` is not true in the manifest or status.');
-      const ad = m && L.airduct;
-      add('Airflow mode', 'print.set_airduct', ad ? 'on' : 'off', !m ? NO : ad ? '`capabilities.airduct` is present: a mode it lists, changed only while no job is in progress.' : 'No `capabilities.airduct`.');
-      add('Air filter switch', 'print.set_airduct submode', ad && L.filter && L.mode === '0' ? 'on' : 'off',
-        !m ? NO : !ad ? 'No `capabilities.airduct`.' : !L.filter ? '`cooling_filter` is not true.' : L.mode !== '0' ? 'The filter is set only in cooling mode, the mode in effect.' : '`cooling_filter` is true and cooling is the mode in effect; the switch works during a job too.');
-      const mode = modes.find((x) => String(x.id) === L.mode) || modes[0];
       const FAN = { 1: 'Part-cooling fan', 2: 'Auxiliary fan', 3: 'Chamber fan' };
       for (const f of [1, 2, 3]) {
         const name = `${FAN[f]} (fan ${f})`, cmd = `print.set_fan fan_index ${f}`;
-        if (ad) {
-          const in_ = mode.ctrl.includes(f), off = mode.off.includes(f), mn = MODE_NAMES[mode.id];
-          add(name, cmd, in_ ? 'on' : off ? 'shown' : 'auto',
-            in_ ? `The ${mn} mode’s \`ctrl\` lists fan ${f}.` : off ? `The ${mn} mode’s \`off\` lists fan ${f}.` : `Neither list of the ${mn} mode names fan ${f}: the Printer runs it.`);
-        } else if (f === 1) {
+        if (f === 1) {
           const pf = L.part_fan;
           add(name, cmd, pf === 'false' ? 'off' : 'on', pf === 'false' ? 'The tool’s `part_fan` is false.' : pf === 'true' ? 'The tool’s `part_fan` is true.' : '`part_fan` is not known, so it is offered.');
         } else if (m && L.fan_idx !== 'absent') {

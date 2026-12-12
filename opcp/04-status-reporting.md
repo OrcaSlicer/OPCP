@@ -547,21 +547,8 @@ A diff as a load from a box reaches the step that pushes the new filament to the
 | `spd_mag` | integer | no | Speed percentage (100 = normal). SHOULD report the factor in effect after `print.print_speed` |
 | `spd_lvl` | integer | no | Speed preset: 1 Silent, 2 Standard, 3 Sport, 4 Ludicrous. The factor each level maps to is the Printer's choice ([`print.print_speed`](05-commands.md#printprint_speed)) |
 | `lights_report` | array of object | no | `{"node": string, "mode": "on" \| "off" \| "flashing"}`, one entry per light the Printer shows (a light its owner hid is left out), in the order `chamber_light`, `chamber_light2`, `toolhead_light`, `work_light` ([`system.ledctrl`](05-commands.md#systemledctrl)). Once a session has reported a light, a Printer with no light left sends `[]`, never leaving the field out |
-| `device.airduct.modeCur` | integer | with `capabilities.airduct` | The airflow mode in effect, one of the manifest's `capabilities.airduct.modes[].id`: `0` cooling, `1` heating, `2` exhaust, `3` full cooling ([`print.set_airduct`](05-commands.md#printset_airduct)) |
-| `device.airduct.subMode` | integer | with `capabilities.airduct` | `-1` none, `0` filter off, `1` filter on; `0` and `1` in cooling mode only |
-| `device.airduct.parts` | array of object | with `capabilities.airduct` | One entry per fan and air door of the airduct |
-| `parts[].id` | integer | with `capabilities.airduct` | Bits 0–3: the part's type, `0` a fan, `1` an air door. Bits 4–11: a fan's id, as [`print.set_airduct`](05-commands.md#printset_airduct) lists them, or the door's number. Fan `2` is `32` |
-| `parts[].func` | integer | with `capabilities.airduct` | A fan's id again; for an air door, where it sends the air: `0` the build space, `1` the inner loop |
-| `parts[].state` | integer | with `capabilities.airduct` | Bits 0–7: a fan's speed, or how far a door is open, `0` to `100` percent; the other bits `0` |
-| `parts[].range` | integer | with `capabilities.airduct` | Bits 0–15: the lowest, bits 16–31: the highest `state` a client may set, normally `0` and `100`, which make `6553600` |
 
 A Printer leaves out the string field of a fan it does not have or does not show, such as one its owner hid. On a Printer with several tools, `cooling_fan_speed`, `heatbreak_fan_speed` and the `toolhead_light` entry describe the active tool, and are absent while that tool has no such fan or light. A field that goes away needs a full snapshot, because a diff cannot remove it ([Full snapshots and diffs](#full-snapshots-and-diffs)).
-
-A Printer whose manifest carries `capabilities.airduct` sends `device.airduct` whole, `modeCur`, `subMode` and every part, in every full snapshot and in every diff in which any of it changes. It never sends the list of modes, which the manifest describes ([`print.set_airduct`](05-commands.md#printset_airduct)). A client reads the speed of each fan of the airduct from `parts[]`. A diff after the cooling filter was switched on, from a Printer whose cooling mode lets the user set fans `1` and `2` and runs fan `3` itself:
-
-```json
-{"print":{"command":"push_status","msg":1,"sequence_id":"31009","device":{"airduct":{"modeCur":0,"subMode":1,"parts":[{"id":16,"func":1,"state":40,"range":6553600},{"id":32,"func":2,"state":70,"range":6553600},{"id":48,"func":3,"state":30,"range":6553600}]}}}}
-```
 
 ### Storage and status-level capability flags
 
@@ -745,7 +732,6 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
 | `bridge_requirements` | object of boolean | for `bridge_adapter` at `Core` | Self-declaration that the translator meets the bridge pipeline. At `Core` the schema requires all six keys and requires each to be `true`: `native_transport_ingest` (it reads the firmware's own interface), `normalization` (it converts native types, enums and nulls to the canonical ones), `capability_mapping` (it maps the firmware's features onto the manifest's features and flags), `canonical_emit` (it emits canonical replies, status and events), `status_cache` (it keeps a status cache from which it builds full snapshots when the firmware delivers only changes) and `thread_safe_callbacks` (it delivers firmware callbacks without races). Informational |
 | `capabilities.flags` | object | no | Feature flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag, and [Command gating](#command-gating) gives the commands they gate |
 | `capabilities.fan_indexes` | array of integer | no | The printer-wide fans that [`print.set_fan`](05-commands.md#printset_fan) sets, by `fan_index`: `2` the auxiliary fan, `3` the chamber fan. `[]` means neither. Absent means unknown, and a client then goes by `support_aux_fan` and `support_chamber_fan` in the manifest's `capabilities.flags`. Each tool's part-cooling fan, `fan_index` `1`, is described by the tool's topology entry, `part_fan`, where absent means unknown: a client offers `fan_index` `1` unless the current tool's `part_fan` is `false` ([Topology](06-filament.md#topology)) |
-| `capabilities.airduct` | object | no | The chamber airflow modes of a Printer that runs its fans in modes: `modes[]`, each with the fans the user sets in it and the fans it keeps off, and `cooling_filter`. Absent when the Printer has no such modes ([`print.set_airduct`](05-commands.md#printset_airduct)) |
 | `capabilities.machine_model` | object | no | `{name, model_id}`, the printer's model as its operator declared it. A client takes the Printer's model from a non-empty `model_id`, which follows the rules for `model_id` in [Device identity](01-discovery.md#device-identity) and SHOULD equal the one discovery carries: it looks the value up among the models it knows, and one it does not recognise leaves the Printer's model unknown, even when discovery named a known one, so the client makes no model check before a print. An absent or empty `model_id` leaves the model as it was. `name` is informational |
 
 Flags follow a tristate contract. `true`, `false`, an integer or an object is authoritative. `null` or an absent key means unknown, and a receiver keeps what it knew. A Printer MUST NOT send `false` to mean "unknown".
@@ -759,7 +745,6 @@ A client gates these commands on the manifest:
 | `print.ams_filament_setting` | `support_filament_slots` is `true` |
 | `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.ams_get_rfid`, `print.auto_stop_ams_dry` | `support_fms` is `true` |
 | `filament_mapping` on `print.gcode_file` | `support_filament_mapping` is `true` |
-| `print.set_airduct` | `capabilities.airduct` is present, for a mode its `modes[]` lists |
 | `print.close_air_filt` | `support_air_purification` is `true`, while status `stg_cur` is `66` |
 | `print.ams_filament_drying` | `support_remote_dry` is `true`, for a unit whose `material_units[]` entry has `dryer` `true` |
 | `camera.ipcam_get_media_info`, `camera.ipcam_delete_oldest_timelapse` | `support_timelapse` is `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
@@ -825,7 +810,6 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.
 - [ ] Omit the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`).
 - [ ] Report `homed_axes`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
-- [ ] If your manifest carries `capabilities.airduct`, send `device.airduct` whole in every full snapshot and in every diff that changes any of it, without the list of modes.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
 - [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the message schema. Report each flag you know truthfully, the manifest-only ones such as `support_fms`, `support_filament_slots` and `support_filament_mapping` included. Use `null`, never `false`, for unknown flags. List your printer-wide fans in `capabilities.fan_indexes`.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.

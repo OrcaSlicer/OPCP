@@ -503,7 +503,7 @@ footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var
 .mf-out td.mf-ctl code { display: inline-block; margin-top: 3px; }
 .mf-out td:nth-child(2) { white-space: nowrap; }
 .mf-knobs { position: sticky; top: 64px; }
-.mf-out tr.mf-off td, .mf-out tr.mf-shown td { color: var(--ink-3); }
+.mf-out tr.mf-off td { color: var(--ink-3); }
 #mf-vs td:nth-child(2), #mf-vs td:nth-child(3) { min-width: 220px; }
 @media (max-width: 980px) {
   .mf-two, .mf-lab { grid-template-columns: minmax(0, 1fr); }

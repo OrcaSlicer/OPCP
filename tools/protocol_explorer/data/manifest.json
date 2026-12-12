@@ -45,7 +45,7 @@
     "label": "the manifest waits for the next connection",
     "gates": "open",
     "title": "The manifest holds for the connection",
-    "html": "The flags, <code>capabilities.airduct</code> and <code>capabilities.fan_indexes</code> hold for the connection: a Printer cannot change them within a session, and a change takes effect at the next connection. A fan the owner remaps shows after the Slicer reconnects; until then <code>print.set_fan</code> for a fan that is gone answers <code>-19</code>. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>"
+    "html": "The flags and <code>capabilities.fan_indexes</code> hold for the connection: a Printer cannot change them within a session, and a change takes effect at the next connection. A fan the owner remaps shows after the Slicer reconnects; until then <code>print.set_fan</code> for a fan that is gone answers <code>-19</code>. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>"
    }
   ]
  },
@@ -90,31 +90,10 @@
      "support_timelapse": true,
      "support_ai_monitoring": null
     },
-    "airduct": {
-     "modes": [
-      {
-       "id": 0,
-       "ctrl": [
-        1,
-        2
-       ],
-       "off": [
-        3
-       ]
-      },
-      {
-       "id": 1,
-       "ctrl": [
-        1
-       ],
-       "off": [
-        2,
-        3
-       ]
-      }
-     ],
-     "cooling_filter": true
-    },
+    "fan_indexes": [
+     2,
+     3
+    ],
     "machine_model": {
      "name": "Example Printer",
      "model_id": "Example-P1"
@@ -212,17 +191,17 @@
    ]
   },
   {
-   "id": "airduct",
+   "id": "fanidx",
    "keys": [
-    "capabilities.airduct"
+    "capabilities.fan_indexes"
    ],
-   "title": "Chamber airflow modes",
+   "title": "Printer-wide fans",
    "need": "Optional",
-   "reads": "The Slicer, for the airflow and fan controls",
-   "html": "For a Printer that runs its fans and air doors together in modes: <code>0</code> cooling, <code>1</code> heating, <code>2</code> exhaust, <code>3</code> full cooling. Each mode's <code>ctrl</code> lists the fans the user sets in it, which a client offers speed controls for and sends as <code>fan_index</code> of <code>print.set_fan</code>; <code>off</code> lists the fans it keeps off, and a fan in neither list runs on its own. With <code>cooling_filter</code> <code>true</code> a client offers the filter switch. When present, a client shows the airflow controls and sends <code>print.set_airduct</code> for a listed mode; status reports the mode in effect as <code>device.airduct</code>. Here cooling lets the user set the part fan (1) and the auxiliary fan (2) and keeps the chamber fan (3) off; heating leaves only the part fan.",
+   "reads": "The Slicer, for the auxiliary and chamber fan controls",
+   "html": "Which printer-wide fans <code>print.set_fan</code> sets: <code>2</code> the auxiliary fan, <code>3</code> the chamber fan; <code>[]</code> means neither. Absent means unknown, and a client then goes by the manifest's <code>support_aux_fan</code> and <code>support_chamber_fan</code>. The part-cooling fan, <code>1</code>, comes from each tool's <code>part_fan</code> in the status's <code>topology</code>. Here both: the auxiliary and the chamber fan.",
    "link": [
-    "05-commands.md#printset_airduct",
-    "print.set_airduct"
+    "04-status-reporting.md#capability-reporting-infoget_capabilities",
+    "Capability reporting"
    ]
   },
   {
@@ -241,24 +220,6 @@
   }
  ],
  "extras": [
-  {
-   "id": "fanidx",
-   "path": "capabilities.fan_indexes",
-   "title": "Printer-wide fans",
-   "need": "Optional",
-   "reads": "The Slicer, for the auxiliary and chamber fan controls",
-   "html": "Which printer-wide fans <code>print.set_fan</code> sets: <code>2</code> the auxiliary fan, <code>3</code> the chamber fan; <code>[]</code> means neither. Absent means unknown, and a client then goes by the manifest's <code>support_aux_fan</code> and <code>support_chamber_fan</code>. The part-cooling fan, <code>1</code>, comes from each tool's <code>part_fan</code> in the status's <code>topology</code>. With <code>capabilities.airduct</code>, as in this example, a client offers the current mode's <code>ctrl</code> fans instead, so the example leaves this out.",
-   "snippet": {
-    "fan_indexes": [
-     2,
-     3
-    ]
-   },
-   "link": [
-    "04-status-reporting.md#capability-reporting-infoget_capabilities",
-    "Capability reporting"
-   ]
-  },
   {
    "id": "bridge",
    "path": "bridge_requirements",
@@ -313,9 +274,9 @@
     "The next report of the slot group carries the new <code>topology</code>"
    ],
    [
-    "Which airflow modes exist, and which fans each controls?",
-    "<code>capabilities.airduct</code>",
-    "<code>device.airduct</code>: the mode in effect"
+    "Which fans can the user set?",
+    "<code>capabilities.fan_indexes</code>: the auxiliary and chamber fans",
+    "<code>topology.tools[].part_fan</code>: each tool's part-cooling fan; the speeds in <code>fan_gear</code>"
    ],
    [
     "Which features does it have?",

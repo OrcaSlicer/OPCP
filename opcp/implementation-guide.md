@@ -153,8 +153,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `print.emergency_stop` | Plain ack once the stop is issued, never refused because a job runs; `-6020` while the firmware is not connected | MUST | [`print.emergency_stop`](05-commands.md#printemergency_stop) |
 | `print.gcode_line` `{param}`, any script | The script passed to the firmware unchanged; the reply once the firmware finished it | MUST | [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.pause`, `print.resume`, `print.stop`, `print.home` or `print.gcode_line` that the firmware has not finished within 10 s | Ack with `"running": true` and a `reason`; never a failure while the command keeps running | MUST | [Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts) |
-| `print.set_fan` `{fan_index, speed}`, for a fan the Printer declares | `fan_index` `1` the current tool's part-cooling fan, `2` auxiliary, `3` chamber fan, or, with `capabilities.airduct`, any fan the current mode's `ctrl` lists; `speed` a percentage the Printer rounds to its fan's steps; plain ack, `-19` for a fan the Printer does not have or the mode does not let the user set | MUST | [`print.set_fan`](05-commands.md#printset_fan) |
-| `print.set_airduct` `{modeId, submode}`, with `capabilities.airduct` | Plain ack once the mode is in effect; `-19` for a mode the manifest does not list, or `submode` `1` without `cooling_filter`; a mode change while a job is in progress MAY be refused | MUST | [`print.set_airduct`](05-commands.md#printset_airduct) |
+| `print.set_fan` `{fan_index, speed}`, for a fan the Printer declares | `fan_index` `1` the current tool's part-cooling fan, `2` auxiliary, `3` chamber fan; `speed` a percentage the Printer rounds to its fan's steps; plain ack, `-19` for a fan the Printer does not have | MUST | [`print.set_fan`](05-commands.md#printset_fan) |
 | `print.close_air_filt`, from a Printer that reports `support_air_purification` `true` | During stage `66`, the purification stopped and a plain ack; outside it, nothing changed (MUST) and `-19` (SHOULD) | MUST | [`print.close_air_filt`](05-commands.md#printclose_air_filt) |
 | `print.emergency_stop`, and `print.gcode_line` containing `M112` | Emergency stop ahead of queued work and of any script, past any command rate limit | SHOULD | [`print.emergency_stop`](05-commands.md#printemergency_stop), [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.print_speed` `{param}`: `"1"` to `"4"` | Plain ack | MUST | [`print.print_speed`](05-commands.md#printprint_speed) |
@@ -177,7 +176,6 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `print_error` kept while the condition lasts, back to `0` when it clears, `0` before the same code is raised again; a new fault under a different code than the fault before it; codes that keep the level in bits 12–15 | integer | SHOULD | [Errors](04-status-reporting.md#errors) |
 | `home_state`, by a Printer that accepts `print.home`, in every full snapshot and in a diff when it changes | string | MUST | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
 | `ctt`, `chamber_temper` | number | optional | [Temperatures](04-status-reporting.md#temperatures) |
-| `device.airduct` `{modeCur, subMode, parts[]}`, with `capabilities.airduct`, whole in every full snapshot and in every diff that changes it; never the list of modes | object | MUST | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
 | `stg_cur` `66`, with `66` in `stg`, while the Printer purifies the chamber air after a print, from a Printer that lists `print.close_air_filt` | integer | MUST | [Stage fields](04-status-reporting.md#stage-fields) |
 | `cali_version`, at the top level of `print`, changed with every change of the pressure-advance table | integer | optional | [Fields defined in other chapters](04-status-reporting.md#fields-defined-in-other-chapters) |
 | `upgrade_state`: `new_version_state`, `status`, `progress`, `new_ver_list`, `force_upgrade`, `consistency_request` | object; `progress` a string (MUST) | optional | [Firmware update state](04-status-reporting.md#firmware-update-state) |
@@ -191,7 +189,6 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `capabilities.flags.support_*` of the features below | `true` only for a feature the Printer implements, which it then MUST implement; `null` or no key when unknown | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Capability flags](04-status-reporting.md#capability-flags) |
 | `capabilities.fan_indexes` | The printer-wide fans `print.set_fan` sets, `2` and `3`; `[]` for neither | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `topology.tools[].part_fan`, in status | `true` for a tool with its own part-cooling fan, `false` for one without | SHOULD | [Topology](06-filament.md#topology) |
-| `capabilities.airduct` | `modes[]` with each mode's `id`, `ctrl` and `off` fan ids, and `cooling_filter`, from a Printer that runs its fans in airflow modes | MUST, with airflow modes | [`print.set_airduct`](05-commands.md#printset_airduct) |
 
 **Optional at this level**
 
@@ -200,7 +197,6 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Chamber target temperature | `support_chamber_temp_edit` `true` or `{min, max}` (manifest; status with `support_chamber_temp_edit_range`) | `print.set_ctt` `{ctt_val}` | `ctt` |
 | Part-cooling fan | `part_fan` of the current tool not `false` (status `topology`) | `print.set_fan` `fan_index` `1` | `fan_gear` bits 0–7, or `cooling_fan_speed` |
 | Auxiliary and chamber fans | `capabilities.fan_indexes` with `2` or `3` (manifest); without it, `support_aux_fan`, `support_chamber_fan` `true` (manifest) | `print.set_fan` `fan_index` `2`, `3` | `fan_gear` bits 8–15 and 16–23, or `big_fan1_speed`, `big_fan2_speed` |
-| Airflow modes and the cooling filter | `capabilities.airduct` (manifest); the filter switch with `cooling_filter` `true`; a mode change while no job is in progress (status `gcode_state`) | `print.set_airduct`, and `print.set_fan` for each fan the current mode's `ctrl` lists | `device.airduct` |
 | Skip the chamber-air purification | `support_air_purification` `true` (manifest), while `stg_cur` is `66` (status) | `print.close_air_filt` | `stg_cur` |
 | Step-loss recovery | `support_auto_recovery_step_loss` `true` (manifest or status) | `print.print_option` `{auto_recovery, option}` | `print_options.auto_recovery` |
 | Prompt sound | `support_prompt_sound` `true` (manifest or status) | `print.print_option` `{sound_enable}` | `print_options.sound_enable` |
@@ -223,7 +219,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `result` `0`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
 4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `-19`, and `lights_report` follows.
 5. Publish a command outside the levels, such as `print.back_to_center`: the reply is `-19` `"unsupported command"`.
-6. With airflow modes, switch the cooling filter on and change the mode with `print.set_airduct`, and skip a purification with `print.close_air_filt`: compare the replies and `device.airduct` and `stg_cur` with `golden/12_chamber_drying_camera`.
+6. If you purify the chamber air after a print, skip a purification with `print.close_air_filt`: compare the reply and `stg_cur` with `golden/12_chamber_drying_camera`.
 
 ## Level 4: Printable
 

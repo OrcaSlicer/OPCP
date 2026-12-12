@@ -112,7 +112,7 @@
    },
    {
     "id": "controllable-6",
-    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. List the printer-wide fans in <code>capabilities.fan_indexes</code> and each tool's <code>part_fan</code> in the topology. With airflow modes, accept each fan the current mode's <code>ctrl</code> lists."
+    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. List the printer-wide fans in <code>capabilities.fan_indexes</code> and each tool's <code>part_fan</code> in the topology."
    },
    {
     "id": "controllable-7",
@@ -133,10 +133,6 @@
    {
     "id": "controllable-11",
     "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed_axes</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
-   },
-   {
-    "id": "controllable-12",
-    "text": "With airflow modes, describe them in <code>capabilities.airduct</code>, implement <code>print.set_airduct</code>, and send <code>device.airduct</code> whole in every full snapshot and every diff that changes it, never the list of modes."
    },
    {
     "id": "controllable-13",

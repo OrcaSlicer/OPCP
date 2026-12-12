@@ -23,7 +23,6 @@
     { "$ref": "#/$defs/PrintSpeed" },
     { "$ref": "#/$defs/PrintOption" },
     { "$ref": "#/$defs/PrintSetFan" },
-    { "$ref": "#/$defs/PrintSetAirduct" },
     { "$ref": "#/$defs/PrintCloseAirFilt" },
     { "$ref": "#/$defs/PrintGcodeLine" },
     { "$ref": "#/$defs/PrintGcodeFile" },
@@ -286,29 +285,6 @@
               "type": "array",
               "uniqueItems": true,
               "items": { "type": "integer", "enum": [2, 3] }
-            },
-            "airduct": {
-              "description": "The chamber airflow modes a Printer chooses between with print.set_airduct: for each mode, the fans the user sets in it (ctrl) and the fans it keeps off (off), by fan id, and whether the cooling mode can send its air through a filter. Status reports the mode in effect as device.airduct (OPCP, Command reference: print.set_airduct).",
-              "type": "object",
-              "required": ["modes"],
-              "properties": {
-                "modes": {
-                  "type": "array",
-                  "minItems": 1,
-                  "items": {
-                    "type": "object",
-                    "required": ["id", "ctrl", "off"],
-                    "properties": {
-                      "id": { "type": "integer", "enum": [0, 1, 2, 3], "description": "0 cooling, 1 heating, 2 exhaust, 3 full cooling: the modeId of print.set_airduct." },
-                      "ctrl": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6, 10] }, "description": "The fans a client offers a speed control for in this mode, sent as fan_index of print.set_fan." },
-                      "off": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6, 10] }, "description": "The fans this mode keeps off. A fan in neither list runs under the Printer's own control." }
-                    },
-                    "additionalProperties": true
-                  }
-                },
-                "cooling_filter": { "type": "boolean", "description": "true when the cooling mode can send its air through a filter (print.set_airduct submode 1)." }
-              },
-              "additionalProperties": true
             },
             "machine_model": {
               "description": "Optional. The printer's model as its operator declared it. A client takes the Printer's model from a non-empty model_id, the model_id of an OrcaSlicer system profile as discovery carries it; one it does not recognise leaves the model unknown. name is informational (OPCP, Status reporting: Capability reporting).",
@@ -644,7 +620,6 @@
               "properties": {
                 "extruder": { "$ref": "#/$defs/ToolStatus" },
                 "nozzle": { "$ref": "#/$defs/NozzleStatus" },
-                "airduct": { "$ref": "#/$defs/AirductStatus" },
                 "cam": {
                   "description": "The room of the storage the Printer saves timelapse videos to, from a Printer with support_timelapse true (OPCP, Camera: Timelapse storage).",
                   "type": "object",
@@ -789,30 +764,6 @@
               "id": { "type": "integer", "minimum": 0, "maximum": 14 },
               "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "Millimetres. A client ignores a block with a diameter of 0 or less." },
               "type": { "type": "string" }
-            },
-            "additionalProperties": true
-          }
-        }
-      },
-      "additionalProperties": true
-    },
-    "AirductStatus": {
-      "description": "The chamber airflow mode in effect and the state of each fan and air door of the airduct, sent whole by a Printer whose manifest carries capabilities.airduct. The modes themselves are in the manifest, never here (OPCP, Status reporting: Fans, speed and lights).",
-      "type": "object",
-      "required": ["modeCur", "subMode", "parts"],
-      "properties": {
-        "modeCur": { "type": "integer", "enum": [0, 1, 2, 3], "description": "The mode in effect: 0 cooling, 1 heating, 2 exhaust, 3 full cooling." },
-        "subMode": { "type": "integer", "enum": [-1, 0, 1], "description": "-1 none, 0 filter off, 1 filter on; 0 and 1 in cooling mode only." },
-        "parts": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["id", "func", "state", "range"],
-            "properties": {
-              "id": { "type": "integer", "minimum": 0, "maximum": 4095, "description": "Bits 0-3: 0 a fan, 1 an air door. Bits 4-11: a fan's id, or the door's number." },
-              "func": { "type": "integer", "minimum": 0, "description": "A fan's id again; for an air door, 0 the build space, 1 the inner loop." },
-              "state": { "type": "integer", "minimum": 0, "maximum": 100, "description": "A fan's speed, or how far a door is open, in percent." },
-              "range": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Bits 0-15: the lowest, bits 16-31: the highest state a client may set." }
             },
             "additionalProperties": true
           }
@@ -1166,31 +1117,8 @@
           "properties": {
             "command": { "const": "set_fan" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "fan_index": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6, 10], "description": "1 the current tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan. A Printer whose manifest carries capabilities.airduct takes the id of any fan the current mode controls, from the fan ids of print.set_airduct; one without takes 1, 2 and 3 only." },
+            "fan_index": { "type": "integer", "enum": [1, 2, 3], "description": "1 the current tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan." },
             "speed": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Percent; the Printer rounds it to the steps its fan supports." }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "PrintSetAirduct": {
-      "description": "print.set_airduct: the chamber airflow mode, and in cooling mode the filter (OPCP, Command reference: print.set_airduct).",
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["print"],
-      "properties": {
-        "print": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
-          "else": { "required": ["modeId", "submode"] },
-          "properties": {
-            "command": { "const": "set_airduct" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "modeId": { "type": "integer", "enum": [0, 1, 2, 3], "description": "0 cooling, 1 heating, 2 exhaust, 3 full cooling; a mode the manifest's capabilities.airduct lists." },
-            "submode": { "type": "integer", "enum": [-1, 0, 1], "description": "-1 none, sent with every mode change; 0 filter off and 1 filter on, in cooling mode only." }
           },
           "additionalProperties": true
         }
