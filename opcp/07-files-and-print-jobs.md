@@ -8,7 +8,7 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 
 1. MUST serve the byte transfers, the download and the upload, on the LAN session's scheme, host and port, and require the access code on each ([File commands and transfers](#file-commands-and-transfers)).
 2. MUST report `sdcard` in every full snapshot, without which the Slicer refuses to print or send, and `support_send_to_sd: true` ([Storage state](#storage-state-in-printpush_status)).
-3. MUST confine every client path to its root, write only in the `gcodes` root, and refuse names the firmware cannot quote safely ([The `gcodes` root](#the-gcodes-root)).
+3. MUST confine every client path to its root, write only in the `gcodes` root, and start every name the Slicer uploads ([The `gcodes` root](#the-gcodes-root)).
 4. MUST answer `files.space` with available bytes in `free_bytes` ([Free space](#free-space)).
 5. MUST store each upload atomically at its commit under the path it names, replacing an existing file, and answer `201` only once the file is in place, `verify_job.gcode` included ([Uploading a file](#uploading-a-file), [Connectivity check upload](#connectivity-check-upload)).
 6. MUST, on `print.gcode_file`, start the named stored file (plate 1 of a `.gcode.3mf`, with any `filament_mapping` applied), then reply ([Starting a print](#starting-a-print-printgcode_file)).
@@ -91,11 +91,11 @@ A Printer MUST confine every client path to its root:
 - reject a file whose base name starts with `.` when starting a print (dotfiles are the Printer's own temporary and staging files);
 - keep in-flight upload temporaries out of listings.
 
-Names reach the firmware's start command, so the Printer MUST also refuse names that its G-code parser cannot quote safely.
+Names reach the firmware's start command. A Printer MAY refuse to start a name that contains a control character, whitespace, `;`, `#`, `*` or `\`, which a G-code parser may not take even quoted; the Slicer's upload names contain none ([Upload name](#upload-name)). It MUST start every other name the confinement rules accept, quoting and escaping it, or staging the file under a name its firmware takes.
 
 ### File types
 
-| Type | Stored | Printable from the Slicer |
+| Type | Stored | A client offers to print it |
 |---|---|---|
 | `.gcode` | yes | yes |
 | `.gcode.3mf` (sliced project) | yes | yes |
@@ -105,6 +105,8 @@ Names reach the firmware's start command, so the Printer MUST also refuse names 
 When asked to print a `.gcode.3mf`, the Printer MUST open the archive and print the sliced G-code inside it, `Metadata/plate_<N>.gcode`. `print.gcode_file` carries no plate number, so the Printer MUST print `Metadata/plate_1.gcode`. What it does when that entry is missing (refuse with `result -19`, or fall back to another plate) is its own choice.
 
 The Slicer uploads plain G-code under a `.gcode` name. A `.gcode.3mf` reaches the Printer only from other tools, but a Slicer can start one that is stored.
+
+A client offers to print only a `.gcode` or `.gcode.3mf` file. An unsliced `.3mf` holds no `Metadata/plate_1.gcode`, and a Printer asked to start one answers `-19`.
 
 ### Storage state in `print.push_status`
 
@@ -149,7 +151,7 @@ Like every `reason`, these MUST NOT contain absolute host paths ([Reply fields](
 
 **Byte transfers.** The download and the upload use the same host and port as the intended Printer's LAN session: `http` for `ws`, `https` for `wss`. Before a session exists, the Slicer uses the address being verified, not another Printer's active connection.
 
-Every transfer request MUST carry `X-Api-Key` containing the Printer's nonempty LAN access code, for a whole file and a picture alike. The Printer MUST reject a missing, empty or incorrect code, including from trusted networks. The Printer MUST NOT redirect a request; the client MUST NOT follow redirects with the credential. HTTP without TLS exposes the access code and the files to the network; use TLS or a trusted network.
+Every transfer request MUST carry `X-Api-Key` containing the Printer's nonempty LAN access code, for a whole file and a picture alike. The Printer MUST reject a missing, empty or incorrect code, including from trusted networks. The Printer MUST NOT redirect a request; the client MUST NOT follow redirects with the credential. HTTP without TLS exposes the access code and the files to the network; keep the Printer on a trusted network ([Residual risks on an untrusted LAN](11-security.md#residual-risks-on-an-untrusted-lan)).
 
 A transfer that fails answers an HTTP status with the JSON body `{"error":{"code","message"}}`:
 
@@ -489,14 +491,15 @@ The success reply means the firmware accepted the start:
 | Condition | `result` | Retry |
 |---|---|---|
 | `param` missing or empty | -19 | no |
-| Name escapes the root, is a dotfile, or contains control or reserved characters | -19 | no |
+| Name escapes the root, is a dotfile, or contains a character the Printer may refuse ([The `gcodes` root](#the-gcodes-root)) | -19 | no |
 | File not in the `gcodes` root, or staging/extraction failed | -19 | no |
 | A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` | -19 | no |
 | Mapping invalid, or not supported by the Printer | -19 | no |
-| Print state unknown, firmware refusal or error, or start outcome ambiguous | -4 | yes |
+| Print state unknown, or start outcome ambiguous | -4 | yes, once `print.push_status` shows whether the job started |
+| Firmware refusal or error | -4 | only when the cause is transient |
 | Command not supported | -19 (`reason: "unsupported command"`) | no |
 
-The Slicer does not wait for this reply. Progress after the start is visible only through `print.push_status` ([Job status](#job-status-in-printpush_status)), so a Printer MUST reflect a started print in its status promptly.
+The Slicer does not wait for this reply and never sends a start again on its own: the Retry column tells a client that reads the reply, or its user, whether a new start can succeed. Progress after the start is visible only through `print.push_status` ([Job status](#job-status-in-printpush_status)), so a Printer MUST reflect a started print in its status promptly.
 
 ## Job status in `print.push_status`
 
@@ -595,7 +598,7 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 
 | Interaction | Wire | Notes |
 |---|---|---|
-| Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`. The Printer replies with `result` `0` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
+| Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`. The Printer replies with `result` `0` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The success reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
 | List videos | `{"files":{"command":"list","sequence_id":"20022","root":"timelapse","path":""}}` | Videos are files in the `timelapse` root. A video there SHOULD be an MP4 file with H.264 video: clients play a fetched video as `video/mp4`. The list gives the videos only: a video's picture is not an entry of its own. |
 | Fetch a video | `GET /files/download?root=timelapse&path=…` | Served as `video/mp4`. With ranges, a player streams the video while it downloads ([Downloading a file](#downloading-a-file)). |
 | A video's picture | `GET /files/download?root=timelapse&path=…&part=thumbnail` | The `<name>.jpg` stored beside `<name>.mp4`; `204` when there is none. |
@@ -610,7 +613,7 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Answer `files.space` with `free_bytes` as a nonnegative integer.
 - [ ] Take an upload in three requests: create, a `PUT` of exactly `size` bytes, commit. Accept at least 1 GiB, store the file atomically at the commit, replacing an existing file, answer `201` only once it is in place, and answer a repeated commit with the upload's outcome.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
-- [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
+- [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, refusing a name only for a control character, whitespace, `;`, `#`, `*` or `\`), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Answer `files.list` with one directory level within 56 KiB for the whole reply, with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.

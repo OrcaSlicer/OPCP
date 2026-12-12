@@ -453,7 +453,7 @@
       "properties": {
         "print": {
           "type": "object",
-          "required": ["command"],
+          "required": ["command", "msg"],
           "properties": {
             "command": { "const": "push_status" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -510,7 +510,7 @@
                 "calibrate_remain_flag": { "type": "boolean" },
                 "version": { "type": "integer" },
                 "cali_stat": { "type": "integer" },
-                "cfs": { "type": "array" }
+                "cfs": { "type": "array", "items": { "type": "integer", "minimum": 2, "maximum": 8 } }
               },
               "not": {
                 "description": "A slot is named by its pair (ams_id, slot_id): no mask, flat index or active slot is reported in ams. OPCP, Filament system: Slot identity.",
@@ -712,7 +712,10 @@
           "required": ["command", "sequence_id"],
           "properties": {
             "command": { "enum": ["pause", "resume", "stop"] },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" }
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "param": { "type": "string" },
+            "err": { "type": "string" },
+            "job_id": { "type": "string" }
           },
           "additionalProperties": true
         }
@@ -956,7 +959,9 @@
             "air_print_detect": { "type": "boolean" },
             "nozzle_blob_detect": { "type": "boolean" },
             "sound_enable": { "type": "boolean" },
-            "filament_tangle_detect": { "type": "boolean" }
+            "filament_tangle_detect": { "type": "boolean" },
+            "air_purification": { "type": "integer", "enum": [0, 1, 2] },
+            "nozzle_blob_detect_v2": { "type": "integer", "enum": [0, 1, 2] }
           },
           "additionalProperties": true
         }
@@ -1536,7 +1541,7 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "err": { "type": "string" },
             "param": { "type": "string" },
-            "job_id": { "type": ["string", "integer"] }
+            "job_id": { "type": "string" }
           },
           "additionalProperties": true
         }
@@ -1682,7 +1687,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "if": { "required": ["result"] },
-          "else": { "required": ["name", "action"] },
+          "else": { "required": ["name", "action", "source", "type", "err"] },
           "properties": {
             "command": { "const": "uiop" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1690,7 +1695,7 @@
             "action": { "type": "string" },
             "source": { "type": "integer" },
             "type": { "type": "string" },
-            "err": { "type": "string" }
+            "err": { "type": "string", "pattern": "^[0-9A-F]{8}$" }
           },
           "additionalProperties": true
         }

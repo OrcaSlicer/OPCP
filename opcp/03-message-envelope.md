@@ -109,7 +109,7 @@ A Printer MUST send exactly one reply per accepted request, on the report topic.
 | `result` | integer | Yes | The command's outcome: `0` on success, a negative code from the [error table](#error-model) on failure. |
 | `reason` | string | On failure | Human-readable cause. MAY be present (often `""`) on success. MUST NOT contain an absolute path on the Printer's host: every subscriber reads it. |
 | `running` | boolean | No | `true` in an ack for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished. |
-| `err_code` | integer | No | Positive device error code, which a client reports to the user. Omit it unless the code is in the device-error catalogue. |
+| `err_code` | integer | No | Positive device error code, in the bit layout of `print_error`, which a client reports to the user as the failure of this request. It opens none of the [error-dialog commands](05-commands.md#error-dialog), which answer status `print_error` alone. Omit it unless a client can look the code up ([Errors](04-status-reporting.md#errors)); `reason` says in words what failed. |
 | command data | any | Per command | Result data (`module`, `free_bytes`, `entries`, …) as listed in the [Command reference](05-commands.md). |
 
 Success reply:

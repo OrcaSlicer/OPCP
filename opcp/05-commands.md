@@ -53,7 +53,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.motors_off`](#printmotors_off) | 3 | S→P | Yes | — |
 | [`print.gcode_line`](#printgcode_line) | 3 | S→P | Yes | — |
 | [`print.print_speed`](#printprint_speed) | 3 | S→P | Yes | — |
-| [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field (manifest or status): `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup`; the other fields have no OPCP signal ([`print.print_option`](#printprint_option)) |
+| [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field (manifest or status): `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup`; a client sends no other field ([`print.print_option`](#printprint_option)) |
 | [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `topology.tools[]` is `false`; `2` and `3` with the manifest flags `support_aux_fan` and `support_chamber_fan` ([`print.set_fan`](#printset_fan)) |
 | [`print.close_air_filt`](#printclose_air_filt) | 3 | S→P | Yes | manifest flag `support_air_purification` `true`, while status `stg_cur` is `66` ([`print.close_air_filt`](#printclose_air_filt)) |
 | [`system.ledctrl`](#systemledctrl) | 3 | S→P | Yes | — |
@@ -62,9 +62,9 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.extrusion_cali_del`](#printextrusion_cali_del) | 3 | S→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
 | [`print.extrusion_cali_get`](#printextrusion_cali_get) | 3 | S→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
 | [`print.refresh_nozzle`](#printrefresh_nozzle) | 3 | S→P | Yes | `support_refresh_nozzle` `true` (manifest or status) |
-| [`upgrade.upgrade_confirm`](#upgradeupgrade_confirm--upgradeconsistency_confirm) | 3 | S→P | Yes | status `upgrade_state.force_upgrade` `true`, or status `upgrade_state.new_version_state` `1` without `dis_state` ([Firmware and upgrade](#firmware-and-upgrade)) |
+| [`upgrade.upgrade_confirm`](#upgradeupgrade_confirm--upgradeconsistency_confirm) | 3 | S→P | Yes | status `upgrade_state.force_upgrade` `true`, or status `upgrade_state.new_version_state` `1` without `dis_state` and with a `status` neither in progress nor finished ([Firmware and upgrade](#firmware-and-upgrade)) |
 | [`upgrade.consistency_confirm`](#upgradeupgrade_confirm--upgradeconsistency_confirm) | 3 | S→P | Yes | status `upgrade_state.consistency_request` `true` |
-| [`system.print_cache_set`](#systemprint_cache_set) | 3 | S→P | Yes | status `support_save_remote_print_file_to_storage` `true` ([Capability flags](04-status-reporting.md#capability-flags)) |
+| [`system.print_cache_set`](#systemprint_cache_set) | 3 | S→P | Yes | `support_save_remote_print_file_to_storage` `true` (manifest or status) ([Capability flags](04-status-reporting.md#capability-flags)) |
 | [`print.gcode_file`](#printgcode_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts |
 | [`files.space`](#files) | 4 | S→P | Yes | — |
 | [`files.list`](#files) | 4 | S→P | Yes | — |
@@ -78,7 +78,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.ams_control`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_user_setting`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_filament_setting`](#filament) | 5 | S→P | Yes | manifest flag `support_filament_slots` `true` |
-| [`print.ams_get_rfid`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
+| [`print.ams_get_rfid`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true`, for a slot of a unit whose topology entry has `rfid` `true` |
 | [`print.auto_stop_ams_dry`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_filament_drying`](#filament) | 5 | S→P | Yes | manifest flag `support_remote_dry` `true`, for a unit whose topology entry has `dryer` `true` |
 | [`camera.ipcam_record_set`](#camera-and-ai-detection) | 6 | S→P | Yes | status `ipcam.ipcam_dev` `"1"` or absent, and status `sdcard` `true` |
@@ -318,7 +318,7 @@ A client sends it when its user dismisses the error, and together with `print.cl
 | `action` | string | Yes | Slicer sends `"close"`. |
 | `source` | integer | Yes | `1` = Slicer. |
 | `type` | string | Yes | Slicer sends `"dialog"`. |
-| `err` | string | Yes | Error code, 8 hex digits. |
+| `err` | string | Yes | Error code, 8 upper-case hex digits ([Value conventions](03-message-envelope.md#value-conventions)). |
 
 **Reply:** plain ack.
 
@@ -422,7 +422,7 @@ Slicer → Printer · Level 3
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `axis` | string | Yes | `"X"`, `"Y"` or `"Z"`. |
-| `dir` | integer | For a jog | `1` (towards the positive end of the axis) or `-1`: the sign of the requested move. Apply as given. Left out with `position`. |
+| `dir` | integer | For a jog | `1` (towards the positive end of the axis, in the coordinates the printer's G-code moves use) or `-1`: the sign of the requested move. Apply as given. Left out with `position`. |
 | `distance` | number | For a jog | Millimetres, > 0. Left out with `position`. |
 | `mode` | integer | No | Step class of a jog (`0` small, `1` large). |
 | `position` | number | For a move to a position | Millimetres, in the coordinates the printer's G-code moves use, offsets included, not machine coordinates. |
@@ -605,7 +605,7 @@ The signal by which a Printer says it accepts each field:
 | `sound_enable` | `support_prompt_sound` `true` (manifest or status) |
 | `filament_tangle_detect` | `support_filament_tangle_detect` `true` (manifest or status) |
 | `auto_switch_filament` | `support_filament_backup` `true` (manifest or status) |
-| the other fields | — |
+| the other fields | none: no OPCP signal offers them, and a client does not send them |
 
 A Printer reports the setting in effect of the six boolean options in `print_options` ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)). No status field reports `air_purification` or `nozzle_blob_detect_v2`.
 
@@ -629,7 +629,7 @@ Each `fan_index` names a fixed fan:
 | `fan_index` | integer | Yes | `1` the active tool's part-cooling fan, `2` the auxiliary fan, `3` the chamber fan. |
 | `speed` | integer | Yes | Percent, `0` to `100`. The Printer rounds it to the steps its fan supports. |
 
-Two kinds of field say which fans a Printer has. The manifest flags `support_aux_fan` and `support_chamber_fan` say whether it has the printer-wide fans, `2` and `3`; a client offers one only when its flag is `true` in the manifest, never going by the values in status ([Capability flags](04-status-reporting.md#capability-flags)). Each tool's `part_fan` in the manifest's `topology.tools[]` says whether that tool has a part-cooling fan, and absent means unknown, so a client offers `fan_index` `1` unless the current tool's `part_fan` is `false`. When the owner remaps a fan, the Printer publishes a new manifest with the new flags ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)), and a command for a fan that is gone answers `-19`.
+Two kinds of field say which fans a Printer has. The manifest flags `support_aux_fan` and `support_chamber_fan` say whether it has the printer-wide fans, `2` and `3`; a client offers one only when its flag is `true` in the manifest ([Capability flags](04-status-reporting.md#capability-flags)). Each tool's `part_fan` in the manifest's `topology.tools[]` says whether that tool has a part-cooling fan, and absent means unknown, so a client offers `fan_index` `1` unless the current tool's `part_fan` is `false`. When the owner remaps a fan, the Printer publishes a new manifest with the new flags ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)), and a command for a fan that is gone answers `-19`.
 
 **Reply:** plain ack. **Errors:** `-19` for a fan the Printer does not have or cannot set, such as `1` while the active tool has no part-cooling fan, or a `speed` out of range.
 
@@ -707,7 +707,7 @@ The light nodes:
 
 The printer's built-in calibration routines ([`print.calibration`](#printcalibration)), pressure-advance calibration (`extrusion_cali*`), flow-ratio calibration (`flowrate_*`), and the nozzle re-read after a nozzle change ([`print.refresh_nozzle`](#printrefresh_nozzle)). All are Slicer → Printer. `print.calibration`, `print.extrusion_cali_set`, `print.extrusion_cali_del`, `print.extrusion_cali_get` and `print.refresh_nozzle` are level 3; the other five are outside the levels and are specified in [Commands outside the levels](#commands-outside-the-levels).
 
-The status field `cali_version`, an integer at the top level of `push_status` that a Printer changes whenever its pressure-advance table changes, says the Printer keeps a table. With `cali_version` ≥ 0 a client may read the table with `print.extrusion_cali_get`, edit it with `print.extrusion_cali_set` and `print.extrusion_cali_del`, and store a manual result with `print.extrusion_cali_set`, and it reads the table again (with `filament_id` `""`) whenever `cali_version` changes. A Printer that omits `cali_version` receives none of the three. `cali_idx` is the index of an entry in the Printer's table, which the Printer assigns (`-1` asks for a new entry); `confidence` in a result is `0` for a usable result and any other value for a failed calibration; `nozzle_id` is an opaque nozzle label that a client sends back as it received it. Nozzle diameters and coefficients are strings ([value conventions](03-message-envelope.md#value-conventions)).
+The status field `cali_version`, an integer at the top level of `push_status` that a Printer changes whenever its pressure-advance table changes, says the Printer keeps a table. With `cali_version` ≥ 0 a client may read the table with `print.extrusion_cali_get`, edit it with `print.extrusion_cali_set` and `print.extrusion_cali_del`, and store a manual result with `print.extrusion_cali_set`, and it reads the table again (with `filament_id` `""`) whenever `cali_version` changes. A Printer that omits `cali_version` receives none of the three. `cali_idx` is the index of an entry in the Printer's table, which the Printer assigns (in an `extrusion_cali_set` entry, `-1` or no `cali_idx` asks for a new entry); `confidence` in a result is `0` for a usable result and any other value for a failed calibration; `nozzle_id` is an opaque nozzle label that a client sends back as it received it. Nozzle diameters and coefficients are strings ([value conventions](03-message-envelope.md#value-conventions)).
 
 A request or a reply that names a slot names it by `ams_id` and `slot_id`, in every entry ([Slot identity](06-filament.md#slot-identity)); a Printer ignores `tray_id` wherever a request carries it. Beside the pair, `extruder_id`, and `nozzle_id` where an entry carries it, say on which tool a calibration runs or for which tool and nozzle its result is stored: for a slot that reaches more than one tool, the entry's `extruder_id` decides. On a Printer with more than 15 tools, an `extruder_id` other than 0 is refused with `-19` ([Tool status](04-status-reporting.md#tool-status)).
 
@@ -735,9 +735,9 @@ A Printer runs the steps whose bits are set and ignores bits it does not impleme
 | 1 | Bed levelling | `support_bed_leveling` non-zero (manifest or status) |
 | 2 | Vibration compensation | — |
 | 3 | Motor noise cancellation | `support_motor_noise_cali` `true` (manifest or status) |
-| 4 | Nozzle offset calibration | status `support_nozzle_offset_calibration` `true` |
-| 5 | High-temperature heatbed calibration | status `support_high_tempbed_calibration` `true` |
-| 6 | Nozzle-clumping detection position | status `support_clump_position_calibration` `true` |
+| 4 | Nozzle offset calibration | `support_nozzle_offset_calibration` `true` (manifest or status) |
+| 5 | High-temperature heatbed calibration | `support_high_tempbed_calibration` `true` (manifest or status) |
+| 6 | Nozzle-clumping detection position | `support_clump_position_calibration` `true` (manifest or status) |
 
 The Slicer follows the run through `gcode_file` (a name containing `auto_cali_for_user` marks the built-in calibration, [Job and progress](04-status-reporting.md#job-and-progress)) and `stg` / `stg_cur`.
 
@@ -815,9 +815,9 @@ Slicer → Printer · Level 3, gated
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `filament_id` | string | Yes | Filament id. |
+| `filament_id` | string | Yes | Filament id; `""` for every filament. |
 | `nozzle_diameter` | string | Yes | `"0.4"`. |
-| `extruder_id` / `nozzle_id` | integer / string | No | Multi-tool addressing. |
+| `extruder_id` / `nozzle_id` | integer / string | No | Only the entries of that tool or nozzle; absent, every tool's. |
 
 | Reply field | Type | Required | Description |
 |---|---|---|---|
@@ -894,7 +894,7 @@ Slicer → Printer · Level 3, gated
 |---|---|---|---|
 | `src_id` | integer | Yes | `1` = Slicer. |
 
-A client sends `upgrade_confirm` after its user agrees to an update the Printer offers (status `upgrade_state.new_version_state` `1`, or `upgrade_state.force_upgrade` `true`), and `consistency_confirm` after its user agrees to the repair that `upgrade_state.consistency_request` `true` asks for ([Firmware and upgrade](#firmware-and-upgrade)).
+A client sends `upgrade_confirm` after its user agrees to an update the Printer offers (status `upgrade_state.new_version_state` `1` without `dis_state` and with a `status` neither in progress nor finished, or `upgrade_state.force_upgrade` `true`), and `consistency_confirm` after its user agrees to the repair that `upgrade_state.consistency_request` `true` asks for ([Firmware and upgrade](#firmware-and-upgrade)).
 
 **Reply:** plain ack.
 
@@ -943,7 +943,7 @@ Slicer → Printer · Level 4
 | `param` | string | Yes | File path relative to the Printer's G-code root (`"benchy.gcode"`, `"sub/part.gcode"`). |
 | `filament_mapping` | array of object | No | Per-print assignment `{filament_index, ams_id, slot_id}` (integers), with `extruder_id`, the tool that prints the filament, required when the slot reaches more than one tool. Absent or empty means no mapping. |
 
-**Reply:** plain ack. **Errors:** `-19` missing, unsafe or absent file, printer already printing or paused, invalid mapping (a slot that cannot reach the entry's `extruder_id` included), mapping not configured; `-4` print state unknown or start outcome ambiguous (retry later).
+**Reply:** plain ack. **Errors:** `-19` missing, unsafe or absent file, printer already printing or paused, invalid mapping (a slot that cannot reach the entry's `extruder_id` included), mapping not configured; `-4` print state unknown, firmware refusal, or start outcome ambiguous ([Reply](07-files-and-print-jobs.md#reply)).
 
 ```json
 {"print":{"command":"gcode_file","sequence_id":"20055","param":"benchy.gcode","filament_mapping":[{"filament_index":0,"ams_id":0,"slot_id":2,"extruder_id":0}]}}
@@ -1038,10 +1038,10 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 | Command | Key fields | Purpose |
 |---|---|---|
 | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | `ams_id`, `slot_id`, `extruder_id`, `curr_temp`, `tar_temp` | Load the slot `(ams_id, slot_id)` into the tool `extruder_id`, refused with `-19` when the slot cannot reach that tool; or unload the tool `extruder_id`, with `slot_id` `255`, where `ams_id` carries no meaning. `target` is ignored. A `-2` or `-4` failure reply may carry `soft_temp`, the °C below which the chamber (`-2`) or the box (`-4`) has to cool before the load ([Error model](03-message-envelope.md#error-model)). |
-| [`print.ams_control`](06-filament.md#box-control-and-maintenance-commands) | `param` (or `action`): `resume`, `reset`, `pause`, `done`, `abort` | Control a filament change in progress. |
+| [`print.ams_control`](06-filament.md#box-control-and-maintenance-commands) | `param` (or `action`): `resume`, `reset`, `pause`, `done`, `abort` | Control a filament change in progress; `done` confirms that the filament came out of the nozzle (`ams_status` `sub` `0x06`). |
 | [`print.ams_user_setting`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` | Feeder detection options; the Slicer sends `ams_id: -1` for all units. |
 | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | `ams_id`, `slot_id`, `tray_type`, `tray_info_idx`, `tray_color`, `nozzle_temp_min`, `nozzle_temp_max` | Record the filament in the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
-| [`print.ams_get_rfid`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `slot_id` | Re-read the spool tag of the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
+| [`print.ams_get_rfid`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `slot_id` | Re-read the spool tag of the slot `(ams_id, slot_id)` of a unit whose topology entry has `rfid` `true`. `tray_id` is ignored. |
 | [`print.auto_stop_ams_dry`](06-filament.md#box-control-and-maintenance-commands) | — | Stop the drying of every unit. |
 | [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) | `ams_id`, `mode`, `filament`, `temp`, `duration` | Start or stop drying one unit whose topology entry has `dryer` `true`, within its `dry_temp_min` to `dry_temp_max`. Gate: `support_remote_dry`. |
 
@@ -1322,7 +1322,7 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `re
 - [ ] Return `module[]` from `info.get_version` with `name` and `sw_ver` on every entry and `sn` on every entry other than `ota` and `xm`.
 - [ ] Return the capability manifest from `info.get_capabilities`, with a truthful flag for each feature you know, `support_fms`, `support_filament_slots` and `support_filament_mapping` among them.
 - [ ] Answer `pushing.pushall`, `info.get_version` and `info.get_capabilities` from current state, never from a duplicate cache.
-- [ ] Treat `xyz_ctrl` `distance` as millimetres and `dir` as already corrected for machine kinematics, and `position` as millimetres in the coordinates of the printer's G-code moves; accept X, Y and Z only, and refuse a request with both forms or neither, an axis that is not homed, and any move while a job is preparing or printing.
+- [ ] Treat `xyz_ctrl` `distance` as millimetres and `dir` as the sign of the move along the axis, applied as given, and `position` as millimetres in the coordinates of the printer's G-code moves; accept X, Y and Z only, and refuse a request with both forms or neither, an axis that is not homed, and any move while a job is preparing or printing.
 - [ ] Refuse `print.home` while a job is preparing or printing, and for `z` while it is paused; answer `running` when homing outlasts the reply time, and report how it ends in `home_state`.
 - [ ] Refuse `print.set_extrusion_length` when the tool it names is not the current one as the extrusion would run, and while a job is preparing or printing; refuse `print.motors_off` while a job is preparing, printing or paused.
 - [ ] Leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused.

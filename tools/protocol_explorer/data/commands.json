@@ -723,7 +723,7 @@
    "notes": "The Slicer sends one option per request.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "one flag per field (manifest or status): <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code>; the other fields have no OPCP signal (<code>print.print_option</code>)",
+   "gate": "one flag per field (manifest or status): <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code>; a client sends no other field (<code>print.print_option</code>)",
    "anchor": "05-commands.md#printprint_option",
    "gateNote": ""
   },
@@ -989,7 +989,7 @@
    "notes": "Sent after the user agrees to an update the Printer offers: status <code>upgrade_state.new_version_state</code> <code>1</code>, or <code>upgrade_state.force_upgrade</code> <code>true</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>upgrade_state.force_upgrade</code> <code>true</code>, or status <code>upgrade_state.new_version_state</code> <code>1</code> without <code>dis_state</code> (Firmware and upgrade)",
+   "gate": "status <code>upgrade_state.force_upgrade</code> <code>true</code>, or status <code>upgrade_state.new_version_state</code> <code>1</code> without <code>dis_state</code> and with a <code>status</code> neither in progress nor finished (Firmware and upgrade)",
    "anchor": "05-commands.md#upgradeupgrade_confirm--upgradeconsistency_confirm",
    "gateNote": ""
   },
@@ -1041,7 +1041,7 @@
    "notes": "",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>support_save_remote_print_file_to_storage</code> <code>true</code> (Capability flags)",
+   "gate": "<code>support_save_remote_print_file_to_storage</code> <code>true</code> (manifest or status) (Capability flags)",
    "anchor": "05-commands.md#systemprint_cache_set",
    "gateNote": ""
   },
@@ -1509,7 +1509,7 @@
    "notes": "Address the slot by <code>ams_id</code> and <code>slot_id</code>; ignore <code>tray_id</code>. The tray's <code>rfid_state</code> shows the read.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>, for a slot of a unit whose topology entry has <code>rfid</code> <code>true</code>",
    "anchor": "05-commands.md#filament",
    "gateNote": ""
   },
