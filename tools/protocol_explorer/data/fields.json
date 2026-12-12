@@ -1960,35 +1960,6 @@
    ]
   },
   {
-   "name": "support_mqtt_alive",
-   "names": [
-    "support_mqtt_alive"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "boolean",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "<code>true</code>: the Printer publishes at least every 10 s, so a client needs no silence probe (<a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>)",
-   "group": "Storage and status-level capability flags",
-   "section": "Status reporting and data model (04), Storage and status-level capability flags",
-   "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
-   "also": [
-    {
-     "group": "Capability flags",
-     "section": "Status reporting and data model (04), Capability flags",
-     "anchor": "04-status-reporting.md#capability-flags",
-     "type": "boolean",
-     "reqHtml": "",
-     "html": "Publishes at least every 10 s, so a client needs no silence probe (<a href=\"02-lan-connection.md#keep-alive-and-liveness\">Keep-alive and liveness</a>)"
-    }
-   ],
-   "groups": [
-    "Storage and status-level capability flags",
-    "Capability flags"
-   ]
-  },
-  {
    "name": "Other support_*",
    "names": [
     "Other support_*"

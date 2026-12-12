@@ -48,7 +48,7 @@
           ['Auth', 'user name <code>orcasonar</code>, password = access code'],
           ['Request', '<code>device/{device_id}/request</code>, QoS 0'],
           ['Report', '<code>device/{device_id}/report</code>, subscribed at QoS 1; the Slicer acknowledges every QoS 1 delivery, but the protocol relies on no redelivery, so a Printer SHOULD deliver at QoS 0, and one that delivers at QoS 1 MUST keep delivering when PUBACKs come late or never'],
-          ['Liveness', 'a Printer SHOULD publish at least every 10 s; 30 s without a message, a <code>files.*</code> reply to the Slicer’s own command aside, counts as disconnected'],
+          ['Liveness', 'a Printer MUST publish at least every 10 s; 30 s without a message, a <code>files.*</code> reply to the Slicer’s own command aside, counts as disconnected'],
           ['Files', '<code>files.space</code>, <code>files.list</code>, <code>files.metadata</code>, <code>files.delete</code> and the optional moves and directories, as commands'],
         ] },
       { id: 'camera', ch: 'HTTP', chLabel: 'HTTP · RTSP', label: 'HTTP or RTSP · camera streams', title: 'LAN camera', flow: 'lan-mjpeg-playback',

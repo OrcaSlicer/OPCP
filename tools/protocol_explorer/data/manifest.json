@@ -88,7 +88,6 @@
      },
      "support_aux_fan": true,
      "support_chamber_fan": true,
-     "support_mqtt_alive": true,
      "support_timelapse": true,
      "support_ai_monitoring": null
     },

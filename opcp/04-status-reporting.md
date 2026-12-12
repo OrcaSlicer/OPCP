@@ -11,7 +11,7 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 3. MUST answer every `pushing.pushall` with a full snapshot of the current state, never from a duplicate-request cache ([`pushing.pushall`](#pushingpushall)).
 4. MUST send a full snapshot as your first report after startup, after a reset of your state source, and after losing a diff ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 5. MUST, between full snapshots, send diffs that carry each changed field with its absolute value and every array complete, and clear a value by sending it empty, never by omitting it ([Full snapshots and diffs](#full-snapshots-and-diffs)).
-6. SHOULD report a `gcode_state` change at once and other changes within a few seconds, and SHOULD publish on the LAN report topic at least every 10 s ([Cadence and liveness](#cadence-and-liveness)).
+6. SHOULD report a `gcode_state` change at once and other changes within a few seconds, and MUST publish on the LAN report topic at least every 10 s ([Cadence and liveness](#cadence-and-liveness)).
 7. MUST use only the seven `gcode_state` values, and report a cancel as `FAILED` with `print_error` `0x0300400C` (50348044) and a fault as `FAILED` with the fault's own positive `print_error` ([Print state machine](#print-state-machine)).
 8. MUST always send the required fields, in exactly the JSON types of the field registry ([Required fields](#required-fields)).
 9. SHOULD leave out the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`) ([Field registry](#field-registry)).
@@ -198,7 +198,7 @@ A light switched off. The array is sent complete:
 
 The Printer pushes on change; the Slicer asks for no report rate. A Printer SHOULD report a `gcode_state` change immediately and other changes within a few seconds. Progress, layer and temperature updates every 1–2 s while printing are enough. Temperature jitter below 0.1 °C SHOULD NOT trigger reports.
 
-The liveness rule is stated once, in [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness): a Printer SHOULD publish on the report topic at least every 10 s whether or not anything changed, and a client treats a Printer that is silent for 30 s as disconnected until its next message. When nothing changed, a diff whose `print` carries only `command` and `msg` is a valid keep-alive, with or without `t_utc` beside `print`. It carries no `sequence_id` and takes no value from the Printer's counter.
+The liveness rule is stated once, in [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness): a Printer MUST publish on the report topic at least every 10 s whether or not anything changed, and a client treats a Printer that is silent for 30 s as disconnected until its next message. When nothing changed, a diff whose `print` carries only `command` and `msg` is a valid keep-alive, with or without `t_utc` beside `print`. It carries no `sequence_id` and takes no value from the Printer's counter.
 
 ## `pushing.pushall`
 
@@ -556,7 +556,6 @@ A Printer leaves out the string field of a fan it does not have or does not show
 | `sdcard` | boolean | **print** | Printer storage present and usable. MUST be in every full snapshot. `false` or absent: the Slicer sends no LAN print ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)) |
 | `support_send_to_sd` | boolean | **print** | The Printer accepts files sent to its storage ([Capability flags](#capability-flags)) |
 | `support_bed_leveling` | integer | no | 0 none, 1 on/off, 2 automatic; non-zero: `print.calibration` bit 1 levels the bed ([Capability flags](#capability-flags)) |
-| `support_mqtt_alive` | boolean | no | `true`: the Printer publishes at least every 10 s, so a client needs no silence probe ([Capability flags](#capability-flags)) |
 | Other `support_*` | boolean | no | The flags of [Capability flags](#capability-flags) |
 | `flag3` | integer | no | Bit field. SHOULD be omitted |
 
@@ -772,7 +771,6 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_chamber` | boolean | The build space is enclosed |
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest; in `push_status` with `support_chamber_temp_edit_range` `[min, max]` | Accepts `print.set_ctt` within the range |
 | `support_aux_fan`, `support_chamber_fan` | boolean | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3`. A client goes by the manifest's values, not by status ([Capability reporting](#capability-reporting-infoget_capabilities)) |
-| `support_mqtt_alive` | boolean | Publishes at least every 10 s, so a client needs no silence probe ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) |
 | `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse`, and answers the timelapse storage check ([Timelapse storage](08-camera.md#timelapse-storage)) |
 | `support_first_layer_inspect`, `support_ai_monitoring`, `support_build_plate_marker_detect` | boolean | Accepts `xcam.xcam_control_set` for `first_layer_inspector`, `printing_monitor` and `buildplate_marker_detector` respectively |
 | `support_lidar_calibration` | boolean | With `support_ai_monitoring`: accepts `print.calibration` bit 0 |

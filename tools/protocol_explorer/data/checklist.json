@@ -77,7 +77,7 @@
    },
    {
     "id": "connected-9",
-    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s, declaring <code>support_mqtt_alive: true</code> when you keep that cadence."
+    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s."
    },
    {
     "id": "connected-10",

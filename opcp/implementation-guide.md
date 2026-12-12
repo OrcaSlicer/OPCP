@@ -92,7 +92,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `sequence_id` of a report of state: Printer band `30000`–`999999999`, normally one value per report from one counter. Of the idle keep-alive: none | string of digits | SHOULD | [`sequence_id`](03-message-envelope.md#sequence_id) |
 | Every reply and every status report under 64 KiB serialized | — | MUST | [Size limits](03-message-envelope.md#size-limits) |
 | Reports and replies delivered to the Slicer at QoS 0; at QoS 1, delivery that continues when PUBACKs come late or never (MUST) | — | SHOULD | [Topics and QoS](02-lan-connection.md#topics-and-qos) |
-| A message on the report topic at least every 10 s, whether or not anything changed; a diff whose `print` object carries only `command` and `msg`, with no `sequence_id`, will do (a `t_utc`, if sent, sits beside `print`); a `files.*` reply does not count | — | SHOULD | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
+| A message on the report topic at least every 10 s, whether or not anything changed; a diff whose `print` object carries only `command` and `msg`, with no `sequence_id`, will do (a `t_utc`, if sent, sits beside `print`); a `files.*` reply does not count | — | MUST | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 | A `gcode_state` change at once, other changes within a few seconds | — | SHOULD | [Cadence and liveness](04-status-reporting.md#cadence-and-liveness) |
 | `gcode_state`, in every full snapshot: `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED`, `SLICING`; a cancel `FAILED` with `print_error` `0x0300400C`, a fault `FAILED` with its own positive code | string | MUST | [Print state machine](04-status-reporting.md#print-state-machine) |
 | `mc_percent`, `mc_remaining_time` (minutes), `print_error`, in every full snapshot | integer | MUST | [Required fields](04-status-reporting.md#required-fields) |
@@ -115,14 +115,12 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `required_status_fields` | Array of field names | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `bridge_requirements` | Six booleans, all `true` | MUST, for `bridge_adapter` at `Core` | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `capabilities.flags` | `null` or no key for an unknown flag, never `false` (MUST NOT); the same values as in `push_status` | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| `capabilities.flags.support_mqtt_alive` | `true` when the Printer publishes at least every 10 s on the LAN session | SHOULD | [Capability flags](04-status-reporting.md#capability-flags) |
 | The whole `info.get_capabilities` reply validates against the message schema | — | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 
 **Optional at this level**
 
 | Feature | Signal that enables it (field or flag, where read) | Command the Printer then receives | Status field the Slicer reads back |
 |---|---|---|---|
-| The silence probe a Slicer may send, which the signal turns off | `support_mqtt_alive` `true` (manifest or status) | No more `pushing.start` after 20 s of silence | — |
 | Filament presence in each tool | Bit 16 of `device.extruder.info[].info` set (status) | — | Bit 1 of the same field |
 
 **Check it**

@@ -16,7 +16,7 @@ The LAN transport carries every OPCP message between the Slicer and a Printer on
 8. MUST accept QoS 0 commands on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after the SUBACK ([Handshake](#handshake)).
 9. MUST answer `pushing.pushall` with a full `push_status`, and answer `info.get_version` and `info.get_capabilities` ([Handshake](#handshake)).
 10. SHOULD send that full `push_status` within a few seconds ([Handshake](#handshake)).
-11. SHOULD publish on the report topic at least every 10 s whether or not anything changed, an empty diff with no `sequence_id` when nothing else went out, and SHOULD report `support_mqtt_alive: true` when it keeps that cadence ([Keep-alive and liveness](#keep-alive-and-liveness)).
+11. MUST publish on the report topic at least every 10 s whether or not anything changed, an empty diff with no `sequence_id` when nothing else went out ([Keep-alive and liveness](#keep-alive-and-liveness)).
 12. MUST answer PINGREQ, and SHOULD close a session that has sent nothing for 90 s ([Keep-alive and liveness](#keep-alive-and-liveness)).
 13. SHOULD publish `client.disconnected` before an orderly shutdown ([Keep-alive and liveness](#keep-alive-and-liveness)).
 14. MUST treat an abrupt close as a normal end of session, and MUST NOT assume that anything survives into the next session ([Disconnect](#disconnect), [Reconnection and backoff](#reconnection-and-backoff)).
@@ -161,7 +161,7 @@ Example replies:
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"capabilities":{"flags":{"support_filament_slots":false,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true,"support_mqtt_alive":true}}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"capabilities":{"flags":{"support_filament_slots":false,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true}}}}
 ```
 
 The three answers come from an idle single-tool Printer that takes prints but lists no axis commands, such as `print.home` and `print.xyz_ctrl`. The snapshot carries every field the [field registry](04-status-reporting.md#field-registry) requires of such a Printer: while idle it may leave out `subtask_name`, and as it implements no `print.home` and reports no topology, it sends no `home_state` and no `topology`. The trace `golden/01_connect_initial_sync` records this exchange ([What each trace covers](13-conformance.md#what-each-trace-covers)), and [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives the three answers of a Printer that also lists the axis commands.
@@ -171,16 +171,6 @@ Timing:
 - A Slicer sends `info.get_capabilities` again once 10 s have passed since its last request while it still has no usable manifest ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). No other handshake reply has a timeout, but a Slicer treats a Printer that has published nothing for 30 s as disconnected ([Keep-alive and liveness](#keep-alive-and-liveness)). The Printer SHOULD send the full `push_status` within a few seconds.
 - On the LAN nothing gates the report stream: the Printer publishes reports for every subscriber.
 - A Slicer may send `pushing.pushall` again at any time, for example when it cannot apply a diff ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
-
-A Slicer may probe a silent Printer with `pushing.start`, a command this protocol does not define. A Printer answers it `result -19` `"unsupported command"`, like any command it does not implement, and the reply counts as a sign of life. A Printer that reports `support_mqtt_alive: true` is not probed.
-
-```json
-{"pushing":{"command":"start","sequence_id":"20031"}}
-```
-
-```json
-{"pushing":{"command":"start","sequence_id":"20031","result":-19,"reason":"unsupported command"}}
-```
 
 ```mermaid
 sequenceDiagram
@@ -231,13 +221,13 @@ The Printer's first reply then follows: the full `push_status` that answers `pus
 
 ## Keep-alive and liveness
 
-On the LAN session a Printer SHOULD publish on the report topic at least every 10 s, whether or not anything changed. Every message the Slicer counts as a sign of life (below) restarts those 10 s, so a Printer that is sending status reports, events or replies other than `files.*` ones sends nothing extra. One that has had nothing else to send publishes a diff whose `print` object carries only `command` and `msg`, which changes no state the Printer reports; the message may carry `t_utc` beside `print` ([Timestamps](03-message-envelope.md#timestamps)). It carries no `sequence_id`: the idle report says that nothing has changed since the last report, so it is not a report of state and takes no value from the Printer's counter. When processing an otherwise valid keep-alive as telemetry, a receiver MUST accept one that carries a decimal-string `sequence_id`, as Printers built to earlier versions of this specification send ([`sequence_id`](03-message-envelope.md#sequence_id)). The idle keep-alive:
+On the LAN session a Printer MUST publish on the report topic at least every 10 s, whether or not anything changed. Every message the Slicer counts as a sign of life (below) restarts those 10 s, so a Printer that is sending status reports, events or replies other than `files.*` ones sends nothing extra. One that has had nothing else to send publishes a diff whose `print` object carries only `command` and `msg`, which changes no state the Printer reports; the message may carry `t_utc` beside `print` ([Timestamps](03-message-envelope.md#timestamps)). It carries no `sequence_id`: the idle report says that nothing has changed since the last report, so it is not a report of state and takes no value from the Printer's counter. When processing an otherwise valid keep-alive as telemetry, a receiver MUST accept one that carries a decimal-string `sequence_id`, as Printers built to earlier versions of this specification send ([`sequence_id`](03-message-envelope.md#sequence_id)). The idle keep-alive:
 
 ```json
 {"print":{"command":"push_status","msg":1}}
 ```
 
-A Printer that publishes at least every 10 s SHOULD report `support_mqtt_alive: true` in its manifest ([Capability flags](04-status-reporting.md#capability-flags)). A client that reads the flag relies on that cadence for liveness and sends no silence probe of its own.
+Because every Printer keeps that cadence, a client relies on it for liveness and sends no probe of its own: the 30 s rule below is all it needs.
 
 Application liveness is separate from the MQTT link. A Slicer treats a Printer that has published nothing on the report topic for 30 s as disconnected until its next message, even while the session stays open; it keeps the session and re-sends nothing. Every message on the report topic counts, command replies and events included, except a `files.*` reply to the Slicer's own file command, which the Slicer hands to the request waiting for it.
 
@@ -339,8 +329,8 @@ Version 1.1 defines no LAN TLS: a Printer MUST serve plain `ws://` on `/mqtt` at
 - [ ] Grant SUBSCRIBE `device/{device_id}/report` with return code `0x00` or `0x01`. Deliver reports to the Slicer never retained and preferably at QoS 0; at QoS 1, keep delivering when PUBACKs come late or never.
 - [ ] Use a device id without `/`, `+` or `#`, at most 82 bytes, identical to the id advertised in discovery.
 - [ ] Accept QoS 0 PUBLISH on `device/{device_id}/request`, including a burst of requests, some of them repeats, right after SUBACK.
-- [ ] Answer `pushing.pushall` with a full `push_status` (`msg: 0`) within a few seconds. Answer `info.get_version` and `info.get_capabilities` echoing `sequence_id`. Answer a command you do not implement, the Slicer's `pushing.start` probe included, with `-19`.
-- [ ] On the LAN, publish on the report topic at least every 10 s (an empty diff will do; a `files.*` reply does not count); after 30 s of silence a Slicer treats the printer as disconnected. When you keep that cadence, report `support_mqtt_alive: true` in the manifest.
+- [ ] Answer `pushing.pushall` with a full `push_status` (`msg: 0`) within a few seconds. Answer `info.get_version` and `info.get_capabilities` echoing `sequence_id`. Answer a command you do not implement with `-19`.
+- [ ] On the LAN, publish on the report topic at least every 10 s (an empty diff will do; a `files.*` reply does not count); after 30 s of silence a Slicer treats the printer as disconnected.
 - [ ] Answer PINGREQ, and close sessions that stay silent for 90 s.
 - [ ] Publish `{"event":{"event":"client.disconnected"}}` before an orderly shutdown.
 - [ ] Treat an abrupt TCP close as a normal disconnect. Do not depend on UNSUBSCRIBE.
