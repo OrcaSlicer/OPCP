@@ -53,7 +53,7 @@ EXAMPLES = [
      "summary": [md(FILAMENT, "Units", 0)],
      "states": [{"topology": md(FILAMENT, "Units", 0, ("topology",)),
                  "stated": {"quote": "Its `ams` lists the trays of each unit present under the same ids, nine for unit 1, and `vir_slot` one external slot per tool, `\"255\"` to `\"252\"`."}}]},
-    {"id": "idex-unit", "title": "IDEX, a 6-lane unit on T0",
+    {"id": "idex-unit", "title": "Two tools, a 6-lane unit on T0",
      "summary": [trace("golden/06_filament_slots.jsonl", 2), trace("golden/06_filament_slots.jsonl", 8)],
      "states": [{"topology": trace("golden/06_filament_slots.jsonl", 2, path=TOPOLOGY),
                  "status": trace("golden/06_filament_slots.jsonl", 8, path=PRINT)}]},

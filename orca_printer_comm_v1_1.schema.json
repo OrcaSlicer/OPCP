@@ -360,7 +360,7 @@
     },
     "ToolId": { "type": "string", "pattern": "^T(0|[1-9][0-9]*)$" },
     "Topology": {
-      "description": "capabilities.topology in the capability manifest: the hardware a Printer has, its tools, how they move, its material units and which tools each unit can feed. Status names units and tools by id; the Printer publishes a new manifest whenever its topology changes (OPCP, Filament system: Topology).",
+      "description": "capabilities.topology in the capability manifest: the hardware a Printer has, its tools, its material units and which tools each unit can feed. Status names units and tools by id; the Printer publishes a new manifest whenever its topology changes (OPCP, Filament system: Topology).",
       "type": "object",
       "properties": {
         "tools": {
@@ -381,18 +381,6 @@
             "not": { "required": ["nozzle"], "description": "A tool's nozzle is reported in status, device.nozzle, never in the topology." },
             "additionalProperties": true
           }
-        },
-        "motion": {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "type": "string",
-              "enum": ["single", "idex", "toolchanger", "multi_tool"],
-              "description": "single: one tool. idex: two independent carriages. toolchanger: a toolchanger. multi_tool: several tools on one carriage."
-            },
-            "carriages": { "type": "integer", "description": "2 when kind is idex." }
-          },
-          "additionalProperties": true
         },
         "material_units": {
           "description": "The units, each linked to status ams.ams[] by its ams_id. [] means the Printer has none. A Printer reports at most 64 box slots in all, configured units included.",

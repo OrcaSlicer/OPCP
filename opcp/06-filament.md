@@ -239,7 +239,6 @@ The manifest topology of a four-tool toolchanger: unit 0 is a 4-slot box on tool
 {
   "topology": {
     "tools": [ { "id": "T0" }, { "id": "T1" }, { "id": "T2" }, { "id": "T3" } ],
-    "motion": { "kind": "toolchanger" },
     "material_units": [
       { "ams_id": 0, "sn": "SN-A0017", "model": "Dryer Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": true, "dry_temp_min": 45, "dry_temp_max": 65, "rfid": true },
       { "ams_id": 1, "model": "Box 9", "lane_count": 9, "feeds": ["T2"], "dryer": false, "rfid": false },
@@ -259,7 +258,6 @@ One tool fed by box 0, which its manifest's topology describes with `lane_count`
 {
   "topology": {
     "tools": [ { "id": "T0" } ],
-    "motion": { "kind": "single" },
     "material_units": [
       { "ams_id": 0, "model": "Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": false, "rfid": false }
     ]
@@ -987,7 +985,7 @@ Example for the 4-slot box above, where slots 0 and 1 have inventory and slot 2,
 
 ## Topology
 
-`capabilities.topology`, in the capability manifest ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)), describes the hardware: the tools, how they move, the units, and which tools each unit can feed. It says what the printer is, not which firmware object stands behind each part. A Printer that implements level 5 MUST send it, with `material_units` `[]` when it has no unit; a Printer below level 5 MAY send it to describe its tools. What changes while the printer runs is in status, which names a unit or a tool only by its id: each tool in `device.extruder` and `device.nozzle` ([Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status)), each unit's trays and climate in `ams`, and each external slot in `vir_slot`. An absent field means unknown.
+`capabilities.topology`, in the capability manifest ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)), describes the hardware: the tools, the units, and which tools each unit can feed. It says what the printer is, not which firmware object stands behind each part. A Printer that implements level 5 MUST send it, with `material_units` `[]` when it has no unit; a Printer below level 5 MAY send it to describe its tools. What changes while the printer runs is in status, which names a unit or a tool only by its id: each tool in `device.extruder` and `device.nozzle` ([Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status)), each unit's trays and climate in `ams`, and each external slot in `vir_slot`. An absent field means unknown.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -995,8 +993,6 @@ Example for the 4-slot box above, where slots 0 and 1 have inventory and slot 2,
 | `tools[].id` | string | yes | `"T0"`, `"T1"`, …, as the Printer numbers its tools, 0 to *n* − 1. |
 | `tools[].filament_sensor` | boolean | no | `true` when the tool has a filament sensor. |
 | `tools[].part_fan` | boolean | no | `true` when the tool has its own part-cooling fan, `false` when it has none; absent means unknown. A client offers fan index 1 of [`print.set_fan`](05-commands.md#printset_fan) unless the current tool's `part_fan` is `false`. |
-| `motion.kind` | string | no | `single`: one tool. `idex`: two independent carriages. `toolchanger`: a toolchanger. `multi_tool`: several tools on one carriage. |
-| `motion.carriages` | integer | no | `2` when `kind` is `idex`. |
 | `material_units[]` | array | no | The units ([Units](#units)). `[]` means the Printer has none. |
 
 Slot records come from `ams` and `vir_slot`; what each unit is, and which tools each slot reaches, come from the topology.

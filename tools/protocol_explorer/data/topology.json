@@ -325,9 +325,6 @@
          "id": "T0"
         }
        ],
-       "motion": {
-        "kind": "single"
-       },
        "material_units": [
         {
          "ams_id": 0,
@@ -571,9 +568,6 @@
          "id": "T3"
         }
        ],
-       "motion": {
-        "kind": "toolchanger"
-       },
        "material_units": [
         {
          "ams_id": 0,
@@ -631,7 +625,7 @@
   },
   {
    "id": "idex-unit",
-   "title": "IDEX, a 6-lane unit on T0",
+   "title": "Two tools, a 6-lane unit on T0",
    "summary": [
     "Step 2: the manifest: slot settings offered, without the feeder commands or filament mapping; its topology describes the two tools and unit 1, six lanes all feeding T0",
     "Step 8: the whole slot group: one vir_slot entry per tool, unit 1 with its six trays listed by slot_id and no mask or ams.ams[].info, and filament_state with the inventory of the slots that have any"
@@ -765,10 +759,6 @@
          "part_fan": true
         }
        ],
-       "motion": {
-        "kind": "idex",
-        "carriages": 2
-       },
        "material_units": [
         {
          "ams_id": 1,
@@ -924,9 +914,6 @@
          "part_fan": true
         }
        ],
-       "motion": {
-        "kind": "single"
-       },
        "material_units": [
         {
          "ams_id": 0,
@@ -1011,9 +998,6 @@
          "part_fan": true
         }
        ],
-       "motion": {
-        "kind": "single"
-       },
        "material_units": []
       },
       "from": {
@@ -1250,9 +1234,6 @@
          "id": "T3"
         }
        ],
-       "motion": {
-        "kind": "toolchanger"
-       },
        "material_units": [
         {
          "ams_id": 0,
@@ -1481,9 +1462,6 @@
          "id": "T15"
         }
        ],
-       "motion": {
-        "kind": "toolchanger"
-       },
        "material_units": [
         {
          "ams_id": 0,
@@ -1723,9 +1701,6 @@
          "id": "T15"
         }
        ],
-       "motion": {
-        "kind": "toolchanger"
-       },
        "material_units": [
         {
          "ams_id": 0,

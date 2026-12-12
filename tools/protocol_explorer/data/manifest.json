@@ -96,9 +96,6 @@
        "filament_sensor": true
       }
      ],
-     "motion": {
-      "kind": "single"
-     },
      "material_units": [
       {
        "ams_id": 0,
@@ -189,7 +186,7 @@
    "title": "The hardware",
    "need": "Required at level 5",
    "reads": "The Slicer, to know what each unit and tool in status is and which slots reach which tool",
-   "html": "The tools, how they move, the units and which tools each unit can feed. Status names a unit or a tool only by its id, and the Slicer looks the rest up here: a unit's model, its lanes and the tools they reach, whether it dries and in what range, and whether each tool has its own part-cooling fan. Here one tool with a part-cooling fan and a filament sensor, fed by a 4-lane box that dries at 45 to 65 °C.",
+   "html": "The tools, the units and which tools each unit can feed. Status names a unit or a tool only by its id, and the Slicer looks the rest up here: a unit's model, its lanes and the tools they reach, whether it dries and in what range, and whether each tool has its own part-cooling fan. Here one tool with a part-cooling fan and a filament sensor, fed by a 4-lane box that dries at 45 to 65 °C.",
    "link": [
     "06-filament.md#topology",
     "Topology"
