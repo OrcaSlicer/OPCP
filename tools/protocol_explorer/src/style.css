@@ -442,6 +442,10 @@ table.grid.mini th, table.grid.mini td { padding: 5px 10px; }
 .topo-side .term b { color: var(--ink); font-weight: 600; }
 .topo-json h4 { font: 500 10.5px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 5px; }
 .topo-json pre.code { max-height: 300px; overflow: auto; }
+.topo-mf { padding: 12px 0 8px; display: grid; gap: 8px; min-width: 0; }
+.topo-mf h4, .topo-mf > .note { padding: 0 16px; }
+.topo-mf h4 { font: 500 10.5px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.topo-mf-code { overflow: auto; max-height: min(620px, 80vh); }
 .topo-rules { margin: 0; padding: 14px 18px 14px 40px; display: grid; gap: 9px; font-size: 14px; max-width: 110ch; }
 
 /* ---------- checklist ---------- */

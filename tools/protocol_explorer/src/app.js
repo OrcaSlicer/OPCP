@@ -1288,7 +1288,6 @@
             n <= 14 ? ['External slot', h('span', {}, code(`(${255 - n}, 0)`), ', packed ', code((255 - n) * 256), '; none is ', code((255 - n) * 256 + 255))] : ['External slot', 'none: ams_id 240 stays unused, and a sixteenth tool has no external slot id'],
             ['Can be fed from', reachers(m, n)]]),
           term('Tool'), termsFrom(),
-          json(`Manifest · topology.tools[${m.tools.indexOf(t)}]`, t.entry),
           json(`Status · device.extruder.info[${m.ext ? m.ext.info.indexOf(info) : 0}]`, info),
           json('Status · device.nozzle.info entry', t.nozzle));
         if (m.ext && t.current) kids.push(json('Status · device.extruder.state', m.ext.state));
@@ -1310,7 +1309,6 @@
             u.s && u.s.temp != null ? ['temp', `${u.s.temp} °C`] : null,
             u.s && u.s.humidity != null ? ['humidity', `level ${u.s.humidity}, from 1 (wettest) to 5 (driest)`] : null]),
           term('Box'), termsFrom(),
-          json(`Manifest · topology.material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m),
           json(`Status · ams.ams[${u.index}]`, u.s));
       } else if (kind === 'lane') {
         const u = m.units.find((x) => x.ams === Number(a)), i = Number(b), tray = u.tray(i), stt = trayState(tray, u);
@@ -1325,8 +1323,7 @@
             inv ? ['Inventory', `${inv.remaining_weight_g != null ? inv.remaining_weight_g + ' g left' : ''}${inv.remaining_source ? ', from ' + inv.remaining_source : ''}`] : null]),
           term('Box slot'), termsFrom(),
           json(`Status · ams.ams[${u.index}].tray[${tray && u.s ? u.s.tray.indexOf(tray) : ''}]`, tray),
-          json('Status · filament_state.slots[]', inv),
-          json(`Manifest · topology.material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m));
+          json('Status · filament_state.slots[]', inv));
       } else if (kind === 'ext') {
         const n = Number(a), e = m.exts.find((x) => x.n === n), stt = trayState(e.entry), by = m.loaded.get(sel);
         kids.push(h('h3', { text: `External slot of T${n}` }),
@@ -1352,6 +1349,46 @@
       ].map(([icon, text]) => h('span', {}, icon, text));
     }
 
+    // The example's whole capabilities.topology, as its manifest carries it: one row per tool and per unit. The row of
+    // the selected part (a tool or its spool holder, a unit or one of its lanes) is marked, and a row selects its part.
+    const inline = (v) => (Array.isArray(v) ? `[${v.map(inline).join(', ')}]`
+      : v && typeof v === 'object' ? (Object.keys(v).length ? `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${inline(x)}`).join(', ')} }` : '{}')
+        : JSON.stringify(v));
+    function manifestView(st, m) {
+      const title = h('h4', {}, 'Manifest · ', h('code', { text: 'capabilities.topology' }));
+      if (!m.M) {
+        const said = st.stated && st.stated.topology ? 'This example gives its topology only in words, quoted above.' : 'This example carries no topology.';
+        return [title, h('p', { class: 'note', text: said })];
+      }
+      const [kind, a] = sel.split(':');
+      const selTool = kind === 'tool' || kind === 'ext' ? 'T' + a : null;
+      const selUnit = kind === 'unit' || kind === 'lane' ? Number(a) : null;
+      const line = (text) => h('div', { class: 'mf-line', html: hlJSON(text) });
+      const row = (text, key, on, label) => {
+        const go = () => { if (m.keys.has(key)) { sel = key; render(); } };
+        const el = h('div', { class: 'mf-part', role: 'button', tabindex: 0, 'aria-pressed': String(on), 'aria-label': label, html: hlJSON(text), onclick: go });
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+        return el;
+      };
+      const box = h('div', { class: 'mf-json' }, line('{'));
+      const keys = Object.keys(m.M);
+      keys.forEach((k, i) => {
+        const comma = i < keys.length - 1 ? ',' : '', v = m.M[k];
+        if ((k === 'tools' || k === 'material_units') && Array.isArray(v) && v.length) {
+          box.append(line(`  ${JSON.stringify(k)}: [`));
+          v.forEach((e, j) => {
+            const text = '    ' + inline(e) + (j < v.length - 1 ? ',' : '');
+            box.append(k === 'tools' ? row(text, `tool:${toolNum(e.id)}`, e.id === selTool, `Tool ${e.id}`)
+              : row(text, `unit:${e.ams_id}`, e.ams_id === selUnit, `Unit ams_id ${e.ams_id}`));
+          });
+          box.append(line('  ]' + comma));
+        } else box.append(line(`  ${JSON.stringify(k)}: ${inline(v)}${comma}`));
+      });
+      box.append(line('}'));
+      return [title, h('p', { class: 'note' }, 'From ', specLink(st.topology.from.href, st.topology.from.text), '. Select a row to select its part in the drawing.'),
+        h('div', { class: 'topo-mf-code' }, box)];
+    }
+
     function render(focusKey) {
       const ex = T.examples[exIdx], st = ex.states[stIdx], m = build(st);
       if (!m.keys.has(sel)) sel = m.tools.length ? `tool:${m.tools[0].n}` : '';
@@ -1359,6 +1396,7 @@
       $('#topo-head').replaceChildren(head(ex, st, m));
       $('#topo-svg').replaceChildren(draw(m));
       $('#topo-side').replaceChildren(...side(m).filter(Boolean));
+      $('#topo-manifest').replaceChildren(...manifestView(st, m));
       if (focusKey) { const g = $(`#topo-svg [data-key="${focusKey}"]`); if (g) g.focus(); }
     }
     $('#topo-pick').append(h('div', { class: 'scn-row' }, h('span', { text: 'Printer' }),
