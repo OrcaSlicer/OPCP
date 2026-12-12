@@ -213,7 +213,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `result` `-19`, and the first pause of the next print still works.
 3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `result` `0`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
 4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `-19`, and `lights_report` follows.
-5. Publish a command outside the levels, such as `print.back_to_center`: the reply is `-19` `"unsupported command"`.
+5. Publish `system.connect`, which no Printer implements: the reply is `-19` `"unsupported command"`. A command outside the levels is no test, because a Printer may implement it.
 6. If you purify the chamber air after a print, skip a purification with `print.close_air_filt`: compare the reply and `stg_cur` with `golden/12_chamber_drying_camera`.
 
 ## Level 4: Printable

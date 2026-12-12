@@ -1162,6 +1162,8 @@ Prepares a job from a vendor's cloud service. Defined by the message schema; no 
 Starts pressure-advance calibration.\
 Slicer → Printer · outside the levels
 
+While it runs, the Printer reports it in `gcode_file` under a name that contains `auto_filament_cali` ([Job and progress](04-status-reporting.md#job-and-progress)).
+
 <details>
 <summary>Request, reply and examples</summary>
 
@@ -1238,6 +1240,8 @@ Slicer → Printer · outside the levels
 
 Starts flow-ratio calibration.\
 Slicer → Printer · outside the levels
+
+While it runs, the Printer reports it in `gcode_file` under a name that contains `abs_flowcalib_cali` ([Job and progress](04-status-reporting.md#job-and-progress)).
 
 <details>
 <summary>Request, reply and examples</summary>

@@ -514,7 +514,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "no",
-   "html": "File being printed. A name that contains <code>auto_cali_for_user</code> marks the Printer's built-in calibration (<a href=\"05-commands.md#printcalibration\"><code>print.calibration</code></a>), and one that contains <code>extrusion_cali</code>, <code>auto_filament_cali</code>, <code>user_cali_manual_pa</code> or <code>abs_flowcalib_cali</code> a calibration print; a client may refuse to start a print while the built-in calibration runs. A Printer SHOULD NOT report a user job under such a name",
+   "html": "File being printed. A Printer reports each of its calibration runs under a name that says which it is, with <code>print_type</code> <code>\"system\"</code>: one that contains <code>auto_cali_for_user</code> for the built-in calibration (<a href=\"05-commands.md#printcalibration\"><code>print.calibration</code></a>), <code>auto_filament_cali</code> for pressure-advance calibration (<a href=\"05-commands.md#printextrusion_cali\"><code>print.extrusion_cali</code></a>) and <code>abs_flowcalib_cali</code> for flow-ratio calibration (<a href=\"05-commands.md#printflowrate_cali\"><code>print.flowrate_cali</code></a>). A client also reads a name that contains <code>extrusion_cali</code> or <code>user_cali_manual_pa</code> as a calibration print, and may refuse to start a print while the built-in calibration runs. A Printer SHOULD NOT report a user job under any of these names",
    "group": "Job and progress",
    "section": "Status reporting and data model (04), Job and progress",
    "anchor": "04-status-reporting.md#job-and-progress",
