@@ -6,40 +6,17 @@ This part defines what a Printer has to do to claim OPCP conformance and the sma
 
 ## In brief
 
-- Pick the levels you implement. The [Implementation guide](implementation-guide.md) lists everything each level needs; [Profiles and levels](#profiles-and-levels) maps the levels onto the manifest.
-- In the capability manifest, declare `profile` by how the Printer is built and `conformance_level` `Core` once the manifest meets that profile's Core minimum ([The manifest's `profile` and `conformance_level`](#the-manifests-profile-and-conformance_level)).
+- Pick the levels you implement ([Levels](#levels)). The [Implementation guide](implementation-guide.md) lists everything each level needs.
 - Meet every row of the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table first: it is what a Slicer needs to connect and show live status.
 - Fetch the schema, golden and negative traces and conformance checklist from this specification's repository ([Conformance artifacts](#conformance-artifacts)).
 - Test in the order of [Validating an implementation](#validating-an-implementation): the schema, your captured traffic, the `/mqtt` probe script, and finally the conformance checklist.
 - The [Implementation checklist](#implementation-checklist) also holds the checklist items of [Security](11-security.md) and [Versioning and extensions](12-versioning.md).
 
-## Profiles and levels
+## Levels
 
-This specification has one level vocabulary: the six implementation levels of the [overview](README.md#what-a-printer-has-to-implement) (1 Visible, 2 Connected, 3 Controllable, 4 Printable, 5 Multi-material, 6 Camera). The [Implementation guide](implementation-guide.md) lists, level by level, what a Printer listens on, answers, reports and declares, and the Level column of the [command summary](05-commands.md#summary) agrees with it. This section maps the levels onto the capability manifest's `profile` and `conformance_level`.
+This specification has one level vocabulary: the six implementation levels of the [overview](README.md#what-a-printer-has-to-implement) (1 Visible, 2 Connected, 3 Controllable, 4 Printable, 5 Multi-material, 6 Camera). The [Implementation guide](implementation-guide.md) lists, level by level, what a Printer listens on, answers, reports and declares, and the Level column of the [command summary](05-commands.md#summary) agrees with it.
 
 A Printer that claims a level implements that level and the levels below it. Levels 1 and 2 are the smallest useful implementation, and a Printer that implements 1 to 4 is a complete single-tool printer; [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) shows its three answers.
-
-### The manifest's `profile` and `conformance_level`
-
-The capability manifest carries two further values, defined by the message schema. No client changes its behaviour on either.
-
-| Field | Values | Meaning |
-|---|---|---|
-| `profile` | `vendor_backend` | The printer firmware, or software on the printer's own controller, implements OPCP itself |
-| | `bridge_adapter` | A separate service translates OPCP to a firmware that speaks another protocol, for example a service that runs beside Klipper |
-| `conformance_level` | `Core` | The manifest meets the Core minimum of its profile (below), which the schema checks |
-| | `Extended`, `Optional` | Declarations without machine-checked content: the schema checks nothing for them, not even the Core minimum |
-
-The Core minimum maps onto the levels like this (the message schema checks each column):
-
-| Profile at `Core` | Schema requires in `required_status_fields` | Schema also requires |
-|---|---|---|
-| `vendor_backend` | `command`, `msg`, `gcode_state`, `mc_percent`, `print_error`, `nozzle_temper`, `bed_temper` | — |
-| `bridge_adapter` | — | `bridge_requirements` with `native_transport_ingest`, `normalization`, `capability_mapping`, `canonical_emit`, `status_cache` and `thread_safe_callbacks` all `true` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) explains each) |
-
-A Printer chooses `profile` by how it is built, then declares `conformance_level` `Core` as soon as its manifest meets that profile's minimum, so that the schema checks it. `Extended` and `Optional` add nothing a client reads; a Printer MAY use `Extended` once it implements level 5 or 6, and SHOULD meet its profile's Core minimum first, because the schema checks nothing for `Extended`.
-
-For every manifest, whatever its profile and level, the schema also requires `protocol_version` and `schema_version` as three dotted numbers, `profile`, `conformance_level` and `required_status_fields`.
 
 ## Minimal conforming Printer: requirements
 
@@ -80,7 +57,7 @@ The schema, traces and checklist are published in this specification's repositor
 
 | Artifact | Path | Kind | Content |
 |---|---|---|---|
-| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`, the slot group's `topology` and spool inventory `filament_state` included, and the capability manifest with the Core minimum of each profile in a successful `info.get_capabilities` reply; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
+| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`, the slot group's `topology` and spool inventory `filament_state` included, and the capability manifest in a successful `info.get_capabilities` reply; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
 | Golden traces (11 files) | `golden/` | JSON Lines | Expected-valid flows |
 | Negative traces (6 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
 | Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 4](#step-4-fill-in-the-conformance-checklist)) |
@@ -241,14 +218,14 @@ The checklist records the outcome. What to build is in the implementation checkl
 
 **Versioning and extensions** ([Versioning and extensions](12-versioning.md))
 
-- [ ] Send `protocol_version` `"1.1.0"`, `schema_version`, `profile` and `conformance_level` in the manifest only; add no top-level keys of your own to messages.
+- [ ] Send `protocol_version` `"1.1.0"` and `schema_version` in the manifest only; add no top-level keys of your own to messages.
 - [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `result` `-19`, `"unsupported command"`.
 - [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
 - [ ] Put vendor fields under `ext.{vendor}`, name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}`.
 
 **Conformance and testing**
 
-- [ ] Implement everything the [Implementation guide](implementation-guide.md) lists for the levels you claim. Declare `profile` by how the Printer is built and `conformance_level` `Core` once the manifest meets that profile's Core minimum.
+- [ ] Implement everything the [Implementation guide](implementation-guide.md) lists for the levels you claim.
 - [ ] Meet every row of the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table.
 - [ ] Validate your manifest, reports and accepted requests with the schema.
 - [ ] Capture your traffic for the golden flows and compare it with the traces.

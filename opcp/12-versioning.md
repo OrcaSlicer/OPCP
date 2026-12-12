@@ -24,8 +24,6 @@ Individual messages carry no version. Version information exists in the places b
 |---|---|---|---|
 | `protocol_version` | Capability manifest (top level of the `info.get_capabilities` reply) | `"1.1.0"` | No client changes its behaviour on it |
 | `schema_version` | Capability manifest | `"1.1.0"` | Not read by any client |
-| `conformance_level` | Capability manifest | e.g. `"Core"` | No client changes its behaviour on it |
-| `profile` | Capability manifest | e.g. `"bridge_adapter"` | Not read by any client |
 | `version` | `pushing.pushall` request | `1` | Sent by the Slicer; Printers do not need to read it |
 | Firmware version | `info.get_version`, `module[]` entry named `ota`, field `sw_ver` | Free-form string | Read by clients |
 | Client version | The client's WebSocket and HTTP `User-Agent` | — | Informational |
@@ -122,9 +120,6 @@ A manifest that advertises one vendor command and one vendor feature, each with 
 {
   "protocol_version": "1.1.0",
   "schema_version": "1.1.0",
-  "profile": "vendor_backend",
-  "conformance_level": "Extended",
-  "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
   "capabilities": {
     "flags": { "support_send_to_sd": true, "support_chamber": null, "support_acme_purge_nozzle": true, "support_acme_enclosure": true }
   }

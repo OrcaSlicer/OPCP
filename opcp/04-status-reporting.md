@@ -334,10 +334,7 @@ The `info.get_capabilities` reply:
     "result": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
-    "profile": "vendor_backend",
-    "conformance_level": "Core",
     "agent_id": "example-firmware",
-    "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
     "capabilities": {
       "flags": {
         "support_send_to_sd": true,
@@ -352,8 +349,6 @@ The `info.get_capabilities` reply:
 | Field | Why it is there |
 |---|---|
 | `protocol_version`, `schema_version` | Required by the schema |
-| `profile` `vendor_backend`, `conformance_level` `Core` | Firmware that implements OPCP itself; at `Core` the schema checks the minimum status fields |
-| `required_status_fields` | The fields the `vendor_backend` Core minimum requires |
 | `capabilities.flags` | `support_send_to_sd`, matching the snapshot; the three filament flags `false`, because the Printer has no slots to edit; `support_aux_fan` and `support_chamber_fan` `false`, because it has no auxiliary or chamber fan, so `print.set_fan` sets only the part-cooling fan; unknown flags are left out (absent means unknown) |
 
 ## Field registry
@@ -694,10 +689,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
     "result": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
-    "profile": "vendor_backend",
-    "conformance_level": "Core",
     "agent_id": "example-firmware",
-    "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
     "capabilities": {
       "flags": {
         "support_filament_slots": true,
@@ -722,11 +714,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
 |---|---|---|---|
 | `command`, `sequence_id`, `result` | | yes | Standard ack fields, with `sequence_id` echoed |
 | `protocol_version`, `schema_version` | string | yes | `"1.1.0"`, three dotted numbers. Informational |
-| `profile` | string | yes | `vendor_backend` when the firmware, or software on the printer's own controller, implements OPCP itself; `bridge_adapter` when a separate service translates OPCP to a firmware that speaks another protocol, for example a service that runs beside Klipper. Informational: it decides only which Core minimum the schema checks ([Profiles and levels](13-conformance.md#profiles-and-levels)) |
-| `conformance_level` | string | yes | `Core`, `Extended` or `Optional`. Informational. Only `Core` has machine-checked content ([Profiles and levels](13-conformance.md#profiles-and-levels)) |
 | `agent_id` | string | no | Implementation id |
-| `required_status_fields` | array of string | yes | `push_status` fields always present. Informational |
-| `bridge_requirements` | object of boolean | for `bridge_adapter` at `Core` | Self-declaration that the translator meets the bridge pipeline. At `Core` the schema requires all six keys and requires each to be `true`: `native_transport_ingest` (it reads the firmware's own interface), `normalization` (it converts native types, enums and nulls to the canonical ones), `capability_mapping` (it maps the firmware's features onto the manifest's features and flags), `canonical_emit` (it emits canonical replies, status and events), `status_cache` (it keeps a status cache from which it builds full snapshots when the firmware delivers only changes) and `thread_safe_callbacks` (it delivers firmware callbacks without races). Informational |
 | `capabilities.flags` | object | no | Feature flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag, and [Command gating](#command-gating) gives the commands they gate |
 | `capabilities.machine_model` | object | no | `{name, model_id}`, the printer's model as its operator declared it. A client takes the Printer's model from a non-empty `model_id`, which follows the rules for `model_id` in [Device identity](01-discovery.md#device-identity) and SHOULD equal the one discovery carries: it looks the value up among the models it knows, and one it does not recognise leaves the Printer's model unknown, even when discovery named a known one, so the client makes no model check before a print. An absent or empty `model_id` leaves the model as it was. `name` is informational |
 

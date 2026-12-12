@@ -915,7 +915,7 @@
       pickers.push(b);
       return b;
     }));
-    $('#mf-code').replaceChildren(json, extras);
+    $('#mf-code').replaceChildren(json, ...(M.extras.length ? [extras] : []));
     function pick(id) {
       sel = id;
       for (const el of pickers) el.setAttribute('aria-pressed', String(el.dataset.part === sel));

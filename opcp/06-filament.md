@@ -463,9 +463,6 @@ The four are independent: a Printer with only external spools typically reports 
     "result": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
-    "profile": "vendor_backend",
-    "conformance_level": "Extended",
-    "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
     "capabilities": {
       "flags": {
         "support_filament_slots": true,
@@ -478,7 +475,7 @@ The four are independent: a Printer with only external spools typically reports 
 }
 ```
 
-The example carries only the flags this chapter is about. The rest of the reply (protocol version, profile, flags, `topology`) is described in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and the topology, whose `material_units[]` describes the units, in [Topology](#topology).
+The example carries only the flags this chapter is about. The rest of the reply, the versions and the other flags, is described in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities). The units themselves are described by `material_units[]` in the status `topology` ([Topology](#topology)).
 
 ## Slot editing
 

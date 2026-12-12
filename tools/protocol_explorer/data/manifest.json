@@ -60,18 +60,7 @@
    "result": 0,
    "protocol_version": "1.1.0",
    "schema_version": "1.1.0",
-   "profile": "vendor_backend",
-   "conformance_level": "Core",
    "agent_id": "example-firmware",
-   "required_status_fields": [
-    "command",
-    "msg",
-    "gcode_state",
-    "mc_percent",
-    "print_error",
-    "nozzle_temper",
-    "bed_temper"
-   ],
    "capabilities": {
     "flags": {
      "support_filament_slots": true,
@@ -131,21 +120,6 @@
    ]
   },
   {
-   "id": "profile",
-   "keys": [
-    "profile",
-    "conformance_level"
-   ],
-   "title": "Profile and conformance level",
-   "need": "Required",
-   "reads": "The message schema; no client changes its behaviour on either",
-   "html": "<code>profile</code> says who implements OPCP: <code>vendor_backend</code> when the firmware, or software on the printer's own controller, does it itself; <code>bridge_adapter</code> when a separate service translates OPCP for a firmware that speaks another protocol. <code>conformance_level</code> is <code>Core</code>, <code>Extended</code> or <code>Optional</code>. Only <code>Core</code> has machine-checked content: the schema then checks the profile's Core minimum: the status fields a <code>vendor_backend</code> must name, or the self-declaration of a <code>bridge_adapter</code>.",
-   "link": [
-    "13-conformance.md#the-manifests-profile-and-conformance_level",
-    "The manifest's profile and conformance_level"
-   ]
-  },
-  {
    "id": "agent",
    "keys": [
     "agent_id"
@@ -154,20 +128,6 @@
    "need": "Optional",
    "reads": "Nobody: informational",
    "html": "An id for the implementation that answers.",
-   "link": [
-    "04-status-reporting.md#capability-reporting-infoget_capabilities",
-    "Capability reporting"
-   ]
-  },
-  {
-   "id": "statusfields",
-   "keys": [
-    "required_status_fields"
-   ],
-   "title": "Status fields always sent",
-   "need": "Required",
-   "reads": "The message schema, for the Core minimum",
-   "html": "The <code>push_status</code> fields the Printer always sends.",
    "link": [
     "04-status-reporting.md#capability-reporting-infoget_capabilities",
     "Capability reporting"
@@ -202,30 +162,7 @@
    ]
   }
  ],
- "extras": [
-  {
-   "id": "bridge",
-   "path": "bridge_requirements",
-   "title": "A bridge's self-declaration",
-   "need": "For bridge_adapter at Core",
-   "reads": "The message schema: informational",
-   "html": "A <code>bridge_adapter</code> at <code>Core</code> declares that its translator meets the bridge pipeline, with six keys that must each be <code>true</code>: it reads the firmware's own interface, converts native values to the canonical ones, maps the firmware's features onto the manifest, emits canonical replies, status and events, keeps a status cache for full snapshots, and delivers firmware callbacks without races.",
-   "snippet": {
-    "bridge_requirements": {
-     "native_transport_ingest": true,
-     "normalization": true,
-     "capability_mapping": true,
-     "canonical_emit": true,
-     "status_cache": true,
-     "thread_safe_callbacks": true
-    }
-   },
-   "link": [
-    "04-status-reporting.md#capability-reporting-infoget_capabilities",
-    "Capability reporting"
-   ]
-  }
- ],
+ "extras": [],
  "lab": {
   "lede": "The Slicer's controls for the example printer above. Switch an entry of the manifest, or what status says right now, and see which controls the Slicer offers and why. Gates that status alone decides are left out."
  },

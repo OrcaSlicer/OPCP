@@ -161,7 +161,7 @@ Example replies:
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","profile":"vendor_backend","conformance_level":"Core","required_status_fields":["command","msg","gcode_state","mc_percent","print_error","nozzle_temper","bed_temper"],"capabilities":{"flags":{"support_filament_slots":false,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true}}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","capabilities":{"flags":{"support_filament_slots":false,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true}}}}
 ```
 
 The three answers come from an idle single-tool Printer that takes prints but lists no axis commands, such as `print.home` and `print.xyz_ctrl`. The snapshot carries every field the [field registry](04-status-reporting.md#field-registry) requires of such a Printer: while idle it may leave out `subtask_name`, and as it implements no `print.home` and reports no topology, it sends no `home_state` and no `topology`. The trace `golden/01_connect_initial_sync` records this exchange ([What each trace covers](13-conformance.md#what-each-trace-covers)), and [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives the three answers of a Printer that also lists the axis commands.

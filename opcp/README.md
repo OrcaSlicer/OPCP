@@ -110,7 +110,7 @@ The protocol is layered. Each level builds on the ones above it and lets a clien
 
 Levels 1 and 2 together are the smallest useful implementation. Levels 1 to 4 make a complete single-tool printer, whose connect-time answers the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives in full.
 
-Start building from the [Implementation guide](implementation-guide.md). It lists, level by level, everything a Printer listens on, answers, reports and declares, each line with its requirement keyword and a link to the section that specifies it. These six levels are the only level vocabulary of the specification: the Level column of the [command summary](05-commands.md#summary) agrees with the guide, and [Profiles and levels](13-conformance.md#profiles-and-levels) maps the levels onto the capability manifest's `profile` and `conformance_level`. Each chapter ends with an implementation checklist, and [Conformance and testing](13-conformance.md) explains how to check an implementation against the schema, the reference traces, the test tool and the simulator.
+Start building from the [Implementation guide](implementation-guide.md). It lists, level by level, everything a Printer listens on, answers, reports and declares, each line with its requirement keyword and a link to the section that specifies it. These six levels are the only level vocabulary of the specification: the Level column of the [command summary](05-commands.md#summary) agrees with the guide. Each chapter ends with an implementation checklist, and [Conformance and testing](13-conformance.md) explains how to check an implementation against the schema, the reference traces, the test tool and the simulator.
 
 ## Chapters
 
