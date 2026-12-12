@@ -484,7 +484,7 @@
               },
               "additionalProperties": true
             },
-            "homed": { "type": "string", "pattern": "^x?y?z?$", "description": "The homed axes, lower case, in the order x, y, z. OPCP, Status reporting: Homed axes and print options." },
+            "homed_axes": { "type": "string", "pattern": "^x?y?z?$", "description": "The homed axes, lower case, in the order x, y, z. OPCP, Status reporting: Homed axes and print options." },
             "home_state": { "type": "string", "enum": ["idle", "homing", "failed"], "description": "The outcome of print.home. OPCP, Status reporting: Homed axes and print options." },
             "print_options": { "type": "object", "additionalProperties": { "type": "boolean" } },
             "ams_status": { "type": "integer", "minimum": 0, "maximum": 511, "description": "main << 8 | sub: main 1 while a load or an unload runs, sub its step. OPCP, Status reporting: Filament change progress." },
@@ -636,13 +636,13 @@
             ]
           }
         },
-        "tnow": { "type": "integer", "minimum": 0, "maximum": 14, "description": "For a unit behind a switch, the tool it is routed to now." },
+        "tool_now": { "type": "integer", "minimum": 0, "maximum": 14, "description": "For a unit behind a switch, the tool it is routed to now." },
         "temp": { "type": "string" },
         "humidity": { "type": "string", "enum": ["1", "2", "3", "4", "5"] },
         "humidity_raw": { "type": "string" },
         "dry_time": { "type": "integer", "minimum": 0 },
         "dry_status": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6], "description": "0 off, 1 checking, 2 drying, 3 cooling down after drying, 4 stopping, 5 failed, 6 the heater runs out of control and cannot be stopped. OPCP, Filament system: print.ams_filament_drying." },
-        "dry_sub": { "type": "integer", "enum": [0, 1, 2], "description": "While dry_status is 2: 1 heating, 2 dehumidifying; 0 otherwise." },
+        "dry_sub_status": { "type": "integer", "enum": [0, 1, 2], "description": "While dry_status is 2: 1 heating, 2 dehumidifying; 0 otherwise." },
         "dry_setting": {
           "type": "object",
           "description": "The drying that runs: the filament type, °C and hours.",

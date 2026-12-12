@@ -435,7 +435,7 @@ While a job is paused, both forms are accepted: the head is the user's to move, 
 
 A Printer SHOULD leave the firmware's coordinate modes as they were after a jog or a move to a position, whether the move ran or was refused.
 
-Before it moves an X, Y or Z axis, the Slicer asks its user to home that axis if `homed` reports it as not homed, and homes it with [`print.home`](#printhome) ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
+Before it moves an X, Y or Z axis, the Slicer asks its user to home that axis if `homed_axes` reports it as not homed, and homes it with [`print.home`](#printhome) ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
 
 ```json
 {"print":{"command":"xyz_ctrl","sequence_id":"20037","axis":"Z","dir":-1,"distance":10}}
@@ -468,7 +468,7 @@ Homing a running job's axes would move the head mid-layer, so a Printer refuses 
 
 **Reply:** after the axes are homed, or an ack with `"running": true` when homing outlasts the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). **Errors:** `-19` while a job is preparing or printing (`gcode_state` `PREPARE`, `SLICING` or `RUNNING`); while it is paused (`PAUSE`) for `axes` that include `z`, or for a homing the Printer cannot hold to the rule above; for a letter other than `x`, `y` or `z`; and while another `print.home` runs.
 
-As for the other commands that may reply `running`, a sender learns how homing ends from status. The status field `home_state` is `"homing"` from acceptance until homing ends, then `"idle"`, or `"failed"` until the next `print.home`; `homed` then reports the homed axes ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)). The Printer follows the homing after its `running` ack until the firmware reports the result, and reports `"failed"` when the firmware disconnects or restarts during homing.
+As for the other commands that may reply `running`, a sender learns how homing ends from status. The status field `home_state` is `"homing"` from acceptance until homing ends, then `"idle"`, or `"failed"` until the next `print.home`; `homed_axes` then reports the homed axes ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)). The Printer follows the homing after its `running` ack until the firmware reports the result, and reports `"failed"` when the firmware disconnects or restarts during homing.
 
 ```json
 {"print":{"command":"home","sequence_id":"20039","axes":"xyz"}}
@@ -506,7 +506,7 @@ The tool index guards against a stale screen: a client names the tool it shows, 
 Turns the stepper motors off.\
 Slicer → Printer · Level 3
 
-No request fields. Afterwards `homed` reports no axis homed ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
+No request fields. Afterwards `homed_axes` reports no axis homed ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
 
 **Reply:** plain ack. **Errors:** `-19` while a job is preparing, printing or paused (`gcode_state` `PREPARE`, `SLICING`, `RUNNING` or `PAUSE`), because a paused job could not then resume at its place.
 
@@ -1103,7 +1103,7 @@ Slicer → Printer · outside the levels
 Homes the toolhead.\
 Slicer → Printer · outside the levels
 
-No request fields. The Printer homes the toolhead, as Bambu's printers do: Bambu Studio sends this command for its Home button. A Printer handles it as [`print.home`](#printhome) without `axes`, which homes every axis, with the same reply and errors and the same reports in `home_state` and `homed`. A client that homes chosen axes sends `print.home`.
+No request fields. The Printer homes the toolhead, as Bambu's printers do: Bambu Studio sends this command for its Home button. A Printer handles it as [`print.home`](#printhome) without `axes`, which homes every axis, with the same reply and errors and the same reports in `home_state` and `homed_axes`. A client that homes chosen axes sends `print.home`.
 
 **Reply:** as for `print.home`. **Errors:** `-19` while a job is preparing, printing or paused (`gcode_state` `PREPARE`, `SLICING`, `RUNNING` or `PAUSE`), and while another homing runs.
 

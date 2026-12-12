@@ -132,7 +132,7 @@
    },
    {
     "id": "controllable-11",
-    "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
+    "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed_axes</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
    },
    {
     "id": "controllable-13",

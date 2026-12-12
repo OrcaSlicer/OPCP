@@ -586,7 +586,7 @@
      "result": 0
     }
    },
-   "notes": "<code>axes</code> holds the letters <code>x</code>, <code>y</code> and <code>z</code>; absent or <code>\"\"</code> homes all three. Refused with -19 while a job is preparing or printing, for <code>z</code> while a job is paused, and while another homing runs. May reply <code>\"running\": true</code>; status <code>home_state</code> then reports <code>homing</code>, <code>idle</code> or <code>failed</code>, and <code>homed</code> the homed axes.",
+   "notes": "<code>axes</code> holds the letters <code>x</code>, <code>y</code> and <code>z</code>; absent or <code>\"\"</code> homes all three. Refused with -19 while a job is preparing or printing, for <code>z</code> while a job is paused, and while another homing runs. May reply <code>\"running\": true</code>; status <code>home_state</code> then reports <code>homing</code>, <code>idle</code> or <code>failed</code>, and <code>homed_axes</code> the homed axes.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -639,7 +639,7 @@
      "result": 0
     }
    },
-   "notes": "No request fields. Afterwards <code>homed</code> reports no axis homed. Refused with -19 while a job is printing or paused.",
+   "notes": "No request fields. Afterwards <code>homed_axes</code> reports no axis homed. Refused with -19 while a job is printing or paused.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -1565,7 +1565,7 @@
      "result": 0
     }
    },
-   "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours, 1 to 24; <code>mode</code> <code>0</code> stops. The unit reports <code>dry_status</code>, <code>dry_sub</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code> in <code>ams.ams[]</code>.",
+   "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours, 1 to 24; <code>mode</code> <code>0</code> stops. The unit reports <code>dry_status</code>, <code>dry_sub_status</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code> in <code>ams.ams[]</code>.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_remote_dry</code> <code>true</code>, for a unit whose topology entry has <code>dryer</code> <code>true</code>",

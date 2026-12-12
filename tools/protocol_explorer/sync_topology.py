@@ -102,7 +102,7 @@ RULES = [
      "<code>(ams_id &lt;&lt; 8) | slot_id</code>. None, or unknown, is <code>((255 − n) &lt;&lt; 8) | 0xFF</code>: 65535 for tool 0, 65279 for tool 1.",
      ["06-filament.md#active-slot", "04-status-reporting.md#tool-status"]),
     ("A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool "
-     "in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tnow</code>.",
+     "in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
      ["06-filament.md#units"]),
     ("A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a "
      "topology entry with the same <code>ams_id</code>, and a unit the topology lists and <code>ams</code> does not is absent now, or, on a "

@@ -20,7 +20,7 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 12. MUST answer `info.get_capabilities` with a manifest that carries every key marked **yes** and gives `null` (or no key), never `false`, for an unknown flag ([Capability reporting](#capability-reporting-infoget_capabilities)).
 13. SHOULD repeat the `support_*` values of `push_status` in the manifest, and make the `info.get_capabilities` reply validate against the message schema ([Capability reporting](#capability-reporting-infoget_capabilities)).
 14. MUST keep every report under 64 KiB serialized ([`print.push_status`](#printpush_status)).
-15. SHOULD report its homed axes in `homed`, and the setting of each print option it offers and can read back in `print_options`, and MUST report `home_state` if it accepts `print.home`, each in every full snapshot and in a diff when it changes ([Homed axes and print options](#homed-axes-and-print-options)).
+15. SHOULD report its homed axes in `homed_axes`, and the setting of each print option it offers and can read back in `print_options`, and MUST report `home_state` if it accepts `print.home`, each in every full snapshot and in a diff when it changes ([Homed axes and print options](#homed-axes-and-print-options)).
 16. MUST report every tool, numbered 0 to n − 1, in `device.extruder`, and every nozzle it knows in `device.nozzle`, each tool's `hnow` naming the nozzle mounted on it, a single-tool Printer included, and with more than 15 tools report tool 0 and its nozzle alone ([Tool status](#tool-status), [Nozzle status](#nozzle-status)).
 17. MUST, when anything in the manifest changes, its topology included, publish the whole new manifest on the report topic, without a `sequence_id`, before the first status report that reflects the change ([Manifest lifetime](#manifest-lifetime), [Topology changes](06-filament.md#topology-changes)).
 
@@ -282,7 +282,7 @@ The full snapshot that answers `pushing.pushall` while idle:
     },
     "sdcard": true,
     "support_send_to_sd": true,
-    "homed": "",
+    "homed_axes": "",
     "home_state": "idle",
     "fan_gear": 0,
     "spd_lvl": 2,
@@ -304,7 +304,7 @@ The full snapshot that answers `pushing.pushall` while idle:
 | `device.nozzle` | The tool's nozzle ([Nozzle status](#nozzle-status)) |
 | `sdcard` | Storage is usable; without it the Slicer refuses to print over the LAN |
 | `support_send_to_sd` | The Printer accepts files sent to its storage |
-| `homed`, `home_state` | No axis homed yet, and no homing run: `home_state` is required because the Printer accepts `print.home`, and `homed` is recommended ([Homed axes and print options](#homed-axes-and-print-options)) |
+| `homed_axes`, `home_state` | No axis homed yet, and no homing run: `home_state` is required because the Printer accepts `print.home`, and `homed_axes` is recommended ([Homed axes and print options](#homed-axes-and-print-options)) |
 | `fan_gear` | Optional: fan readings (all off) |
 | `spd_lvl`, `spd_mag` | Optional: the selected speed level and its percentage |
 
@@ -468,7 +468,7 @@ Every Printer reports its tools in `device.extruder`, a single-tool Printer incl
 - Once sent, the block stays in every full snapshot of the session. A Printer withdraws it only with a full snapshot that leaves it out: when its tools change to a layout the block cannot describe, or while it no longer knows their state, such as while its firmware restarts. Unlike other fields, a client drops the block when a full snapshot leaves it out ([Full snapshots and diffs](#full-snapshots-and-diffs)), and reads tool 0 from `nozzle_temper` and `nozzle_target_temper` until the block returns.
 - A client reads each tool from `device.extruder` whenever it is present. `vir_slot` has one entry per tool ([Slot identity](06-filament.md#slot-identity)), and each tool's hardware is in the manifest's `topology` ([Topology](06-filament.md#topology)).
 
-**More than 15 tools.** A Printer with more than 15 tools reports as a single-tool Printer: `device.extruder` for tool 0 alone, with a tool count of 1; one `vir_slot` entry, `"255"`; in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays, and a unit behind a switch with `tnow` only while it is routed to tool 0; and `device.nozzle` with the entry of tool 0's nozzle alone. Its manifest's `topology` still lists every tool and every unit, because the topology describes the hardware, and a client offers only the lanes whose `feeds` or `lane_feeds` reach `T0`, whatever a switched unit's route ([Slot identity](06-filament.md#slot-identity)). The Printer reports `support_tool_select` `false` and refuses `print.select_extruder` with `-19` for every `extruder_index`, 0 included. It refuses with `-19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, among them `print.set_nozzle_temp`, `print.set_extrusion_length`, a load, an unload and a `filament_mapping` entry, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool. An absent `extruder_index` means tool 0.
+**More than 15 tools.** A Printer with more than 15 tools reports as a single-tool Printer: `device.extruder` for tool 0 alone, with a tool count of 1; one `vir_slot` entry, `"255"`; in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays, and a unit behind a switch with `tool_now` only while it is routed to tool 0; and `device.nozzle` with the entry of tool 0's nozzle alone. Its manifest's `topology` still lists every tool and every unit, because the topology describes the hardware, and a client offers only the lanes whose `feeds` or `lane_feeds` reach `T0`, whatever a switched unit's route ([Slot identity](06-filament.md#slot-identity)). The Printer reports `support_tool_select` `false` and refuses `print.select_extruder` with `-19` for every `extruder_index`, 0 included. It refuses with `-19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, among them `print.set_nozzle_temp`, `print.set_extrusion_length`, a load, an unload and a `filament_mapping` entry, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool. An absent `extruder_index` means tool 0.
 
 ### Nozzle status
 
@@ -598,19 +598,19 @@ A client presents each change of `print_error` to a new positive value other tha
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `homed` | string | no | The axes that are homed, as the lowercase letters `x`, `y` and `z` in that order; `""` when none is. Homing an axis adds its letter. Turning the motors off ([`print.motors_off`](05-commands.md#printmotors_off), or the firmware's own command) and a firmware restart remove them |
+| `homed_axes` | string | no | The axes that are homed, as the lowercase letters `x`, `y` and `z` in that order; `""` when none is. Homing an axis adds its letter. Turning the motors off ([`print.motors_off`](05-commands.md#printmotors_off), or the firmware's own command) and a firmware restart remove them |
 | `home_state` | string | no | The outcome of [`print.home`](05-commands.md#printhome): `"homing"` from the moment the Printer accepts it until homing ends, then `"idle"`, or `"failed"` until the next `print.home`; `"idle"` before any homing. A Printer that accepts `print.home` MUST send it. It reports `"failed"` also when the firmware disconnects or restarts during homing |
 | `print_options` | object | no | The setting in effect of each print option the Printer offers and can read back, as a boolean keyed by its [`print.print_option`](05-commands.md#printprint_option) field: `auto_recovery`, `sound_enable`, `nozzle_blob_detect`, `filament_tangle_detect`, `auto_switch_filament` or `air_print_detect` |
 
 - A Printer that sends any of these fields MUST send it in every full snapshot, and in a diff whenever it changes. A diff carries only the `print_options` keys that changed ([Full snapshots and diffs](#full-snapshots-and-diffs)).
-- When homing ends, `homed` reports the homed axes.
-- The Slicer reads `homed` before it jogs an axis, asks its user to home an X, Y or Z axis whose letter is missing, and homes it with [`print.home`](05-commands.md#printhome) ([`print.xyz_ctrl`](05-commands.md#printxyz_ctrl)). Without `homed`, it treats every axis as homed and leaves it to the Printer to refuse the jog.
+- When homing ends, `homed_axes` reports the homed axes.
+- The Slicer reads `homed_axes` before it jogs an axis, asks its user to home an X, Y or Z axis whose letter is missing, and homes it with [`print.home`](05-commands.md#printhome) ([`print.xyz_ctrl`](05-commands.md#printxyz_ctrl)). Without `homed_axes`, it treats every axis as homed and leaves it to the Printer to refuse the jog.
 - An option the Printer does not offer, or whose setting it cannot read back, has no key in `print_options`. Whether a client offers an option at all depends on its flag ([Capability flags](#capability-flags)), never on `print_options`.
 
 A diff after homing, from a Printer whose prompt sound was just turned off:
 
 ```json
-{"print":{"command":"push_status","msg":1,"sequence_id":"31004","homed":"xyz","home_state":"idle","print_options":{"sound_enable":false}}}
+{"print":{"command":"push_status","msg":1,"sequence_id":"31004","homed_axes":"xyz","home_state":"idle","print_options":{"sound_enable":false}}}
 ```
 
 ### Fields defined in other chapters
@@ -804,7 +804,7 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] At level 5, send `ams` and `vir_slot` together, each whole. Describe your hardware in the manifest's `capabilities.topology`, and whenever the manifest changes, publish it whole, without a `sequence_id`, before the first status report that reflects the change.
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.
 - [ ] Omit the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`).
-- [ ] Report `homed`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
+- [ ] Report `homed_axes`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
 - [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the message schema. Report each flag you know truthfully, the manifest-only ones such as `support_fms`, `support_filament_slots` and `support_filament_mapping` included. Use `null`, never `false`, for unknown flags. Report your printer-wide fans with `support_aux_fan` and `support_chamber_fan`.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.

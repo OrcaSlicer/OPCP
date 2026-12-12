@@ -2200,9 +2200,9 @@
    ]
   },
   {
-   "name": "homed",
+   "name": "homed_axes",
    "names": [
-    "homed"
+    "homed_axes"
    ],
    "label": null,
    "alias": [],
@@ -2966,9 +2966,9 @@
    ]
   },
   {
-   "name": "ams.ams[].tnow",
+   "name": "ams.ams[].tool_now",
    "names": [
-    "ams.ams[].tnow"
+    "ams.ams[].tool_now"
    ],
    "label": null,
    "alias": [],
@@ -3080,9 +3080,9 @@
    ]
   },
   {
-   "name": "ams.ams[].dry_sub",
+   "name": "ams.ams[].dry_sub_status",
    "names": [
-    "ams.ams[].dry_sub"
+    "ams.ams[].dry_sub_status"
    ],
    "label": null,
    "alias": [],

@@ -58,7 +58,7 @@
    ]
   },
   {
-   "html": "A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tnow</code>.",
+   "html": "A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
    "links": [
     {
      "href": "06-filament.md#units",
@@ -1088,7 +1088,7 @@
          },
          {
           "id": "1",
-          "tnow": 1,
+          "tool_now": 1,
           "tray": [
            {
             "id": "0",
@@ -1345,7 +1345,7 @@
             "tag_uid": "0000000000000000"
            }
           ],
-          "tnow": 0
+          "tool_now": 0
          }
         ]
        },
@@ -1473,7 +1473,7 @@
     {
      "label": "Unit 2 routed to T15",
      "summary": [
-      "Step 16: tnow is left out while the switch feeds T15; the lanes still reach T0, and a load into tool 0 routes the switch there"
+      "Step 16: tool_now is left out while the switch feeds T15; the lanes still reach T0, and a load into tool 0 routes the switch there"
      ],
      "status": {
       "print": {

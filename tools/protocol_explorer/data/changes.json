@@ -303,7 +303,7 @@
      "ams": [
       {
        "id": "0",
-       "tnow": 0,
+       "tool_now": 0,
        "tray": [
         {
          "id": "0",
@@ -1744,7 +1744,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: routed to tool 1, heating",
-     "detail": "One report carries all three: the slot group, because tnow changed; device.extruder, for the load; and ams_status.",
+     "detail": "One report carries all three: the slot group, because tool_now changed; device.extruder, for the load; and ams_status.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -1754,7 +1754,7 @@
         "ams": [
          {
           "id": "0",
-          "tnow": 1,
+          "tool_now": 1,
           "tray": [
            {
             "id": "0",
@@ -2188,7 +2188,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: heating, 8 hours to go",
-     "detail": "dry_status 2 with dry_sub 1, heating, and dry_time 480 minutes. No reason holds now, so dry_sf_reason is left out, and the receiver, which replaces the group whole, drops it.",
+     "detail": "dry_status 2 with dry_sub_status 1, heating, and dry_time 480 minutes. No reason holds now, so dry_sf_reason is left out, and the receiver, which replaces the group whole, drops it.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -2246,7 +2246,7 @@
            "dry_temperature": 55,
            "dry_duration": 8
           },
-          "dry_sub": 1,
+          "dry_sub_status": 1,
           "dry_time": 480
          },
          {
@@ -2304,7 +2304,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: dehumidifying, 5 hours to go",
-     "detail": "dry_sub 2, and the box is drier: humidity level 4.",
+     "detail": "dry_sub_status 2, and the box is drier: humidity level 4.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -2362,7 +2362,7 @@
            "dry_temperature": 55,
            "dry_duration": 8
           },
-          "dry_sub": 2,
+          "dry_sub_status": 2,
           "dry_time": 300
          },
          {
@@ -2420,7 +2420,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: cooling down",
-     "detail": "Eight hours later: dry_status 3, cooling below the cooling_temp of 45 °C. dry_sub and dry_time are left out; dry_setting stays while dry_status is not 0.",
+     "detail": "Eight hours later: dry_status 3, cooling below the cooling_temp of 45 °C. dry_sub_status and dry_time are left out; dry_setting stays while dry_status is not 0.",
      "payload": {
       "print": {
        "command": "push_status",

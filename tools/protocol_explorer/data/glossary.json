@@ -119,7 +119,7 @@
    "keys": [
     "filament track switch"
    ],
-   "html": "An accessory that routes one box to either of two tools. The box's topology entry lists both tools in <code>feeds</code>, and status reports the tool it is routed to now as <code>tnow</code> (<a href=\"06-filament.md#units\">Units</a>)."
+   "html": "An accessory that routes one box to either of two tools. The box's topology entry lists both tools in <code>feeds</code>, and status reports the tool it is routed to now as <code>tool_now</code> (<a href=\"06-filament.md#units\">Units</a>)."
   },
   {
    "term": "File command",
