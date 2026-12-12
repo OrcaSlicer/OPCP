@@ -406,7 +406,7 @@ Its status, with other `push_status` fields trimmed. `state` 2 says two tools, t
 }
 ```
 
-Tool 0's `snow` 1 is `(0 << 8) | 1`, box 0 slot 1, and its `info` 65546 sets bits 1, 3 and 16: filament present, by a current reading, and a nozzle mounted. Tool 1's `snow` 65024 is `(254 << 8) | 0`, its own external slot, and its `info` 8 leaves bit 16 clear, so whether filament is in the tool is unknown. Each `hnow` names the tool's own entry in `device.nozzle` ([Nozzle status](04-status-reporting.md#nozzle-status)).
+Tool 0's `snow` 1 is `(0 << 8) | 1`, box 0 slot 1, and its `info` 65546 sets bits 1, 3 and 16: filament present, by a current reading, and a nozzle mounted. Tool 1's `snow` 65024 is `(254 << 8) | 0`, its own external slot, and its `info` 8 leaves bit 16 clear, so whether filament is in the tool is unknown. Each `hnow` names the nozzle mounted on the tool, an entry of `device.nozzle`; these nozzles stay on their tools, so each has its tool's number ([Nozzle status](04-status-reporting.md#nozzle-status)).
 
 ## Filament identity
 

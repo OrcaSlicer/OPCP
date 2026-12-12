@@ -81,7 +81,7 @@
    },
    {
     "id": "connected-10",
-    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code> and its nozzle in <code>device.nozzle</code>, a single-tool Printer included; with more than 15 tools, report tool 0 alone. Describe your tools in the manifest's <code>capabilities.topology</code>."
+    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code>, and every nozzle you know in <code>device.nozzle</code>, each tool's <code>hnow</code> naming the nozzle mounted on it, a single-tool Printer included; with more than 15 tools, report tool 0 and its nozzle alone. Describe your tools in the manifest's <code>capabilities.topology</code>."
    }
   ]
  },

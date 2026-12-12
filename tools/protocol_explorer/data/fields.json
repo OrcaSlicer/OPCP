@@ -89,7 +89,7 @@
    "section": "Status reporting and data model (04), Nozzle status",
    "anchor": "04-status-reporting.md#nozzle-status",
    "intro": [
-    "<code>device.nozzle</code> reports each tool's nozzle, beside <code>device.extruder</code>. It is the one report of a nozzle: the manifest, its topology included, describes none."
+    "<code>device.nozzle</code> lists the nozzles the Printer knows, beside <code>device.extruder</code>: each nozzle mounted on a tool, and each spare it holds off the tools, such as in a rack. Each tool's <code>hnow</code> names the nozzle mounted on it (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>). It is the one report of a nozzle: the manifest, its topology included, describes none."
    ]
   },
   {
@@ -1366,7 +1366,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state and nozzle, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
+     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
     }
    ],
    "groups": [
@@ -1395,7 +1395,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state and nozzle, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
+     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
     }
    ],
    "groups": [
@@ -1491,7 +1491,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "n, the tool's own number: tool n's nozzle is the <code>device.nozzle</code> entry whose <code>id</code> is n (<a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)",
+   "html": "The <code>id</code> of the <code>device.nozzle</code> entry of the nozzle mounted on the tool now, 0 to 63 (<a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>). While bit 3 of <code>info</code> is <code>0</code>, no nozzle is mounted, and a client ignores <code>hnow</code>",
    "group": "Tool status",
    "section": "Status reporting and data model (04), Tool status",
    "anchor": "04-status-reporting.md#tool-status",
@@ -1529,7 +1529,7 @@
    "type": "array of object",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>, with <code>device.extruder</code>",
-   "html": "One entry per tool; from a Printer with more than 15 tools, tool 0's alone. The entries need not be in <code>id</code> order",
+   "html": "One entry per nozzle, at most 64; from a Printer with more than 15 tools, the entry of tool 0's nozzle alone. The entries need not be in <code>id</code> order",
    "group": "Nozzle status",
    "section": "Status reporting and data model (04), Nozzle status",
    "anchor": "04-status-reporting.md#nozzle-status",
@@ -1540,7 +1540,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state and nozzle, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
+     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
     }
    ],
    "groups": [
@@ -1558,7 +1558,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "The tool's number, 0 to 14. Other ids are reserved",
+   "html": "The nozzle's number, 0 to 63, which no other entry has. It is an index with no other meaning: a nozzle keeps its number for as long as the Printer knows it, through a swap, and the numbers need not run without gaps",
    "group": "Nozzle status",
    "section": "Status reporting and data model (04), Nozzle status",
    "anchor": "04-status-reporting.md#nozzle-status",

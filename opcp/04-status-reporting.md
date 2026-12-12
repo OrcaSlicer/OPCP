@@ -21,7 +21,7 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 13. SHOULD repeat the `support_*` values of `push_status` in the manifest, and make the `info.get_capabilities` reply validate against the message schema ([Capability reporting](#capability-reporting-infoget_capabilities)).
 14. MUST keep every report under 64 KiB serialized ([`print.push_status`](#printpush_status)).
 15. SHOULD report its homed axes in `homed_axes`, and the setting of each print option it offers and can read back in `print_options`, and MUST report `home_state` if it accepts `print.home`, each in every full snapshot and in a diff when it changes ([Homed axes and print options](#homed-axes-and-print-options)).
-16. MUST report every tool, numbered 0 to n − 1, in `device.extruder` and its nozzle in `device.nozzle`, a single-tool Printer included, and with more than 15 tools report tool 0 alone ([Tool status](#tool-status), [Nozzle status](#nozzle-status)).
+16. MUST report every tool, numbered 0 to n − 1, in `device.extruder`, and every nozzle it knows in `device.nozzle`, each tool's `hnow` naming the nozzle mounted on it, a single-tool Printer included, and with more than 15 tools report tool 0 and its nozzle alone ([Tool status](#tool-status), [Nozzle status](#nozzle-status)).
 17. MUST, when anything in the manifest changes, its topology included, publish the whole new manifest on the report topic, without a `sequence_id`, before the first status report that reflects the change ([Manifest lifetime](#manifest-lifetime), [Topology changes](06-filament.md#topology-changes)).
 
 The [Minimal conforming Printer](#minimal-conforming-printer) gives the three connect-time answers of a single-tool printer in full. Start from it.
@@ -369,7 +369,7 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 | `subtask_name` | string | **yes** | Job display name. Needed while a job is loaded; it may be absent while `IDLE` ([Job and progress](#job-and-progress)) |
 | `print_error` | integer | **yes** | Active job error code, `0` = none ([Errors](#errors)) |
 | `nozzle_temper`, `nozzle_target_temper` | number | **yes** | Tool 0's nozzle °C and target °C ([Temperatures](#temperatures)) |
-| `device.extruder`, `device.nozzle` | object | **yes** | Each tool's state and nozzle, sent while the Printer knows them ([Tool status](#tool-status), [Nozzle status](#nozzle-status)) |
+| `device.extruder`, `device.nozzle` | object | **yes** | Each tool's state, and the Printer's nozzles, sent while the Printer knows them ([Tool status](#tool-status), [Nozzle status](#nozzle-status)) |
 | `bed_temper`, `bed_target_temper` | number | **yes** | Bed °C and target °C ([Temperatures](#temperatures)) |
 | `sdcard` | boolean | **print** | Printer storage present and usable. MUST be in every full snapshot ([Storage](#storage-and-status-level-capability-flags)) |
 | `support_send_to_sd` | boolean | **print** | Printer accepts files sent to its storage ([Storage](#storage-and-status-level-capability-flags)) |
@@ -464,34 +464,49 @@ Every Printer reports its tools in `device.extruder`, a single-tool Printer incl
 | `info[].temp` | integer | **yes** | Current °C in bits 0–15 and target °C in bits 16–31, both in whole degrees |
 | `info[].info` | integer | **yes** | Bit 16: the Printer has a current reading of whether filament is present in the tool. Bit 1: filament is present in the tool; `0` while bit 16 is `0`, because a client may read bit 1 alone. Bit 3: a nozzle is mounted. A Printer sends every other bit as `0`, and a client ignores them |
 | `info[].snow`, `info[].star`, `info[].spre` | integer | **yes** | The slot loaded now, the slot being loaded, and the slot loaded before, each as `(ams_id << 8) \| slot_id`, from the Printer's own load and unload state. Tool n's external slot is `ams_id` 255 − n, slot 0 ([Slot identity](06-filament.md#slot-identity)). None, or unknown, is `((255 − n) << 8) \| 0xFF`. While a load runs on the tool, its `star` names the slot being loaded; while an unload runs on it, `star` is the none value `((255 − n) << 8) \| 0xFF`; while no change runs on it, `star` equals `snow` |
-| `info[].hnow` | integer | **yes** | n, the tool's own number: tool n's nozzle is the `device.nozzle` entry whose `id` is n ([Nozzle status](#nozzle-status)) |
+| `info[].hnow` | integer | **yes** | The `id` of the `device.nozzle` entry of the nozzle mounted on the tool now, 0 to 63 ([Nozzle status](#nozzle-status)). While bit 3 of `info` is `0`, no nozzle is mounted, and a client ignores `hnow` |
 | `info[].filam_bak` | array of integer | no | `[]` or absent |
 
 - A Printer sends `device.extruder` whole in every full snapshot and in every diff in which any part of it changes.
 - Once sent, the block stays in every full snapshot of the session. A Printer withdraws it only with a full snapshot that leaves it out: when its tools change to a layout the block cannot describe, or while it no longer knows their state, such as while its firmware restarts. Unlike other fields, a client drops the block when a full snapshot leaves it out ([Full snapshots and diffs](#full-snapshots-and-diffs)), and reads tool 0 from `nozzle_temper` and `nozzle_target_temper` until the block returns.
 - A client reads each tool from `device.extruder` whenever it is present. `vir_slot` has one entry per tool ([Slot identity](06-filament.md#slot-identity)), and each tool's hardware is in the manifest's `topology` ([Topology](06-filament.md#topology)).
 
-**More than 15 tools.** A Printer with more than 15 tools reports as a single-tool Printer: `device.extruder` for tool 0 alone, with a tool count of 1; one `vir_slot` entry, `"255"`; in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays, and a unit behind a switch with `tool_now` only while it is routed to tool 0; `filament_state`, when it reports one, for the slots these list; and `device.nozzle` with tool 0's entry alone. Its manifest's `topology` still lists every tool and every unit, because the topology describes the hardware, and a client offers only the lanes whose `feeds` or `lane_feeds` reach `T0`, whatever a switched unit's route ([Slot identity](06-filament.md#slot-identity)). The Printer reports `support_tool_select` `false` and refuses `print.select_extruder` with `-19` for every `extruder_index`, 0 included. It refuses with `-19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, among them `print.set_nozzle_temp`, `print.set_extrusion_length`, a load, an unload and a `filament_mapping` entry, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool. An absent `extruder_index` means tool 0.
+**More than 15 tools.** A Printer with more than 15 tools reports as a single-tool Printer: `device.extruder` for tool 0 alone, with a tool count of 1; one `vir_slot` entry, `"255"`; in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays, and a unit behind a switch with `tool_now` only while it is routed to tool 0; `filament_state`, when it reports one, for the slots these list; and `device.nozzle` with the entry of tool 0's nozzle alone. Its manifest's `topology` still lists every tool and every unit, because the topology describes the hardware, and a client offers only the lanes whose `feeds` or `lane_feeds` reach `T0`, whatever a switched unit's route ([Slot identity](06-filament.md#slot-identity)). The Printer reports `support_tool_select` `false` and refuses `print.select_extruder` with `-19` for every `extruder_index`, 0 included. It refuses with `-19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, among them `print.set_nozzle_temp`, `print.set_extrusion_length`, a load, an unload and a `filament_mapping` entry, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool. An absent `extruder_index` means tool 0.
 
 ### Nozzle status
 
-`device.nozzle` reports each tool's nozzle, beside `device.extruder`. It is the one report of a nozzle: the manifest, its topology included, describes none.
+`device.nozzle` lists the nozzles the Printer knows, beside `device.extruder`: each nozzle mounted on a tool, and each spare it holds off the tools, such as in a rack. Each tool's `hnow` names the nozzle mounted on it ([Tool status](#tool-status)). It is the one report of a nozzle: the manifest, its topology included, describes none.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `device.nozzle.info` | array of object | **yes**, with `device.extruder` | One entry per tool; from a Printer with more than 15 tools, tool 0's alone. The entries need not be in `id` order |
-| `info[].id` | integer | **yes** | The tool's number, 0 to 14. Other ids are reserved |
+| `device.nozzle.info` | array of object | **yes**, with `device.extruder` | One entry per nozzle, at most 64; from a Printer with more than 15 tools, the entry of tool 0's nozzle alone. The entries need not be in `id` order |
+| `info[].id` | integer | **yes** | The nozzle's number, 0 to 63, which no other entry has. It is an index with no other meaning: a nozzle keeps its number for as long as the Printer knows it, through a swap, and the numbers need not run without gaps |
 | `info[].diameter` | number | **yes** | Millimetres, greater than 0, such as `0.4` |
 | `info[].type` | string | **yes** | A four-character code such as `HS01`, whose second character is the flow (`S` standard, `H` high flow) and whose last two are the material (`00` stainless steel, `01` hardened steel, `05` tungsten carbide); the material's name, `"brass"`, `"stainless_steel"`, `"hardened_steel"` or `"tungsten_carbide"`, when the flow is not known; `"N/A"` when the Printer does not know the nozzle |
 
-A Printer sends `device.nozzle` whole in every full snapshot and in every diff in which any entry changes, so a swapped nozzle shows at once, and withdraws it together with `device.extruder`.
+- A Printer sends `device.nozzle` whole in every full snapshot and in every diff in which an entry changes, comes or goes, and withdraws it together with `device.extruder`. A swap that only moves nozzles between the tools and the spares changes no entry: it shows as a change of `hnow` in `device.extruder`.
+- The `hnow` of each tool with a nozzle mounted names an entry of the `device.nozzle` last sent, the one in the same report included, and no two tools name the same entry. An entry that no tool names is a spare. OPCP 1.1 reports neither where a spare sits nor which tools can take it.
+- A Printer whose nozzles stay on their tools numbers each nozzle as its tool, so that each tool's `hnow` is its own number.
+- A client that finds a tool's `hnow` naming no entry shows that tool's nozzle as unknown, and keeps the rest of the block.
 
-A Printer that does not know a tool's nozzle sends its `type` as `"N/A"` with the diameter its firmware is configured for. It never sends a diameter of `0` or less for an unknown nozzle: a client ignores a `device.nozzle` block in which any diameter is not greater than 0, and keeps the nozzles it had before. A Printer that knows no diameter for a tool leaves `device.nozzle` out until it does, and sends `device.extruder` without it; a client then shows no nozzle.
+A Printer that does not know a mounted nozzle sends its `type` as `"N/A"` with the diameter its firmware is configured for. It never sends a diameter of `0` or less for an unknown nozzle: a client ignores a `device.nozzle` block in which any diameter is not greater than 0, and keeps the nozzles it had before. A Printer that knows no diameter for a mounted nozzle leaves `device.nozzle` out until it does, and sends `device.extruder` without it; a client then shows no nozzle. It lists a spare only once it knows the spare's diameter.
 
-A diff from a two-tool Printer after a 0.6 mm brass nozzle was fitted to tool 1:
+A diff from a two-tool Printer whose nozzles stay on their tools, after a 0.6 mm brass nozzle was fitted to tool 1:
 
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31006","device":{"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"HS01"},{"id":1,"diameter":0.6,"type":"brass"}]}}}}
+```
+
+A two-tool Printer with two spare nozzles in a rack reports four nozzles. Its full snapshot, with other `push_status` fields trimmed, shows tool 0 holding nozzle 0 and tool 1 holding nozzle 1; nozzles 2 and 3 are spares:
+
+```json
+{"print":{"command":"push_status","msg":0,"sequence_id":"31010","gcode_state":"IDLE","device":{"extruder":{"state":2,"info":[{"id":0,"temp":25,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0},{"id":1,"temp":25,"info":8,"snow":65279,"star":65279,"spre":65279,"hnow":1}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"HS01"},{"id":1,"diameter":0.4,"type":"HS01"},{"id":2,"diameter":0.4,"type":"HH01"},{"id":3,"diameter":0.6,"type":"HS00"}]}}}}
+```
+
+Tool 1 then swaps nozzle 1 for nozzle 3. No entry changes, so the diff carries `device.extruder` alone, with tool 1's `hnow` 3; nozzle 1 is now a spare:
+
+```json
+{"print":{"command":"push_status","msg":1,"sequence_id":"31011","device":{"extruder":{"state":2,"info":[{"id":0,"temp":25,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0},{"id":1,"temp":25,"info":8,"snow":65279,"star":65279,"spre":65279,"hnow":3}]}}}}
 ```
 
 ### Filament change progress
@@ -792,7 +807,7 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] Send at least one report every 10 s, whether or not anything changed. A client treats the Printer as disconnected after 30 s of silence. A minimal diff works as a keep-alive.
 - [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Report a cancel as `FAILED` with `print_error` `0x0300400C`.
 - [ ] Always include `gcode_state`, `mc_percent`, `mc_remaining_time` (minutes), `print_error`, `subtask_name` while a job is loaded, the bed temperatures and the nozzle temperatures (a multi-tool Printer reports tool 0 there), and `sdcard: true` if the Printer accepts prints. Compare your answers with the [minimal conforming Printer](#minimal-conforming-printer).
-- [ ] Report every tool, numbered 0 to n − 1, in `device.extruder` and its nozzle in `device.nozzle`, each whole in every full snapshot and in every diff that changes it; with more than 15 tools, report tool 0 alone.
+- [ ] Report every tool, numbered 0 to n − 1, in `device.extruder`, and every nozzle you know in `device.nozzle`, each tool's `hnow` naming the nozzle mounted on it, each block whole in every full snapshot and in every diff that changes it; with more than 15 tools, report tool 0 and its nozzle alone.
 - [ ] At level 5, send `ams`, `vir_slot` and any `filament_state` together, each whole. Describe your hardware in the manifest's `capabilities.topology`, and whenever the manifest changes, publish it whole, without a `sequence_id`, before the first status report that reflects the change.
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.
 - [ ] Omit the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`).
