@@ -1,5 +1,0 @@
-{"trace_id":"neg_reconnect_storm","step":1,"direction":"printer_to_client","tunnel":"lan","expected_result":"connection_lost","message":{"event":{"event":"client.disconnected"}}}
-{"trace_id":"neg_reconnect_storm","step":2,"direction":"client_internal","tunnel":"lan","expected_result":"backoff_1s","message":{"retry_delay_ms":1000}}
-{"trace_id":"neg_reconnect_storm","step":3,"direction":"client_internal","tunnel":"lan","expected_result":"backoff_2s","message":{"retry_delay_ms":2000}}
-{"trace_id":"neg_reconnect_storm","step":4,"direction":"client_internal","tunnel":"lan","expected_result":"backoff_4s","message":{"retry_delay_ms":4000}}
-{"trace_id":"neg_reconnect_storm","step":5,"direction":"client_internal","tunnel":"lan","expected_result":"max_backoff_cap","message":{"retry_delay_ms":32000}}

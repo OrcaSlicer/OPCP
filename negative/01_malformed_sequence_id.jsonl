@@ -1,2 +1,2 @@
 {"trace_id":"neg_malformed_sequence_id","step":1,"direction":"client_to_printer","tunnel":"lan","expected_result":"reject_schema","message":{"print":{"command":"pause","sequence_id":21001}}}
-{"trace_id":"neg_malformed_sequence_id","step":2,"direction":"printer_to_client","tunnel":"lan","expected_result":"error_response","message":{"print":{"command":"pause","sequence_id":"21001","result":"fail","errno":-19,"reason":"sequence_id must be numeric string"}}}
+{"trace_id":"neg_malformed_sequence_id","step":2,"direction":"printer_to_client","tunnel":"lan","expected_result":"error_response","message":{"print":{"command":"pause","sequence_id":"21001","result":-19,"reason":"sequence_id must be numeric string"}}}

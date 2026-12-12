@@ -1,22 +1,18 @@
 {
   "version": "OPCP 1.1",
   "facts": [
-    ["Discovery", "SSDP M-SEARCH to 239.255.255.250:1900, then GET the device description"],
+    ["Discovery", "SSDP M-SEARCH to 239.255.255.250:1900; the unicast answer carries the id, name and model"],
     ["LAN session", "MQTT 3.1.1 over WebSocket at ws://{printer}:8280/mqtt"],
     ["Topics", "device/{device_id}/request and device/{device_id}/report"],
     ["Message", "JSON, one command or report per MQTT PUBLISH"]
   ],
   "ports": [
-    ["SSDP search: M-SEARCH to 239.255.255.250:1900, unicast 200 OK back", "UDP 1900 · Printer listens", "01-discovery.md"],
-    ["SSDP announcements, mDNS / DNS-SD (optional; a Slicer uses neither)", "UDP multicast 1900; UDP 224.0.0.251:5353 · Printer sends", "01-discovery.md"],
-    ["Device description at the SSDP LOCATION", "HTTP, TCP 8280 recommended (8280 when LOCATION has no port) · Printer listens", "01-discovery.md"],
-    ["Identity page GET /", "HTTP, TCP 8280 or the port the user types · Printer listens", "01-discovery.md"],
-    ["LAN session GET /mqtt: WebSocket, MQTT 3.1.1", "Plain ws://, TCP 8280 (MUST) · Printer listens", "02-lan-connection.md"],
-    ["Thumbnails GET /files/thumbnail", "HTTP, TCP 8280 · Printer listens", "07-files-and-print-jobs.md"],
-    ["Native free-space check GET /files/space and upload POST /files/upload", "HTTP on the LAN session port, TCP 8280, with the access code in X-Api-Key · Printer listens", "07-files-and-print-jobs.md"],
-    ["Camera streams advertised in ipcam.stream_mode", "HTTP MJPEG or snapshots, or RTSP, on any port, without credentials · Printer listens", "08-camera.md"],
-    ["Cloud REST: register, status checkpoints, capabilities, verify, unpair, print-job downloads, file exports", "HTTPS to {api_url}, TCP 443 · Printer dials", "09-cloud-printer.md"],
-    ["Cloud command session …/printer-connectors/{connector_id}/mqtt, and the /camera and /timelapse signaling sockets", "WSS to {api_url}, TCP 443 · Printer dials", "09-cloud-printer.md"],
-    ["WebRTC camera and timelapse data channels", "Ports chosen by ICE, with the Printer's own STUN servers · peer to peer, or through the viewer's TURN relay when that fails", "08-camera.md"]
+    ["SSDP search: M-SEARCH to 239.255.255.250:1900, unicast 200 OK with the identity back", "UDP 1900 · Printer listens", "01-discovery.md"],
+    ["SSDP ssdp:alive announcements (optional; a Slicer takes one with the OPCP USN as a discovery answer)", "UDP multicast 239.255.255.250:1900 · Printer sends, Slicer listens", "01-discovery.md"],
+    ["mDNS / DNS-SD (optional; a Slicer does not use it)", "UDP 224.0.0.251:5353 · Printer sends", "01-discovery.md"],
+    ["Identity page GET /", "HTTP, TCP 8280 (SHOULD) or the port the user types · Printer listens", "01-discovery.md"],
+    ["LAN session GET /mqtt: WebSocket, MQTT 3.1.1", "Plain ws://, TCP 8280 (MUST); a Slicer may also use the LOCATION or typed port · Printer listens", "02-lan-connection.md"],
+    ["The byte transfers: GET /files/download (part=thumbnail for a picture) and the uploads under POST /files/uploads; the file commands ride the LAN session", "HTTP on the LAN session's port, normally TCP 8280, with the access code in X-Api-Key · Printer listens", "07-files-and-print-jobs.md"],
+    ["Camera streams advertised in ipcam.streams", "HTTP MJPEG or snapshots, or RTSP, on any port, without credentials · Printer listens", "08-camera.md"]
   ]
 }

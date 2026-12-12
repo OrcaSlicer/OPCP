@@ -8,12 +8,15 @@
 <main id="top">
   <section class="intro">
     <div class="wrap">
-      <div>
-        <p class="eyebrow">Orca Printing Communication Protocol</p>
-        <h1>How a Slicer finds a printer, connects to it and keeps talking</h1>
+      <div class="intro-text">
+        <h1>How OrcaSlicer talks to a printer</h1>
         <p class="lede" id="lede"></p>
       </div>
-      <dl class="facts" id="facts"></dl>
+      <nav class="route" id="route" aria-label="Learning route"></nav>
+      <div class="intro-foot">
+        <p class="intro-ref" id="intro-ref"></p>
+        <dl class="facts" id="facts"></dl>
+      </div>
     </div>
   </section>
 
@@ -21,10 +24,7 @@
     <div class="wrap">
       <div class="panel-head">
         <h2>Who talks to whom</h2>
-        <p>Three parties and seven links. On the LAN the Slicer talks to the Printer directly. Through the Cloud, both sides dial out to the relay and exchange the same JSON messages. Select a link to see what it carries.</p>
-      </div>
-      <div class="map-tools">
-        <div class="seg" id="map-mode" role="group" aria-label="Paths to show"></div>
+        <p>The Slicer and the Printer talk directly, over four links on the network they share; behind the Printer sits its firmware, which the protocol leaves to the implementation. Select a link to see what it carries.</p>
       </div>
       <div class="map-grid">
         <figure class="card map-fig">
@@ -43,8 +43,8 @@
   <section class="panel" id="flows" data-nav="Flows">
     <div class="wrap">
       <div class="panel-head">
-        <h2>Message flows, step by step</h2>
-        <p>Every conversation in the protocol as a ladder diagram. Pick a flow, press play or step through it, and read the real payload of each message on the right.</p>
+        <h2>Message flows</h2>
+        <p>The protocol's main conversations as ladder diagrams. Pick a flow, press play or step through it, and read the payload of each message on the right.</p>
       </div>
       <div class="scn" id="scn"></div>
       <div class="card player" id="player">
@@ -75,10 +75,9 @@
     <div class="wrap">
       <div class="panel-head">
         <h2>One message on the wire</h2>
-        <p>A command is a small JSON object inside an MQTT PUBLISH inside a WebSocket frame. Pick a message and a path, select a layer to see what it adds, and read the exact bytes of the MQTT packet.</p>
+        <p>A command is a small JSON object inside an MQTT PUBLISH inside a WebSocket frame. Pick a message, select a layer to see what it adds, and read the exact bytes of the MQTT packet.</p>
       </div>
       <div class="ana-tools">
-        <div class="seg" id="ana-mode" role="group" aria-label="Path"></div>
         <select class="sel" id="ana-msg" aria-label="Message"></select>
       </div>
       <div class="ana-grid">
@@ -94,7 +93,7 @@
   <section class="panel" id="sync" data-nav="Status">
     <div class="wrap">
       <div class="panel-head">
-        <h2>Status sync lab</h2>
+        <h2>Snapshots and diffs</h2>
         <p id="sync-lede"></p>
       </div>
       <div class="lab" id="lab"></div>
@@ -114,14 +113,112 @@
     </div>
   </section>
 
+  <section class="panel" id="manifest" data-nav="Manifest">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>The capability manifest</h2>
+        <p id="mf-lede"></p>
+      </div>
+      <h3 class="sub">When the Slicer asks for it</h3>
+      <div class="mf-two">
+        <figure class="card mf-fig"><div id="mf-life-svg"></div><figcaption class="note" id="mf-life-cap"></figcaption></figure>
+        <div class="card mf-side" id="mf-life-side" aria-live="polite"></div>
+      </div>
+      <h3 class="sub">What is in it</h3>
+      <div class="mf-two">
+        <div class="card mf-code" id="mf-code"></div>
+        <div class="card mf-side" id="mf-part" aria-live="polite"></div>
+      </div>
+      <h3 class="sub">What the Slicer offers because of it</h3>
+      <p class="mf-note" id="mf-lab-lede"></p>
+      <div class="mf-lab">
+        <div class="card mf-knobs" id="mf-knobs"></div>
+        <div class="card mf-out">
+          <div class="mf-out-head" id="mf-out-head" aria-live="polite"></div>
+          <div class="tbl-wrap"><table class="grid" id="mf-out"></table></div>
+        </div>
+      </div>
+      <h3 class="sub">Manifest or status?</h3>
+      <div class="card tbl-wrap"><table class="grid" id="mf-vs"></table></div>
+      <h3 class="sub">Rules to remember</h3>
+      <ol class="card topo-rules" id="mf-rules"></ol>
+    </div>
+  </section>
+
+  <section class="panel" id="topology" data-nav="Lab">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>Tools and filament</h2>
+        <p id="topo-lede"></p>
+      </div>
+      <div class="scn" id="lab-pick"></div>
+      <div class="card chg-player" id="lab-card" tabindex="-1">
+        <div class="chg-top">
+          <div id="lab-title"></div>
+          <div class="ctl chg-ctl" id="lab-ctl">
+            <button class="btn icon" id="lab-prev" aria-label="Previous message"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+            <button class="btn primary" id="lab-play"><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg><span>Play</span></button>
+            <button class="btn icon" id="lab-next" aria-label="Next message"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+            <input type="range" id="lab-scrub" min="0" max="0" value="0" step="1" aria-label="Message">
+            <span class="count" id="lab-count"></span>
+            <select class="sel" id="lab-speed" aria-label="Playback speed">
+              <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+            </select>
+          </div>
+        </div>
+        <div class="chg-body">
+          <div class="chg-left">
+            <figure class="chg-stage">
+              <div class="chg-now" id="lab-now" aria-live="polite"></div>
+              <div id="lab-svg"></div>
+              <figcaption class="topo-legend" id="lab-legend"></figcaption>
+            </figure>
+            <ol class="chg-steps" id="lab-steps"></ol>
+          </div>
+          <div class="chg-insp">
+            <div class="seg" id="lab-tab" role="group" aria-label="Inspector"></div>
+            <div class="chg-pane" id="lab-pane" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+      <h3 class="sub lab-changes">Which keys each change sends</h3>
+      <div class="card tbl-wrap lab-changes"><table class="grid chg-matrix" id="lab-matrix"></table></div>
+      <p class="note chg-legend lab-changes" id="lab-matrix-legend"></p>
+      <h3 class="sub">Rules to read the drawing by</h3>
+      <ol class="card topo-rules" id="topo-rules"></ol>
+      <h3 class="sub lab-changes">Rules for what a change sends</h3>
+      <ol class="card topo-rules lab-changes" id="chg-rules"></ol>
+    </div>
+  </section>
+
+  <section class="panel" id="fields" data-nav="Fields">
+    <div class="wrap">
+      <div class="panel-head">
+        <h2>Every field a Printer reports</h2>
+        <p id="fld-lede"></p>
+      </div>
+      <div class="fld-legend" id="fld-legend"></div>
+      <div class="tools">
+        <input type="search" id="fld-q" placeholder="Filter by field or description" aria-label="Filter fields">
+        <div class="seg" id="fld-chapter" role="group" aria-label="Chapter"></div>
+        <div class="seg" id="fld-req" role="group" aria-label="Required"></div>
+        <span class="note" id="fld-count"></span>
+      </div>
+      <div class="tools"><div class="seg" id="fld-group" role="group" aria-label="Group"></div></div>
+      <div class="fld-intro" id="fld-intro" aria-live="polite"></div>
+      <div class="card tbl-wrap tall"><table class="grid" id="fld-table"></table></div>
+    </div>
+  </section>
+
   <section class="panel" id="commands" data-nav="Commands">
     <div class="wrap">
       <div class="panel-head">
-        <h2>Command catalog</h2>
+        <h2>Commands and routes</h2>
         <p id="cmd-lede"></p>
       </div>
       <div class="tools">
-        <input type="search" id="cmd-q" placeholder="Filter by name or purpose" aria-label="Filter commands">
+        <input type="search" id="cmd-q" placeholder="Filter by name or purpose" aria-label="Filter commands and routes">
+        <div class="seg" id="cmd-channel" role="group" aria-label="Channel"></div>
         <div class="seg" id="cmd-level" role="group" aria-label="Level"></div>
         <div class="seg" id="cmd-filter" role="group" aria-label="Group"></div>
         <span class="note" id="cmd-count"></span>

@@ -76,7 +76,6 @@ ALLOW = {
         "OrcaSonar": "the test tool and the simulator ship with OrcaSonar",
     },
     "01-discovery.md": {
-        "OrcaSonar": "the literal token of an SSDP SERVER header that the Slicer's discovery filter matches",
         "OrcaSlicer": "OrcaSlicer's printer profiles are the registry of model_id values both sides share",
     },
     "06-filament.md": {
