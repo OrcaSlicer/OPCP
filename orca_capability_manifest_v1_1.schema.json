@@ -8,9 +8,7 @@
     "schema_version",
     "profile",
     "conformance_level",
-    "supported_commands",
-    "required_status_fields",
-    "supported_features"
+    "required_status_fields"
   ],
   "properties": {
     "protocol_version": {
@@ -32,35 +30,12 @@
     "agent_id": {
       "type": "string"
     },
-    "supported_commands": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event|files)\\.[a-z_]+$"
-      }
-    },
     "required_status_fields": {
       "type": "array",
       "uniqueItems": true,
       "items": {
         "type": "string"
       }
-    },
-    "supported_features": {
-      "type": "object",
-      "properties": {
-        "lan": { "type": "boolean" },
-        "fms": { "type": "boolean" },
-        "filament_slots": { "type": "boolean" },
-        "filament_mapping": { "type": "boolean" },
-        "camera": { "type": "boolean" },
-        "ai_detection": { "type": "boolean" },
-        "upgrade": { "type": "boolean" },
-        "diff_updates": { "type": "boolean" }
-      },
-      "required": ["lan", "diff_updates"],
-      "additionalProperties": true
     },
     "bridge_requirements": {
       "type": "object",
@@ -80,32 +55,18 @@
       "properties": {
         "source": { "type": "string" },
         "flags_schema": { "type": "string", "enum": ["orca.capabilities.v1"] },
-        "protocol": {
-          "type": "object",
-          "properties": {
-            "supported_commands": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "pattern": "^(pushing|info|print|system|camera|xcam|upgrade|event|files)\\.[a-z_]+$"
-              }
-            },
-            "required_status_fields": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": { "type": "string" }
-            },
-            "features": {
-              "type": "object",
-              "additionalProperties": { "type": "boolean" }
-            }
-          },
-          "additionalProperties": true
-        },
         "flags": {
+          "description": "Feature flags. A gated command is sent only when the flag its gate names is true (OPCP, Status reporting: Command gating). The flags listed here are reported in the manifest only; the others also in push_status, with the same value.",
           "type": "object",
           "propertyNames": { "pattern": "^support_[a-z0-9_]+$" },
+          "properties": {
+            "support_filament_slots": { "type": ["boolean", "null"], "description": "Stores slot records and accepts print.ams_filament_setting." },
+            "support_fms": { "type": ["boolean", "null"], "description": "Bridges print.ams_change_filament, print.ams_control, print.ams_user_setting, print.ams_get_rfid and print.auto_stop_ams_dry." },
+            "support_filament_mapping": { "type": ["boolean", "null"], "description": "Accepts filament_mapping on print.gcode_file." },
+            "support_remote_dry": { "type": ["boolean", "null"], "description": "Accepts print.ams_filament_drying for every unit whose material_units entry has dryer true." },
+            "support_air_purification": { "type": ["boolean", "null"], "description": "Purifies the chamber air after a print, reporting stg_cur 66, and stops it on print.close_air_filt." },
+            "support_tool_select": { "type": ["boolean", "null"], "description": "Has two to fifteen tools, each reachable with print.select_extruder." }
+          },
           "additionalProperties": {
             "type": ["boolean", "integer", "object", "null"]
           }
@@ -173,20 +134,6 @@
       },
       "then": {
         "properties": {
-          "supported_commands": {
-            "allOf": [
-              { "contains": { "const": "pushing.pushall" } },
-              { "contains": { "const": "info.get_version" } },
-              { "contains": { "const": "print.push_status" } },
-              { "contains": { "const": "print.pause" } },
-              { "contains": { "const": "print.resume" } },
-              { "contains": { "const": "print.stop" } },
-              { "contains": { "const": "print.gcode_line" } },
-              { "contains": { "const": "print.gcode_file" } },
-              { "contains": { "const": "print.set_bed_temp" } },
-              { "contains": { "const": "print.set_nozzle_temp" } }
-            ]
-          },
           "required_status_fields": {
             "allOf": [
               { "contains": { "const": "command" } },
@@ -212,16 +159,6 @@
       "then": {
         "required": ["bridge_requirements"],
         "properties": {
-          "supported_commands": {
-            "allOf": [
-              { "contains": { "const": "pushing.pushall" } },
-              { "contains": { "const": "print.push_status" } },
-              { "contains": { "const": "print.pause" } },
-              { "contains": { "const": "print.resume" } },
-              { "contains": { "const": "print.stop" } },
-              { "contains": { "const": "print.gcode_line" } }
-            ]
-          },
           "bridge_requirements": {
             "required": [
               "native_transport_ingest",

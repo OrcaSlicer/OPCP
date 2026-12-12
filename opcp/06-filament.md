@@ -15,16 +15,16 @@ Filament state travels in the slot group of `print.push_status`: the `ams`, `vir
 5. SHOULD report empty, unknown and unconfigured slots in the defined forms, and keep a configured slot listed while it is empty or its contents are unknown ([Empty, unknown and unconfigured slots](#empty-unknown-and-unconfigured-slots)).
 6. MUST store `tray_info_idx` verbatim and report it back unchanged ([Filament identity](#filament-identity)).
 7. SHOULD report the Orca `filament_id`, or an empty id with the correct `tray_type`, for material you learn by yourself ([Filament identity](#filament-identity)).
-8. MUST advertise `filament_slots`, `fms` and `filament_mapping` truthfully, and MUST NOT list in `supported_commands` a command you do not accept ([Capability advertisement](#capability-advertisement)).
-9. SHOULD advertise `filament_slots` also without a box, so that the spool holder can be recorded ([A Printer without a multi-material unit](#a-printer-without-a-multi-material-unit)).
-10. MUST, when you advertise `filament_slots`, accept slot edits through `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, persist the record, reply (SHOULD) with the complete slot as stored, then publish the new status ([Slot editing](#slot-editing)).
+8. MUST report `support_filament_slots`, `support_fms`, `support_filament_mapping` and `support_remote_dry` truthfully ([Capability advertisement](#capability-advertisement)).
+9. SHOULD report `support_filament_slots` `true` also without a box, so that the spool holder can be recorded ([A Printer without a multi-material unit](#a-printer-without-a-multi-material-unit)).
+10. MUST, when you report `support_filament_slots` `true`, accept slot edits through `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, persist the record, reply (SHOULD) with the complete slot as stored, then publish the new status ([Slot editing](#slot-editing)).
 11. MUST, if you advertise `filament_mapping`, apply the map atomically with the start and for that job only, on `print.gcode_file`, and refuse an entry whose slot cannot reach the tool it names, or that names no tool for a slot that reaches several ([Per-print filament mapping](#per-print-filament-mapping)).
 12. MUST, if you load filament, accept `print.ams_change_filament` with the tool in `extruder_id`, refuse a slot that cannot reach that tool, never rely on its `curr_temp` and `tar_temp` for safety, and keep each tool's slot fields in `device.extruder` current ([Loading, unloading and box control](#loading-unloading-and-box-control), [Active slot](#active-slot)).
-13. MUST refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
+13. MUST refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` while you do not report `support_filament_mapping` `true` ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
 14. MUST, when you report spool inventory, send it as `filament_state` in every report of the slot group, also when no slot has any ([Spool inventory](#spool-inventory-filament_state)).
 15. MUST describe every unit in the manifest's `capabilities.topology.material_units[]`, a unit that dries with its drying temperature range, and send the topology's `structure_hash` in status, changed whenever the topology changes ([Units](#units), [`structure_hash`](#structure_hash)).
 16. MUST, if you report `ams_status`, keep its `main` at 1, and the loading bits of `device.extruder.state` set, from accepting a load or an unload until the change ends ([Filament change progress](04-status-reporting.md#filament-change-progress)).
-17. MUST, when you list `print.ams_filament_drying`, accept it for every unit whose manifest entry has `dryer` `true`, refuse with `result` −19 a `temp` outside that entry's `dry_temp_min` to `dry_temp_max`, and report each such unit's drying in its `ams.ams[]` entry ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
+17. MUST, when you report `support_remote_dry` `true`, accept `print.ams_filament_drying` for every unit whose manifest entry has `dryer` `true`, refuse with `result` −19 a `temp` outside that entry's `dry_temp_min` to `dry_temp_max`, and report each such unit's drying in its `ams.ams[]` entry ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
 
 ## Slot identity
 
@@ -55,7 +55,7 @@ Filament state is not a message of its own. It travels inside `print.push_status
 The simplest Printer has one tool and a spool holder. It still takes part:
 
 - It reports `ams` with `"ams": []`, one `vir_slot` entry per tool and `structure_hash`, and its manifest's `material_units` is `[]` ([Example: single tool, no box](#example-single-tool-no-box)). Sending the empty `ams` object lets the Slicer clear any boxes it remembered.
-- It SHOULD advertise `filament_slots` and accept `print.ams_filament_setting` for `ams_id` 255 (and 254 … for further tools), so users can record what is on the spool holder and sync it ([Slot editing](#slot-editing)).
+- It SHOULD report `support_filament_slots` `true` and accept `print.ams_filament_setting` for `ams_id` 255 (and 254 … for further tools), so users can record what is on the spool holder and sync it ([Slot editing](#slot-editing)).
 - It advertises `fms: false` and `filament_mapping: false` unless it implements them; the Slicer never sends `filament_mapping` to a Printer that reports no box.
 
 ### Delivery rules
@@ -84,7 +84,7 @@ sequenceDiagram
     Slicer->>Printer: pushing.pushall
     Slicer->>Printer: info.get_capabilities
     Printer-->>Slicer: print.push_status msg=0 (the whole slot group)
-    Printer-->>Slicer: reply with features and topology (material_units, structure_hash)
+    Printer-->>Slicer: reply with flags and topology (material_units, structure_hash)
     Note over Printer: a slot record changes
     Printer-->>Slicer: print.push_status msg=1 (the whole slot group)
     Note over Slicer: each key of the group replaced whole:<br/>units, trays and spool holders it leaves out are gone
@@ -444,15 +444,16 @@ For a material that matches no preset id the Printer knows, it reports `tray_inf
 
 ## Capability advertisement
 
-Three booleans in `supported_features` of the `info.get_capabilities` reply gate the filament features ([Command gating](04-status-reporting.md#command-gating)).
+Four manifest flags in `capabilities.flags` of the `info.get_capabilities` reply gate the filament features ([Command gating](04-status-reporting.md#command-gating), [Capability flags](04-status-reporting.md#capability-flags)).
 
-| Feature | Type | Meaning |
+| Flag | Type | Meaning |
 |---|---|---|
-| `filament_slots` | boolean | The Printer stores slot records and accepts `print.ams_filament_setting`. |
-| `fms` | boolean | The Printer bridges physical filament commands (load/unload, box control, RFID refresh, drying stop). |
-| `filament_mapping` | boolean | The Printer accepts the `filament_mapping` field on `print.gcode_file`. |
+| `support_filament_slots` | boolean | The Printer stores slot records and accepts `print.ams_filament_setting`. |
+| `support_fms` | boolean | The Printer bridges physical filament commands (load/unload, box control, RFID refresh, drying stop). |
+| `support_filament_mapping` | boolean | The Printer accepts the `filament_mapping` field on `print.gcode_file`. |
+| `support_remote_dry` | boolean | The Printer accepts `print.ams_filament_drying` for every unit whose manifest entry has `dryer` `true`. |
 
-The three are independent: a Printer with only external spools typically advertises `filament_slots: true`, `fms: false`, `filament_mapping: false`. The Slicer reads only JSON booleans here, and treats all three as `false` until the capabilities reply arrives.
+The four are independent: a Printer with only external spools typically reports `support_filament_slots: true`, `support_fms: false`, `support_filament_mapping: false`. A Printer reports them in the manifest only. The Slicer reads only JSON booleans here, and treats each as `false` until the capabilities reply arrives.
 
 ```json
 {
@@ -464,40 +465,20 @@ The three are independent: a Printer with only external spools typically adverti
     "schema_version": "1.1.0",
     "profile": "vendor_backend",
     "conformance_level": "Extended",
-    "supported_commands": [
-      "pushing.pushall",
-      "print.gcode_file",
-      "print.ams_filament_setting",
-      "print.ams_change_filament"
-    ],
     "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
-    "supported_features": {
-      "lan": true,
-      "diff_updates": true,
-      "filament_slots": true,
-      "fms": true,
-      "filament_mapping": true
-    },
     "capabilities": {
-      "protocol": {
-        "supported_commands": [
-          "pushing.pushall",
-          "print.gcode_file",
-          "print.ams_filament_setting",
-          "print.ams_change_filament"
-        ],
-        "features": {
-          "filament_slots": true,
-          "fms": true,
-          "filament_mapping": true
-        }
+      "flags": {
+        "support_filament_slots": true,
+        "support_fms": true,
+        "support_filament_mapping": true,
+        "support_remote_dry": true
       }
     }
   }
 }
 ```
 
-The example lists only the commands this chapter is about; a real manifest lists every command the Printer accepts. The rest of the reply (protocol version, profile, flags, `topology`) is described in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and the topology, whose `material_units[]` describes the units, in [Topology](#topology).
+The example carries only the flags this chapter is about. The rest of the reply (protocol version, profile, flags, `topology`) is described in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and the topology, whose `material_units[]` describes the units, in [Topology](#topology).
 
 ## Slot editing
 
@@ -505,7 +486,7 @@ All commands in this chapter use the `print` namespace and the envelope, `sequen
 
 ### `print.ams_filament_setting` — write a slot record
 
-Records what is loaded in one slot. It changes stored metadata only; it never moves filament. Advertised by `filament_slots`, independent of `fms`.
+Records what is loaded in one slot. It changes stored metadata only; it never moves filament. Gated by `support_filament_slots`, independent of `support_fms`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -533,7 +514,7 @@ Semantics:
 
 | Condition | Result |
 |---|---|
-| `filament_slots` not available on this Printer | `result` −19, `reason` `"unsupported command"` |
+| `support_filament_slots` not `true` on this Printer | `result` −19, `reason` `"unsupported command"` |
 | `ams_id` or `slot_id` missing or not an integer | `result` −19 |
 | Address resolves to no configured slot | `result` −19 |
 | `tray_color` not 8 hex digits; a temperature not an integer; a string field not a string | `result` −19 |
@@ -622,7 +603,7 @@ sequenceDiagram
     participant Slicer
     participant Printer
     User->>Slicer: edit slot (material, colour, temperatures)
-    Note over Slicer: refused locally unless filament_slots is true
+    Note over Slicer: refused locally unless support_filament_slots is true
     Slicer->>Printer: print.ams_filament_setting {ams_id, slot_id, ...}
     alt address valid and stored
         Printer-->>Slicer: reply result=0 with the stored slot
@@ -708,7 +689,7 @@ sequenceDiagram
     participant Printer
     participant Firmware
     User->>Slicer: Print (filaments matched to slots)
-    Note over Slicer: leave out unused filaments,<br/>refuse if filament_mapping not advertised<br/>or a used filament has no slot
+    Note over Slicer: leave out unused filaments,<br/>refuse if support_filament_mapping is not true<br/>or a used filament has no slot
     Slicer->>Printer: print.gcode_file {param, filament_mapping[]}
     Printer->>Printer: validate every entry, address and tool, check idle
     alt valid
@@ -726,11 +707,11 @@ sequenceDiagram
 
 ## Loading, unloading and box control
 
-`print.ams_change_filament` and the box control commands act on the filament hardware. The Slicer sends them only to a Printer that advertises `fms` and lists the command ([Capability advertisement](#capability-advertisement)). Drying a unit has a gate of its own ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
+`print.ams_change_filament` and the box control commands act on the filament hardware. The Slicer sends them only to a Printer that reports `support_fms` `true` ([Capability advertisement](#capability-advertisement)). Drying a unit has a gate of its own ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
 
 ### `print.ams_change_filament` — load or unload
 
-Asks the Printer to physically load a slot into a tool, or to unload a tool. Gated by `fms` and the command listing. The Slicer sends:
+Asks the Printer to physically load a slot into a tool, or to unload a tool. Gated by `support_fms`. The Slicer sends:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -822,7 +803,7 @@ sequenceDiagram
 
 ### Box control and maintenance commands
 
-All are gated by `fms` and the command listing, and are acknowledged with the plain ack. A Printer that receives one of these commands without supporting it MUST answer `result` −19 and MUST NOT acknowledge success. It MUST NOT list a command in `supported_commands` that it would refuse as unsupported.
+All are gated by `support_fms`, and are acknowledged with the plain ack. A Printer that receives one of these commands without supporting it MUST answer `result` −19 and MUST NOT acknowledge success.
 
 | Command | Fields the Slicer sends | Meaning |
 |---|---|---|
@@ -849,7 +830,7 @@ All are gated by `fms` and the command listing, and are acknowledged with the pl
 
 ### `print.ams_filament_drying` — dry a unit
 
-Starts or stops drying the filament in one unit. A client offers it for a unit whose manifest entry has `dryer` `true` when the manifest lists the command; `fms` does not gate it. A Printer that lists it accepts it for every unit whose entry has `dryer` `true`.
+Starts or stops drying the filament in one unit. A client offers it for a unit whose manifest entry has `dryer` `true` when the manifest flag `support_remote_dry` is `true`; `support_fms` does not gate it. A Printer that reports the flag accepts the command for every unit whose entry has `dryer` `true`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -895,7 +876,7 @@ The Printer acknowledges once the unit has started or stopped, then reports the 
 
 Other values are reserved; a client shows a value it does not know as a reason that holds.
 
-[`print.auto_stop_ams_dry`](#box-control-and-maintenance-commands) stops the drying of every unit at once, and `print.ams_filament_drying` with `mode` `0` stops one. A Printer that lists both ends a drying the same way whichever command stops it, and reports it the same way.
+[`print.auto_stop_ams_dry`](#box-control-and-maintenance-commands) stops the drying of every unit at once, and `print.ams_filament_drying` with `mode` `0` stops one. A Printer that implements both ends a drying the same way whichever command stops it, and reports it the same way.
 
 Dry unit 0 at 55 °C for 8 hours, a refusal of a temperature outside the unit's range, and a stop:
 
@@ -1028,12 +1009,12 @@ The hash covers `capabilities.topology` only: a change elsewhere in the manifest
 - [ ] Report an empty configured slot with empty `tray_type`/`tray_info_idx`, `"00000000"` colour and a zero `tag_uid`; keep it listed.
 - [ ] Send the topology's `structure_hash` in status, and change it whenever the topology changes.
 - [ ] Store and echo back `tray_info_idx` verbatim; report Orca `filament_id`s (or an empty id plus `tray_type`) for materials learned on the Printer.
-- [ ] Advertise `filament_slots`, `fms` and `filament_mapping` truthfully in `info.get_capabilities`, and list only commands you accept.
+- [ ] Report `support_filament_slots`, `support_fms`, `support_filament_mapping` and `support_remote_dry` truthfully in `info.get_capabilities`.
 - [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `result` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
-- [ ] If you advertise `filament_mapping`: validate every entry, refuse one whose slot cannot reach its `extruder_id` or that names no tool for a slot that reaches several, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped.
+- [ ] If you report `support_filament_mapping` `true`: validate every entry, refuse one whose slot cannot reach its `extruder_id` or that names no tool for a slot that reaches several, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped.
 - [ ] If you implement loading: accept `print.ams_change_filament` with `extruder_id` (`slot_id` 255 = unload of that tool; `ams_id` 255 − *n* + `slot_id` 0 = tool *n*'s external spool), refuse a slot that cannot reach the tool, never rely on `curr_temp` and `tar_temp` for safety, give `soft_temp` in a `-2` or `-4` that refuses a load because the filament would soften, and keep each tool's `snow`, `star` and `spre` in `device.extruder` current.
-- [ ] If you list `print.ams_filament_drying`: accept it for every unit with `dryer` `true`; refuse with −19 a unit without a dryer, a `temp` outside its range, a `duration` outside 1 to 24 and a start the unit cannot make; ignore `humidity` and `close_power_conflict`; report `dry_status` for each such unit, and `dry_sub_status`, `dry_setting` and `dry_sf_reason` while they hold anything.
+- [ ] If you report `support_remote_dry` `true`: accept `print.ams_filament_drying` for every unit with `dryer` `true`; refuse with −19 a unit without a dryer, a `temp` outside its range, a `duration` outside 1 to 24 and a start the unit cannot make; ignore `humidity` and `close_power_conflict`; report `dry_status` for each such unit, and `dry_sub_status`, `dry_setting` and `dry_sf_reason` while they hold anything.
 - [ ] If you report `ams_status`: `main` 1 and the loading bits of `device.extruder.state` from accepting a load or an unload until it ends; a step's `sub` only when you can see it, else `0x09`.
 - [ ] With more than 15 tools: report tool 0's external slot alone and only the units that reach tool 0, with a switched unit's `tool_now` only while it is 0; list every tool and unit in the manifest; refuse any `extruder_id` other than 0, and any mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
-- [ ] Refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` you do not advertise.
+- [ ] Refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` while you do not report `support_filament_mapping` `true`.
 - [ ] If you report spool inventory: send `filament_state` in every report of the slot group, with an empty `slots[]` when no slot has any.

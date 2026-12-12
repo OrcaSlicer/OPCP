@@ -198,7 +198,7 @@ sequenceDiagram
 
 - A Printer MUST ignore request fields it does not know. The Slicer sends extra fields (`param: ""`, `led_on_time`, `mode`, `version`, `push_target`, …) that a Printer may not use.
 - The Slicer ignores reply and status fields it does not know, and a reply that lacks a field it would read is treated as "no data", not an error.
-- New fields and new commands are additive. A Printer advertises the commands it accepts in its capability manifest (`supported_commands`). The Slicer gates feeder-unit commands on that list and on the `fms`, `filament_slots` and `filament_mapping` features and does not send them when absent, and sends every other command without consulting the list ([Command gating](04-status-reporting.md#command-gating)). A client that offers an emergency stop sends `print.emergency_stop` when the manifest lists it, and `print.gcode_line` `M112` otherwise.
+- New fields and new commands are additive. A Printer says which optional features it has with the flags of its capability manifest. The Slicer sends a gated command only when the flag its gate names is `true`, and sends every other command without a gate; a Printer answers a command it does not implement with `-19` ([Command gating](04-status-reporting.md#command-gating)).
 - Commands outside the Printer's list MUST still get the `-19` "unsupported command" reply, never silence.
 
 ## Ordering and timeouts

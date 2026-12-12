@@ -23,7 +23,7 @@
     "label": "the manifest, result 0",
     "gates": "open",
     "title": "A usable reply opens the gated controls",
-    "html": "A reply is usable when it carries <code>result</code> <code>0</code> and a <code>supported_commands</code> array. The Slicer uses the first usable reply until the connection ends, or until status advertises a <code>structure_hash</code> that differs from the manifest's. The next part of this section opens the reply up. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+    "html": "A reply is usable when it carries <code>result</code> <code>0</code>. The Slicer uses the first usable reply until the connection ends, or until status advertises a <code>structure_hash</code> that differs from the manifest's. The next part of this section opens the reply up. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
     "payload": "{\"info\":{\"command\":\"get_capabilities\",\"sequence_id\":\"20004\",\"result\":0,\"protocol_version\":\"1.1.0\",…,\"capabilities\":{…,\"topology\":{\"topology_schema\":\"orca.topology.v1\",\"structure_hash\":\"sha256:f1c5df068cebc720\",…}}}}"
    },
    {
@@ -87,35 +87,6 @@
    "profile": "vendor_backend",
    "conformance_level": "Core",
    "agent_id": "example-firmware",
-   "supported_commands": [
-    "camera.ipcam_delete_oldest_timelapse",
-    "camera.ipcam_get_media_info",
-    "camera.ipcam_timelapse",
-    "files.delete",
-    "files.list",
-    "files.metadata",
-    "files.space",
-    "info.get_capabilities",
-    "info.get_version",
-    "print.ams_change_filament",
-    "print.ams_filament_drying",
-    "print.ams_filament_setting",
-    "print.ams_get_rfid",
-    "print.close_air_filt",
-    "print.emergency_stop",
-    "print.gcode_file",
-    "print.gcode_line",
-    "print.pause",
-    "print.push_status",
-    "print.resume",
-    "print.set_airduct",
-    "print.set_bed_temp",
-    "print.set_ctt",
-    "print.set_fan",
-    "print.set_nozzle_temp",
-    "print.stop",
-    "pushing.pushall"
-   ],
    "required_status_fields": [
     "command",
     "msg",
@@ -125,19 +96,14 @@
     "nozzle_temper",
     "bed_temper"
    ],
-   "supported_features": {
-    "lan": true,
-    "diff_updates": true,
-    "filament_slots": true,
-    "fms": true,
-    "filament_mapping": true,
-    "camera": true,
-    "ai_detection": false,
-    "upgrade": false
-   },
    "capabilities": {
     "flags_schema": "orca.capabilities.v1",
     "flags": {
+     "support_filament_slots": true,
+     "support_fms": true,
+     "support_filament_mapping": true,
+     "support_remote_dry": true,
+     "support_air_purification": true,
      "support_send_to_sd": true,
      "support_bed_leveling": 2,
      "support_chamber": true,
@@ -251,7 +217,7 @@
    "title": "Profile and conformance level",
    "need": "Required",
    "reads": "The manifest schema; no client changes its behaviour on either",
-   "html": "<code>profile</code> says who implements OPCP: <code>vendor_backend</code> when the firmware, or software on the printer's own controller, does it itself; <code>bridge_adapter</code> when a separate service translates OPCP for a firmware that speaks another protocol. <code>conformance_level</code> is <code>Core</code>, <code>Extended</code> or <code>Optional</code>. Only <code>Core</code> has machine-checked content: the schema then checks the profile's Core minimum, such as the commands a <code>vendor_backend</code> must list.",
+   "html": "<code>profile</code> says who implements OPCP: <code>vendor_backend</code> when the firmware, or software on the printer's own controller, does it itself; <code>bridge_adapter</code> when a separate service translates OPCP for a firmware that speaks another protocol. <code>conformance_level</code> is <code>Core</code>, <code>Extended</code> or <code>Optional</code>. Only <code>Core</code> has machine-checked content: the schema then checks the profile's Core minimum: the status fields a <code>vendor_backend</code> must name, or the self-declaration of a <code>bridge_adapter</code>.",
    "link": [
     "13-conformance.md#the-manifests-profile-and-conformance_level",
     "The manifest's profile and conformance_level"
@@ -272,45 +238,17 @@
    ]
   },
   {
-   "id": "commands",
-   "keys": [
-    "supported_commands"
-   ],
-   "title": "The commands it accepts",
-   "need": "Required",
-   "reads": "The Slicer, for the commands the gating rules name",
-   "html": "Every <code>namespace.command</code> the Printer accepts. For most commands the list is no gate: a client may send a command that is not listed, and a Printer answers one it does not implement with <code>-19</code>. It is the gate for the commands the gating rules name, such as <code>print.emergency_stop</code>, <code>print.close_air_filt</code>, <code>print.ams_filament_drying</code>, the <code>fms</code> commands and the timelapse storage check. The gate lab below shows each.",
-   "link": [
-    "04-status-reporting.md#command-gating",
-    "Command gating"
-   ]
-  },
-  {
    "id": "statusfields",
    "keys": [
     "required_status_fields"
    ],
    "title": "Status fields always sent",
    "need": "Required",
-   "reads": "Nobody: informational",
+   "reads": "The manifest schema, for the Core minimum",
    "html": "The <code>push_status</code> fields the Printer always sends.",
    "link": [
     "04-status-reporting.md#capability-reporting-infoget_capabilities",
     "Capability reporting"
-   ]
-  },
-  {
-   "id": "features",
-   "keys": [
-    "supported_features"
-   ],
-   "title": "Features of the whole printer",
-   "need": "Required",
-   "reads": "The Slicer, for the filament commands",
-   "html": "Booleans. <code>lan</code> and <code>diff_updates</code> are required. <code>filament_slots</code> gates editing a slot's record, <code>fms</code> the physical filament commands such as load and unload, and <code>filament_mapping</code> the mapping field of a print; the three are independent. <code>camera</code>, <code>ai_detection</code> and <code>upgrade</code> are informational. A missing or non-boolean value means <code>false</code>.",
-   "link": [
-    "06-filament.md#capability-advertisement",
-    "Capability advertisement"
    ]
   },
   {
@@ -332,13 +270,13 @@
    "keys": [
     "capabilities.flags"
    ],
-   "title": "Hardware flags",
+   "title": "Feature flags",
    "need": "Optional",
-   "reads": "The Slicer, per flag",
-   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature, and for most which command or field it then accepts: <code>support_chamber_temp_edit</code> <code>{min, max}</code> lets a client offer <code>print.set_ctt</code> within that range. A Printer reports each flag it knows in <code>push_status</code> too, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. A Printer never sends <code>false</code> to mean unknown. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
+   "reads": "The Slicer, to decide which optional commands to send",
+   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature. The flags are the gates: a gated command goes out only when the flag its gate names is <code>true</code>, and the manifest lists no commands. Here <code>support_filament_slots</code>, <code>support_fms</code> and <code>support_filament_mapping</code> open slot editing, loading and unloading, and the mapping field of a print; <code>support_remote_dry</code> opens drying for a unit with a dryer; <code>support_air_purification</code> the skip of the purification in stage 66; <code>support_timelapse</code> the timelapse room check before a print; <code>support_chamber_temp_edit</code> <code>{min, max}</code> the chamber temperature within that range. Flags that describe how the Printer is built, such as <code>support_fms</code>, are sent in the manifest only; the others also in <code>push_status</code>, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
    "link": [
-    "04-status-reporting.md#capability-flags",
-    "Capability flags"
+    "04-status-reporting.md#command-gating",
+    "Command gating"
    ]
   },
   {
@@ -404,28 +342,6 @@
    ]
   },
   {
-   "id": "protocol",
-   "path": "capabilities.protocol",
-   "title": "A second copy of commands and features",
-   "need": "Optional",
-   "reads": "The Slicer, merged with the top-level fields",
-   "html": "<code>supported_commands</code> and <code>features</code> again, with the same meaning as the top-level fields. The command lists add up; for a feature in both, the <code>protocol</code> copy wins.",
-   "snippet": {
-    "protocol": {
-     "supported_commands": [
-      "print.ams_change_filament"
-     ],
-     "features": {
-      "fms": true
-     }
-    }
-   },
-   "link": [
-    "04-status-reporting.md#capability-reporting-infoget_capabilities",
-    "Capability reporting"
-   ]
-  },
-  {
    "id": "bridge",
    "path": "bridge_requirements",
    "title": "A bridge's self-declaration",
@@ -484,27 +400,22 @@
     "<code>structure_hash</code> in the slot group"
    ],
    [
-    "Which hardware features does it have?",
+    "Which features does it have?",
     "<code>capabilities.flags</code>",
-    "The same flags with the same value; <code>support_tool_select</code> is in the manifest only"
-   ],
-   [
-    "Which commands does it accept?",
-    "<code>supported_commands</code>",
-    "Never in status"
+    "The same flags with the same value, except those sent in the manifest only, such as <code>support_fms</code> and <code>support_tool_select</code>"
    ],
    [
     "Is there room for a timelapse video?",
-    "Both timelapse storage commands listed",
+    "<code>support_timelapse</code>, also in status",
     "<code>device.cam.tl_free_kb</code>, <code>tl_total_kb</code>"
    ]
   ]
  },
  "rules": [
-  "The Slicer asks at every connect and keeps asking, every 10 s, until a reply carries <code>result</code> <code>0</code> and a <code>supported_commands</code> array. Until then it sends no gated command. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+  "The Slicer asks at every connect and keeps asking, every 10 s, until a reply carries <code>result</code> <code>0</code>. Until then it sends no gated command. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
   "The manifest holds for the connection. Only <code>capabilities.topology</code> can change mid-session, and status announces it with a new <code>structure_hash</code>; every other change takes effect at the next connection. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
-  "Listing a command is a gate only where the gating rules say so. A client may send any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
-  "Flags are tristate: <code>null</code> or absent is unknown, never <code>false</code>. A missing or non-boolean feature is <code>false</code>. <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
+  "The manifest lists no commands. A gated command goes out only when the flag its gate names is <code>true</code>; a client sends any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
+  "Flags are tristate: <code>null</code> or absent is unknown, never <code>false</code>, and a client treats unknown as not supported. <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
   "A Printer should report the same values in the manifest and in <code>push_status</code>: a client may apply either. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
   "Keys the specification does not define are allowed and ignored. The manifest should validate against <code>orca_capability_manifest_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
  ]

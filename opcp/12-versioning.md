@@ -10,10 +10,10 @@ This chapter explains how OPCP evolves without breaking deployed Slicers and Pri
 - From the first public release, the protocol only grows within 1.x: never rename, retype or remove a command or field, and ignore every field you do not know ([Compatibility within 1.x](#compatibility-within-1x)).
 - Answer a command you do not implement, in a namespace you know, with `-19` `"unsupported command"` ([Compatibility within 1.x](#compatibility-within-1x)).
 - Send capability flags as a tristate, with `null` or an absent key for unknown, never `false` ([Compatibility within 1.x](#compatibility-within-1x)).
-- Advertise your commands and features in the capability manifest, with the same values at the top level and under `capabilities.protocol` ([Feature negotiation](#feature-negotiation)).
+- Advertise your optional features as flags in the capability manifest ([Feature negotiation](#feature-negotiation)).
 - Keep a replaced field, command or route accepted for at least two minor protocol versions ([Deprecation](#deprecation)).
 - Put vendor data in an `ext` object, keyed by your vendor id, inside the namespace object ([Vendor fields](#vendor-fields)).
-- Name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}` ([Vendor commands](#vendor-commands), [Vendor capability flags and features](#vendor-capability-flags-and-features)).
+- Name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}` ([Vendor commands](#vendor-commands), [Vendor capability flags](#vendor-capability-flags)).
 - Never define a new namespace, a command name without a vendor prefix or an `orca.*` schema identifier ([Reserved](#reserved)).
 
 ## Version identifiers
@@ -59,26 +59,24 @@ A breaking change requires protocol major version 2. Version 1 has no in-band wa
 
 ## Feature negotiation
 
-The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when the manifest advertises them. A client requests it when it connects, and again until it has a usable reply. It keeps that reply until the connection ends, except that it requests the manifest again when status advertises another `structure_hash` for the hardware topology ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). The protocol defines no notice of any other manifest change, so a Printer cannot count on such a change reaching a live session before the next connection.
+The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when a flag in it is `true`. The manifest lists no commands: a client sends every other command without a gate, and a Printer answers one it does not implement with `-19`. A client requests it when it connects, and again until it has a usable reply. It keeps that reply until the connection ends, except that it requests the manifest again when status advertises another `structure_hash` for the hardware topology ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). The protocol defines no notice of any other manifest change, so a Printer cannot count on such a change reaching a live session before the next connection.
 
 ```mermaid
 sequenceDiagram
     participant Slicer
     participant Printer
     Slicer->>Printer: info.get_capabilities (sequence_id 20004)
-    Printer-->>Slicer: manifest (protocol_version, features, supported_commands, flags)
+    Printer-->>Slicer: manifest (protocol_version, flags, topology)
     Note over Slicer: client keeps the manifest until structure_hash changes or the session ends
-    alt feature advertised
+    alt support_fms true
         Slicer->>Printer: print.ams_change_filament
         Printer-->>Slicer: reply with result 0
-    else not advertised
-        Note over Slicer: a client may withhold a command the manifest does not list
+    else support_fms not true
+        Note over Slicer: the client sends no load or unload
     end
     Slicer->>Printer: command the Printer does not implement
     Printer-->>Slicer: result -19, unsupported command
 ```
-
-The manifest carries features and commands in two places: at the top level (`supported_features`, `supported_commands`) and under `capabilities.protocol` (`features`, `supported_commands`). Clients may read either place, so a Printer SHOULD send identical values in both.
 
 ## Deprecation
 
@@ -104,8 +102,8 @@ The Slicer ignores `ext`, and the message schema accepts it. A `print` object's 
 
 ### Vendor commands
 
-- Name a vendor command `{namespace}.{vendor}_{name}` in an existing namespace, using `a`–`z` and `_` only, for example `print.acme_purge_nozzle`. The manifest schema accepts no other form in `supported_commands`.
-- List it in `supported_commands` so clients can discover it.
+- Name a vendor command `{namespace}.{vendor}_{name}` in an existing namespace, using `a`–`z` and `_` only, for example `print.acme_purge_nozzle`.
+- Report a vendor flag for it, such as `support_acme_purge_nozzle`, so clients can discover it ([Vendor capability flags](#vendor-capability-flags)).
 - Answer it like any command: echo `command` and `sequence_id`, and include `result`.
 - The canonical message schema enumerates the commands it knows, so a vendor command does not validate against it. Validate vendor commands with a schema of your own.
 
@@ -117,13 +115,13 @@ The Slicer ignores `ext`, and the message schema accepts it. A `print` object's 
 {"print":{"command":"acme_purge_nozzle","sequence_id":"20031","result":0,"reason":""}}
 ```
 
-### Vendor capability flags and features
+### Vendor capability flags
 
 - Name a vendor flag `support_{vendor}_{feature}`. The manifest schema requires every key in `capabilities.flags` to match `support_[a-z0-9_]+`. Values follow the tristate contract.
-- A vendor feature switch goes under `capabilities.protocol.features` as a boolean.
-- The Slicer ignores flags and features it does not know.
+- A vendor feature switch is a vendor flag too.
+- The Slicer ignores flags it does not know.
 
-A manifest that advertises one vendor command, one vendor feature and one vendor flag:
+A manifest that advertises one vendor command and one vendor feature, each with its flag:
 
 ```json
 {
@@ -131,17 +129,14 @@ A manifest that advertises one vendor command, one vendor feature and one vendor
   "schema_version": "1.1.0",
   "profile": "vendor_backend",
   "conformance_level": "Extended",
-  "supported_commands": ["pushing.pushall", "info.get_version", "print.push_status", "print.acme_purge_nozzle"],
   "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
-  "supported_features": { "lan": true, "diff_updates": true, "acme_enclosure": true },
   "capabilities": {
     "flags_schema": "orca.capabilities.v1",
-    "protocol": { "features": { "lan": true, "diff_updates": true, "acme_enclosure": true } },
-    "flags": { "support_send_to_sd": true, "support_chamber": null, "support_acme_enclosure": true }
+    "flags": { "support_send_to_sd": true, "support_chamber": null, "support_acme_purge_nozzle": true, "support_acme_enclosure": true }
   }
 }
 ```
 
 ### Reserved
 
-New namespaces, command names without a vendor prefix, and new `orca.*` schema identifiers are reserved for the protocol. A vendor MUST NOT define them. A namespace of its own would not work anyway: Printers drop requests in a namespace they do not know without a reply, and the manifest schema accepts no other namespace in `supported_commands`.
+New namespaces, command names without a vendor prefix, and new `orca.*` schema identifiers are reserved for the protocol. A vendor MUST NOT define them. A namespace of its own would not work anyway: Printers drop requests in a namespace they do not know without a reply, and the message schema knows no other namespace.

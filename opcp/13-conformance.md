@@ -32,18 +32,18 @@ The capability manifest carries two further values, defined by the manifest sche
 
 The Core minimum maps onto the levels like this (the manifest schema checks each column):
 
-| Profile at `Core` | Schema requires in `supported_commands` | Schema requires in `required_status_fields` | Schema also requires |
-|---|---|---|---|
-| `vendor_backend` | `pushing.pushall`, `info.get_version`, `print.push_status`, `print.pause`, `print.resume`, `print.stop`, `print.gcode_line`, `print.gcode_file`, `print.set_bed_temp`, `print.set_nozzle_temp` | `command`, `msg`, `gcode_state`, `mc_percent`, `print_error`, `nozzle_temper`, `bed_temper` | — |
-| `bridge_adapter` | `pushing.pushall`, `print.push_status`, `print.pause`, `print.resume`, `print.stop`, `print.gcode_line` | — | `bridge_requirements` with `native_transport_ingest`, `normalization`, `capability_mapping`, `canonical_emit`, `status_cache` and `thread_safe_callbacks` all `true` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) explains each) |
+| Profile at `Core` | Schema requires in `required_status_fields` | Schema also requires |
+|---|---|---|
+| `vendor_backend` | `command`, `msg`, `gcode_state`, `mc_percent`, `print_error`, `nozzle_temper`, `bed_temper` | — |
+| `bridge_adapter` | — | `bridge_requirements` with `native_transport_ingest`, `normalization`, `capability_mapping`, `canonical_emit`, `status_cache` and `thread_safe_callbacks` all `true` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) explains each) |
 
-The `vendor_backend` minimum is a subset of levels 2 to 4; the `bridge_adapter` minimum is a subset of levels 2 and 3. A Printer chooses `profile` by how it is built, then declares `conformance_level` `Core` as soon as its manifest meets that profile's minimum, so that the schema checks it. `Extended` and `Optional` add nothing a client reads; a Printer MAY use `Extended` once it implements level 5 or 6, and SHOULD meet its profile's Core minimum first, because the schema checks nothing for `Extended`.
+A Printer chooses `profile` by how it is built, then declares `conformance_level` `Core` as soon as its manifest meets that profile's minimum, so that the schema checks it. `Extended` and `Optional` add nothing a client reads; a Printer MAY use `Extended` once it implements level 5 or 6, and SHOULD meet its profile's Core minimum first, because the schema checks nothing for `Extended`.
 
-For every manifest, whatever its profile and level, the schema also requires `protocol_version` and `schema_version` as three dotted numbers, `profile`, `conformance_level`, `supported_commands`, `required_status_fields` and `supported_features` with at least `lan` and `diff_updates`.
+For every manifest, whatever its profile and level, the schema also requires `protocol_version` and `schema_version` as three dotted numbers, `profile`, `conformance_level` and `required_status_fields`.
 
 ## Minimal conforming Printer: requirements
 
-The table lists what the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) must do for a Slicer to connect and show live status. It is levels 1 and 2 of the [Implementation guide](implementation-guide.md) as a Slicer sees them on the wire, and each row is required for that. Chapter 4 gives the Printer's three connect-time answers in full; its manifest also lists the level 3 and 4 commands of a complete single-tool printer.
+The table lists what the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) must do for a Slicer to connect and show live status. It is levels 1 and 2 of the [Implementation guide](implementation-guide.md) as a Slicer sees them on the wire, and each row is required for that. Chapter 4 gives the Printer's three connect-time answers in full.
 
 | Behaviour | What happens without it | Defined in |
 |---|---|---|
@@ -81,7 +81,7 @@ The schemas, traces and checklist are published in this specification's reposito
 | Artifact | Path | Kind | Content |
 |---|---|---|---|
 | Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
-| Manifest schema | `orca_capability_manifest_v1_1.schema.json` | JSON Schema 2020-12 | Required manifest fields, the command-name pattern, the Core minimum per profile, the `capabilities` block |
+| Manifest schema | `orca_capability_manifest_v1_1.schema.json` | JSON Schema 2020-12 | Required manifest fields, the Core minimum per profile, the `capabilities` block with the flag-name pattern |
 | Topology schema | `orca_topology_v1.schema.json` | JSON Schema 2020-12 | `orca.topology.v1`, the hardware that the manifest describes in `capabilities.topology` |
 | Filament schema | `orca_filament_v1.schema.json` | JSON Schema 2020-12 | `orca.filament.v1` spool inventory carried in `filament_state` |
 | Golden traces (11 files) | `golden/` | JSON Lines | Expected-valid flows |
@@ -251,7 +251,6 @@ The checklist records the outcome. What to build is in the implementation checkl
 - [ ] Send `protocol_version` `"1.1.0"`, `schema_version`, `profile` and `conformance_level` in the manifest only; add no top-level keys of your own to messages.
 - [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `result` `-19`, `"unsupported command"`.
 - [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
-- [ ] If you send `capabilities.protocol`, give it the same commands and features as the top level.
 - [ ] Put vendor fields under `ext.{vendor}`, name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}`.
 
 **Conformance and testing**

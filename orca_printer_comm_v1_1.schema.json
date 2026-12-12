@@ -268,7 +268,7 @@
                 "nozzle": { "$ref": "#/$defs/NozzleStatus" },
                 "airduct": { "$ref": "#/$defs/AirductStatus" },
                 "cam": {
-                  "description": "The room of the storage the Printer saves timelapse videos to, from a Printer that lists camera.ipcam_get_media_info and camera.ipcam_delete_oldest_timelapse (OPCP, Camera: Timelapse storage).",
+                  "description": "The room of the storage the Printer saves timelapse videos to, from a Printer with support_timelapse true (OPCP, Camera: Timelapse storage).",
                   "type": "object",
                   "properties": {
                     "tl_free_kb": { "type": "integer", "minimum": 0, "description": "Free room, KiB." },

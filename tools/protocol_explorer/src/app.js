@@ -878,7 +878,7 @@
     const partOf = new Map();
     for (const p of M.parts) for (const k of p.keys) partOf.set(k, p);
     const all = [...M.parts, ...M.extras];
-    let sel = 'commands';
+    let sel = 'flags';
     const pickers = [];
     function groups(obj, prefix, ind) {
       const keys = Object.keys(obj), out = [];
@@ -937,21 +937,19 @@
     const modes = M.example.info.capabilities.airduct.modes;
     const MODE_NAMES = { 0: 'cooling', 1: 'heating', 2: 'exhaust', 3: 'full cooling' };
     const L = {
-      manifest: true, cmd_load: true, cmd_estop: true, cmd_purge: true, cmd_dry: true, cmd_media: true,
-      f_slots: true, f_fms: true, f_map: true, airduct: true, filter: true, ctt: true, aux: false, chamber: false,
+      manifest: true, f_slots: true, f_fms: true, f_map: true, f_dry: true, f_purge: true, f_tl: true,
+      airduct: true, filter: true, ctt: true, aux: false, chamber: false,
       fan_idx: 'absent', dryer: true, part_fan: 'true', hash: true, stg66: false, tl: true, mode: String(modes[0].id),
     };
     const KNOBS = [
       ['The manifest', [
         ['manifest', 'A usable reply has arrived', null],
-        ['cmd_load', '`print.ams_change_filament`', 'supported_commands'],
-        ['cmd_estop', '`print.emergency_stop`', 'supported_commands'],
-        ['cmd_purge', '`print.close_air_filt`', 'supported_commands'],
-        ['cmd_dry', '`print.ams_filament_drying`', 'supported_commands'],
-        ['cmd_media', 'the two timelapse storage commands', 'supported_commands'],
-        ['f_slots', '`filament_slots`', 'supported_features'],
-        ['f_fms', '`fms`', 'supported_features'],
-        ['f_map', '`filament_mapping`', 'supported_features'],
+        ['f_slots', '`support_filament_slots`', 'flags'],
+        ['f_fms', '`support_fms`', 'flags'],
+        ['f_map', '`support_filament_mapping`', 'flags'],
+        ['f_dry', '`support_remote_dry`', 'flags'],
+        ['f_purge', '`support_air_purification`', 'flags'],
+        ['f_tl', '`support_timelapse`', 'flags, or status'],
         ['airduct', '`capabilities.airduct`', 'present'],
         ['filter', '`airduct.cooling_filter`', 'true'],
         ['ctt', '`support_chamber_temp_edit`', 'flags, or status'],
@@ -986,15 +984,14 @@
       const add = (name, cmd, state, why) => out.push({ name, cmd, state, why });
       const slotGate = (open, whyOpen, whyShut) => (!open ? ['off', m ? whyShut : NO] : L.hash ? ['on', whyOpen] : ['held', HELD]);
       add('Edit a slot’s filament', 'print.ams_filament_setting', ...(!m ? ['off', NO] : L.f_slots
-        ? ['on', '`filament_slots` is true.'] : ['off', '`filament_slots` is not true.']));
-      add('Load and unload filament', 'print.ams_change_filament', ...slotGate(m && L.f_fms && L.cmd_load,
-        '`fms` is true and the command is listed.', !L.f_fms ? '`fms` is not true.' : 'The command is not listed.'));
+        ? ['on', '`support_filament_slots` is true.'] : ['off', '`support_filament_slots` is not true.']));
+      add('Load and unload filament', 'print.ams_change_filament', ...slotGate(m && L.f_fms,
+        '`support_fms` is true.', '`support_fms` is not true.'));
       add('Map filaments to slots for a print', 'filament_mapping on print.gcode_file', ...slotGate(m && L.f_map,
-        '`filament_mapping` is true.', '`filament_mapping` is not true.'));
-      add('Dry the box', 'print.ams_filament_drying', ...slotGate(m && L.cmd_dry && L.dryer,
-        'The command is listed and the unit’s `dryer` is true; `fms` plays no part.', !L.cmd_dry ? 'The command is not listed.' : 'The unit’s `dryer` is not true.'));
-      add('Emergency stop', m && L.cmd_estop ? 'print.emergency_stop' : 'print.gcode_line M112', 'on',
-        m && L.cmd_estop ? '`print.emergency_stop` is listed.' : '`print.emergency_stop` is not listed, so the stop is sent as `M112`.');
+        '`support_filament_mapping` is true.', '`support_filament_mapping` is not true.'));
+      add('Dry the box', 'print.ams_filament_drying', ...slotGate(m && L.f_dry && L.dryer,
+        '`support_remote_dry` is true and the unit’s `dryer` is true; `support_fms` plays no part.', !L.f_dry ? '`support_remote_dry` is not true.' : 'The unit’s `dryer` is not true.'));
+      add('Emergency stop', 'print.emergency_stop', 'on', 'Every Printer implements it: no flag gates it.');
       add('Chamber temperature', 'print.set_ctt', L.ctt ? 'on' : 'off',
         L.ctt ? '`support_chamber_temp_edit` is true or a `{min, max}` range.' : '`support_chamber_temp_edit` is not true in the manifest or status.');
       const ad = m && L.airduct;
@@ -1020,10 +1017,10 @@
           add(name, cmd, on ? 'on' : 'off', !m ? 'No manifest yet, so nothing names this fan.' : `No \`fan_indexes\`, so the manifest’s \`${flag}\` decides: ${on ? 'true' : 'not true'}.`);
         }
       }
-      add('Skip the air purification', 'print.close_air_filt', m && L.cmd_purge && L.stg66 ? 'on' : 'off',
-        !m ? NO : !L.cmd_purge ? 'The command is not listed.' : L.stg66 ? 'Listed, and `stg_cur` is `66`.' : 'Only while `stg_cur` is `66`.');
-      add('Check timelapse room before a print', 'camera.ipcam_get_media_info', m && L.cmd_media && L.tl ? 'on' : 'off',
-        !m ? NO : !L.cmd_media ? 'The two storage commands are not both listed.' : L.tl ? 'Both commands listed, and recording is on.' : 'Only while `ipcam.timelapse` is `"enable"`.');
+      add('Skip the air purification', 'print.close_air_filt', m && L.f_purge && L.stg66 ? 'on' : 'off',
+        !m ? NO : !L.f_purge ? '`support_air_purification` is not true.' : L.stg66 ? '`support_air_purification` is true, and `stg_cur` is `66`.' : 'Only while `stg_cur` is `66`.');
+      add('Check timelapse room before a print', 'camera.ipcam_get_media_info', L.f_tl && L.tl ? 'on' : 'off',
+        !L.f_tl ? '`support_timelapse` is not true in the manifest or status.' : L.tl ? '`support_timelapse` is true, and recording is on.' : 'Only while `ipcam.timelapse` is `"enable"`.');
       return out;
     }
     function update() {

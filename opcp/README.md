@@ -155,7 +155,7 @@ The terms a first-time reader needs are below. The [Glossary](glossary.md) defin
 | Term | Meaning |
 |---|---|
 | Access code | The printer's LAN secret. It is the MQTT password of the LAN session. |
-| Capability manifest | The reply to `info.get_capabilities`: the commands and features a Printer supports. The Slicer uses it to enable or refuse optional commands ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). |
+| Capability manifest | The reply to `info.get_capabilities`: the features a Printer has, as flags, and its hardware. The Slicer uses it to enable or refuse optional commands ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). |
 | Device id | The Printer's stable identifier on the LAN. It appears in discovery and in the topic names. |
 | Diff | A `print.push_status` report with `msg` 1 that carries only changed fields. |
 | Full snapshot | A `print.push_status` report with `msg` 0 that carries the complete state. |

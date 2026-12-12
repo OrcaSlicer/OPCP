@@ -73,7 +73,7 @@
    },
    {
     "id": "connected-8",
-    "text": "Return a manifest that validates, lists exactly the commands you accept, and gives <code>null</code> for unknown flags."
+    "text": "Return a manifest that validates, carries a truthful flag for each feature you know, and gives <code>null</code> for unknown flags."
    },
    {
     "id": "connected-9",
@@ -120,7 +120,7 @@
    },
    {
     "id": "controllable-8",
-    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with -19 and leave it out of <code>supported_commands</code>."
+    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with -19."
    },
    {
     "id": "controllable-9",
@@ -140,7 +140,7 @@
    },
    {
     "id": "controllable-13",
-    "text": "If you list <code>print.close_air_filt</code>, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on the command, and change nothing outside stage 66."
+    "text": "If you report <code>support_air_purification</code> <code>true</code>, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on <code>print.close_air_filt</code>, and change nothing outside stage 66."
    }
   ]
  },
@@ -180,6 +180,10 @@
    {
     "id": "printable-8",
     "text": "Answer <code>GET /files/download</code> with <code>Range</code> and <code>If-Range</code>, and with <code>part=thumbnail</code> the file's picture: <code>200</code> image, <code>204</code> none, <code>404</code> unknown."
+   },
+   {
+    "id": "printable-9",
+    "text": "Answer <code>info.get_print_history</code> from all the history you keep, newest first, at most <code>limit</code> jobs, within 48 KiB, also while the firmware is disconnected."
    }
   ]
  },
@@ -218,19 +222,19 @@
    },
    {
     "id": "multi-material-8",
-    "text": "Advertise <code>filament_slots</code>, <code>fms</code> and <code>filament_mapping</code> truthfully, and list only the commands you accept."
+    "text": "Report <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code> and <code>support_remote_dry</code> truthfully in the manifest."
    },
    {
     "id": "multi-material-9",
-    "text": "With <code>filament_mapping</code>, apply the map atomically with the start of <code>print.gcode_file</code> and for that job only, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
+    "text": "With <code>support_filament_mapping</code>, apply the map atomically with the start of <code>print.gcode_file</code> and for that job only, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
    },
    {
     "id": "multi-material-10",
-    "text": "With <code>fms</code>, load and unload with <code>print.ams_change_filament</code> by <code>extruder_id</code>, refuse a slot that cannot reach the tool, and keep each tool's <code>snow</code>, <code>star</code> and <code>spre</code> in <code>device.extruder</code> current."
+    "text": "With <code>support_fms</code>, load and unload with <code>print.ams_change_filament</code> by <code>extruder_id</code>, refuse a slot that cannot reach the tool, and keep each tool's <code>snow</code>, <code>star</code> and <code>spre</code> in <code>device.extruder</code> current."
    },
    {
     "id": "multi-material-11",
-    "text": "Give every unit with <code>dryer</code> <code>true</code> its <code>dry_temp_min</code> and <code>dry_temp_max</code>; if you list <code>print.ams_filament_drying</code>, refuse a <code>temp</code> outside them with -19 and report <code>dry_status</code> and the other drying fields in <code>ams.ams[]</code>."
+    "text": "Give every unit with <code>dryer</code> <code>true</code> its <code>dry_temp_min</code> and <code>dry_temp_max</code>; with <code>support_remote_dry</code>, accept <code>print.ams_filament_drying</code>, refuse a <code>temp</code> outside them with -19 and report <code>dry_status</code> and the other drying fields in <code>ams.ams[]</code>."
    }
   ]
  },
@@ -269,7 +273,7 @@
    },
    {
     "id": "camera-8",
-    "text": "If you offer the timelapse storage check, list <code>camera.ipcam_get_media_info</code> and <code>camera.ipcam_delete_oldest_timelapse</code> together and report the room in <code>device.cam.tl_free_kb</code> and <code>tl_total_kb</code>."
+    "text": "If you record timelapses (<code>support_timelapse</code> <code>true</code>), answer <code>camera.ipcam_get_media_info</code> and <code>camera.ipcam_delete_oldest_timelapse</code> and report the room in <code>device.cam.tl_free_kb</code> and <code>tl_total_kb</code>."
    }
   ]
  }

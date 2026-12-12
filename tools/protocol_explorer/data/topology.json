@@ -139,6 +139,9 @@
        "material_units": []
       },
       "flags": {
+       "support_filament_slots": true,
+       "support_fms": false,
+       "support_filament_mapping": false,
        "support_send_to_sd": true,
        "support_bed_leveling": 2,
        "support_chamber": true,
@@ -667,7 +670,11 @@
         }
        ]
       },
-      "flags": null,
+      "flags": {
+       "support_filament_slots": true,
+       "support_fms": false,
+       "support_filament_mapping": false
+      },
       "from": {
        "text": "golden/06_filament_slots.jsonl, step 2",
        "href": "../golden/06_filament_slots.jsonl"
@@ -1003,7 +1010,11 @@
        },
        "material_units": []
       },
-      "flags": null,
+      "flags": {
+       "support_filament_slots": true,
+       "support_fms": true,
+       "support_filament_mapping": false
+      },
       "from": {
        "text": "golden/09_slot_group.jsonl, step 6",
        "href": "../golden/09_slot_group.jsonl"
@@ -1125,6 +1136,9 @@
        ]
       },
       "flags": {
+       "support_filament_slots": true,
+       "support_fms": true,
+       "support_filament_mapping": true,
        "support_tool_select": true
       },
       "from": {
@@ -1238,6 +1252,9 @@
        ]
       },
       "flags": {
+       "support_filament_slots": true,
+       "support_fms": true,
+       "support_filament_mapping": true,
        "support_tool_select": false
       },
       "from": {
@@ -1476,6 +1493,9 @@
        ]
       },
       "flags": {
+       "support_filament_slots": true,
+       "support_fms": true,
+       "support_filament_mapping": true,
        "support_tool_select": false
       },
       "from": {

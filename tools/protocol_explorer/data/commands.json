@@ -121,7 +121,7 @@
    "name": "info.get_capabilities",
    "group": "Session",
    "dir": "Slicer → Printer",
-   "purpose": "Returns the capability manifest: commands, features and flags",
+   "purpose": "Returns the capability manifest: the features as flags, and the hardware",
    "req": {
     "info": {
      "command": "get_capabilities",
@@ -137,24 +137,6 @@
      "schema_version": "1.1.0",
      "profile": "vendor_backend",
      "conformance_level": "Core",
-     "supported_commands": [
-      "files.delete",
-      "files.list",
-      "files.metadata",
-      "files.space",
-      "info.get_capabilities",
-      "info.get_version",
-      "print.ams_filament_setting",
-      "print.gcode_file",
-      "print.gcode_line",
-      "print.pause",
-      "print.push_status",
-      "print.resume",
-      "print.set_bed_temp",
-      "print.set_nozzle_temp",
-      "print.stop",
-      "pushing.pushall"
-     ],
      "required_status_fields": [
       "command",
       "msg",
@@ -164,16 +146,12 @@
       "nozzle_temper",
       "bed_temper"
      ],
-     "supported_features": {
-      "lan": true,
-      "diff_updates": true,
-      "fms": false,
-      "filament_slots": true,
-      "filament_mapping": false
-     },
      "capabilities": {
       "flags_schema": "orca.capabilities.v1",
       "flags": {
+       "support_filament_slots": true,
+       "support_fms": false,
+       "support_filament_mapping": false,
        "support_send_to_sd": true
       },
       "topology": {
@@ -190,7 +168,7 @@
      }
     }
    },
-   "notes": "The Slicer gates the filament commands on <code>fms</code>, <code>filament_slots</code> and <code>filament_mapping</code>. Should validate against the manifest schema; never served from a cache. A client requests it again when status carries a <code>structure_hash</code> its manifest does not.",
+   "notes": "The Slicer gates the optional commands on the manifest's flags, such as <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code>, <code>support_remote_dry</code> and <code>support_air_purification</code>; the manifest lists no commands. Should validate against the manifest schema; never served from a cache. A client requests it again when status carries a <code>structure_hash</code> its manifest does not.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",
@@ -353,10 +331,10 @@
      "result": 0
     }
    },
-   "notes": "No request fields. Stop the firmware ahead of queued commands and any running script, past any command rate limit; a running job never makes it refuse. Answer -6020 while the firmware is not connected. A client sends <code>M112</code> through <code>print.gcode_line</code> instead when the command is not listed, it has no manifest, or no success reply arrives within 2 s.",
+   "notes": "No request fields. Stop the firmware ahead of queued commands and any running script, past any command rate limit; a running job never makes it refuse. Answer -6020 while the firmware is not connected. Every Printer implements it, so a client that offers an emergency stop sends this command.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "listed in <code>supported_commands</code>; otherwise a client sends <code>print.gcode_line</code> <code>M112</code> (<code>print.emergency_stop</code>)",
+   "gate": "",
    "gateNote": "",
    "anchor": "05-commands.md#printemergency_stop"
   },
@@ -705,7 +683,7 @@
      ]
     }
    },
-   "notes": "Pass the script to the firmware unchanged. A client sends every standard control as its own command. A script with <code>M112</code> is an emergency stop that skips the queue and any command rate limit; a client sends it only when it cannot rely on <code>print.emergency_stop</code>.",
+   "notes": "Pass the script to the firmware unchanged. A client sends every standard control as its own command. A script with <code>M112</code> is an emergency stop that skips the queue and any command rate limit; a client that offers an emergency stop sends <code>print.emergency_stop</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -839,7 +817,7 @@
    "notes": "No request fields. Offered while <code>stg_cur</code> is <code>66</code>, Purifying the chamber air. Outside stage 66 it changes nothing and is answered -19.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "listed in <code>supported_commands</code>, while status <code>stg_cur</code> is <code>66</code> (<code>print.close_air_filt</code>)",
+   "gate": "manifest flag <code>support_air_purification</code> <code>true</code>, while status <code>stg_cur</code> is <code>66</code> (<code>print.close_air_filt</code>)",
    "gateNote": "",
    "anchor": "05-commands.md#printclose_air_filt"
   },
@@ -1136,10 +1114,10 @@
      "result": 0
     }
    },
-   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. The Slicer sends <code>filament_mapping</code> only when the Printer advertises it, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools.",
+   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "<code>filament_mapping</code> feature (level 5) for mapped starts",
+   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts",
    "anchor": "05-commands.md#printgcode_file",
    "gateNote": ""
   },
@@ -1418,10 +1396,10 @@
      "truncated": false
     }
    },
-   "notes": "The history lives on the Printer. <code>limit</code> 1–50, default 50. Jobs newest first, with status <code>printing</code>, <code>paused</code>, <code>completed</code>, <code>cancelled</code>, <code>failed</code> or <code>interrupted</code>; <code>ended_time</code> is null only while printing or paused, <code>duration_seconds</code> also when the Printer recorded no time, and a job found cut off (for example by a restart) is <code>interrupted</code> with <code>ended_time</code> when it was found; <code>stats</code> count every finished job the Printer keeps. The <code>info</code> object stays within 48 KiB, oldest jobs dropped first, with <code>truncated</code>. Answered from all the history the Printer keeps, never from a cached copy, also while the firmware is disconnected; <code>-19</code> from a Printer without a history.",
+   "notes": "The history lives on the Printer. <code>limit</code> 1–50, default 50. Jobs newest first, with status <code>printing</code>, <code>paused</code>, <code>completed</code>, <code>cancelled</code>, <code>failed</code> or <code>interrupted</code>; <code>ended_time</code> is null only while printing or paused, <code>duration_seconds</code> also when the Printer recorded no time, and a job found cut off (for example by a restart) is <code>interrupted</code> with <code>ended_time</code> when it was found; <code>stats</code> count every finished job the Printer keeps. The <code>info</code> object stays within 48 KiB, oldest jobs dropped first, with <code>truncated</code>. Answered from all the history the Printer keeps, never from a cached copy, also while the firmware is disconnected; a Printer with no jobs answers with <code>jobs</code> <code>[]</code> and every total <code>0</code>.",
    "level": "4",
-   "levelName": "4 · Printable (optional)",
-   "gate": "listed in <code>supported_commands</code>",
+   "levelName": "4 · Printable",
+   "gate": "",
    "anchor": "05-commands.md#infoget_print_history",
    "gateNote": ""
   },
@@ -1451,7 +1429,7 @@
    "notes": "Load the slot <code>(ams_id, slot_id)</code> into the tool <code>extruder_id</code>; <code>slot_id</code> 255 unloads the tool <code>extruder_id</code>. Tool <em>n</em>'s external spool is <code>ams_id</code> 255 − <em>n</em>, <code>slot_id</code> 0. Refuse with -19 a slot that cannot reach the tool; ignore <code>target</code>. Report progress in <code>ams_status</code> and the tool's <code>star</code> and <code>snow</code> in <code>device.extruder</code>.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
    "anchor": "05-commands.md#filament",
    "gateNote": ""
   },
@@ -1477,7 +1455,7 @@
    "notes": "<code>param</code> is <code>resume</code>, <code>reset</code>, <code>pause</code>, <code>done</code> or <code>abort</code>.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
    "anchor": "05-commands.md#filament",
    "gateNote": ""
   },
@@ -1506,7 +1484,7 @@
    "notes": "The Slicer sends <code>ams_id</code> -1, meaning all boxes.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
    "anchor": "05-commands.md#filament",
    "gateNote": ""
   },
@@ -1546,7 +1524,7 @@
    "notes": "Address by <code>ams_id</code>/<code>slot_id</code> and ignore <code>tray_id</code>. Reply (SHOULD) with the complete slot as stored; a failure reply carries no slot fields. Then publish the new <code>ams</code> or <code>vir_slot</code>.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "<code>filament_slots</code>",
+   "gate": "manifest flag <code>support_filament_slots</code> <code>true</code>",
    "anchor": "05-commands.md#filament",
    "gateNote": ""
   },
@@ -1573,7 +1551,7 @@
    "notes": "Address the slot by <code>ams_id</code> and <code>slot_id</code>; ignore <code>tray_id</code>. The tray's <code>rfid_state</code> shows the read.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
    "anchor": "05-commands.md#filament",
    "gateNote": ""
   },
@@ -1598,7 +1576,7 @@
    "notes": "No request fields.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
    "anchor": "05-commands.md#filament",
    "gateNote": ""
   },
@@ -1632,7 +1610,7 @@
    "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours, 1 to 24; <code>mode</code> <code>0</code> stops. The unit reports <code>dry_status</code>, <code>dry_sub_status</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code> in <code>ams.ams[]</code>.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "listed in <code>supported_commands</code>, for a unit whose manifest entry has <code>dryer</code> <code>true</code>",
+   "gate": "manifest flag <code>support_remote_dry</code> <code>true</code>, for a unit whose manifest entry has <code>dryer</code> <code>true</code>",
    "gateNote": "",
    "anchor": "05-commands.md#filament"
   },
@@ -1766,7 +1744,7 @@
    "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. The reply carries <code>is_enough</code> and <code>file_count</code> and does not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "listed in <code>supported_commands</code> together with <code>camera.ipcam_delete_oldest_timelapse</code>",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), while status <code>ipcam.timelapse</code> is <code>\"enable\"</code>",
    "gateNote": "",
    "anchor": "05-commands.md#camera-and-ai-detection"
   },
@@ -1792,7 +1770,7 @@
    "notes": "The Printer replies once the room is free, and status <code>device.cam.tl_free_kb</code> reports it; a client sends the print after the reply.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "listed in <code>supported_commands</code> together with <code>camera.ipcam_get_media_info</code>",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), while status <code>ipcam.timelapse</code> is <code>\"enable\"</code>",
    "gateNote": "",
    "anchor": "05-commands.md#camera-and-ai-detection"
   },

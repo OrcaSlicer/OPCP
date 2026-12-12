@@ -256,7 +256,7 @@ The current stage within a job is reported separately, in the [stage fields](#st
 
 ## Minimal conforming Printer
 
-The three answers below are complete for a single-tool Printer with no multi-material unit and no camera that implements levels 1 to 4 (Visible, Connected, Controllable, Printable). It also answers the level-4 file commands, which its manifest lists, and serves the byte transfers, a file's download and its upload, as HTTP routes on the session's port; neither is among these answers ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers), [Downloading a file](07-files-and-print-jobs.md#downloading-a-file)). The answers validate against the message and manifest schemas ([Conformance artifacts](13-conformance.md#conformance-artifacts)). Values that are not fixed (temperatures, version strings, `agent_id`) are examples.
+The three answers below are complete for a single-tool Printer with no multi-material unit and no camera that implements levels 1 to 4 (Visible, Connected, Controllable, Printable). It also answers the level-4 file commands and serves the byte transfers, a file's download and its upload, as HTTP routes on the session's port; neither is among these answers ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers), [Downloading a file](07-files-and-print-jobs.md#downloading-a-file)). The answers validate against the message and manifest schemas ([Conformance artifacts](13-conformance.md#conformance-artifacts)). Values that are not fixed (temperatures, version strings, `agent_id`) are examples.
 
 The full snapshot that answers `pushing.pushall` while idle:
 
@@ -332,23 +332,13 @@ The `info.get_capabilities` reply:
     "profile": "vendor_backend",
     "conformance_level": "Core",
     "agent_id": "example-firmware",
-    "supported_commands": [
-      "files.delete", "files.list", "files.metadata", "files.space",
-      "info.get_capabilities", "info.get_version",
-      "print.clean_print_error", "print.emergency_stop", "print.gcode_file", "print.gcode_line", "print.home",
-      "print.idle_ignore", "print.ignore", "print.motors_off", "print.pause", "print.print_speed", "print.push_status",
-      "print.resume", "print.set_bed_temp", "print.set_extrusion_length", "print.set_fan", "print.set_nozzle_temp",
-      "print.stop", "print.xyz_ctrl",
-      "pushing.pushall", "system.uiop"
-    ],
     "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
-    "supported_features": {
-      "lan": true, "diff_updates": true,
-      "fms": false, "filament_slots": false, "filament_mapping": false
-    },
     "capabilities": {
       "flags_schema": "orca.capabilities.v1",
-      "flags": { "support_send_to_sd": true },
+      "flags": {
+        "support_send_to_sd": true,
+        "support_filament_slots": false, "support_fms": false, "support_filament_mapping": false
+      },
       "fan_indexes": [],
       "topology": {
         "topology_schema": "orca.topology.v1",
@@ -363,11 +353,9 @@ The `info.get_capabilities` reply:
 | Field | Why it is there |
 |---|---|
 | `protocol_version`, `schema_version` | Required by the schema |
-| `profile` `vendor_backend`, `conformance_level` `Core` | Firmware that implements OPCP itself; at `Core` the schema checks the minimum command list |
-| `supported_commands` | Every command the Printer accepts from levels 2 to 4 of the [command summary](05-commands.md#summary), the level-4 file commands `files.space`, `files.list`, `files.metadata` and `files.delete` included. The optional `files.move`, `files.mkdir`, `files.rmdir` and `info.get_print_history`, the level-3 commands for hardware it does not have (chamber heater, light, buzzer, calibration routines) and the gated ones whose signal it does not report are left out and answered `-19` |
+| `profile` `vendor_backend`, `conformance_level` `Core` | Firmware that implements OPCP itself; at `Core` the schema checks the minimum status fields |
 | `required_status_fields` | The fields the `vendor_backend` Core minimum requires |
-| `supported_features` | `lan` and `diff_updates` are required; the three filament gates are `false` because the Printer has no slots to edit |
-| `capabilities.flags` | `support_send_to_sd`, matching the snapshot; unknown flags are left out (absent means unknown) |
+| `capabilities.flags` | `support_send_to_sd`, matching the snapshot; the three filament flags `false`, because the Printer has no slots to edit; unknown flags are left out (absent means unknown) |
 | `capabilities.fan_indexes` | `[]`: no auxiliary or chamber fan, so `print.set_fan` sets only the part-cooling fan |
 | `capabilities.topology` | The one tool, with its own part-cooling fan; its `structure_hash` is the one the snapshot carries |
 
@@ -495,7 +483,7 @@ Every Printer reports its tools in `device.extruder`, a single-tool Printer incl
 - Once sent, the block stays in every full snapshot of the session. A Printer withdraws it only with a full snapshot that leaves it out: when its tools change to a layout the block cannot describe, or while it no longer knows their state, such as while its firmware restarts. Unlike other fields, a client drops the block when a full snapshot leaves it out ([Full snapshots and diffs](#full-snapshots-and-diffs)), and reads tool 0 from `nozzle_temper` and `nozzle_target_temper` until the block returns.
 - A client reads each tool from `device.extruder` whenever it is present. `vir_slot` has one entry per tool ([Slot identity](06-filament.md#slot-identity)), and each tool's hardware is in the manifest's `capabilities.topology`.
 
-**More than 15 tools.** A Printer with more than 15 tools reports as a single-tool Printer: `device.extruder` for tool 0 alone, with a tool count of 1; one `vir_slot` entry, `"255"`; in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays, and a unit behind a switch with `tool_now` only while it is routed to tool 0; `filament_state`, when it reports one, for the slots these list; and `device.nozzle` with tool 0's entry alone. Its manifest still lists every tool and every unit, because the manifest describes the hardware, and a client offers only the lanes whose `feeds` or `lane_feeds` reach `T0`, whatever a switched unit's route ([Slot identity](06-filament.md#slot-identity)). The Printer leaves `print.select_extruder` out of `supported_commands` and refuses it with `-19` for every `extruder_index`, 0 included. It refuses with `-19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, among them `print.set_nozzle_temp`, `print.set_extrusion_length`, a load, an unload and a `filament_mapping` entry, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool. An absent `extruder_index` means tool 0.
+**More than 15 tools.** A Printer with more than 15 tools reports as a single-tool Printer: `device.extruder` for tool 0 alone, with a tool count of 1; one `vir_slot` entry, `"255"`; in `ams.ams[]` only the units with at least one lane that reaches tool 0, each with all its trays, and a unit behind a switch with `tool_now` only while it is routed to tool 0; `filament_state`, when it reports one, for the slots these list; and `device.nozzle` with tool 0's entry alone. Its manifest still lists every tool and every unit, because the manifest describes the hardware, and a client offers only the lanes whose `feeds` or `lane_feeds` reach `T0`, whatever a switched unit's route ([Slot identity](06-filament.md#slot-identity)). The Printer reports `support_tool_select` `false` and refuses `print.select_extruder` with `-19` for every `extruder_index`, 0 included. It refuses with `-19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, among them `print.set_nozzle_temp`, `print.set_extrusion_length`, a load, an unload and a `filament_mapping` entry, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool. An absent `extruder_index` means tool 0.
 
 ### Nozzle status
 
@@ -707,7 +695,7 @@ If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an 
 
 ## Capability reporting (`info.get_capabilities`)
 
-The capability manifest tells the Slicer which optional commands and features the Printer bridges. It also tells the Slicer which hardware the Printer has. The Slicer requests it at every connect, as the fourth message of the connect sequence, and again when status shows that the hardware changed ([Manifest lifetime](#manifest-lifetime)). The reply is the manifest merged into a success ack.
+The capability manifest tells the Slicer which optional features the Printer has, each as a flag, and which hardware it has. It lists no commands: a Printer answers a command it does not implement with `-19`, and a client sends a gated command only when the flag its gate names is `true` ([Command gating](#command-gating)). The Slicer requests it at every connect, as the fourth message of the connect sequence, and again when status shows that the hardware changed ([Manifest lifetime](#manifest-lifetime)). The reply is the manifest merged into a success ack.
 
 Fields marked **yes** in the table below MUST be in every manifest. The manifest SHOULD validate against the manifest schema `orca_capability_manifest_v1_1.schema.json`, which is published with this specification ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed and ignored.
 
@@ -726,33 +714,13 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
     "profile": "vendor_backend",
     "conformance_level": "Core",
     "agent_id": "example-firmware",
-    "supported_commands": [
-      "files.delete", "files.list", "files.metadata", "files.space",
-      "info.get_capabilities", "info.get_version", "print.ams_filament_setting", "print.calibration",
-      "print.gcode_file", "print.gcode_line", "print.pause", "print.push_status",
-      "print.resume", "print.set_bed_temp", "print.set_ctt", "print.set_fan", "print.set_nozzle_temp", "print.stop",
-      "pushing.pushall"
-    ],
     "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
-    "supported_features": {
-      "lan": true, "diff_updates": true, "fms": false,
-      "filament_slots": true, "filament_mapping": false, "camera": true,
-      "ai_detection": false, "upgrade": false
-    },
     "capabilities": {
       "flags_schema": "orca.capabilities.v1",
-      "protocol": {
-        "supported_commands": [
-          "files.delete", "files.list", "files.metadata", "files.space",
-          "info.get_capabilities", "info.get_version", "print.ams_filament_setting", "print.calibration",
-          "print.gcode_file", "print.gcode_line", "print.pause", "print.push_status",
-          "print.resume", "print.set_bed_temp", "print.set_ctt", "print.set_fan", "print.set_nozzle_temp", "print.stop",
-          "pushing.pushall"
-        ],
-        "required_status_fields": ["command", "msg", "gcode_state", "mc_percent", "print_error", "nozzle_temper", "bed_temper"],
-        "features": { "lan": true, "diff_updates": true, "fms": false, "filament_slots": true, "filament_mapping": false, "camera": true }
-      },
       "flags": {
+        "support_filament_slots": true,
+        "support_fms": false,
+        "support_filament_mapping": false,
         "support_send_to_sd": true,
         "support_bed_leveling": 2,
         "support_chamber": true,
@@ -782,17 +750,10 @@ Fields marked **yes** in the table below MUST be in every manifest. The manifest
 | `profile` | string | yes | `vendor_backend` when the firmware, or software on the printer's own controller, implements OPCP itself; `bridge_adapter` when a separate service translates OPCP to a firmware that speaks another protocol, for example a service that runs beside Klipper. Informational: it decides only which Core minimum the schema checks ([Profiles and levels](13-conformance.md#profiles-and-levels)) |
 | `conformance_level` | string | yes | `Core`, `Extended` or `Optional`. Informational. Only `Core` has machine-checked content ([Profiles and levels](13-conformance.md#profiles-and-levels)) |
 | `agent_id` | string | no | Implementation id |
-| `supported_commands` | array of string | yes | `namespace.command` names the Printer accepts, each matching `^(pushing\|info\|print\|system\|camera\|xcam\|upgrade\|event\|files)\.[a-z_]+$` |
 | `required_status_fields` | array of string | yes | `push_status` fields always present. Informational |
-| `supported_features` | object | yes | Features of the Printer as a whole. Boolean values for the keys below; other keys MAY carry other types. A missing or non-boolean value means `false` |
-| `supported_features.lan` | boolean | yes | The LAN session of [LAN connection and handshake](02-lan-connection.md) is available |
-| `supported_features.diff_updates` | boolean | yes | The Printer sends `msg: 1` diffs. `true` for every Printer that follows this chapter |
-| `supported_features.fms`, `.filament_slots`, `.filament_mapping` | boolean | no | Filament gates read by the Slicer ([Command gating](#command-gating), [Capability advertisement](06-filament.md#capability-advertisement)) |
-| `supported_features.camera`, `.ai_detection`, `.upgrade` | boolean | no | Informational |
 | `bridge_requirements` | object of boolean | for `bridge_adapter` at `Core` | Self-declaration that the translator meets the bridge pipeline. At `Core` the schema requires all six keys and requires each to be `true`: `native_transport_ingest` (it reads the firmware's own interface), `normalization` (it converts native types, enums and nulls to the canonical ones), `capability_mapping` (it maps the firmware's features onto the manifest's features and flags), `canonical_emit` (it emits canonical replies, status and events), `status_cache` (it keeps a status cache from which it builds full snapshots when the firmware delivers only changes) and `thread_safe_callbacks` (it delivers firmware callbacks without races). Informational |
 | `capabilities.flags_schema` | string | no | `"orca.capabilities.v1"` |
-| `capabilities.protocol.supported_commands`, `.features` | array, object | no | Same meaning as the top-level fields. The command lists add up; for a feature in both, the `protocol` copy wins |
-| `capabilities.flags` | object | no | Hardware flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag |
+| `capabilities.flags` | object | no | Feature flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag, and [Command gating](#command-gating) gives the commands they gate |
 | `capabilities.fan_indexes` | array of integer | no | The printer-wide fans that [`print.set_fan`](05-commands.md#printset_fan) sets, by `fan_index`: `2` the auxiliary fan, `3` the chamber fan. `[]` means neither. Absent means unknown, and a client then goes by `support_aux_fan` and `support_chamber_fan` in the manifest's `capabilities.flags`. Each tool's part-cooling fan, `fan_index` `1`, is described by the tool's topology entry, `part_fan`, where absent means unknown: a client offers `fan_index` `1` unless the current tool's `part_fan` is `false` ([Topology](06-filament.md#topology)) |
 | `capabilities.airduct` | object | no | The chamber airflow modes of a Printer that runs its fans in modes: `modes[]`, each with the fans the user sets in it and the fans it keeps off, and `cooling_filter`. Absent when the Printer has no such modes ([`print.set_airduct`](05-commands.md#printset_airduct)) |
 | `capabilities.topology` | object | no | The hardware: the tools, the material units, and which tools each unit can feed ([Topology](06-filament.md#topology)). When present it carries `topology_schema` `"orca.topology.v1"` and `structure_hash`: `"sha256:"` followed by the first 16 lower-case hex digits of the SHA-256 of the block without `structure_hash`, serialised as compact JSON (no spaces) with the keys sorted at every level, numbers in their shortest form (`0.4`, `1`), and the text encoded as UTF-8 with every non-ASCII character written as itself, not as a `\u` escape. Status carries the same hash, and a client requests the manifest again when the two differ ([Manifest lifetime](#manifest-lifetime)) |
@@ -806,41 +767,44 @@ A client gates these commands on the manifest:
 
 | Command | Sent only when |
 |---|---|
-| `print.ams_filament_setting` | `supported_features.filament_slots` is `true` |
-| `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.ams_get_rfid`, `print.auto_stop_ams_dry` | `supported_features.fms` is `true` and the command is listed |
-| Any other `print.ams_*` command | The command is listed |
-| `filament_mapping` on `print.gcode_file` | `supported_features.filament_mapping` is `true` |
-| `print.emergency_stop` | The command is listed. Otherwise a client that offers an emergency stop sends `print.gcode_line` `M112` ([`print.emergency_stop`](05-commands.md#printemergency_stop)) |
+| `print.ams_filament_setting` | `support_filament_slots` is `true` |
+| `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.ams_get_rfid`, `print.auto_stop_ams_dry` | `support_fms` is `true` |
+| `filament_mapping` on `print.gcode_file` | `support_filament_mapping` is `true` |
 | `print.set_airduct` | `capabilities.airduct` is present, for a mode its `modes[]` lists |
-| `print.close_air_filt` | The command is listed, while status `stg_cur` is `66` |
-| `print.ams_filament_drying` | The command is listed, for a unit whose `material_units[]` entry has `dryer` `true` |
-| `camera.ipcam_get_media_info`, `camera.ipcam_delete_oldest_timelapse` | Both commands are listed |
+| `print.close_air_filt` | `support_air_purification` is `true`, while status `stg_cur` is `66` |
+| `print.ams_filament_drying` | `support_remote_dry` is `true`, for a unit whose `material_units[]` entry has `dryer` `true` |
+| `camera.ipcam_get_media_info`, `camera.ipcam_delete_oldest_timelapse` | `support_timelapse` is `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
 
-It may send any other command whether or not it is listed, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 8). While a client waits for a manifest that matches the status's `structure_hash`, it sends no load, unload, RFID read, drying, calibration or slot mapping ([Manifest lifetime](#manifest-lifetime)).
+Other flags gate other commands, as the [Capability flags](#capability-flags) table and the [command summary](05-commands.md#summary) give them. A client may send every other command without a gate, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 7). While a client waits for a manifest that matches the status's `structure_hash`, it sends no load, unload, RFID read, drying, calibration or slot mapping ([Manifest lifetime](#manifest-lifetime)).
 
 A Printer SHOULD report identical values in the manifest and in `push_status`: a client may apply either value.
 
 ### Manifest lifetime
 
-A client requests the manifest at every connect, and again until it has a usable reply: `result` `0` with a `supported_commands` array. Until then it sends no gated command, because a reply with a negative `result` advertises nothing. It uses the first usable reply until the connection ends, or until a status report carries a `structure_hash` that differs from the manifest's `capabilities.topology.structure_hash`.
+A client requests the manifest at every connect, and again until it has a usable reply, one with `result` `0`. Until then it sends no gated command, because a reply with a negative `result` advertises nothing. It uses the first usable reply until the connection ends, or until a status report carries a `structure_hash` that differs from the manifest's `capabilities.topology.structure_hash`.
 
 The hash changes whenever the hardware the topology describes changes, for example when a unit is plugged in, moved or removed. A Printer reports the new hash in status at once, and answers every later `info.get_capabilities` with the manifest that carries it. A client then keeps at most one manifest request in flight. It sends one when status advertises a hash that its manifest does not carry, and sends another after a failed request or a reply whose hash differs from the latest one status advertised, so it always ends with the manifest for the latest hash. While the two hashes differ it shows the slots but offers no load, unload, RFID read, drying, calibration or slot mapping, and it offers them again once a manifest with the matching hash arrives.
 
-The hash covers `capabilities.topology` alone. The rest of the manifest, the commands, features, flags and `capabilities.fan_indexes` included, holds for the connection: a Printer cannot change it within a session, and a change takes effect at the next connection. A fan the owner remaps therefore shows after the client reconnects, and until then `print.set_fan` for a fan that is gone answers `-19`.
+The hash covers `capabilities.topology` alone. The rest of the manifest, the flags and `capabilities.fan_indexes` included, holds for the connection: a Printer cannot change it within a session, and a change takes effect at the next connection. A fan the owner remaps therefore shows after the client reconnects, and until then `print.set_fan` for a fan that is gone answers `-19`.
 
 ### Capability flags
 
-Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in `push_status` and repeats it, with the same value, in the manifest's `capabilities.flags`; `support_tool_select` is reported in the manifest. It sends `true` only for a feature it implements and `false` when it knows it lacks it, and leaves the flag out, or sends `null`, while it does not know. A client treats an absent or `null` flag as not supported until it learns otherwise. The [command summary](05-commands.md#summary) names the gate of each command.
+Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in `push_status` and repeats it, with the same value, in the manifest's `capabilities.flags`; a flag the table marks *manifest* is reported in the manifest only, because it describes how the Printer is built and holds for the connection. It sends `true` only for a feature it implements and `false` when it knows it lacks it, and leaves the flag out, or sends `null`, while it does not know. A client treats an absent or `null` flag as not supported until it learns otherwise. The [command summary](05-commands.md#summary) names the gate of each command.
 
 | Flag | Type | What it says about the Printer |
 |---|---|---|
+| `support_filament_slots` | boolean, manifest | Stores slot records and accepts [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) ([Capability advertisement](06-filament.md#capability-advertisement)) |
+| `support_fms` | boolean, manifest | Bridges the physical filament commands: `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.ams_get_rfid` and `print.auto_stop_ams_dry` ([Loading, unloading and box control](06-filament.md#loading-unloading-and-box-control)) |
+| `support_filament_mapping` | boolean, manifest | Accepts `filament_mapping` on `print.gcode_file` ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)) |
+| `support_remote_dry` | boolean, manifest | Accepts [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) for every unit whose `material_units[]` entry has `dryer` `true` |
+| `support_air_purification` | boolean, manifest | Purifies the chamber air after a print, reporting `stg_cur` `66`, and stops it on [`print.close_air_filt`](05-commands.md#printclose_air_filt) |
 | `support_send_to_sd` | boolean | Accepts files sent to its storage ([Files and print jobs](07-files-and-print-jobs.md)) |
 | `support_bed_leveling` | integer | `0` none, `1` on/off, `2` automatic. Non-zero: `print.calibration` bit 1 levels the bed |
 | `support_chamber` | boolean | The build space is enclosed |
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest; in `push_status` with `support_chamber_temp_edit_range` `[min, max]` | Accepts `print.set_ctt` within the range |
 | `support_aux_fan`, `support_chamber_fan` | boolean | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3`. A client goes by these flags only when the manifest has no `capabilities.fan_indexes`, and then by the manifest's values, not by status ([Capability reporting](#capability-reporting-infoget_capabilities)) |
 | `support_mqtt_alive` | boolean | Publishes at least every 10 s, so a client needs no silence probe ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) |
-| `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse` |
+| `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse`, and answers the timelapse storage check ([Timelapse storage](08-camera.md#timelapse-storage)) |
 | `support_first_layer_inspect`, `support_ai_monitoring`, `support_build_plate_marker_detect` | boolean | Accepts `xcam.xcam_control_set` for `first_layer_inspector`, `printing_monitor` and `buildplate_marker_detector` respectively |
 | `support_lidar_calibration` | boolean | With `support_ai_monitoring`: accepts `print.calibration` bit 0 |
 | `support_auto_recovery_step_loss`, `support_prompt_sound`, `support_filament_tangle_detect`, `support_filament_backup` | boolean | Accepts `print.print_option` `auto_recovery`, `sound_enable`, `filament_tangle_detect` and `auto_switch_filament` respectively |
@@ -876,7 +840,7 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] Report `homed_axes`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
 - [ ] If your manifest carries `capabilities.airduct`, send `device.airduct` whole in every full snapshot and in every diff that changes any of it, without the list of modes.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
-- [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the manifest schema. List every command you accept and set `fms`, `filament_slots` and `filament_mapping` truthfully. Use `null`, never `false`, for unknown flags. List your printer-wide fans in `capabilities.fan_indexes`.
+- [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the manifest schema. Report each flag you know truthfully, the manifest-only ones such as `support_fms`, `support_filament_slots` and `support_filament_mapping` included. Use `null`, never `false`, for unknown flags. List your printer-wide fans in `capabilities.fan_indexes`.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.
 - [ ] Send the manifest flag `support_tool_select`: `true` only with two to fifteen tools that the Printer can each switch to, `false` when it knows otherwise, and no flag until it knows.
 - [ ] Keep every report under 64 KiB serialized.
