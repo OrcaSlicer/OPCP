@@ -951,10 +951,10 @@
         ['ctt', '`support_chamber_temp_edit`', 'flags, or status'],
         ['aux', '`support_aux_fan`', 'flags'],
         ['chamber', '`support_chamber_fan`', 'flags'],
+        ['dryer', '`material_units[0].dryer`', 'topology'],
+        ['part_fan', '`topology.tools[0].part_fan`', [['true', 'true'], ['false', 'false'], ['absent', 'absent']]],
       ]],
       ['Status right now', [
-        ['dryer', '`topology.material_units[0].dryer`', 'true'],
-        ['part_fan', '`topology.tools[0].part_fan`', [['true', 'true'], ['false', 'false'], ['absent', 'absent']]],
         ['stg66', '`stg_cur` is `66`: purifying the air', null],
         ['tl', '`ipcam.timelapse` is `"enable"`', null],
       ]],
@@ -990,8 +990,8 @@
       for (const f of [1, 2, 3]) {
         const name = `${FAN[f]} (fan ${f})`, cmd = `print.set_fan fan_index ${f}`;
         if (f === 1) {
-          const pf = L.part_fan;
-          add(name, cmd, pf === 'false' ? 'off' : 'on', pf === 'false' ? 'The tool’s `part_fan` is false.' : pf === 'true' ? 'The tool’s `part_fan` is true.' : '`part_fan` is not known, so it is offered.');
+          const pf = m ? L.part_fan : 'absent';
+          add(name, cmd, pf === 'false' ? 'off' : 'on', pf === 'false' ? 'The tool’s `part_fan` is false.' : pf === 'true' ? 'The tool’s `part_fan` is true.' : !m ? 'No manifest yet, so `part_fan` is not known and the fan is offered.' : '`part_fan` is not known, so it is offered.');
         } else {
           const flag = f === 2 ? 'support_aux_fan' : 'support_chamber_fan', on = m && L[f === 2 ? 'aux' : 'chamber'];
           add(name, cmd, on ? 'on' : 'off', !m ? 'No manifest yet, so nothing names this fan.' : `The manifest’s \`${flag}\` is ${on ? 'true' : 'not true'}.`);
@@ -1025,7 +1025,7 @@
   })();
 
   /* ---------------- topology ----------------
-     Draws one example printer from its topology and the rest of its status: units on top, tools in the middle,
+     Draws one example printer from its manifest's topology and its status: units on top, tools in the middle,
      each tool's external slot below it, and an arrow for every way filament can reach a tool. */
   D.topology && (function topology() {
     const T = D.topology;
@@ -1110,8 +1110,7 @@
         kids.push(seg);
       }
       const rows = [];
-      if (st.topology && st.topology.inStatus) rows.push(['Topology', 'in the status, with the rest of the slot group']);
-      else if (st.topology) rows.push(['Topology', specLink(st.topology.from.href, st.topology.from.text)]);
+      if (st.topology) rows.push(['Topology', specLink(st.topology.from.href, st.topology.from.text)]);
       else if (st.stated && st.stated.topology) rows.push(['Topology', 'not printed in the example; its text says: ', h('q', { html: st.stated.html })]);
       else rows.push(['Topology', 'not in this example']);
       if (st.status) rows.push(['Status', specLink(st.status.from.href, st.status.from.text), ', trimmed to device and the slot group']);
@@ -1289,7 +1288,7 @@
             n <= 14 ? ['External slot', h('span', {}, code(`(${255 - n}, 0)`), ', packed ', code((255 - n) * 256), '; none is ', code((255 - n) * 256 + 255))] : ['External slot', 'none: ams_id 240 stays unused, and a sixteenth tool has no external slot id'],
             ['Can be fed from', reachers(m, n)]]),
           term('Tool'), termsFrom(),
-          json(`Topology · tools[${m.tools.indexOf(t)}]`, t.entry),
+          json(`Manifest · topology.tools[${m.tools.indexOf(t)}]`, t.entry),
           json(`Status · device.extruder.info[${m.ext ? m.ext.info.indexOf(info) : 0}]`, info),
           json('Status · device.nozzle.info entry', t.nozzle));
         if (m.ext && t.current) kids.push(json('Status · device.extruder.state', m.ext.state));
@@ -1311,7 +1310,7 @@
             u.s && u.s.temp != null ? ['temp', `${u.s.temp} °C`] : null,
             u.s && u.s.humidity != null ? ['humidity', `level ${u.s.humidity}, from 1 (wettest) to 5 (driest)`] : null]),
           term('Box'), termsFrom(),
-          json(`Topology · material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m),
+          json(`Manifest · topology.material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m),
           json(`Status · ams.ams[${u.index}]`, u.s));
       } else if (kind === 'lane') {
         const u = m.units.find((x) => x.ams === Number(a)), i = Number(b), tray = u.tray(i), stt = trayState(tray, u);
@@ -1327,7 +1326,7 @@
           term('Box slot'), termsFrom(),
           json(`Status · ams.ams[${u.index}].tray[${tray && u.s ? u.s.tray.indexOf(tray) : ''}]`, tray),
           json('Status · filament_state.slots[]', inv),
-          json(`Topology · material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m));
+          json(`Manifest · topology.material_units[${(m.topo.material_units || []).indexOf(u.m)}]`, u.m));
       } else if (kind === 'ext') {
         const n = Number(a), e = m.exts.find((x) => x.n === n), stt = trayState(e.entry), by = m.loaded.get(sel);
         kids.push(h('h3', { text: `External slot of T${n}` }),

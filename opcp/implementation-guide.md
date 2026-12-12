@@ -99,7 +99,6 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `subtask_name`, while a job is loaded | string | MUST | [Required fields](04-status-reporting.md#required-fields) |
 | `nozzle_temper`, `nozzle_target_temper` (tool 0), `bed_temper`, `bed_target_temper`, in every full snapshot | number | MUST | [Temperatures](04-status-reporting.md#temperatures) |
 | `device.extruder` with every tool, numbered 0 to n − 1, and `device.nozzle` with each tool's nozzle, a diameter above 0 and `type` `"N/A"` for a nozzle the Printer does not know, a single tool included, whole in every full snapshot and in every diff that changes them; tool 0 alone above 15 tools | object | MUST | [Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status) |
-| `topology` with `tools[]`, whole, in every full snapshot and in a diff when it changes, from a Printer that reports one | object | MUST | [Topology](06-filament.md#topology) |
 | `job_id`; `task_id`, `subtask_id`, `project_id` and `profile_id`, the task ids of a vendor's cloud service; `net` | — | SHOULD NOT | [Field registry](04-status-reporting.md#field-registry) |
 | `homed_axes`, and `print_options` for each option whose setting the Printer can read back, in every full snapshot and in a diff when they change | string, object | SHOULD | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
 | `wifi_signal` (`"-52dBm"`) | string | optional | [Connectivity](04-status-reporting.md#connectivity) |
@@ -111,6 +110,8 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 |---|---|---|---|
 | `protocol_version`, `schema_version` | `"1.1.0"` | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `capabilities.flags` | `null` or no key for an unknown flag, never `false` (MUST NOT); the same values as in `push_status` | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
+| `capabilities.topology` with `tools[]` | One entry per tool, every tool listed | MAY; MUST at level 5 | [Topology](06-filament.md#topology) |
+| The whole new manifest, pushed without a `sequence_id`, whenever anything in it changes, before the first status report that reflects the change | `info.get_capabilities`, `result` `0` | MUST | [Manifest lifetime](04-status-reporting.md#manifest-lifetime) |
 | The whole `info.get_capabilities` reply validates against the message schema | — | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 
 **Optional at this level**
@@ -182,14 +183,14 @@ Nothing beyond level 2: every command arrives on the LAN session.
 |---|---|---|---|
 | `capabilities.flags.support_*` of the features below | `true` only for a feature the Printer implements, which it then MUST implement; `null` or no key when unknown | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Capability flags](04-status-reporting.md#capability-flags) |
 | `support_aux_fan`, `support_chamber_fan` in `capabilities.flags` | `true` for each printer-wide fan `print.set_fan` sets, `2` auxiliary and `3` chamber; `false` for one the Printer does not have | SHOULD | [Capability flags](04-status-reporting.md#capability-flags) |
-| `topology.tools[].part_fan`, in status | `true` for a tool with its own part-cooling fan, `false` for one without | SHOULD | [Topology](06-filament.md#topology) |
+| `topology.tools[].part_fan`, in the manifest | `true` for a tool with its own part-cooling fan, `false` for one without | SHOULD | [Topology](06-filament.md#topology) |
 
 **Optional at this level**
 
 | Feature | Signal that enables it (field or flag, where read) | Command the Printer then receives | Status field the Slicer reads back |
 |---|---|---|---|
 | Chamber target temperature | `support_chamber_temp_edit` `true` or `{min, max}` (manifest; status with `support_chamber_temp_edit_range`) | `print.set_ctt` `{ctt_val}` | `ctt` |
-| Part-cooling fan | `part_fan` of the current tool not `false` (status `topology`) | `print.set_fan` `fan_index` `1` | `fan_gear` bits 0–7, or `cooling_fan_speed` |
+| Part-cooling fan | `part_fan` of the current tool not `false` (manifest `topology`) | `print.set_fan` `fan_index` `1` | `fan_gear` bits 0–7, or `cooling_fan_speed` |
 | Auxiliary and chamber fans | `support_aux_fan`, `support_chamber_fan` `true` (manifest) | `print.set_fan` `fan_index` `2`, `3` | `fan_gear` bits 8–15 and 16–23, or `big_fan1_speed`, `big_fan2_speed` |
 | Skip the chamber-air purification | `support_air_purification` `true` (manifest), while `stg_cur` is `66` (status) | `print.close_air_filt` | `stg_cur` |
 | Step-loss recovery | `support_auto_recovery_step_loss` `true` (manifest or status) | `print.print_option` `{auto_recovery, option}` | `print_options.auto_recovery` |
@@ -305,7 +306,7 @@ Nothing beyond levels 2 and 4.
 
 | Field or message | Type | Keyword | Specified in |
 |---|---|---|---|
-| The slot group: `ams` (`ams[]`), one `vir_slot` entry per tool, `topology`, and `filament_state` from a Printer that reports a spool inventory, in every full snapshot, also without a box | object, array, object | MUST | [The slot group](06-filament.md#the-slot-group), [Delivery rules](06-filament.md#delivery-rules) |
+| The slot group: `ams` (`ams[]`), one `vir_slot` entry per tool, and `filament_state` from a Printer that reports a spool inventory, in every full snapshot, also without a box | object, array, object | MUST | [The slot group](06-filament.md#the-slot-group), [Delivery rules](06-filament.md#delivery-rules) |
 | The whole slot group in every diff in which any part of it changes | — | MUST | [The slot group](06-filament.md#the-slot-group) |
 | Every filament field in its exact JSON type, the string ids and temperatures included | as tabled | MUST | [Trays](06-filament.md#trays-amsamstray-and-vir_slot), [The `ams` object](06-filament.md#the-ams-object) |
 | Every slot as the pair `(ams_id, slot_id)`; external slot of tool *n* `ams_id` 255 − *n*; box `ams_id`s 0 to 239, each kept for its unit's serial; 1 to 64 lanes per unit and at most 64 box slots in all | — | MUST | [Slot identity](06-filament.md#slot-identity), [Units](06-filament.md#units) |
@@ -324,7 +325,7 @@ Nothing beyond levels 2 and 4.
 |---|---|---|---|
 | `capabilities.flags.support_filament_slots`, `support_fms`, `support_filament_mapping`, `support_remote_dry` | booleans, truthful, in the manifest | MUST | [Capability advertisement](06-filament.md#capability-advertisement) |
 | `capabilities.flags.support_filament_slots` | `true` also without a box | SHOULD | [A Printer without a multi-material unit](06-filament.md#a-printer-without-a-multi-material-unit) |
-| `topology.material_units[]`, in status | One entry per unit: `ams_id`, `model`, `lane_count`, `feeds`, `lane_feeds` where lanes go to different tools, `dryer`, `dry_temp_min` and `dry_temp_max` with `dryer` `true`, `rfid`, and `sn` when the hardware has one | MUST | [Units](06-filament.md#units) |
+| `topology.material_units[]`, in the manifest | One entry per unit: `ams_id`, `model`, `lane_count`, `feeds`, `lane_feeds` where lanes go to different tools, `dryer`, `dry_temp_min` and `dry_temp_max` with `dryer` `true`, `rfid`, and `sn` when the hardware has one | MUST | [Units](06-filament.md#units) |
 
 **Optional at this level**
 
@@ -337,7 +338,7 @@ Nothing beyond levels 2 and 4.
 | RFID and remaining-filament options | `support_fms` `true` (manifest); the remaining-filament option also `support_update_remain` (manifest or status) | `print.ams_user_setting` | `ams.power_on_flag`, `ams.insert_flag`, `ams.calibrate_remain_flag` |
 | Re-read a spool tag | `support_fms` `true` (manifest) | `print.ams_get_rfid` | The slot's tray fields and `rfid_state` |
 | Stop drying | `support_fms` `true` (manifest) | `print.auto_stop_ams_dry` | — |
-| Dry a unit | `support_remote_dry` `true` (manifest) and the unit's `dryer` `true` (status `topology`); a start while `dry_status` is `0` or `3` and `dry_sf_reason` holds no reason but `6` (status) | `print.ams_filament_drying` | `dry_status`, `dry_sub_status`, `dry_setting`, `dry_time`, `dry_sf_reason` |
+| Dry a unit | `support_remote_dry` `true` (manifest) and the unit's `dryer` `true` (manifest `topology`); a start while `dry_status` is `0` or `3` and `dry_sf_reason` holds no reason but `6` (status) | `print.ams_filament_drying` | `dry_status`, `dry_sub_status`, `dry_setting`, `dry_time`, `dry_sf_reason` |
 | Slot mapping for a print | `support_filament_mapping` `true` (manifest) and at least one box in `ams.ams[]` (status) | `print.gcode_file` with `filament_mapping` | — (the map is never reported) |
 
 **Check it**

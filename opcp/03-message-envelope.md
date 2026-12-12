@@ -63,7 +63,7 @@ Rules:
 | Rule | Detail |
 |---|---|
 | Type | JSON **string** of decimal digits (`"20007"`, never `20007`). A Printer rejects any other form (see [Malformed requests](#malformed-requests)). |
-| Required | On every request and every reply. A status report that carries state SHOULD carry the Printer's own value; the idle keep-alive SHOULD carry none. Events have none. |
+| Required | On every request and every reply. A status report that carries state SHOULD carry the Printer's own value; the idle keep-alive SHOULD carry none. Events and a pushed manifest have none. |
 | Echo | A reply MUST repeat the request's namespace, `command` and `sequence_id` unchanged. |
 | Length | Unbounded. |
 
@@ -76,6 +76,7 @@ Each producer uses its own band:
 | Slicer | `20000`–`29999` |
 | Printer status reports of state | `30000`–`999999999`, one counter, normally one value per report |
 | Printer idle keep-alive | no `sequence_id` |
+| Printer manifest push | no `sequence_id` |
 
 A `sequence_id` is not unique across sessions. A Slicer's ids recur: it may begin anywhere in its band at each launch, wraps within the band, and may reuse the same ids on every connection. Several Slicers may talk to one Printer, and a Printer that restarts its counter issues its first values again. [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) gives the only rule a Printer may apply to repeated ids.
 
@@ -87,6 +88,7 @@ A `sequence_id` is not unique across sessions. A Slicer's ids recur: it may begi
 | Reply (ack or error) | Printer → Slicer, report topic | same namespace and `command` as the request, echoed `sequence_id`, a `result` field |
 | Status report | Printer → Slicer, report topic | `print.command == "push_status"`, `msg` `0` (full snapshot) or `1` (diff); a Printer-owned `sequence_id` on a report of state, none on the idle keep-alive; never a `result` field |
 | Event | Printer → Slicer, report topic | `event.event` string, no `command` |
+| Manifest push | Printer → Slicer, report topic | `info.command == "get_capabilities"`, `result` `0`, no `sequence_id`: a new manifest no request asked for ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)) |
 
 The Slicer routes every inbound message by namespace and `command` name, not by topic order. It tells a status report from a reply by `command == "push_status"`; everything else in `print` is a reply. A reply always carries `result` and a status report never does, so any reader can also tell the two apart by that field alone. This chapter fixes only the envelope fields `command`, `msg` and `sequence_id` of a status report; its payload and diff semantics are in [`print.push_status`](04-status-reporting.md#printpush_status).
 

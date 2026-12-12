@@ -190,7 +190,7 @@
       "additionalProperties": true
     },
     "InfoGetCapabilities": {
-      "description": "info.get_capabilities: the request, and the reply, the capability manifest merged into the ack. A reply with result 0 carries the manifest; one with a negative result advertises nothing (OPCP, Status reporting: Capability reporting).",
+      "description": "info.get_capabilities: the request; the reply, the capability manifest merged into the ack; and the manifest a Printer pushes unasked, which carries result 0 and no sequence_id. A message with result 0 carries the manifest; a reply with a negative result advertises nothing (OPCP, Status reporting: Capability reporting, Manifest lifetime).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["info"],
@@ -198,7 +198,11 @@
         "info": {
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
-          "required": ["command", "sequence_id"],
+          "required": ["command"],
+          "anyOf": [
+            { "required": ["sequence_id"] },
+            { "description": "A pushed manifest: no request asked for it, so it carries no sequence_id, and it is always usable.", "required": ["result"], "properties": { "result": { "const": 0 } } }
+          ],
           "properties": {
             "command": { "const": "get_capabilities" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
@@ -211,7 +215,7 @@
       "additionalProperties": true
     },
     "CapabilityManifest": {
-      "description": "The capability manifest: the fields of a usable info.get_capabilities reply. It says which optional features the Printer has; its hardware is in status, as topology (OPCP, Status reporting: Capability reporting).",
+      "description": "The capability manifest: the fields of a usable info.get_capabilities reply or push. It says which optional features the Printer has, and its hardware in capabilities.topology (OPCP, Status reporting: Capability reporting).",
       "type": "object",
       "required": ["protocol_version", "schema_version"],
       "properties": {
@@ -254,6 +258,7 @@
               },
               "additionalProperties": { "type": ["boolean", "integer", "object", "null"] }
             },
+            "topology": { "$ref": "#/$defs/Topology" },
             "machine_model": {
               "description": "Optional. The printer's model as its operator declared it. A client takes the Printer's model from a non-empty model_id, the model_id of an OrcaSlicer system profile as discovery carries it; one it does not recognise leaves the model unknown. name is informational (OPCP, Status reporting: Capability reporting).",
               "type": "object",
@@ -355,7 +360,7 @@
     },
     "ToolId": { "type": "string", "pattern": "^T(0|[1-9][0-9]*)$" },
     "Topology": {
-      "description": "print.topology, a key of the slot group: the hardware a Printer has, its tools, how they move, its material units and which tools each unit can feed, sent whole in every full snapshot and in every report that carries the group, so a client reads the trays against the topology of the same report. What changes while the printer runs is in the rest of status: each tool in device.extruder and device.nozzle, each unit's trays and climate in ams, each spool holder in vir_slot. An absent field means unknown (OPCP, Filament system: Topology).",
+      "description": "capabilities.topology in the capability manifest: the hardware a Printer has, its tools, how they move, its material units and which tools each unit can feed. Status names units and tools by id; the Printer publishes a new manifest whenever its topology changes (OPCP, Filament system: Topology).",
       "type": "object",
       "properties": {
         "tools": {
@@ -481,7 +486,7 @@
           }
         }
       },
-      "not": { "required": ["layout"], "description": "The units and their slots are described by the topology in status, not here." },
+      "not": { "required": ["layout"], "description": "The units and their slots are described by the topology in the manifest, not here." },
       "additionalProperties": true
     },
     "PrintPushStatus": {
@@ -543,7 +548,6 @@
             "home_state": { "type": "string", "enum": ["idle", "homing", "failed"], "description": "The outcome of print.home. OPCP, Status reporting: Homed axes and print options." },
             "print_options": { "type": "object", "additionalProperties": { "type": "boolean" } },
             "ams_status": { "type": "integer", "minimum": 0, "maximum": 511, "description": "main << 8 | sub: main 1 while a load or an unload runs, sub its step. OPCP, Status reporting: Filament change progress." },
-            "topology": { "$ref": "#/$defs/Topology" },
             "ams": {
               "type": "object",
               "description": "Part of the slot group: the units present now, each with its trays. OPCP, Filament system: The ams object, Units.",
@@ -611,9 +615,9 @@
             "lights_report": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
           },
           "dependentRequired": {
-            "ams": ["vir_slot", "topology"],
-            "vir_slot": ["ams", "topology"],
-            "filament_state": ["ams", "vir_slot", "topology"]
+            "ams": ["vir_slot"],
+            "vir_slot": ["ams"],
+            "filament_state": ["ams", "vir_slot"]
           },
           "additionalProperties": true
         }

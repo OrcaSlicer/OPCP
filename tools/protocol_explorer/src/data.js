@@ -181,7 +181,7 @@
     manifest: G.manifest,
 
     topology: G.topology && Object.assign({
-      lede: 'The topology in status describes the hardware: the tools, the units, and which tools each unit can feed. It travels in the slot group, so the trays of a report are read against the topology of the same report. What changes while the printer runs is in the rest of status: each tool in device.extruder and device.nozzle, each unit’s trays in ams, each external slot in vir_slot. Pick a printer from the specification or its traces, then select a tool, a unit, a lane or a spool holder.',
+      lede: 'The topology in the manifest describes the hardware: the tools, the units, and which tools each unit can feed. Status names each unit and tool by its id, and a client reads it against the topology the Printer last sent. What changes while the printer runs is in status: each tool in device.extruder and device.nozzle, each unit’s trays in ams, each external slot in vir_slot. Pick a printer from the specification or its traces, then select a tool, a unit, a lane or a spool holder.',
     }, G.topology),
 
     commands: G.commands,

@@ -54,7 +54,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.gcode_line`](#printgcode_line) | 3 | S→P | Yes | — |
 | [`print.print_speed`](#printprint_speed) | 3 | S→P | Yes | — |
 | [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field (manifest or status): `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup`; the other fields have no OPCP signal ([`print.print_option`](#printprint_option)) |
-| [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in status `topology.tools[]` is `false`; `2` and `3` with the manifest flags `support_aux_fan` and `support_chamber_fan` ([`print.set_fan`](#printset_fan)) |
+| [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `topology.tools[]` is `false`; `2` and `3` with the manifest flags `support_aux_fan` and `support_chamber_fan` ([`print.set_fan`](#printset_fan)) |
 | [`print.close_air_filt`](#printclose_air_filt) | 3 | S→P | Yes | manifest flag `support_air_purification` `true`, while status `stg_cur` is `66` ([`print.close_air_filt`](#printclose_air_filt)) |
 | [`system.ledctrl`](#systemledctrl) | 3 | S→P | Yes | — |
 | [`print.calibration`](#printcalibration) | 3 | S→P | Yes | — (each `option` bit has its own flag, [`print.calibration`](#printcalibration)) |
@@ -134,7 +134,7 @@ Slicer → Printer · Level 2
 The full snapshot of an idle single-tool Printer whose manifest is the [`info.get_capabilities`](#infoget_capabilities) example below, with its spool holder empty. It carries every field a Printer that accepts prints always sends, and the slot group, because the Printer advertises `filament_slots` ([Required fields](04-status-reporting.md#required-fields), [The slot group](06-filament.md#the-slot-group)):
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"mc_remaining_time":0,"print_error":0,"nozzle_temper":24.2,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"N/A"}]}},"sdcard":true,"support_send_to_sd":true,"topology":{"tools":[{"id":"T0","part_fan":true}],"material_units":[]},"ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"","tray_info_idx":"","tray_color":"00000000","tag_uid":"0000000000000000"}]},"t_utc":1794816000000}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","mc_percent":0,"mc_remaining_time":0,"print_error":0,"nozzle_temper":24.2,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"N/A"}]}},"sdcard":true,"support_send_to_sd":true,"ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"","tray_info_idx":"","tray_color":"00000000","tag_uid":"0000000000000000"}]},"t_utc":1794816000000}
 ```
 
 ### `info.get_version`
@@ -180,7 +180,7 @@ No request fields. The Slicer sends it at every connect and discards the previou
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","capabilities":{"flags":{"support_filament_slots":true,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true}}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","capabilities":{"flags":{"support_filament_slots":true,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true},"topology":{"tools":[{"id":"T0","part_fan":true}],"material_units":[]}}}}
 ```
 
 ### `print.push_status`
@@ -629,7 +629,7 @@ Each `fan_index` names a fixed fan:
 | `fan_index` | integer | Yes | `1` the active tool's part-cooling fan, `2` the auxiliary fan, `3` the chamber fan. |
 | `speed` | integer | Yes | Percent, `0` to `100`. The Printer rounds it to the steps its fan supports. |
 
-Two kinds of field say which fans a Printer has. The manifest flags `support_aux_fan` and `support_chamber_fan` say whether it has the printer-wide fans, `2` and `3`; a client offers one only when its flag is `true` in the manifest, never going by the values in status ([Capability flags](04-status-reporting.md#capability-flags)). Each tool's `part_fan` in the status `topology.tools[]` says whether that tool has a part-cooling fan, and absent means unknown, so a client offers `fan_index` `1` unless the current tool's `part_fan` is `false`. The two flags hold for the connection, like the rest of the manifest: a fan the owner remaps shows after the client reconnects, and until then a removed fan answers `-19`.
+Two kinds of field say which fans a Printer has. The manifest flags `support_aux_fan` and `support_chamber_fan` say whether it has the printer-wide fans, `2` and `3`; a client offers one only when its flag is `true` in the manifest, never going by the values in status ([Capability flags](04-status-reporting.md#capability-flags)). Each tool's `part_fan` in the manifest's `topology.tools[]` says whether that tool has a part-cooling fan, and absent means unknown, so a client offers `fan_index` `1` unless the current tool's `part_fan` is `false`. When the owner remaps a fan, the Printer publishes a new manifest with the new flags ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)), and a command for a fan that is gone answers `-19`.
 
 **Reply:** plain ack. **Errors:** `-19` for a fan the Printer does not have or cannot set, such as `1` while the active tool has no part-cooling fan, or a `speed` out of range.
 

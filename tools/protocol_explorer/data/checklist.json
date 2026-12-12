@@ -81,7 +81,7 @@
    },
    {
     "id": "connected-10",
-    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code> and its nozzle in <code>device.nozzle</code>, a single-tool Printer included; with more than 15 tools, report tool 0 alone. With a topology, send it whole in every full snapshot and in a diff when it changes."
+    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code> and its nozzle in <code>device.nozzle</code>, a single-tool Printer included; with more than 15 tools, report tool 0 alone. Describe your tools in the manifest's <code>capabilities.topology</code>."
    }
   ]
  },
@@ -112,7 +112,7 @@
    },
    {
     "id": "controllable-6",
-    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. Report the printer-wide fans with <code>support_aux_fan</code> and <code>support_chamber_fan</code>, and each tool's <code>part_fan</code> in the topology."
+    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. Report the printer-wide fans with <code>support_aux_fan</code> and <code>support_chamber_fan</code>, and each tool's <code>part_fan</code> in the manifest's topology."
    },
    {
     "id": "controllable-7",
@@ -190,7 +190,7 @@
   "items": [
    {
     "id": "multi-material-1",
-    "text": "Send the slot group, <code>ams</code>, one <code>vir_slot</code> entry per tool and <code>topology</code>, in every full snapshot, also with no multi-material unit."
+    "text": "Send the slot group, <code>ams</code> and one <code>vir_slot</code> entry per tool, in every full snapshot, also with no multi-material unit, and describe every unit in the manifest's topology."
    },
    {
     "id": "multi-material-2",
@@ -206,7 +206,7 @@
    },
    {
     "id": "multi-material-5",
-    "text": "Send the whole slot group in every diff that changes any part of it, and send the new topology at once whenever the hardware changes."
+    "text": "Send the whole slot group in every diff that changes any part of it. Whenever your topology changes, push the whole new manifest before any status shows the change."
    },
    {
     "id": "multi-material-6",

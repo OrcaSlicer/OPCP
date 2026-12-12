@@ -89,7 +89,7 @@
    "section": "Status reporting and data model (04), Nozzle status",
    "anchor": "04-status-reporting.md#nozzle-status",
    "intro": [
-    "<code>device.nozzle</code> reports each tool's nozzle, beside <code>device.extruder</code>. It is the one report of a nozzle: neither the manifest nor the <code>topology</code> describes one."
+    "<code>device.nozzle</code> reports each tool's nozzle, beside <code>device.extruder</code>. It is the one report of a nozzle: the manifest, its topology included, describes none."
    ]
   },
   {
@@ -165,7 +165,7 @@
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
    "intro": [
-    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is reported in the manifest only, because it describes how the Printer is built and holds for the connection. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command."
+    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command."
    ]
   },
   {
@@ -190,7 +190,7 @@
    "section": "Filament system (06), Units",
    "anchor": "06-filament.md#units",
    "intro": [
-    "A unit is described in two places of the slot group, linked by its <code>ams_id</code>. <code>ams.ams[]</code> lists the units present now, with what is in them; the topology's <code>material_units[]</code> (<a href=\"06-filament.md#topology\">Topology</a>) says what each unit is and which tools it can feed. Every unit in <code>ams.ams[]</code> has a topology entry with the same <code>ams_id</code>. A unit the topology lists and <code>ams</code> does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its lanes reaches tool 0 (<a href=\"06-filament.md#slot-identity\">Slot identity</a>).",
+    "A unit is described in two places, linked by its <code>ams_id</code>. <code>ams.ams[]</code> in status lists the units present now, with what is in them; <code>material_units[]</code> in the manifest's topology (<a href=\"06-filament.md#topology\">Topology</a>) says what each unit is and which tools it can feed. Every unit in <code>ams.ams[]</code> has a topology entry with the same <code>ams_id</code>. A unit the topology lists and <code>ams</code> does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its lanes reaches tool 0 (<a href=\"06-filament.md#slot-identity\">Slot identity</a>). When a unit is unplugged, a Printer may keep its entry, so that status shows it absent, or send a topology without it (<a href=\"06-filament.md#topology-changes\">Topology changes</a>).",
     "Each unit in <code>ams.ams[]</code>:"
    ]
   },
@@ -2335,26 +2335,7 @@
    "type": "object, array, object",
    "req": "no",
    "reqHtml": "no",
-   "html": "Level 5, the slot group with <code>topology</code> (<a href=\"06-filament.md#the-slot-group\">The slot group</a>). <code>ams.ams[]</code> lists the units present with their trays, <code>vir_slot[]</code> holds one spool holder per tool, and <code>filament_state</code> the spool inventory of a Printer that reports one. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit",
-   "group": "Fields defined in other chapters",
-   "section": "Status reporting and data model (04), Fields defined in other chapters",
-   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
-   "also": [],
-   "groups": [
-    "Fields defined in other chapters"
-   ]
-  },
-  {
-   "name": "topology",
-   "names": [
-    "topology"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "object",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "The hardware: the tools, how they move, the units and which tools each unit can feed, at the top level of <code>print</code> (<a href=\"06-filament.md#topology\">Topology</a>). A Printer that reports it MUST send it whole in every full snapshot and in a diff when it changes; at level 5 it is part of the slot group, sent whole in every report that carries the group",
+   "html": "Level 5, the slot group (<a href=\"06-filament.md#the-slot-group\">The slot group</a>). <code>ams.ams[]</code> lists the units present with their trays, <code>vir_slot[]</code> holds one spool holder per tool, and <code>filament_state</code> the spool inventory of a Printer that reports one. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",

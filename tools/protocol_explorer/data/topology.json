@@ -80,7 +80,7 @@
    ]
   },
   {
-   "html": "The slot group, <code>ams</code>, <code>vir_slot</code>, <code>topology</code> and <code>filament_state</code>, travels whole, and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",
+   "html": "The slot group, <code>ams</code>, <code>vir_slot</code> and <code>filament_state</code>, travels whole, and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",
    "links": [
     {
      "href": "06-filament.md#the-slot-group",
@@ -89,7 +89,7 @@
    ]
   },
   {
-   "html": "The topology travels in the slot group, so a client reads the trays against the topology of the same report. A unit plugged in, moved or removed shows at once: the next report carries the new topology.",
+   "html": "The topology is in the manifest, and status names units and tools only by id. When its topology changes, the Printer pushes its whole new manifest before any status shows the change, so a client never reads status against an older topology.",
    "links": [
     {
      "href": "06-filament.md#topology",
@@ -98,6 +98,10 @@
     {
      "href": "06-filament.md#topology-changes",
      "text": "Filament system (06), Topology changes"
+    },
+    {
+     "href": "04-status-reporting.md#manifest-lifetime",
+     "text": "Status reporting and data model (04), Manifest lifetime"
     }
    ]
   },
@@ -120,7 +124,7 @@
    "id": "one-tool-spool",
    "title": "One tool, its spool loaded",
    "summary": [
-    "A single-tool Printer mid-print, with one external spool and an MJPEG camera. Its manifest is the example in <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>: the snapshot carries the Printer's <code>topology</code> and repeats each flag to which the manifest gives a value."
+    "A single-tool Printer mid-print, with one external spool and an MJPEG camera. Its manifest, its topology included, is the example in <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>: the snapshot repeats each flag to which the manifest gives a value."
    ],
    "states": [
     {
@@ -166,16 +170,7 @@
          "nozzle_temp_max": "230",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0",
-          "part_fan": true
-         }
-        ],
-        "material_units": []
-       }
+       ]
       },
       "from": {
        "text": "Status reporting and data model (04), Example: full snapshot",
@@ -193,10 +188,9 @@
        "material_units": []
       },
       "from": {
-       "text": "Status reporting and data model (04), Example: full snapshot",
-       "href": "04-status-reporting.md#example-full-snapshot"
-      },
-      "inStatus": true
+       "text": "Status reporting and data model (04), Capability reporting (info.get_capabilities)",
+       "href": "04-status-reporting.md#capability-reporting-infoget_capabilities"
+      }
      }
     }
    ]
@@ -205,7 +199,7 @@
    "id": "one-tool-no-box",
    "title": "One tool, no box",
    "summary": [
-    "A Printer with one hotend and a spool of PETG on its holder. Its topology's <code>material_units</code> is <code>[]</code>. Other <code>push_status</code> fields are trimmed."
+    "A Printer with one hotend and a spool of PETG on its holder. Its manifest's <code>capabilities.topology</code> lists the one tool and no unit."
    ],
    "states": [
     {
@@ -227,16 +221,7 @@
          "tag_uid": "0000000000000000",
          "setting_id": ""
         }
-       ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0",
-          "part_fan": true
-         }
-        ],
-        "material_units": []
-       }
+       ]
       },
       "from": {
        "text": "Filament system (06), Example: single tool, no box",
@@ -256,8 +241,7 @@
       "from": {
        "text": "Filament system (06), Example: single tool, no box",
        "href": "06-filament.md#example-single-tool-no-box"
-      },
-      "inStatus": true
+      }
      }
     }
    ]
@@ -266,7 +250,7 @@
    "id": "one-box",
    "title": "One tool, one 4-slot box",
    "summary": [
-    "One tool fed by box 0, which its topology entry describes with <code>lane_count</code> 4 and <code>feeds</code> <code>[\"T0\"]</code>. Slots 0 and 1 hold filament, slot 2 is empty, slot 3 has not been reported yet; the external slot is empty."
+    "One tool fed by box 0, which its manifest's topology describes with <code>lane_count</code> 4 and <code>feeds</code> <code>[\"T0\"]</code>. Slots 0 and 1 hold filament, slot 2 is empty, slot 3 has not been reported yet; the external slot is empty."
    ],
    "states": [
     {
@@ -327,29 +311,7 @@
          "tag_uid": "0000000000000000",
          "setting_id": ""
         }
-       ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0"
-         }
-        ],
-        "motion": {
-         "kind": "single"
-        },
-        "material_units": [
-         {
-          "ams_id": 0,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T0"
-          ],
-          "dryer": false,
-          "rfid": false
-         }
-        ]
-       }
+       ]
       },
       "from": {
        "text": "Filament system (06), Example: one 4-slot box",
@@ -382,8 +344,7 @@
       "from": {
        "text": "Filament system (06), Example: one 4-slot box",
        "href": "06-filament.md#example-one-4-slot-box"
-      },
-      "inStatus": true
+      }
      }
     }
    ]
@@ -392,7 +353,7 @@
    "id": "two-tools",
    "title": "Two tools, a box on each",
    "summary": [
-    "Tool 0 is fed by a 4-slot box with <code>ams_id</code> 0; tool 1 by a 2-slot box with <code>ams_id</code> 1. Each tool also has an external slot. Tool 0 has slot 1 of box 0 loaded and a sensor that sees it; tool 1 has its external spool loaded, which it has no sensor to see. Status, with other <code>push_status</code> fields trimmed; its topology lists the two boxes and says which tool has a filament sensor. <code>state</code> 2 says two tools, tool 0 current, no switch or load running."
+    "Tool 0 is fed by a 4-slot box with <code>ams_id</code> 0; tool 1 by a 2-slot box with <code>ams_id</code> 1. Each tool also has an external slot. Tool 0 has slot 1 of box 0 loaded and a sensor that sees it; tool 1 has its external spool loaded, which it has no sensor to see. Its manifest's topology lists the two boxes and says which tool has a filament sensor."
    ],
    "states": [
     {
@@ -534,41 +495,7 @@
          "tag_uid": "0000000000000000",
          "setting_id": ""
         }
-       ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0",
-          "filament_sensor": true
-         },
-         {
-          "id": "T1",
-          "filament_sensor": false
-         }
-        ],
-        "material_units": [
-         {
-          "ams_id": 0,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T0"
-          ],
-          "dryer": false,
-          "rfid": false
-         },
-         {
-          "ams_id": 1,
-          "model": "Box 2",
-          "lane_count": 2,
-          "feeds": [
-           "T1"
-          ],
-          "dryer": false,
-          "rfid": false
-         }
-        ]
-       }
+       ]
       },
       "from": {
        "text": "Filament system (06), Example: two tools, a box on each",
@@ -613,8 +540,7 @@
       "from": {
        "text": "Filament system (06), Example: two tools, a box on each",
        "href": "06-filament.md#example-two-tools-a-box-on-each"
-      },
-      "inStatus": true
+      }
      }
     }
    ]
@@ -623,7 +549,7 @@
    "id": "toolchanger-lanes",
    "title": "Four tools, lanes to different tools",
    "summary": [
-    "The topology of a four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at 45 to 65 °C, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3."
+    "The manifest topology of a four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at 45 to 65 °C, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3."
    ],
    "states": [
     {
@@ -694,8 +620,7 @@
       "from": {
        "text": "Filament system (06), Units",
        "href": "06-filament.md#units"
-      },
-      "inStatus": false
+      }
      },
      "stated": {
       "html": "Its <code>ams</code> lists the trays of each unit present under the same ids, nine for unit 1, and <code>vir_slot</code> one external slot per tool, <code>\"255\"</code> to <code>\"252\"</code>.",
@@ -708,8 +633,8 @@
    "id": "idex-unit",
    "title": "IDEX, a 6-lane unit on T0",
    "summary": [
-    "Step 3: the slot group the client holds from the last full snapshot: its topology describes the two tools and unit 1, six lanes all feeding T0",
-    "Step 8: the whole slot group: one vir_slot entry per tool, unit 1 with its six trays listed by slot_id and no mask or ams.ams[].info, the unchanged topology, and filament_state with the inventory of the slots that have any"
+    "Step 2: the manifest: slot settings offered, without the feeder commands or filament mapping; its topology describes the two tools and unit 1, six lanes all feeding T0",
+    "Step 8: the whole slot group: one vir_slot entry per tool, unit 1 with its six trays listed by slot_id and no mask or ams.ams[].info, and filament_state with the inventory of the slots that have any"
    ],
    "states": [
     {
@@ -802,34 +727,6 @@
          "setting_id": ""
         }
        ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0",
-          "part_fan": true
-         },
-         {
-          "id": "T1",
-          "part_fan": true
-         }
-        ],
-        "motion": {
-         "kind": "idex",
-         "carriages": 2
-        },
-        "material_units": [
-         {
-          "ams_id": 1,
-          "model": "Box 6",
-          "lane_count": 6,
-          "feeds": [
-           "T0"
-          ],
-          "dryer": false,
-          "rfid": false
-         }
-        ]
-       },
        "filament_state": {
         "revision_hash": "sha256:19e7e544bf22a1ca",
         "slots": [
@@ -886,10 +783,9 @@
        ]
       },
       "from": {
-       "text": "golden/06_filament_slots.jsonl, step 8",
+       "text": "golden/06_filament_slots.jsonl, step 2",
        "href": "../golden/06_filament_slots.jsonl"
-      },
-      "inStatus": true
+      }
      }
     }
    ]
@@ -902,7 +798,8 @@
     {
      "label": "Unit plugged in",
      "summary": [
-      "Step 1: full snapshot of a single-tool Printer with one 4-slot unit: the slot group is ams, vir_slot, a topology listing the unit and, because the Printer reports inventory, filament_state; ams carries the box settings insert_flag, power_on_flag, version and cali_stat"
+      "Step 2: the manifest: its topology lists the one tool and the 4-slot unit",
+      "Step 3: full snapshot of a single-tool Printer with one 4-slot unit: the slot group is ams, vir_slot and, because the Printer reports inventory, filament_state; ams carries the box settings insert_flag, power_on_flag, version and cali_stat"
      ],
      "status": {
       "print": {
@@ -993,29 +890,6 @@
          "tag_uid": "0000000000000000"
         }
        ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0",
-          "part_fan": true
-         }
-        ],
-        "motion": {
-         "kind": "single"
-        },
-        "material_units": [
-         {
-          "ams_id": 0,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T0"
-          ],
-          "dryer": false,
-          "rfid": false
-         }
-        ]
-       },
        "filament_state": {
         "revision_hash": "sha256:51c8e2a09d7f4b63",
         "slots": [
@@ -1038,7 +912,7 @@
        }
       },
       "from": {
-       "text": "golden/09_slot_group.jsonl, step 1",
+       "text": "golden/09_slot_group.jsonl, step 3",
        "href": "../golden/09_slot_group.jsonl"
       }
      },
@@ -1067,17 +941,16 @@
        ]
       },
       "from": {
-       "text": "golden/09_slot_group.jsonl, step 1",
+       "text": "golden/09_slot_group.jsonl, step 2",
        "href": "../golden/09_slot_group.jsonl"
-      },
-      "inStatus": true
+      }
      }
     },
     {
      "label": "Unit unplugged",
      "summary": [
-      "Step 2: the unit is unplugged: the next diff carries the whole group, a topology with no unit, ams with no unit and without the box settings, the unchanged vir_slot, and filament_state with an empty slots[]",
-      "Step 4: the client reads the slots against the topology of the same report: unit 0 is gone with its slot controls, the spool holder keeps its controls, and the client sends no manifest request"
+      "Step 4: the unit is unplugged, and this Printer counts that as a change to its topology: before any status shows it, the Printer pushes its whole new manifest, without a sequence_id, whose topology lists no unit",
+      "Step 7: the client reads the slots against the pushed topology: unit 0 is gone with its slot controls, the spool holder keeps its controls, and the client sends no manifest request"
      ],
      "status": {
       "print": {
@@ -1120,25 +993,13 @@
          "tag_uid": "0000000000000000"
         }
        ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0",
-          "part_fan": true
-         }
-        ],
-        "motion": {
-         "kind": "single"
-        },
-        "material_units": []
-       },
        "filament_state": {
         "revision_hash": "sha256:0d3f7a91c6e2b458",
         "slots": []
        }
       },
       "from": {
-       "text": "golden/09_slot_group.jsonl, steps 1 and 2",
+       "text": "golden/09_slot_group.jsonl, steps 3 and 5",
        "href": "../golden/09_slot_group.jsonl"
       }
      },
@@ -1156,10 +1017,9 @@
        "material_units": []
       },
       "from": {
-       "text": "golden/09_slot_group.jsonl, steps 1 and 2",
+       "text": "golden/09_slot_group.jsonl, step 4",
        "href": "../golden/09_slot_group.jsonl"
-      },
-      "inStatus": true
+      }
      }
     }
    ]
@@ -1367,52 +1227,7 @@
          "nozzle_temp_max": "0",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0"
-         },
-         {
-          "id": "T1"
-         },
-         {
-          "id": "T2"
-         },
-         {
-          "id": "T3"
-         }
-        ],
-        "motion": {
-         "kind": "toolchanger"
-        },
-        "material_units": [
-         {
-          "ams_id": 0,
-          "sn": "SN-A0017",
-          "model": "Dryer Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T0"
-          ],
-          "dryer": true,
-          "dry_temp_min": 45,
-          "dry_temp_max": 65,
-          "rfid": true
-         },
-         {
-          "ams_id": 1,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T1",
-           "T3"
-          ],
-          "dryer": false,
-          "rfid": false
-         }
-        ]
-       }
+       ]
       },
       "from": {
        "text": "negative/08_slot_tool_reach.jsonl, step 2",
@@ -1466,10 +1281,9 @@
        ]
       },
       "from": {
-       "text": "negative/08_slot_tool_reach.jsonl, step 2",
+       "text": "negative/08_slot_tool_reach.jsonl, step 1",
        "href": "../negative/08_slot_tool_reach.jsonl"
-      },
-      "inStatus": true
+      }
      }
     }
    ]
@@ -1478,7 +1292,7 @@
    "id": "sixteen-tools",
    "title": "16 tools: tool 0 alone",
    "summary": [
-    "A toolchanger with 16 tools reports as a single-tool Printer: status carries tool 0 alone, one vir_slot entry and only units 0 and 2, whose lanes reach T0; unit 1 feeds T5 alone and is left out. Its topology still lists every tool and unit, and its manifest has support_tool_select false."
+    "A toolchanger with 16 tools reports as a single-tool Printer: status carries tool 0 alone, one vir_slot entry and only units 0 and 2, whose lanes reach T0; unit 1 feeds T5 alone and is left out. Its manifest's topology still lists every tool and unit, and its flags have support_tool_select false."
    ],
    "states": [
     {
@@ -1608,95 +1422,7 @@
          "nozzle_temp_max": "0",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0"
-         },
-         {
-          "id": "T1"
-         },
-         {
-          "id": "T2"
-         },
-         {
-          "id": "T3"
-         },
-         {
-          "id": "T4"
-         },
-         {
-          "id": "T5"
-         },
-         {
-          "id": "T6"
-         },
-         {
-          "id": "T7"
-         },
-         {
-          "id": "T8"
-         },
-         {
-          "id": "T9"
-         },
-         {
-          "id": "T10"
-         },
-         {
-          "id": "T11"
-         },
-         {
-          "id": "T12"
-         },
-         {
-          "id": "T13"
-         },
-         {
-          "id": "T14"
-         },
-         {
-          "id": "T15"
-         }
-        ],
-        "motion": {
-         "kind": "toolchanger"
-        },
-        "material_units": [
-         {
-          "ams_id": 0,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T0"
-          ],
-          "dryer": false,
-          "rfid": false
-         },
-         {
-          "ams_id": 1,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T5"
-          ],
-          "dryer": false,
-          "rfid": false
-         },
-         {
-          "ams_id": 2,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T0",
-           "T15"
-          ],
-          "dryer": false,
-          "rfid": false
-         }
-        ]
-       }
+       ]
       },
       "from": {
        "text": "negative/09_more_than_15_tools.jsonl, step 2",
@@ -1793,10 +1519,9 @@
        ]
       },
       "from": {
-       "text": "negative/09_more_than_15_tools.jsonl, step 2",
+       "text": "negative/09_more_than_15_tools.jsonl, step 1",
        "href": "../negative/09_more_than_15_tools.jsonl"
-      },
-      "inStatus": true
+      }
      },
      "flags": {
       "value": {
@@ -1939,95 +1664,7 @@
          "nozzle_temp_max": "0",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "topology": {
-        "tools": [
-         {
-          "id": "T0"
-         },
-         {
-          "id": "T1"
-         },
-         {
-          "id": "T2"
-         },
-         {
-          "id": "T3"
-         },
-         {
-          "id": "T4"
-         },
-         {
-          "id": "T5"
-         },
-         {
-          "id": "T6"
-         },
-         {
-          "id": "T7"
-         },
-         {
-          "id": "T8"
-         },
-         {
-          "id": "T9"
-         },
-         {
-          "id": "T10"
-         },
-         {
-          "id": "T11"
-         },
-         {
-          "id": "T12"
-         },
-         {
-          "id": "T13"
-         },
-         {
-          "id": "T14"
-         },
-         {
-          "id": "T15"
-         }
-        ],
-        "motion": {
-         "kind": "toolchanger"
-        },
-        "material_units": [
-         {
-          "ams_id": 0,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T0"
-          ],
-          "dryer": false,
-          "rfid": false
-         },
-         {
-          "ams_id": 1,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T5"
-          ],
-          "dryer": false,
-          "rfid": false
-         },
-         {
-          "ams_id": 2,
-          "model": "Box 4",
-          "lane_count": 4,
-          "feeds": [
-           "T0",
-           "T15"
-          ],
-          "dryer": false,
-          "rfid": false
-         }
-        ]
-       }
+       ]
       },
       "from": {
        "text": "negative/09_more_than_15_tools.jsonl, steps 2 and 15",
@@ -2124,10 +1761,9 @@
        ]
       },
       "from": {
-       "text": "negative/09_more_than_15_tools.jsonl, steps 2 and 15",
+       "text": "negative/09_more_than_15_tools.jsonl, step 1",
        "href": "../negative/09_more_than_15_tools.jsonl"
-      },
-      "inStatus": true
+      }
      },
      "flags": {
       "value": {
