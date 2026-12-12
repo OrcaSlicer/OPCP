@@ -2,14 +2,14 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This part of the protocol lets the Slicer show a printer's live camera and change its camera settings. A Printer needs it as soon as it has a camera. The Printer advertises plain stream URLs in its status, and the Slicer opens them directly: it pulls the stream itself, as MJPEG over HTTP, HTTP snapshots or RTSP, from the HTTP and RTSP endpoints, reachable from the LAN, that the Printer lists in `ipcam.stream_mode` of `push_status`. Camera settings (recording, timelapse, resolution, print snapshots) and the check of the timelapse storage before a print are ordinary commands in the `camera` namespace.
+This part of the protocol lets the Slicer show a printer's live camera and change its camera settings. A Printer needs it as soon as it has a camera. The Printer advertises plain stream URLs in its status, and the Slicer opens them directly: it pulls the stream itself, as MJPEG over HTTP, HTTP snapshots or RTSP, from the HTTP and RTSP endpoints, reachable from the LAN, that the Printer lists in `ipcam.streams` of `push_status`. Camera settings (recording, timelapse, resolution, print snapshots) and the check of the timelapse storage before a print are ordinary commands in the `camera` namespace.
 
 ## What a Printer must do
 
-1. MUST advertise your streams in `ipcam.stream_mode`, best first with a playable entry at the top, in every full snapshot while a stream is available, and withdraw them with `"stream_mode": []` in a diff ([`stream_mode` entries](#stream_mode-entries), [How the Slicer reads it](#how-the-slicer-reads-it)).
+1. MUST advertise your streams in `ipcam.streams`, best first with a playable entry at the top, in every full snapshot while a stream is available, and withdraw them with `"streams": []` in a diff ([`streams` entries](#streams-entries), [How the Slicer reads it](#how-the-slicer-reads-it)).
 2. MUST send every `ipcam` and `xcam` field you report with exactly the JSON type its table gives ([Advertising the camera in status](#advertising-the-camera-in-status), [Camera AI modules](#camera-ai-modules-xcam)).
-3. MUST NOT advertise a URL that carries credentials, points at a loopback or unspecified host, or is relative ([`stream_mode` entries](#stream_mode-entries)).
-4. SHOULD probe a URL you only inferred before advertising it ([`stream_mode` entries](#stream_mode-entries)).
+3. MUST NOT advertise a URL that carries credentials, points at a loopback or unspecified host, or is relative ([`streams` entries](#streams-entries)).
+4. SHOULD probe a URL you only inferred before advertising it ([`streams` entries](#streams-entries)).
 5. MUST serve every advertised stream without authentication: MJPEG at least 320 px wide with no stall over 5 s, and snapshots as one fresh image per request ([LAN playback](#lan-playback)).
 6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set`, `camera.ipcam_cap_pic_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
 7. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
@@ -23,21 +23,21 @@ The Printer describes its camera in the `ipcam` object of the `print` body of `p
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `stream_mode` | array of object | Required for LAN playback | Reachable stream URLs, best first. Each entry is `{mode, url}` ([`stream_mode` entries](#stream_mode-entries)). Absent when no usable stream exists. |
+| `streams` | array of object | Required for LAN playback | Reachable stream URLs, best first. Each entry is `{mode, url}` ([`streams` entries](#streams-entries)). Absent when no usable stream exists. |
 | `resolution` | string | Optional | `720p` or `1080p`: the current capture resolution. |
 | `resolution_supported` | array of string | Optional | Resolutions the Printer accepts in `ipcam_resolution_set`. |
 | `ipcam_record` | string | Optional | `enable` / `disable`: record video while printing. |
 | `timelapse` | string | Optional | `enable` / `disable`: timelapse capture. |
 | `ipcam_dev` | string | Optional | `"1"` camera present, `"0"` absent; a missing value counts as `"1"`. It does not gate playback. |
-| `rtsp_url` | string | Optional | An RTSP URL that a Slicer does not play from: put an RTSP stream in `stream_mode` instead. Like the rest of `push_status`, every client reads it and may log and share it, so it MUST NOT carry credentials either ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)). |
-| `flip_horizontal` | boolean | Optional | Mirror the picture left to right ([Camera orientation](#camera-orientation)). |
-| `flip_vertical` | boolean | Optional | Mirror the picture top to bottom ([Camera orientation](#camera-orientation)). |
+| `rtsp_url` | string | Optional | An RTSP URL that a Slicer does not play from: put an RTSP stream in `streams` instead. Like the rest of `push_status`, every client reads it and may log and share it, so it MUST NOT carry credentials either ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)). |
+| `flip_h` | boolean | Optional | Mirror the picture left to right ([Camera orientation](#camera-orientation)). |
+| `flip_v` | boolean | Optional | Mirror the picture top to bottom ([Camera orientation](#camera-orientation)). |
 | `rotation` | integer | Optional | Turn the picture clockwise by `0`, `90`, `180` or `270` degrees ([Camera orientation](#camera-orientation)). |
 | `cap_pic` | string | Optional | `enable` / `disable`: print snapshots, which the Printer takes of the printed parts during a print and sends to a vendor's cloud service ([Camera control commands](#camera-control-commands)). A Printer without the feature leaves it out. |
 
-A Printer MUST send each of these fields it reports with exactly the JSON type the table gives. A Slicer stops reading the fields above at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) can hide others; it reads `stream_mode` and the orientation fields separately.
+A Printer MUST send each of these fields it reports with exactly the JSON type the table gives. A Slicer stops reading the fields above at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) can hide others; it reads `streams` and the orientation fields separately.
 
-### `stream_mode` entries
+### `streams` entries
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -66,7 +66,7 @@ A Printer MUST omit an entry rather than publish a URL it knows cannot work:
 
 </details>
 
-`stream_mode` holds LAN addresses only. Every client of the Printer reads `push_status`, and clients log and share the reports they receive, so it MUST NOT contain secrets ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)).
+`streams` holds LAN addresses only. Every client of the Printer reads `push_status`, and clients log and share the reports they receive, so it MUST NOT contain secrets ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)).
 
 ```json
 {
@@ -78,7 +78,7 @@ A Printer MUST omit an entry rather than publish a URL it knows cannot work:
       "resolution": "1080p",
       "ipcam_record": "disable",
       "timelapse": "enable",
-      "stream_mode": [
+      "streams": [
         { "mode": "http", "url": "http://192.0.2.10/webcam/?action=stream" },
         { "mode": "http_snapshot", "url": "http://192.0.2.10/webcam/?action=snapshot" }
       ]
@@ -89,18 +89,18 @@ A Printer MUST omit an entry rather than publish a URL it knows cannot work:
 
 ### How the Slicer reads it
 
-A Printer MUST include `stream_mode` in every full report while a stream is available. To withdraw a stream in a diff, send `"stream_mode": []`.
+A Printer MUST include `streams` in every full report while a stream is available. To withdraw a stream in a diff, send `"streams": []`.
 
-| Message | `ipcam.stream_mode` | Slicer camera state |
+| Message | `ipcam.streams` | Slicer camera state |
 |---|---|---|
 | Full report (`msg` absent or the integer 0) | array | First recognized entry; none if no entry is recognized |
-| Full report | `ipcam` absent, or `stream_mode` absent or not an array | No camera |
+| Full report | `ipcam` absent, or `streams` absent or not an array | No camera |
 | Diff report (`msg` ≠ 0) | array (an empty array is allowed) | Replaced as above |
 | Diff report | absent | Unchanged |
 
 ### Other camera signals
 
-A Printer advertises its camera only through `ipcam.stream_mode`. The capability flags about the camera, such as `support_timelapse` and `support_1080dpi`, gate camera commands, not playback, and do not mean "a viewable camera exists".
+A Printer advertises its camera only through `ipcam.streams`. The capability flags about the camera, such as `support_timelapse` and `support_1080dpi`, gate camera commands, not playback, and do not mean "a viewable camera exists".
 
 ### Camera orientation
 
@@ -108,13 +108,13 @@ A camera mounted upside down or on its side captures a turned picture. The Print
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `flip_horizontal` | boolean | `false` | Mirror the picture left to right |
-| `flip_vertical` | boolean | `false` | Mirror the picture top to bottom |
+| `flip_h` | boolean | `false` | Mirror the picture left to right |
+| `flip_v` | boolean | `false` | Mirror the picture top to bottom |
 | `rotation` | integer | `0` | Turn the picture clockwise by `0`, `90`, `180` or `270` degrees |
 
-A viewer first turns the frame clockwise by `rotation`, then mirrors the turned picture left to right when `flip_horizontal` is `true` and top to bottom when `flip_vertical` is `true`. In CSS this is the transform `scaleX(-1) scaleY(-1) rotate(<rotation>deg)`, each function present only when it applies. At `90` and `270` the picture's width and height swap. Mirroring both ways shows the same picture as turning by `180`.
+A viewer first turns the frame clockwise by `rotation`, then mirrors the turned picture left to right when `flip_h` is `true` and top to bottom when `flip_v` is `true`. In CSS this is the transform `scaleX(-1) scaleY(-1) rotate(<rotation>deg)`, each function present only when it applies. At `90` and `270` the picture's width and height swap. Mirroring both ways shows the same picture as turning by `180`.
 
-- A Printer that knows its camera's orientation SHOULD send all three fields, the defaults included, beside `stream_mode` in every report that carries it, and in a diff when the orientation changes. It sends the defaults because a diff cannot remove a field ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
+- A Printer that knows its camera's orientation SHOULD send all three fields, the defaults included, beside `streams` in every report that carries it, and in a diff when the orientation changes. It sends the defaults because a diff cannot remove a field ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
 - A viewer SHOULD apply the orientation wherever it shows the camera and to every image it saves from it. It reads a missing field as its default, and a `rotation` other than the four values as `0`.
 
 ```json
@@ -124,10 +124,10 @@ A viewer first turns the frame clockwise by `rotation`, then mirrors the turned 
     "sequence_id": "33002",
     "msg": 1,
     "ipcam": {
-      "flip_horizontal": false,
-      "flip_vertical": false,
+      "flip_h": false,
+      "flip_v": false,
       "rotation": 180,
-      "stream_mode": [
+      "streams": [
         { "mode": "http", "url": "http://192.0.2.10/webcam/?action=stream" }
       ]
     }
@@ -183,14 +183,14 @@ Cache-Control: no-cache
 sequenceDiagram
     participant Slicer
     participant Printer
-    Printer->>Slicer: push_status (msg 0) with ipcam.stream_mode [{http,url},{http_snapshot,url}]
+    Printer->>Slicer: push_status (msg 0) with ipcam.streams [{http,url},{http_snapshot,url}]
     Note over Slicer: picks the first recognized entry (http)
     Note over Slicer: opens the stream
     Slicer->>Printer: GET http://192.0.2.10/webcam/?action=stream
     Printer-->>Slicer: 200 multipart/x-mixed-replace (JPEG parts, continuous)
     Note over Slicer: closes the stream
     Slicer->>Printer: closes the TCP connection
-    Printer->>Slicer: push_status (msg 1) with ipcam.stream_mode []
+    Printer->>Slicer: push_status (msg 1) with ipcam.streams []
     Note over Slicer: no camera
 ```
 
@@ -370,11 +370,11 @@ A Printer MUST send each of these fields it reports with exactly the JSON type t
 
 ## Security considerations
 
-LAN endpoints are open. Anything that can reach a `stream_mode` URL can watch the camera, and the Slicer sends no credentials. A Printer that needs access control must enforce it at the network level. It MUST NOT embed secrets in advertised URLs, because every client of the Printer reads `push_status`, and clients log and share the reports they receive ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)).
+LAN endpoints are open. Anything that can reach a `streams` URL can watch the camera, and the Slicer sends no credentials. A Printer that needs access control must enforce it at the network level. It MUST NOT embed secrets in advertised URLs, because every client of the Printer reads `push_status`, and clients log and share the reports they receive ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)).
 
 ## Implementation checklist
 
-- [ ] Publish `ipcam.stream_mode` in every full `push_status` while a stream is available, best first (`rtsp` > `http` > `http_snapshot`). Send `[]` in a diff to withdraw it.
+- [ ] Publish `ipcam.streams` in every full `push_status` while a stream is available, best first (`rtsp` > `http` > `http_snapshot`). Send `[]` in a diff to withdraw it.
 - [ ] Never advertise a URL with credentials or a loopback or unspecified host, and never a relative URL. Rewrite loopback hosts to the LAN address, and probe inferred URLs before advertising them.
 - [ ] Serve MJPEG as `multipart/x-mixed-replace` without authentication, at least 320 px wide, with the first frame within 5 s and no stall over 5 s.
 - [ ] Serve snapshots as one fresh image per request, tolerating an extra `_orca_frame` query parameter, at up to 5 requests per second.
@@ -382,4 +382,4 @@ LAN endpoints are open. Anything that can reach a `stream_mode` URL can watch th
 - [ ] If you record timelapses (`support_timelapse` `true`): answer the storage check from the storage as it is now with `is_enough` and `file_count`, delete the oldest videos only until the print's video fits, and report `device.cam.tl_free_kb` and `tl_total_kb`.
 - [ ] Implement `xcam.xcam_control_set` for your detectors and report each one's state in `xcam` under its module name; with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam`, and leave out `cfg`.
 - [ ] Send every `ipcam` and `xcam` field with exactly the JSON type its table gives, for example `ipcam_dev` as the string `"1"`, never the number.
-- [ ] Report the camera's orientation as `ipcam.flip_horizontal`, `ipcam.flip_vertical` and `ipcam.rotation`, defaults included, beside `stream_mode` in every report that carries it and in a diff when it changes, and send the frames unturned.
+- [ ] Report the camera's orientation as `ipcam.flip_h`, `ipcam.flip_v` and `ipcam.rotation`, defaults included, beside `streams` in every report that carries it and in a diff when it changes, and send the frames unturned.

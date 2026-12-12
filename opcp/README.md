@@ -52,7 +52,7 @@ Everything a Printer listens on, answers or sends. The downloads and uploads use
 | LAN session `GET /mqtt`: WebSocket, MQTT 3.1.1 | Plain `ws://`, TCP 8280 (MUST) | Printer listens | Level 2 | [Addressing](02-lan-connection.md#addressing) |
 | File commands: `files.space`, `files.list`, `files.metadata`, `files.delete` and the optional `files.move`, `files.mkdir`, `files.rmdir` | MQTT on the LAN session | Printer answers | Level 4, the free-space check and the file browser | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
 | Byte transfers: `GET /files/download`, for a file or its picture, and the upload `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | HTTP(S), LAN session port | Printer listens | Level 4, prints, uploads and downloads | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
-| Camera streams advertised in `ipcam.stream_mode` | HTTP MJPEG or snapshots, or RTSP, on any port, without credentials | Printer listens | Level 6 | [LAN playback](08-camera.md#lan-playback) |
+| Camera streams advertised in `ipcam.streams` | HTTP MJPEG or snapshots, or RTSP, on any port, without credentials | Printer listens | Level 6 | [LAN playback](08-camera.md#lan-playback) |
 
 ## A LAN session in ten steps
 

@@ -66,7 +66,7 @@ sequenceDiagram
     Printer->>Firmware: start file
     Firmware-->>Printer: accepted
     Printer-->>Slicer: MQTT report {"print":{"command":"gcode_file","result":0}}
-    Printer-->>Slicer: print.push_status gcode_state=RUNNING, subtask_name, mc_percent…
+    Printer-->>Slicer: print.push_status gcode_state=RUNNING, subtask_name, print_percent…
     Printer-->>Slicer: print.push_status gcode_state=FINISH
 ```
 
@@ -505,8 +505,8 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 | Field | Type | Description |
 |---|---|---|
 | `gcode_state` | string | `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED`, `SLICING` |
-| `mc_percent` | integer (or string of digits) | 0–100 |
-| `mc_remaining_time` | integer (or numeric string) | Minutes |
+| `print_percent` | integer (or string of digits) | 0–100 |
+| `print_remain_time` | integer (or numeric string) | Minutes |
 | `subtask_name` | string | Name of the printing file, shown verbatim as the task name |
 | `gcode_file` | string | Path of the printing file |
 | `layer_num`, `total_layer_num` | integer | Current and total layer |
@@ -611,7 +611,7 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Take an upload in three requests: create, a `PUT` of exactly `size` bytes, commit. Accept at least 1 GiB, store the file atomically at the commit, replacing an existing file, answer `201` only once it is in place, and answer a repeated commit with the upload's outcome.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
 - [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
-- [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
+- [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Answer `files.list` with one directory level within 56 KiB for the whole reply, with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.
 - [ ] Serve downloads from the `gcodes` and `timelapse` roots with `Range`, `ETag` and `If-Range`; with `part=thumbnail`, serve the file's picture (a QOI image converted to PNG), and `204` when it has none.

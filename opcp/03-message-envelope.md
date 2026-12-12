@@ -271,7 +271,7 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 
 ## Timestamps
 
-- A status report MAY carry `t_utc`, an integer of **milliseconds** since the Unix epoch, at the **top level** of the message, beside `print`, like the optional metadata of the [envelope](#envelope): `{"print":{"command":"push_status","msg":1,"mc_percent":26},"t_utc":1763020800000}`. A client reads it only there. It is informational: a Slicer timestamps messages on arrival ([`print.push_status`](04-status-reporting.md#printpush_status)). A client may stop reading a report whose `t_utc` is not a number, so a Printer MUST send it as an integer.
+- A status report MAY carry `t_utc`, an integer of **milliseconds** since the Unix epoch, at the **top level** of the message, beside `print`, like the optional metadata of the [envelope](#envelope): `{"print":{"command":"push_status","msg":1,"print_percent":26},"t_utc":1763020800000}`. A client reads it only there. It is informational: a Slicer timestamps messages on arrival ([`print.push_status`](04-status-reporting.md#printpush_status)). A client may stop reading a report whose `t_utc` is not a number, so a Printer MUST send it as an integer.
 - File times (`modified` in `files.list` entries and the `files.metadata` reply, [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)) are **seconds** since the Unix epoch, JSON number.
 - Requests and replies carry no timestamp.
 

@@ -1223,7 +1223,7 @@
         const ghost = u.present === false;
         if (u.m.lane_feeds) u.m.lane_feeds.forEach((id, i) => arrows.push({ x: laneX(u, i), y: yU + unitH, to: toolNum(id), cls: 'feed', ghost }));
         else {
-          const switched = u.m.feeds.length > 1, now = u.s ? u.s.tool_now : undefined;
+          const switched = u.m.feeds.length > 1, now = u.s ? u.s.tnow : undefined;
           u.m.feeds.forEach((id, k) => arrows.push({ x: ux.get(u.ams) + unitW(u) / 2 + (k - (u.m.feeds.length - 1) / 2) * 16, y: yU + unitH,
             to: toolNum(id), cls: !switched || now === toolNum(id) ? 'feed' : 'alt', ghost }));
         }
@@ -1386,34 +1386,32 @@
             mu.lane_count != null ? ['lane_count', code(mu.lane_count)] : ['Lanes', `${u.lanes}, counted from the trays in status`],
             mu.feeds ? ['feeds', code(JSON.stringify(mu.feeds))] : ['feeds', 'not given in this example'],
             mu.lane_feeds ? ['lane_feeds', h('span', {}, code(JSON.stringify(mu.lane_feeds)), ': each lane reaches the tool its entry names, in place of feeds')] : null,
-            mu.feeds && mu.feeds.length > 1 && !mu.lane_feeds ? ['Switch', u.s && u.s.tool_now != null ? h('span', {}, 'routed to ', code('T' + u.s.tool_now), ' now (tool_now)') : 'route not reported: no tool_now in status'] : null,
+            mu.feeds && mu.feeds.length > 1 && !mu.lane_feeds ? ['Switch', u.s && u.s.tnow != null ? h('span', {}, 'routed to ', code('T' + u.s.tnow), ' now (tnow)') : 'route not reported: no tnow in status'] : null,
             'dryer' in mu ? ['dryer', code(mu.dryer)] : null,
             'rfid' in mu ? ['rfid', code(mu.rfid)] : null,
             ['In status', u.present == null ? 'no status in this example' : u.present ? 'listed in ams.ams[]: present now' : 'not listed: absent now, or on a Printer with more than 15 tools, a unit none of whose lanes reaches tool 0'],
             u.s && u.s.temp != null ? ['temp', `${u.s.temp} °C`] : null,
             u.s && u.s.humidity != null ? ['humidity', `level ${u.s.humidity}, from 1 (wettest) to 5 (driest)`] : null,
             u.s && u.s.dry_status != null ? ['dry_status', `${u.s.dry_status}: ${DRY_TEXT[u.s.dry_status] || 'not defined by OPCP'}`] : null,
-            u.s && u.s.dry_sub_status != null ? ['dry_sub_status', `${u.s.dry_sub_status}: ${{ 0: 'neither', 1: 'heating', 2: 'dehumidifying' }[u.s.dry_sub_status] || 'not defined by OPCP'}`] : null,
+            u.s && u.s.dry_sub != null ? ['dry_sub', `${u.s.dry_sub}: ${{ 0: 'neither', 1: 'heating', 2: 'dehumidifying' }[u.s.dry_sub] || 'not defined by OPCP'}`] : null,
             u.s && u.s.dry_time != null ? ['dry_time', `${u.s.dry_time} min left`] : null,
             u.s && u.s.dry_setting ? ['dry_setting', `${u.s.dry_setting.dry_filament} at ${u.s.dry_setting.dry_temperature} °C for ${u.s.dry_setting.dry_duration} h`] : null,
             u.s && u.s.dry_sf_reason ? ['dry_sf_reason', code(JSON.stringify(u.s.dry_sf_reason))] : null,
-            u.s && u.s.tool_now != null ? ['tool_now', code('T' + u.s.tool_now)] : null]),
+            u.s && u.s.tnow != null ? ['tnow', code('T' + u.s.tnow)] : null]),
           term('Box'), termsFrom(),
           json(`Status · ams.ams[${u.index}]`, u.s));
       } else if (kind === 'lane') {
         const u = m.units.find((x) => x.ams === Number(a)), i = Number(b), tray = u.tray(i), stt = trayState(tray, u);
-        const reach = u.reach(i), inv = m.P && m.P.filament_state && m.P.filament_state.slots.find((x) => x.ams_id === u.ams && x.slot_id === i);
+        const reach = u.reach(i);
         const by = m.loaded.get(sel);
         kids.push(h('h3', { text: `Slot (${u.ams}, ${i})` }),
           kv([['Address', h('span', {}, code(`ams_id ${u.ams}`), ', ', code(`slot_id ${i}`))], packedRow(u.ams, i),
             ['Reaches', reach ? reach.join(', ') + (u.m.lane_feeds ? ' (its lane_feeds entry)' : ' (the unit’s feeds)') : 'not given in this example'],
             ['Slot state', stt.text],
             tray && tray.tray_type ? ['Material', h('span', {}, code(tray.tray_type), ' ', code(tray.tray_info_idx), ' ', code(tray.tray_color))] : null,
-            ['Loaded now', by != null ? `in T${by} (its snow)` : 'in no tool'],
-            inv ? ['Inventory', `${inv.remaining_weight_g != null ? inv.remaining_weight_g + ' g left' : ''}${inv.remaining_source ? ', from ' + inv.remaining_source : ''}`] : null]),
+            ['Loaded now', by != null ? `in T${by} (its snow)` : 'in no tool']]),
           term('Box slot'), termsFrom(),
-          json(`Status · ams.ams[${u.index}].tray[${tray && u.s ? u.s.tray.indexOf(tray) : ''}]`, tray),
-          json('Status · filament_state.slots[]', inv));
+          json(`Status · ams.ams[${u.index}].tray[${tray && u.s ? u.s.tray.indexOf(tray) : ''}]`, tray));
       } else if (kind === 'noz') {
         const e = m.spares.find((x) => x.id === Number(a));
         kids.push(h('h3', { text: `Nozzle ${e.id}` }),
@@ -1512,11 +1510,6 @@
       }
       const va = byIdent(a.vir_slot), vb = byIdent(b.vir_slot);
       for (const id of new Set([...va.keys(), ...vb.keys()])) if (!same(va.get(id), vb.get(id))) out.add('ext:' + (255 - Number((va.get(id) || vb.get(id)).id)));
-      const fa = byIdent(a.filament_state && a.filament_state.slots), fb = byIdent(b.filament_state && b.filament_state.slots);
-      for (const id of new Set([...fa.keys(), ...fb.keys()])) if (!same(fa.get(id), fb.get(id))) {
-        const e = fa.get(id) || fb.get(id);
-        out.add(e.ams_id >= 241 ? 'ext:' + (255 - e.ams_id) : `lane:${e.ams_id}:${e.slot_id}`);
-      }
       const ea = (a.device || {}).extruder, eb = (b.device || {}).extruder;
       if (ea && eb) {
         const ia = byIdent(ea.info), ib = byIdent(eb.info);
@@ -1615,7 +1608,7 @@
       if (P.ams_status != null) chips.push(chip(P.ams_status ? '--warn' : '--ink-3', `ams_status ${P.ams_status}: ${amsStatusText(P.ams_status)}`));
       for (const t of m.tools) if (t.change) chips.push(chip('--warn', t.change === 'load' ? `T${t.n} loading ${kit.slotText(t.info.star)}` : `T${t.n} unloading`));
       for (const u of m.units) if (u.s && u.s.dry_status) chips.push(chip('--warn',
-        `box ${u.ams}: ${kit.DRY_TEXT[u.s.dry_status] || 'dry_status ' + u.s.dry_status}${u.s.dry_sub_status ? (u.s.dry_sub_status === 1 ? ', heating' : ', dehumidifying') : ''}${u.s.dry_time != null ? `, ${u.s.dry_time} min left` : ''}`));
+        `box ${u.ams}: ${kit.DRY_TEXT[u.s.dry_status] || 'dry_status ' + u.s.dry_status}${u.s.dry_sub ? (u.s.dry_sub === 1 ? ', heating' : ', dehumidifying') : ''}${u.s.dry_time != null ? `, ${u.s.dry_time} min left` : ''}`));
       for (const u of m.units) if (u.present === false) chips.push(chip('--ink-3', `box ${u.ams} absent`));
       if (!chips.length) chips.push(chip('--ink-3', 'Nothing runs'));
       return chips;

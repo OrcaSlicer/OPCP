@@ -66,7 +66,7 @@ Plain `ws://` is the interoperable LAN transport: a Printer MUST offer it. A Pri
 
 A Printer MUST NOT write any of the following to a log, a report, a trace or a diagnostic endpoint: the access code, API keys, passwords, private keys, the user-info part of a URL (`user:pass@`), and query parameters that carry credentials. Where a value must be identifiable in a log, replace it entirely or with a short one-way fingerprint.
 
-A Printer MUST NOT publish a URL that embeds credentials, and MUST NOT publish one with the credential masked: a client cannot use a masked URL and fails silently. It omits the URL instead. A URL whose host is a loopback or unspecified address points a remote client at its own machine: the Printer rewrites that host to its LAN address, and omits the URL while it knows none. [`stream_mode` entries](08-camera.md#stream_mode-entries) applies this rule to `ipcam.stream_mode`.
+A Printer MUST NOT publish a URL that embeds credentials, and MUST NOT publish one with the credential masked: a client cannot use a masked URL and fails silently. It omits the URL instead. A URL whose host is a loopback or unspecified address points a remote client at its own machine: the Printer rewrites that host to its LAN address, and omits the URL while it knows none. [`streams` entries](08-camera.md#streams-entries) applies this rule to `ipcam.streams`.
 
 Treat every `push_status` and every reply as visible to every connected client: a client may also write every report and reply it receives to its logs.
 

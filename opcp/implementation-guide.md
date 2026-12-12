@@ -95,12 +95,12 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | A message on the report topic at least every 10 s, whether or not anything changed; a diff whose `print` object carries only `command` and `msg`, with no `sequence_id`, will do (a `t_utc`, if sent, sits beside `print`); a `files.*` reply does not count | — | MUST | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 | A `gcode_state` change at once, other changes within a few seconds | — | SHOULD | [Cadence and liveness](04-status-reporting.md#cadence-and-liveness) |
 | `gcode_state`, in every full snapshot: `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED`, `SLICING`; a cancel `FAILED` with `print_error` `0x0300400C`, a fault `FAILED` with its own positive code | string | MUST | [Print state machine](04-status-reporting.md#print-state-machine) |
-| `mc_percent`, `mc_remaining_time` (minutes), `print_error`, in every full snapshot | integer | MUST | [Required fields](04-status-reporting.md#required-fields) |
+| `print_percent`, `print_remain_time` (minutes), `print_error`, in every full snapshot | integer | MUST | [Required fields](04-status-reporting.md#required-fields) |
 | `subtask_name`, while a job is loaded | string | MUST | [Required fields](04-status-reporting.md#required-fields) |
 | `nozzle_temper`, `nozzle_target_temper` (tool 0), `bed_temper`, `bed_target_temper`, in every full snapshot | number | MUST | [Temperatures](04-status-reporting.md#temperatures) |
 | `device.extruder` with every tool, numbered 0 to n − 1, and `device.nozzle` with every nozzle the Printer knows, each tool's `hnow` naming the one mounted on it, a diameter above 0 and `type` `"N/A"` for a nozzle the Printer does not know, a single tool included, whole in every full snapshot and in every diff that changes them; tool 0 and its nozzle alone above 15 tools | object | MUST | [Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status) |
 | `job_id`; `task_id`, `subtask_id`, `project_id` and `profile_id`, the task ids of a vendor's cloud service; `net` | — | SHOULD NOT | [Field registry](04-status-reporting.md#field-registry) |
-| `homed_axes`, and `print_options` for each option whose setting the Printer can read back, in every full snapshot and in a diff when they change | string, object | SHOULD | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
+| `homed`, and `print_options` for each option whose setting the Printer can read back, in every full snapshot and in a diff when they change | string, object | SHOULD | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
 | `wifi_signal` (`"-52dBm"`) | string | optional | [Connectivity](04-status-reporting.md#connectivity) |
 | `{"event":{"event":"client.disconnected"}}` before an orderly shutdown | event | SHOULD | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 
@@ -144,7 +144,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `print.xyz_ctrl` `{axis, dir, distance}` or `{axis, position}`, for X, Y or Z | Plain ack; `-19` for an invalid value, an axis that is not homed, a move the Printer can tell is out of range, or while a job is preparing or printing (`PREPARE`, `SLICING`, `RUNNING`); `-4` when the firmware refuses the move | MUST | [`print.xyz_ctrl`](05-commands.md#printxyz_ctrl) |
 | `print.home` `{axes}` | A reply once the axes are homed; `-19` while a job is preparing or printing, for `z` while it is paused, and while another homing runs | MUST | [`print.home`](05-commands.md#printhome) |
 | `print.set_extrusion_length` `{extruder_index, length, speed}` | Plain ack; `-19` for another tool than the current one, while a job is preparing or printing, or for an extrusion the firmware would refuse; `-4` when it refuses | MUST | [`print.set_extrusion_length`](05-commands.md#printset_extrusion_length) |
-| `print.motors_off` | Plain ack, then `homed_axes` `""`; `-19` while a job is preparing, printing or paused | MUST | [`print.motors_off`](05-commands.md#printmotors_off) |
+| `print.motors_off` | Plain ack, then `homed` `""`; `-19` while a job is preparing, printing or paused | MUST | [`print.motors_off`](05-commands.md#printmotors_off) |
 | `print.emergency_stop` | Plain ack once the stop is issued, never refused because a job runs; `-6020` while the firmware is not connected | MUST | [`print.emergency_stop`](05-commands.md#printemergency_stop) |
 | `print.gcode_line` `{param}`, any script | The script passed to the firmware unchanged; the reply once the firmware finished it | MUST | [`print.gcode_line`](05-commands.md#printgcode_line) |
 | `print.pause`, `print.resume`, `print.stop`, `print.home` or `print.gcode_line` that the firmware has not finished within 10 s | Ack with `"running": true` and a `reason`; never a failure while the command keeps running | MUST | [Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts) |
@@ -211,7 +211,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 
 1. Pause, resume and stop a print (from a Slicer, or by publishing the commands): each reply precedes its status report, and `gcode_state` goes `PAUSE`, `RUNNING`, then `FAILED` with `print_error` `0x0300400C` (50348044), the cancel code.
 2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `result` `-19`, and the first pause of the next print still works.
-3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `result` `0`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
+3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `result` `0`, and `home_state`, `homed`, the targets, `spd_lvl` and `spd_mag` follow in status.
 4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `-19`, and `lights_report` follows.
 5. Publish a command outside the levels, such as `print.back_to_center`: the reply is `-19` `"unsupported command"`.
 6. If you purify the chamber air after a print, skip a purification with `print.close_air_filt`: compare the reply and `stg_cur` with `golden/12_chamber_drying_camera`.
@@ -255,7 +255,7 @@ The file commands arrive on the LAN session, like every command.
 |---|---|---|---|
 | `sdcard`, in every full snapshot and in a diff when it changes | boolean | MUST | [Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status) |
 | `support_send_to_sd` `true`, in status or in the manifest flags | boolean | MUST | [Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status) |
-| The started job, promptly, through to `FINISH` or `FAILED`: `gcode_state`, `subtask_name`, `mc_percent`, `mc_remaining_time` | string, integer | MUST | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
+| The started job, promptly, through to `FINISH` or `FAILED`: `gcode_state`, `subtask_name`, `print_percent`, `print_remain_time` | string, integer | MUST | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
 | `gcode_file` as the path, relative to the `gcodes` root, of the file the job started from, not a staging copy; `subtask_name` as that file's name | string | SHOULD | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
 | `layer_num`, `total_layer_num` | integer | optional | [Job and progress](04-status-reporting.md#job-and-progress) |
 | `gcode_file_prepare_percent`, with `PREPARE` | string, never a number (MUST NOT) | optional | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
@@ -306,7 +306,7 @@ Nothing beyond levels 2 and 4.
 
 | Field or message | Type | Keyword | Specified in |
 |---|---|---|---|
-| The slot group: `ams` (`ams[]`), one `vir_slot` entry per tool, and `filament_state` from a Printer that reports a spool inventory, in every full snapshot, also without a box | object, array, object | MUST | [The slot group](06-filament.md#the-slot-group), [Delivery rules](06-filament.md#delivery-rules) |
+| The slot group: `ams` (`ams[]`), one `vir_slot` entry per tool, in every full snapshot, also without a box | object, array | MUST | [The slot group](06-filament.md#the-slot-group), [Delivery rules](06-filament.md#delivery-rules) |
 | The whole slot group in every diff in which any part of it changes | — | MUST | [The slot group](06-filament.md#the-slot-group) |
 | Every filament field in its exact JSON type, the string ids and temperatures included | as tabled | MUST | [Trays](06-filament.md#trays-amsamstray-and-vir_slot), [The `ams` object](06-filament.md#the-ams-object) |
 | Every slot as the pair `(ams_id, slot_id)`; external slot of tool *n* `ams_id` 255 − *n*; box `ams_id`s 0 to 239, each kept for its unit's serial; 1 to 64 lanes per unit and at most 64 box slots in all | — | MUST | [Slot identity](06-filament.md#slot-identity), [Units](06-filament.md#units) |
@@ -316,8 +316,7 @@ Nothing beyond levels 2 and 4.
 | Each tool's `snow`, `star` and `spre` in `device.extruder`, kept current from the Printer's own load and unload state | integer | MUST, if the Printer loads filament | [Active slot](06-filament.md#active-slot) |
 | `ams_status`, `main` `1` from accepting a load or an unload until it ends, with `device.extruder.state` bits 15–19 set for the same time | integer | optional | [Filament change progress](04-status-reporting.md#filament-change-progress) |
 | The new slot group promptly after any slot change | — | SHOULD | [Delivery rules](06-filament.md#delivery-rules) |
-| `filament_state`, the spool inventory, in every report of the slot group, by a Printer that reports one | object | MUST | [Spool inventory](06-filament.md#spool-inventory-filament_state) |
-| `dry_status` of every unit with `dryer` `true`, and `dry_time`, `dry_sub_status`, `dry_setting` and `dry_sf_reason` while they hold anything, in `ams.ams[]`, from a Printer that lists `print.ams_filament_drying` | integer, object, array | MUST | [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) |
+| `dry_status` of every unit with `dryer` `true`, and `dry_time`, `dry_sub`, `dry_setting` and `dry_sf_reason` while they hold anything, in `ams.ams[]`, from a Printer that lists `print.ams_filament_drying` | integer, object, array | MUST | [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) |
 
 **Declare**
 
@@ -336,9 +335,9 @@ Nothing beyond levels 2 and 4.
 | Filament change progress | `ams_status` (status) | — | `ams_status`, and bits 15–19 of `device.extruder.state` |
 | Resume, retry or abort a stalled filament change | `support_fms` `true` (manifest) | `print.ams_control` | — |
 | RFID and remaining-filament options | `support_fms` `true` (manifest); the remaining-filament option also `support_update_remain` (manifest or status) | `print.ams_user_setting` | `ams.power_on_flag`, `ams.insert_flag`, `ams.calibrate_remain_flag` |
-| Re-read a spool tag | `support_fms` `true` (manifest) | `print.ams_get_rfid` | The slot's tray fields and `rfid_state` |
+| Re-read a spool tag | `support_fms` `true` (manifest) | `print.ams_get_rfid` | The slot's tray fields and `tag_state` |
 | Stop drying | `support_fms` `true` (manifest) | `print.auto_stop_ams_dry` | — |
-| Dry a unit | `support_remote_dry` `true` (manifest) and the unit's `dryer` `true` (manifest `topology`); a start while `dry_status` is `0` or `3` and `dry_sf_reason` holds no reason but `6` (status) | `print.ams_filament_drying` | `dry_status`, `dry_sub_status`, `dry_setting`, `dry_time`, `dry_sf_reason` |
+| Dry a unit | `support_remote_dry` `true` (manifest) and the unit's `dryer` `true` (manifest `topology`); a start while `dry_status` is `0` or `3` and `dry_sf_reason` holds no reason but `6` (status) | `print.ams_filament_drying` | `dry_status`, `dry_sub`, `dry_setting`, `dry_time`, `dry_sf_reason` |
 | Slot mapping for a print | `support_filament_mapping` `true` (manifest) and at least one box in `ams.ams[]` (status) | `print.gcode_file` with `filament_mapping` | — (the map is never reported) |
 
 **Check it**
@@ -357,7 +356,7 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 
 | Endpoint | Transport and port | Keyword | Specified in |
 |---|---|---|---|
-| The stream URLs advertised in `ipcam.stream_mode` | HTTP MJPEG or snapshots, or RTSP, on any port, without authentication | MUST | [LAN playback](08-camera.md#lan-playback) |
+| The stream URLs advertised in `ipcam.streams` | HTTP MJPEG or snapshots, or RTSP, on any port, without authentication | MUST | [LAN playback](08-camera.md#lan-playback) |
 
 **Answer**
 
@@ -376,11 +375,11 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 
 | Field or message | Type | Keyword | Specified in |
 |---|---|---|---|
-| `ipcam.stream_mode`, best first with a playable entry at the top, in every full snapshot while a stream is available; `[]` in a diff to withdraw it | array of `{mode, url}` | MUST | [`stream_mode` entries](08-camera.md#stream_mode-entries), [How the Slicer reads it](08-camera.md#how-the-slicer-reads-it) |
-| A `stream_mode` URL with credentials, a loopback or unspecified host, or no host; credentials in `rtsp_url` | — | MUST NOT | [`stream_mode` entries](08-camera.md#stream_mode-entries) |
-| A URL the Printer only inferred, probed before it is advertised | — | SHOULD | [`stream_mode` entries](08-camera.md#stream_mode-entries) |
+| `ipcam.streams`, best first with a playable entry at the top, in every full snapshot while a stream is available; `[]` in a diff to withdraw it | array of `{mode, url}` | MUST | [`streams` entries](08-camera.md#streams-entries), [How the Slicer reads it](08-camera.md#how-the-slicer-reads-it) |
+| A `streams` URL with credentials, a loopback or unspecified host, or no host; credentials in `rtsp_url` | — | MUST NOT | [`streams` entries](08-camera.md#streams-entries) |
+| A URL the Printer only inferred, probed before it is advertised | — | SHOULD | [`streams` entries](08-camera.md#streams-entries) |
 | `ipcam.resolution`, `resolution_supported`, `ipcam_record`, `timelapse`, `ipcam_dev`, kept at the actual values | strings, array of string | SHOULD | [Camera control commands](08-camera.md#camera-control-commands) |
-| `ipcam.flip_horizontal`, `flip_vertical`, `rotation`, defaults included, in every report that carries `ipcam` while the camera is enabled; the frames sent unturned | boolean, boolean, integer | SHOULD | [Camera orientation](08-camera.md#camera-orientation) |
+| `ipcam.flip_h`, `flip_v`, `rotation`, defaults included, in every report that carries `ipcam` while the camera is enabled; the frames sent unturned | boolean, boolean, integer | SHOULD | [Camera orientation](08-camera.md#camera-orientation) |
 | `xcam`: `printing_monitor`, `first_layer_inspector`, `buildplate_marker_detector`, `halt_print_sensitivity`, with AI detection | booleans, string | MUST | [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
 | `xcam.cfg` | integer | SHOULD NOT | [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
 | `ipcam.cap_pic`, only from a Printer that takes print snapshots | string | optional | [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status) |
@@ -397,7 +396,7 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 
 | Feature | Signal that enables it (field or flag, where read) | Command the Printer then receives | Status field the Slicer reads back |
 |---|---|---|---|
-| Live view | `ipcam.stream_mode` with a recognised entry (status, full snapshot) | — (the Slicer opens the first recognised URL) | `ipcam.stream_mode` |
+| Live view | `ipcam.streams` with a recognised entry (status, full snapshot) | — (the Slicer opens the first recognised URL) | `ipcam.streams` |
 | Recording | `ipcam.ipcam_dev` `"1"` or absent, and `sdcard` `true` (status) | `camera.ipcam_record_set` | `ipcam.ipcam_record` |
 | Resolution | `support_1080dpi` `true` (manifest or status) and more than one `ipcam.resolution_supported` value (status) | `camera.ipcam_resolution_set` | `ipcam.resolution` |
 | Timelapse | `support_timelapse` `true` (manifest or status) | — (the Slicer sends no `camera.ipcam_timelapse`) | `ipcam.timelapse` |
@@ -409,7 +408,7 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 
 **Check it**
 
-1. In a captured full snapshot, the `stream_mode` URLs carry a routable address and no credentials.
+1. In a captured full snapshot, the `streams` URLs carry a routable address and no credentials.
 2. Fetch the snapshot URL twice with `curl`, once with `&_orca_frame=1` appended: two fresh images.
 3. Compare a print snapshot switch and a timelapse storage check with `golden/12_chamber_drying_camera` ([What each trace covers](13-conformance.md#what-each-trace-covers)).
 

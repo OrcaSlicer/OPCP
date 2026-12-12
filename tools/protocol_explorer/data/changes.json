@@ -2,7 +2,7 @@
  "printers": {
   "A": {
    "name": "Two tools, two boxes, one dries",
-   "text": "Box 0 has 4 slots, feeds tool 0, reads spool tags and dries filament; box 1 has 2 slots and feeds tool 1. Each tool has a spool holder and its own nozzle. The Printer keeps spool inventory and reports ams_status.",
+   "text": "Box 0 has 4 slots, feeds tool 0, reads spool tags and dries filament; box 1 has 2 slots and feeds tool 1. Each tool has a spool holder and its own nozzle. The Printer reports ams_status.",
    "topology": {
     "tools": [
      {
@@ -138,27 +138,6 @@
       "tag_uid": "0000000000000000"
      }
     ],
-    "filament_state": {
-     "revision_hash": "sha256:41c07a9e5d2b",
-     "slots": [
-      {
-       "ams_id": 0,
-       "slot_id": 0,
-       "spool_id": 42,
-       "remaining_weight_g": 640,
-       "initial_weight_g": 1000,
-       "remaining_source": "spoolman"
-      },
-      {
-       "ams_id": 0,
-       "slot_id": 1,
-       "spool_id": 43,
-       "remaining_weight_g": 215,
-       "initial_weight_g": 1000,
-       "remaining_source": "spoolman"
-      }
-     ]
-    },
     "ams_status": 0,
     "device": {
      "extruder": {
@@ -324,7 +303,7 @@
      "ams": [
       {
        "id": "0",
-       "tool_now": 0,
+       "tnow": 0,
        "tray": [
         {
          "id": "0",
@@ -463,13 +442,6 @@
    "none": "Not sent: nothing in the slot group changed."
   },
   {
-   "key": "filament_state",
-   "short": "inventory",
-   "changed": "Changed, so the whole slot group goes out.",
-   "whole": "Unchanged, but sent: the slot group travels whole.",
-   "none": "Not sent: nothing in the slot group changed, or the Printer keeps no spool inventory."
-  },
-  {
    "key": "device.extruder",
    "short": "extruder",
    "changed": "Sent whole: a tool's state changed.",
@@ -506,7 +478,7 @@
    "title": "The user records a spool in a slot",
    "printer": "A",
    "summary": "The user picks red PETG for slot 2 of box 0, which was empty. The Printer stores the record, answers, and pushes the slot group.",
-   "client": "The Slicer replaces ams, vir_slot and filament_state with the report's, and shows slot 2 from it, not from the reply. A record changed on the printer's own screen arrives the same way, without the request and the reply.",
+   "client": "The Slicer replaces ams and vir_slot with the report's, and shows slot 2 from it, not from the reply. A record changed on the printer's own screen arrives the same way, without the request and the reply.",
    "links": [
     {
      "href": "06-filament.md#printams_filament_setting--write-a-slot-record",
@@ -563,7 +535,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: the whole slot group",
-     "detail": "Only tray 2 changed, but the diff carries every unit with every tray, both spool holders and filament_state.",
+     "detail": "Only tray 2 changed, but the diff carries every unit with every tray and both spool holders.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -664,28 +636,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -706,10 +657,6 @@
     {
      "href": "06-filament.md#empty-unknown-and-unconfigured-slots",
      "text": "Empty, unknown and unconfigured slots"
-    },
-    {
-     "href": "06-filament.md#spool-inventory-filament_state",
-     "text": "Spool inventory"
     }
    ],
    "steps": [
@@ -717,7 +664,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: tray 3 is being read",
-     "detail": "rfid_state \"reading\". The tray carries no tray_type or tray_info_idx, so there is no material information for it until the read ends.",
+     "detail": "tag_state \"reading\". The tray carries no tray_type or tray_info_idx, so there is no material information for it until the read ends.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -762,7 +709,7 @@
            },
            {
             "id": "3",
-            "rfid_state": "reading"
+            "tag_state": "reading"
            }
           ]
          },
@@ -813,28 +760,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     },
@@ -842,7 +768,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: the spool from its tag",
-     "detail": "rfid_state \"done\", the tag's uid, material and colour. This Printer keeps spool inventory, so filament_state gains slot 3 and a new revision_hash.",
+     "detail": "tag_state \"done\", and the tag's uid, material and colour.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -893,7 +819,7 @@
             "nozzle_temp_min": "190",
             "nozzle_temp_max": "230",
             "tag_uid": "5A1C0E73B2D48F61",
-            "rfid_state": "done",
+            "tag_state": "done",
             "remain": 100,
             "tray_weight": "1000",
             "tray_diameter": "1.75"
@@ -947,35 +873,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:8e3f1b07c4aa",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 3,
-          "remaining_weight_g": 1000,
-          "initial_weight_g": 1000,
-          "remaining_source": "rfid"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -987,15 +885,11 @@
    "title": "A spool is taken out of a slot",
    "printer": "A",
    "summary": "Slot 0 of box 0 is emptied, and the Printer clears its record.",
-   "client": "The Slicer shows slot 0 as empty. A client that reads spool inventory clears the record it held for the slot, because filament_state no longer lists it; the Slicer itself does not read filament_state.",
+   "client": "The Slicer shows slot 0 as empty.",
    "links": [
     {
      "href": "06-filament.md#empty-unknown-and-unconfigured-slots",
      "text": "Empty, unknown and unconfigured slots"
-    },
-    {
-     "href": "06-filament.md#spool-inventory-filament_state",
-     "text": "Spool inventory"
     }
    ],
    "steps": [
@@ -1003,7 +897,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: slot 0 empty",
-     "detail": "The tray stays listed, as a configured slot does while it is empty, with empty tray_type and tray_info_idx and a colour and tag_uid of all zeros. Its filament_state entry is gone, and revision_hash changes.",
+     "detail": "The tray stays listed, as a configured slot does while it is empty, with empty tray_type and tray_info_idx and a colour and tag_uid of all zeros.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -1103,20 +997,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:d29a64c1f380",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -1135,8 +1016,8 @@
      "text": "Trays"
     },
     {
-     "href": "06-filament.md#spool-inventory-filament_state",
-     "text": "Spool inventory"
+     "href": "06-filament.md#the-slot-group",
+     "text": "The slot group"
     }
    ],
    "steps": [
@@ -1144,7 +1025,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: one percent less",
-     "detail": "The tray's remain and the inventory's remaining_weight_g changed, so the whole slot group goes out, filament_state with a new revision_hash.",
+     "detail": "Only the tray's remain changed, but the whole slot group goes out.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -1245,28 +1126,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:5b90e2d4a611",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 200,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -1294,7 +1154,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: the whole slot group",
-     "detail": "vir_slot is part of the slot group, so ams and filament_state come along unchanged.",
+     "detail": "vir_slot is part of the slot group, so ams comes along unchanged.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -1395,28 +1255,7 @@
          "nozzle_temp_max": "260",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -1905,7 +1744,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: routed to tool 1, heating",
-     "detail": "One report carries all three: the slot group, because tool_now changed; device.extruder, for the load; and ams_status.",
+     "detail": "One report carries all three: the slot group, because tnow changed; device.extruder, for the load; and ams_status.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -1915,7 +1754,7 @@
         "ams": [
          {
           "id": "0",
-          "tool_now": 1,
+          "tnow": 1,
           "tray": [
            {
             "id": "0",
@@ -2170,28 +2009,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -2362,28 +2180,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     },
@@ -2391,7 +2188,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: heating, 8 hours to go",
-     "detail": "dry_status 2 with dry_sub_status 1, heating, and dry_time 480 minutes. No reason holds now, so dry_sf_reason is left out, and the receiver, which replaces the group whole, drops it.",
+     "detail": "dry_status 2 with dry_sub 1, heating, and dry_time 480 minutes. No reason holds now, so dry_sf_reason is left out, and the receiver, which replaces the group whole, drops it.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -2449,7 +2246,7 @@
            "dry_temperature": 55,
            "dry_duration": 8
           },
-          "dry_sub_status": 1,
+          "dry_sub": 1,
           "dry_time": 480
          },
          {
@@ -2499,28 +2296,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     },
@@ -2528,7 +2304,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: dehumidifying, 5 hours to go",
-     "detail": "dry_sub_status 2, and the box is drier: humidity level 4.",
+     "detail": "dry_sub 2, and the box is drier: humidity level 4.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -2586,7 +2362,7 @@
            "dry_temperature": 55,
            "dry_duration": 8
           },
-          "dry_sub_status": 2,
+          "dry_sub": 2,
           "dry_time": 300
          },
          {
@@ -2636,28 +2412,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     },
@@ -2665,7 +2420,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: cooling down",
-     "detail": "Eight hours later: dry_status 3, cooling below the cooling_temp of 45 °C. dry_sub_status and dry_time are left out; dry_setting stays while dry_status is not 0.",
+     "detail": "Eight hours later: dry_status 3, cooling below the cooling_temp of 45 °C. dry_sub and dry_time are left out; dry_setting stays while dry_status is not 0.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -2771,28 +2526,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     },
@@ -2901,28 +2635,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -3080,28 +2793,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -3345,28 +3037,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -3472,28 +3143,7 @@
          "nozzle_temp_max": "270",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:41c07a9e5d2b",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       }
      }
     }
@@ -3702,7 +3352,7 @@
    ]
   },
   {
-   "html": "The slot group is <code>ams</code>, <code>vir_slot</code> and, from a Printer that keeps spool inventory, <code>filament_state</code>. A change to any of them sends all of them, and the receiver replaces each whole, so a field left out of a report, such as <code>dry_sf_reason</code>, is gone.",
+   "html": "The slot group is <code>ams</code> and <code>vir_slot</code>. A change to either sends both, and the receiver replaces each whole, so a field left out of a report, such as <code>dry_sf_reason</code>, is gone.",
    "links": [
     {
      "href": "06-filament.md#the-slot-group",

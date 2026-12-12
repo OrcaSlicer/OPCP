@@ -119,7 +119,7 @@
    "keys": [
     "filament track switch"
    ],
-   "html": "An accessory that routes one box to either of two tools. The box's topology entry lists both tools in <code>feeds</code>, and status reports the tool it is routed to now as <code>tool_now</code> (<a href=\"06-filament.md#units\">Units</a>)."
+   "html": "An accessory that routes one box to either of two tools. The box's topology entry lists both tools in <code>feeds</code>, and status reports the tool it is routed to now as <code>tnow</code> (<a href=\"06-filament.md#units\">Units</a>)."
   },
   {
    "term": "File command",
@@ -303,7 +303,7 @@
    "keys": [
     "slot group"
    ],
-   "html": "<code>ams</code> and <code>vir_slot</code>, with <code>filament_state</code> from a Printer that reports spool inventory: the status keys a level-5 Printer sends together, and that a receiver replaces whole instead of merging them (<a href=\"06-filament.md#the-slot-group\">The slot group</a>)."
+   "html": "<code>ams</code> and <code>vir_slot</code>: the status keys a level-5 Printer sends together, and that a receiver replaces whole instead of merging them (<a href=\"06-filament.md#the-slot-group\">The slot group</a>)."
   },
   {
    "term": "Stage",

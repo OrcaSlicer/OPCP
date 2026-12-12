@@ -88,7 +88,7 @@ Pick a **vendor id**: a short lowercase name of letters only, such as `acme`. Le
 - Never add a `result` field to a report.
 
 ```json
-{"print":{"command":"push_status","sequence_id":"31002","msg":1,"mc_percent":42,"ext":{"acme":{"enclosure_door":"closed","filter_hours":118}}}}
+{"print":{"command":"push_status","sequence_id":"31002","msg":1,"print_percent":42,"ext":{"acme":{"enclosure_door":"closed","filter_hours":118}}}}
 ```
 
 The Slicer ignores `ext`, and the message schema accepts it. A `print` object's `ext` is unrelated to the boolean `online.ext`, which the protocol does not define.

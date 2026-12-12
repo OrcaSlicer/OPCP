@@ -40,9 +40,8 @@ SOURCES_AFTER_REGISTRY = [
     (FILAMENT, "The `ams` object", 0, "ams."),
     (FILAMENT, "Units", 0, "ams.ams[]."),                     # the second table there is the manifest's
     (FILAMENT, "Trays (`ams.ams[].tray[]` and `vir_slot[]`)", 0, "ams.ams[].tray[]."),
-    (FILAMENT, "Spool inventory (`filament_state`)", 0, "filament_state."),
     (CAMERA, "Advertising the camera in status", 0, "ipcam."),
-    (CAMERA, "`stream_mode` entries", 0, "ipcam.stream_mode[]."),
+    (CAMERA, "`streams` entries", 0, "ipcam.streams[]."),
     (CAMERA, "Camera AI modules (`xcam`)", 1, "xcam."),        # the first table there is the request's
 ]
 # A table that names fields specified elsewhere. Its rows attach to those fields instead of adding rows.
@@ -59,7 +58,7 @@ VALUES = [
     (STATUS, "Print state machine", "`gcode_state`", "gcode_state"),
     (STATUS, "Stage fields", "Id", "stg_cur"),
     (STATUS, "Filament change progress", "`sub`", "ams_status"),
-    (CAMERA, "`stream_mode` entries", "`mode`", "ipcam.stream_mode[].mode"),
+    (CAMERA, "`streams` entries", "`mode`", "ipcam.streams[].mode"),
 ]
 
 
@@ -274,7 +273,7 @@ def opening(section: dict, index: int = 0) -> list:
 
 def group_of(spec: Spec, chapter: Chapter, section: dict, index: int = 0) -> dict:
     """A group is named by its heading, without code marks and without a closing parenthesis such as
-    "(`filament_state`)", which the section link keeps. Its intro is the text that leads into its table."""
+    "(`xcam`)", which the section link keeps. Its intro is the text that leads into its table."""
     name = re.sub(r" \([^()]*\)$", "", section["title"].replace("`", ""))
     return {"name": name, "chapter": chapter.num,
             "section": spec.section_label(chapter, section), "anchor": f"{chapter.file}#{section['anchor']}",

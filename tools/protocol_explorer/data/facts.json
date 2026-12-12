@@ -13,6 +13,6 @@
     ["Identity page GET /", "HTTP, TCP 8280 (SHOULD) or the port the user types · Printer listens", "01-discovery.md"],
     ["LAN session GET /mqtt: WebSocket, MQTT 3.1.1", "Plain ws://, TCP 8280 (MUST); a Slicer may also use the LOCATION or typed port · Printer listens", "02-lan-connection.md"],
     ["The byte transfers: GET /files/download (part=thumbnail for a picture) and the uploads under POST /files/uploads; the file commands ride the LAN session", "HTTP on the LAN session's port, normally TCP 8280, with the access code in X-Api-Key · Printer listens", "07-files-and-print-jobs.md"],
-    ["Camera streams advertised in ipcam.stream_mode", "HTTP MJPEG or snapshots, or RTSP, on any port, without credentials · Printer listens", "08-camera.md"]
+    ["Camera streams advertised in ipcam.streams", "HTTP MJPEG or snapshots, or RTSP, on any port, without credentials · Printer listens", "08-camera.md"]
   ]
 }

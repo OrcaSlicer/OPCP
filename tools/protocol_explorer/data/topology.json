@@ -58,7 +58,7 @@
    ]
   },
   {
-   "html": "A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
+   "html": "A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tnow</code>.",
    "links": [
     {
      "href": "06-filament.md#units",
@@ -80,7 +80,7 @@
    ]
   },
   {
-   "html": "The slot group, <code>ams</code>, <code>vir_slot</code> and <code>filament_state</code>, travels whole, and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",
+   "html": "The slot group, <code>ams</code> and <code>vir_slot</code>, travels whole, and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",
    "links": [
     {
      "href": "06-filament.md#the-slot-group",
@@ -628,7 +628,7 @@
    "title": "Two tools, a 6-lane unit on T0",
    "summary": [
     "Step 2: the manifest: slot settings offered, without the feeder commands or filament mapping; its topology describes the two tools and unit 1, six lanes all feeding T0",
-    "Step 8: the whole slot group: one vir_slot entry per tool, unit 1 with its six trays listed by slot_id and no mask or ams.ams[].info, and filament_state with the inventory of the slots that have any"
+    "Step 8: the whole slot group: one vir_slot entry per tool, and unit 1 with its six trays listed by slot_id and no mask or ams.ams[].info"
    ],
    "states": [
     {
@@ -720,27 +720,7 @@
          "tag_uid": "0000000000000000",
          "setting_id": ""
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:19e7e544bf22a1ca",
-        "slots": [
-         {
-          "ams_id": 1,
-          "slot_id": 5,
-          "spool_id": 17,
-          "remaining_weight_g": 820,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 254,
-          "slot_id": 0,
-          "spool_id": "abs-blue:2",
-          "remaining_weight_g": 300,
-          "remaining_source": "manual"
-         }
-        ]
-       }
+       ]
       },
       "from": {
        "text": "golden/06_filament_slots.jsonl, step 8",
@@ -789,7 +769,7 @@
      "label": "Unit plugged in",
      "summary": [
       "Step 2: the manifest: its topology lists the one tool and the 4-slot unit",
-      "Step 3: full snapshot of a single-tool Printer with one 4-slot unit: the slot group is ams, vir_slot and, because the Printer reports inventory, filament_state; ams carries the box settings insert_flag, power_on_flag, version and cali_stat"
+      "Step 3: full snapshot of a single-tool Printer with one 4-slot unit: the slot group is ams and vir_slot; ams carries the box settings insert_flag, power_on_flag, version and cali_stat"
      ],
      "status": {
       "print": {
@@ -879,27 +859,7 @@
          "nozzle_temp_max": "230",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:51c8e2a09d7f4b63",
-        "slots": [
-         {
-          "ams_id": 0,
-          "slot_id": 0,
-          "spool_id": 42,
-          "remaining_weight_g": 640,
-          "initial_weight_g": 1000,
-          "remaining_source": "spoolman"
-         },
-         {
-          "ams_id": 0,
-          "slot_id": 1,
-          "spool_id": 43,
-          "remaining_weight_g": 215,
-          "remaining_source": "spoolman"
-         }
-        ]
-       }
+       ]
       },
       "from": {
        "text": "golden/09_slot_group.jsonl, step 3",
@@ -979,11 +939,7 @@
          "nozzle_temp_max": "230",
          "tag_uid": "0000000000000000"
         }
-       ],
-       "filament_state": {
-        "revision_hash": "sha256:0d3f7a91c6e2b458",
-        "slots": []
-       }
+       ]
       },
       "from": {
        "text": "golden/09_slot_group.jsonl, steps 3 and 5",
@@ -1132,7 +1088,7 @@
          },
          {
           "id": "1",
-          "tool_now": 1,
+          "tnow": 1,
           "tray": [
            {
             "id": "0",
@@ -1389,7 +1345,7 @@
             "tag_uid": "0000000000000000"
            }
           ],
-          "tool_now": 0
+          "tnow": 0
          }
         ]
        },
@@ -1517,7 +1473,7 @@
     {
      "label": "Unit 2 routed to T15",
      "summary": [
-      "Step 16: tool_now is left out while the switch feeds T15; the lanes still reach T0, and a load into tool 0 routes the switch there"
+      "Step 16: tnow is left out while the switch feeds T15; the lanes still reach T0, and a load into tool 0 routes the switch there"
      ],
      "status": {
       "print": {

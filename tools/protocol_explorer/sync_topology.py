@@ -20,7 +20,7 @@ from sync_fields import FILAMENT, STATUS, Spec, inline, tables
 
 ROOT = pathlib.Path(__file__).resolve().parent
 REPO = ROOT.parent.parent
-SLOT_GROUP = ("ams", "vir_slot", "filament_state")
+SLOT_GROUP = ("ams", "vir_slot")
 STATUS_KEYS = ("device",) + SLOT_GROUP
 
 
@@ -102,13 +102,13 @@ RULES = [
      "<code>(ams_id &lt;&lt; 8) | slot_id</code>. None, or unknown, is <code>((255 − n) &lt;&lt; 8) | 0xFF</code>: 65535 for tool 0, 65279 for tool 1.",
      ["06-filament.md#active-slot", "04-status-reporting.md#tool-status"]),
     ("A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool "
-     "in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
+     "in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tnow</code>.",
      ["06-filament.md#units"]),
     ("A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a "
      "topology entry with the same <code>ams_id</code>, and a unit the topology lists and <code>ams</code> does not is absent now, or, on a "
      "Printer with more than 15 tools, not reported because none of its lanes reaches tool 0.",
      ["06-filament.md#slot-identity", "06-filament.md#units"]),
-    ("The slot group, <code>ams</code>, <code>vir_slot</code> and <code>filament_state</code>, travels whole, "
+    ("The slot group, <code>ams</code> and <code>vir_slot</code>, travels whole, "
      "and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",
      ["06-filament.md#the-slot-group"]),
     ("The topology is in the manifest, and status names units and tools only by id. When its topology changes, the Printer "

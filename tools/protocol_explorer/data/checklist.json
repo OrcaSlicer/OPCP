@@ -132,7 +132,7 @@
    },
    {
     "id": "controllable-11",
-    "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed_axes</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
+    "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
    },
    {
     "id": "controllable-13",
@@ -167,7 +167,7 @@
    },
    {
     "id": "printable-6",
-    "text": "Show the job in <code>push_status</code> at once: <code>gcode_state</code>, <code>subtask_name</code>, <code>mc_percent</code>, through to <code>FINISH</code> or <code>FAILED</code>."
+    "text": "Show the job in <code>push_status</code> at once: <code>gcode_state</code>, <code>subtask_name</code>, <code>print_percent</code>, through to <code>FINISH</code> or <code>FAILED</code>."
    },
    {
     "id": "printable-7",
@@ -241,11 +241,11 @@
   "items": [
    {
     "id": "camera-1",
-    "text": "Advertise streams in <code>ipcam.stream_mode</code> in every full snapshot, best first, with a playable entry at the top."
+    "text": "Advertise streams in <code>ipcam.streams</code> in every full snapshot, best first, with a playable entry at the top."
    },
    {
     "id": "camera-2",
-    "text": "Withdraw a stream with <code>\"stream_mode\": []</code> in a diff."
+    "text": "Withdraw a stream with <code>\"streams\": []</code> in a diff."
    },
    {
     "id": "camera-3",

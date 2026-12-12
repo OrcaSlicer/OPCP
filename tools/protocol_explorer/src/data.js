@@ -78,7 +78,7 @@
       { id: 'camera', ch: 'HTTP', chLabel: 'HTTP · RTSP', label: 'HTTP or RTSP · camera streams', title: 'LAN camera', flow: 'lan-mjpeg-playback',
         text: 'The Printer advertises its stream URLs in status, best first, and the Slicer opens the first one it recognises directly. No request carries credentials.',
         rows: [
-          ['Advertised in', '<code>ipcam.stream_mode</code>, entries <code>{mode, url}</code>'],
+          ['Advertised in', '<code>ipcam.streams</code>, entries <code>{mode, url}</code>'],
           ['Modes', '<code>rtsp</code>, <code>http</code> (MJPEG), <code>http_snapshot</code>'],
           ['Auth', 'none: a stream URL must play without credentials'],
         ] },
@@ -120,7 +120,7 @@
       diffMark: { msg: 1 },
       fields: [
         { key: 'gcode_state', init: 'IDLE' },
-        { key: 'mc_percent', init: 0 },
+        { key: 'print_percent', init: 0 },
         { key: 'layer_num', init: 0 },
         { key: 'nozzle_target_temper', init: 0 },
         { key: 'nozzle_temper', init: 25 },
@@ -130,11 +130,11 @@
       actions: [
         { label: 'Heat nozzle to 220 °C', set: { nozzle_target_temper: 220, nozzle_temper: 220 } },
         { label: 'Heat bed to 60 °C', set: { bed_target_temper: 60, bed_temper: 60 } },
-        { label: 'Start print', set: { gcode_state: 'RUNNING', mc_percent: 1, layer_num: 1 } },
-        { label: 'Advance the print', set: (p) => (p.gcode_state === 'RUNNING' ? { mc_percent: Math.min(99, p.mc_percent + 14), layer_num: p.layer_num + 36 } : {}) },
+        { label: 'Start print', set: { gcode_state: 'RUNNING', print_percent: 1, layer_num: 1 } },
+        { label: 'Advance the print', set: (p) => (p.gcode_state === 'RUNNING' ? { print_percent: Math.min(99, p.print_percent + 14), layer_num: p.layer_num + 36 } : {}) },
         { label: 'Pause', set: (p) => (p.gcode_state === 'RUNNING' ? { gcode_state: 'PAUSE' } : {}) },
         { label: 'Resume', set: (p) => (p.gcode_state === 'PAUSE' ? { gcode_state: 'RUNNING' } : {}) },
-        { label: 'Finish and cool down', set: (p) => (p.gcode_state === 'IDLE' ? {} : { gcode_state: 'FINISH', mc_percent: 100, nozzle_target_temper: 0, nozzle_temper: 25, bed_target_temper: 0, bed_temper: 25 }) },
+        { label: 'Finish and cool down', set: (p) => (p.gcode_state === 'IDLE' ? {} : { gcode_state: 'FINISH', print_percent: 100, nozzle_target_temper: 0, nozzle_temper: 25, bed_target_temper: 0, bed_temper: 25 }) },
       ],
       text: {
         idle: 'Not connected. The Slicer has no copy of the printer state yet.',
@@ -166,10 +166,10 @@
           payload: { print: { command: 'gcode_file', sequence_id: '20051', param: 'Cube.gcode' } } },
         { from: 'IDLE', to: 'RUNNING', label: 'starts at once', bend: -92, action: 'Start a print (no prepare phase)',
           how: 'A Printer with no prepare phase goes straight to RUNNING.',
-          payload: { print: { command: 'push_status', msg: 1, sequence_id: '31003', gcode_state: 'RUNNING', mc_percent: 0, gcode_file: 'Cube.gcode', subtask_name: 'Cube.gcode' } } },
+          payload: { print: { command: 'push_status', msg: 1, sequence_id: '31003', gcode_state: 'RUNNING', print_percent: 0, gcode_file: 'Cube.gcode', subtask_name: 'Cube.gcode' } } },
         { from: 'PREPARE', to: 'RUNNING', label: 'first move', action: 'File ready, printing starts',
           how: 'The Printer reports the change in its next status diff.',
-          payload: { print: { command: 'push_status', msg: 1, sequence_id: '31004', gcode_state: 'RUNNING', mc_percent: 0 } } },
+          payload: { print: { command: 'push_status', msg: 1, sequence_id: '31004', gcode_state: 'RUNNING', print_percent: 0 } } },
         { from: 'PREPARE', to: 'FAILED', label: 'start failed', at: 0.3, action: 'The start fails',
           how: 'The file could not be prepared, or the firmware refused the start or hit a fault. print_error carries the fault’s own positive code, here 0x03004006 (the nozzle is clogged), whose bits 12–15 hold 0x4, the error level.',
           payload: { print: { command: 'push_status', msg: 1, sequence_id: '31004', gcode_state: 'FAILED', print_error: 0x03004006 } } },
@@ -180,8 +180,8 @@
           how: 'The Slicer sent print.resume.',
           payload: { print: { command: 'resume', sequence_id: '20018' } } },
         { from: 'RUNNING', to: 'FINISH', label: 'completed', action: 'The job completes',
-          how: 'The last move ran. The Printer reports FINISH with mc_percent 100.',
-          payload: { print: { command: 'push_status', msg: 1, sequence_id: '31040', gcode_state: 'FINISH', mc_percent: 100 } } },
+          how: 'The last move ran. The Printer reports FINISH with print_percent 100.',
+          payload: { print: { command: 'push_status', msg: 1, sequence_id: '31040', gcode_state: 'FINISH', print_percent: 100 } } },
         { from: 'RUNNING', to: 'FAILED', label: 'stop / fault', action: 'Stop the job',
           how: 'The Slicer sent print.stop, or a fault ended the job.',
           payload: { print: { command: 'stop', sequence_id: '20019' } } },
@@ -205,7 +205,7 @@
     manifest: G.manifest,
 
     topology: G.topology && Object.assign({
-      lede: 'A printer as the Slicer sees it: the hardware from the topology in its manifest (the tools, the units, and which tools each unit can feed), and what is in it from status, each unit and tool named by its id. Explore one of the specification\'s example printers, or play a change on a printer: a spool recorded or loaded, a box drying or plugged in, a nozzle swapped. Each message is merged into the Slicer\'s copy as a receiver merges it, the parts it changed light up, and the inspector shows the message, why each key is in it or left out, the Slicer\'s copy, and any part you select, decoded. A status diff carries only what changed, but the slot group (ams, vir_slot, filament_state) and each device block travel whole.',
+      lede: 'A printer as the Slicer sees it: the hardware from the topology in its manifest (the tools, the units, and which tools each unit can feed), and what is in it from status, each unit and tool named by its id. Explore one of the specification\'s example printers, or play a change on a printer: a spool recorded or loaded, a box drying or plugged in, a nozzle swapped. Each message is merged into the Slicer\'s copy as a receiver merges it, the parts it changed light up, and the inspector shows the message, why each key is in it or left out, the Slicer\'s copy, and any part you select, decoded. A status diff carries only what changed, but the slot group (ams and vir_slot) and each device block travel whole.',
     }, G.topology),
 
     changes: G.changes,

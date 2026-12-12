@@ -195,16 +195,6 @@
    ]
   },
   {
-   "name": "Spool inventory",
-   "chapter": "06",
-   "section": "Filament system (06), Spool inventory (filament_state)",
-   "anchor": "06-filament.md#spool-inventory-filament_state",
-   "intro": [
-    "Every client reads units from the topology (<a href=\"06-filament.md#units\">Units</a>) and their trays from <code>ams</code> and <code>vir_slot</code>. A client may also read spool inventory from <code>filament_state</code>: the spool on each slot and how much filament it has left, which <code>ams</code> has no field for. The Slicer does not read <code>filament_state</code>, and a Printer that leaves it out stays fully compatible with it.",
-    "<code>filament_state</code> is a key of the slot group in <code>print.push_status</code> (<a href=\"06-filament.md#the-slot-group\">The slot group</a>). A Printer that reports inventory sends it in every report of the group; one that reports none never sends it. All integers are JSON numbers."
-   ]
-  },
-  {
    "name": "Storage state in print.push_status",
    "chapter": "07",
    "section": "Files and print jobs (07), Storage state in print.push_status",
@@ -232,10 +222,10 @@
    ]
   },
   {
-   "name": "stream_mode entries",
+   "name": "streams entries",
    "chapter": "08",
-   "section": "Camera (08), stream_mode entries",
-   "anchor": "08-camera.md#stream_mode-entries",
+   "section": "Camera (08), streams entries",
+   "anchor": "08-camera.md#streams-entries",
    "intro": []
   },
   {
@@ -401,9 +391,9 @@
    ]
   },
   {
-   "name": "mc_percent",
+   "name": "print_percent",
    "names": [
-    "mc_percent"
+    "print_percent"
    ],
    "label": null,
    "alias": [],
@@ -439,9 +429,9 @@
    ]
   },
   {
-   "name": "mc_remaining_time",
+   "name": "print_remain_time",
    "names": [
-    "mc_remaining_time"
+    "print_remain_time"
    ],
    "label": null,
    "alias": [],
@@ -1054,63 +1044,6 @@
      ]
     ]
    },
-   "groups": [
-    "Stage fields"
-   ]
-  },
-  {
-   "name": "mc_print_stage",
-   "names": [
-    "mc_print_stage"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "integer or numeric string",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Coarse stage: <code>\"1\"</code> when idle or finished and <code>\"2\"</code> while printing",
-   "group": "Stage fields",
-   "section": "Status reporting and data model (04), Stage fields",
-   "anchor": "04-status-reporting.md#stage-fields",
-   "also": [],
-   "groups": [
-    "Stage fields"
-   ]
-  },
-  {
-   "name": "mc_print_sub_stage",
-   "names": [
-    "mc_print_sub_stage"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "integer",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Informational",
-   "group": "Stage fields",
-   "section": "Status reporting and data model (04), Stage fields",
-   "anchor": "04-status-reporting.md#stage-fields",
-   "also": [],
-   "groups": [
-    "Stage fields"
-   ]
-  },
-  {
-   "name": "mc_print_error_code",
-   "names": [
-    "mc_print_error_code"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "integer",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Informational",
-   "group": "Stage fields",
-   "section": "Status reporting and data model (04), Stage fields",
-   "anchor": "04-status-reporting.md#stage-fields",
-   "also": [],
    "groups": [
     "Stage fields"
    ]
@@ -2267,9 +2200,9 @@
    ]
   },
   {
-   "name": "homed_axes",
+   "name": "homed",
    "names": [
-    "homed_axes"
+    "homed"
    ],
    "label": null,
    "alias": [],
@@ -2327,15 +2260,14 @@
    "name": "ams",
    "names": [
     "ams",
-    "vir_slot",
-    "filament_state"
+    "vir_slot"
    ],
    "label": null,
    "alias": [],
-   "type": "object, array, object",
+   "type": "object, array",
    "req": "no",
    "reqHtml": "no",
-   "html": "Level 5, the slot group (<a href=\"06-filament.md#the-slot-group\">The slot group</a>). <code>ams.ams[]</code> lists the units present with their trays, <code>vir_slot[]</code> holds one spool holder per tool, and <code>filament_state</code> the spool inventory of a Printer that reports one. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit",
+   "html": "Level 5, the slot group (<a href=\"06-filament.md#the-slot-group\">The slot group</a>). <code>ams.ams[]</code> lists the units present with their trays, and <code>vir_slot[]</code> holds one spool holder per tool. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
@@ -2423,47 +2355,9 @@
    ]
   },
   {
-   "name": "klipper_state",
+   "name": "print_duration",
    "names": [
-    "klipper_state"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "string",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Raw firmware job state, lower case (<code>cancelled</code> separates cancel from fault)",
-   "group": "Additional job and motion fields",
-   "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
-   "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
-   "also": [],
-   "groups": [
-    "Additional job and motion fields"
-   ]
-  },
-  {
-   "name": "klipper_message",
-   "names": [
-    "klipper_message"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "string",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "The firmware's reason for a fault: Klipper's <code>print_stats.message</code> for a failed job, or <code>webhooks.state_message</code> while the firmware is in <code>shutdown</code>/<code>error</code>. Absent for a cancel or a fault with no reason",
-   "group": "Additional job and motion fields",
-   "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
-   "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
-   "also": [],
-   "groups": [
-    "Additional job and motion fields"
-   ]
-  },
-  {
-   "name": "mc_print_duration",
-   "names": [
-    "mc_print_duration"
+    "print_duration"
    ],
    "label": null,
    "alias": [],
@@ -2480,9 +2374,9 @@
    ]
   },
   {
-   "name": "filament_used_mm",
+   "name": "fila_used_mm",
    "names": [
-    "filament_used_mm"
+    "fila_used_mm"
    ],
    "label": null,
    "alias": [],
@@ -2499,29 +2393,9 @@
    ]
   },
   {
-   "name": "current_layer",
+   "name": "flow_factor",
    "names": [
-    "current_layer",
-    "total_layer"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "integer",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Same values as <code>layer_num</code> and <code>total_layer_num</code>",
-   "group": "Additional job and motion fields",
-   "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
-   "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
-   "also": [],
-   "groups": [
-    "Additional job and motion fields"
-   ]
-  },
-  {
-   "name": "extrude_factor",
-   "names": [
-    "extrude_factor"
+    "flow_factor"
    ],
    "label": null,
    "alias": [],
@@ -2538,9 +2412,9 @@
    ]
   },
   {
-   "name": "live_velocity",
+   "name": "spd_now",
    "names": [
-    "live_velocity"
+    "spd_now"
    ],
    "label": null,
    "alias": [],
@@ -2548,25 +2422,6 @@
    "req": "no",
    "reqHtml": "no",
    "html": "Toolhead speed, mm/s",
-   "group": "Additional job and motion fields",
-   "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
-   "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
-   "also": [],
-   "groups": [
-    "Additional job and motion fields"
-   ]
-  },
-  {
-   "name": "mcu_awake",
-   "names": [
-    "mcu_awake"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "number",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Controller busy time per statistics window, seconds",
    "group": "Additional job and motion fields",
    "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
    "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
@@ -3111,9 +2966,9 @@
    ]
   },
   {
-   "name": "ams.ams[].tool_now",
+   "name": "ams.ams[].tnow",
    "names": [
-    "ams.ams[].tool_now"
+    "ams.ams[].tnow"
    ],
    "label": null,
    "alias": [],
@@ -3225,9 +3080,9 @@
    ]
   },
   {
-   "name": "ams.ams[].dry_sub_status",
+   "name": "ams.ams[].dry_sub",
    "names": [
-    "ams.ams[].dry_sub_status"
+    "ams.ams[].dry_sub"
    ],
    "label": null,
    "alias": [],
@@ -3450,13 +3305,13 @@
    ]
   },
   {
-   "name": "ams.ams[].tray[].rfid_state",
+   "name": "ams.ams[].tray[].tag_state",
    "names": [
-    "ams.ams[].tray[].rfid_state"
+    "ams.ams[].tray[].tag_state"
    ],
    "label": null,
    "alias": [
-    "vir_slot[].rfid_state"
+    "vir_slot[].tag_state"
    ],
    "type": "string",
    "req": "no",
@@ -3636,150 +3491,16 @@
    ]
   },
   {
-   "name": "filament_state.revision_hash",
+   "name": "ipcam.streams",
    "names": [
-    "filament_state.revision_hash"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "string",
-   "req": "yes",
-   "reqHtml": "yes",
-   "html": "Changes whenever any entry changes, and only then. Its form is the Printer's choice: a client compares it only for equality.",
-   "group": "Spool inventory",
-   "section": "Filament system (06), Spool inventory (filament_state)",
-   "anchor": "06-filament.md#spool-inventory-filament_state",
-   "also": [],
-   "groups": [
-    "Spool inventory"
-   ]
-  },
-  {
-   "name": "filament_state.slots[]",
-   "names": [
-    "filament_state.slots[]"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "array",
-   "req": "yes",
-   "reqHtml": "yes",
-   "html": "One entry per slot with inventory; <code>[]</code> when no slot has any. A slot with no entry has no inventory, and a client clears the record it holds for it. On a Printer with more than 15 tools, only slots that the report lists in <code>ams</code> and <code>vir_slot</code> have an entry.",
-   "group": "Spool inventory",
-   "section": "Filament system (06), Spool inventory (filament_state)",
-   "anchor": "06-filament.md#spool-inventory-filament_state",
-   "also": [],
-   "groups": [
-    "Spool inventory"
-   ]
-  },
-  {
-   "name": "filament_state.slots[].ams_id",
-   "names": [
-    "filament_state.slots[].ams_id",
-    "filament_state.slots[].slot_id"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "integer",
-   "req": "yes",
-   "reqHtml": "yes",
-   "html": "The slot address.",
-   "group": "Spool inventory",
-   "section": "Filament system (06), Spool inventory (filament_state)",
-   "anchor": "06-filament.md#spool-inventory-filament_state",
-   "also": [],
-   "groups": [
-    "Spool inventory"
-   ]
-  },
-  {
-   "name": "filament_state.slots[].spool_id",
-   "names": [
-    "filament_state.slots[].spool_id"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "integer or string",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "The spool's id in the inventory the Printer uses: an integer, or a string of 1–64 characters from <code>[A-Za-z0-9._:-]</code>.",
-   "group": "Spool inventory",
-   "section": "Filament system (06), Spool inventory (filament_state)",
-   "anchor": "06-filament.md#spool-inventory-filament_state",
-   "also": [],
-   "groups": [
-    "Spool inventory"
-   ]
-  },
-  {
-   "name": "filament_state.slots[].remaining_weight_g",
-   "names": [
-    "filament_state.slots[].remaining_weight_g"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "integer",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Grams left, ≥ 0, multiple of 5.",
-   "group": "Spool inventory",
-   "section": "Filament system (06), Spool inventory (filament_state)",
-   "anchor": "06-filament.md#spool-inventory-filament_state",
-   "also": [],
-   "groups": [
-    "Spool inventory"
-   ]
-  },
-  {
-   "name": "filament_state.slots[].initial_weight_g",
-   "names": [
-    "filament_state.slots[].initial_weight_g"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "number",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Net weight of a full spool, &gt; 0.",
-   "group": "Spool inventory",
-   "section": "Filament system (06), Spool inventory (filament_state)",
-   "anchor": "06-filament.md#spool-inventory-filament_state",
-   "also": [],
-   "groups": [
-    "Spool inventory"
-   ]
-  },
-  {
-   "name": "filament_state.slots[].remaining_source",
-   "names": [
-    "filament_state.slots[].remaining_source"
-   ],
-   "label": null,
-   "alias": [],
-   "type": "string",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Where the remaining weight comes from: <code>afc</code>, <code>spoolman</code>, <code>manual</code>, <code>estimate</code> or <code>rfid</code>.",
-   "group": "Spool inventory",
-   "section": "Filament system (06), Spool inventory (filament_state)",
-   "anchor": "06-filament.md#spool-inventory-filament_state",
-   "also": [],
-   "groups": [
-    "Spool inventory"
-   ]
-  },
-  {
-   "name": "ipcam.stream_mode",
-   "names": [
-    "ipcam.stream_mode"
+    "ipcam.streams"
    ],
    "label": null,
    "alias": [],
    "type": "array of object",
    "req": "cond",
    "reqHtml": "Required for LAN playback",
-   "html": "Reachable stream URLs, best first. Each entry is <code>{mode, url}</code> (<a href=\"08-camera.md#stream_mode-entries\"><code>stream_mode</code> entries</a>). Absent when no usable stream exists.",
+   "html": "Reachable stream URLs, best first. Each entry is <code>{mode, url}</code> (<a href=\"08-camera.md#streams-entries\"><code>streams</code> entries</a>). Absent when no usable stream exists.",
    "group": "Advertising the camera in status",
    "section": "Camera (08), Advertising the camera in status",
    "anchor": "08-camera.md#advertising-the-camera-in-status",
@@ -3893,7 +3614,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "Optional",
-   "html": "An RTSP URL that a Slicer does not play from: put an RTSP stream in <code>stream_mode</code> instead. Like the rest of <code>push_status</code>, every client reads it and may log and share it, so it MUST NOT carry credentials either (<a href=\"11-security.md#secrets-in-logs-and-reports\">Secrets in logs and reports</a>).",
+   "html": "An RTSP URL that a Slicer does not play from: put an RTSP stream in <code>streams</code> instead. Like the rest of <code>push_status</code>, every client reads it and may log and share it, so it MUST NOT carry credentials either (<a href=\"11-security.md#secrets-in-logs-and-reports\">Secrets in logs and reports</a>).",
    "group": "Advertising the camera in status",
    "section": "Camera (08), Advertising the camera in status",
    "anchor": "08-camera.md#advertising-the-camera-in-status",
@@ -3903,9 +3624,9 @@
    ]
   },
   {
-   "name": "ipcam.flip_horizontal",
+   "name": "ipcam.flip_h",
    "names": [
-    "ipcam.flip_horizontal"
+    "ipcam.flip_h"
    ],
    "label": null,
    "alias": [],
@@ -3932,9 +3653,9 @@
    ]
   },
   {
-   "name": "ipcam.flip_vertical",
+   "name": "ipcam.flip_v",
    "names": [
-    "ipcam.flip_vertical"
+    "ipcam.flip_v"
    ],
    "label": null,
    "alias": [],
@@ -4009,9 +3730,9 @@
    ]
   },
   {
-   "name": "ipcam.stream_mode[].mode",
+   "name": "ipcam.streams[].mode",
    "names": [
-    "ipcam.stream_mode[].mode"
+    "ipcam.streams[].mode"
    ],
    "label": null,
    "alias": [],
@@ -4019,13 +3740,13 @@
    "req": "yes",
    "reqHtml": "Yes",
    "html": "<code>rtsp</code>, <code>http</code> or <code>http_snapshot</code> (table below). The Slicer skips entries with any other value.",
-   "group": "stream_mode entries",
-   "section": "Camera (08), stream_mode entries",
-   "anchor": "08-camera.md#stream_mode-entries",
+   "group": "streams entries",
+   "section": "Camera (08), streams entries",
+   "anchor": "08-camera.md#streams-entries",
    "also": [],
    "values": {
-    "section": "Camera (08), stream_mode entries",
-    "anchor": "08-camera.md#stream_mode-entries",
+    "section": "Camera (08), streams entries",
+    "anchor": "08-camera.md#streams-entries",
     "head": [
      "<code>mode</code>",
      "Meaning",
@@ -4050,13 +3771,13 @@
     ]
    },
    "groups": [
-    "stream_mode entries"
+    "streams entries"
    ]
   },
   {
-   "name": "ipcam.stream_mode[].url",
+   "name": "ipcam.streams[].url",
    "names": [
-    "ipcam.stream_mode[].url"
+    "ipcam.streams[].url"
    ],
    "label": null,
    "alias": [],
@@ -4064,12 +3785,12 @@
    "req": "yes",
    "reqHtml": "Yes",
    "html": "Absolute URL that a LAN client can open without credentials. The scheme matches the mode: <code>http</code>/<code>https</code> for <code>http</code> and <code>http_snapshot</code>, <code>rtsp</code>/<code>rtsps</code> for <code>rtsp</code>.",
-   "group": "stream_mode entries",
-   "section": "Camera (08), stream_mode entries",
-   "anchor": "08-camera.md#stream_mode-entries",
+   "group": "streams entries",
+   "section": "Camera (08), streams entries",
+   "anchor": "08-camera.md#streams-entries",
    "also": [],
    "groups": [
-    "stream_mode entries"
+    "streams entries"
    ]
   },
   {
