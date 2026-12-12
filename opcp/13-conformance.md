@@ -9,8 +9,8 @@ This part defines what a Printer has to do to claim OPCP conformance and the sma
 - Pick the levels you implement. The [Implementation guide](implementation-guide.md) lists everything each level needs; [Profiles and levels](#profiles-and-levels) maps the levels onto the manifest.
 - In the capability manifest, declare `profile` by how the Printer is built and `conformance_level` `Core` once the manifest meets that profile's Core minimum ([The manifest's `profile` and `conformance_level`](#the-manifests-profile-and-conformance_level)).
 - Meet every row of the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table first: it is what a Slicer needs to connect and show live status.
-- Fetch the schemas, golden and negative traces and conformance checklist from this specification's repository ([Conformance artifacts](#conformance-artifacts)).
-- Test in the order of [Validating an implementation](#validating-an-implementation): the schemas, your captured traffic, the `/mqtt` probe script, and finally the conformance checklist.
+- Fetch the schema, golden and negative traces and conformance checklist from this specification's repository ([Conformance artifacts](#conformance-artifacts)).
+- Test in the order of [Validating an implementation](#validating-an-implementation): the schema, your captured traffic, the `/mqtt` probe script, and finally the conformance checklist.
 - The [Implementation checklist](#implementation-checklist) also holds the checklist items of [Security](11-security.md) and [Versioning and extensions](12-versioning.md).
 
 ## Profiles and levels
@@ -21,7 +21,7 @@ A Printer that claims a level implements that level and the levels below it. Lev
 
 ### The manifest's `profile` and `conformance_level`
 
-The capability manifest carries two further values, defined by the manifest schema. No client changes its behaviour on either.
+The capability manifest carries two further values, defined by the message schema. No client changes its behaviour on either.
 
 | Field | Values | Meaning |
 |---|---|---|
@@ -30,7 +30,7 @@ The capability manifest carries two further values, defined by the manifest sche
 | `conformance_level` | `Core` | The manifest meets the Core minimum of its profile (below), which the schema checks |
 | | `Extended`, `Optional` | Declarations without machine-checked content: the schema checks nothing for them, not even the Core minimum |
 
-The Core minimum maps onto the levels like this (the manifest schema checks each column):
+The Core minimum maps onto the levels like this (the message schema checks each column):
 
 | Profile at `Core` | Schema requires in `required_status_fields` | Schema also requires |
 |---|---|---|
@@ -76,12 +76,11 @@ sequenceDiagram
 
 ## Conformance artifacts
 
-The schemas, traces and checklist are published in this specification's repository, `https://github.com/OrcaSlicer/OPCP`. Each path below is relative to the root of that repository.
+The schema, traces and checklist are published in this specification's repository, `https://github.com/OrcaSlicer/OPCP`. Each path below is relative to the root of that repository.
 
 | Artifact | Path | Kind | Content |
 |---|---|---|---|
-| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`, the slot group's `topology` and spool inventory `filament_state` included; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
-| Manifest schema | `orca_capability_manifest_v1_1.schema.json` | JSON Schema 2020-12 | Required manifest fields, the Core minimum per profile, the `capabilities` block with the flag-name pattern |
+| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`, the slot group's `topology` and spool inventory `filament_state` included, and the capability manifest with the Core minimum of each profile in a successful `info.get_capabilities` reply; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
 | Golden traces (11 files) | `golden/` | JSON Lines | Expected-valid flows |
 | Negative traces (6 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
 | Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 4](#step-4-fill-in-the-conformance-checklist)) |
@@ -134,8 +133,8 @@ Reading the example: step 5 is the Slicer's request as published on `device/{dev
 
 - The traces are examples of correct and incorrect exchanges. They are not scripts that drive a Printer: no published tool replays them against an implementation and checks the answers.
 - The message schema requires a command's request fields only in a request: a reply, which carries `result`, may leave them out. It does not check which result data a reply carries; the [Command reference](05-commands.md) gives that.
-- The message schema has no definition for `info.get_capabilities` or `info.get_print_history` (the Schema column of the [command summary](05-commands.md#summary)), so it rejects the Slicer's own `info.get_capabilities` request and a Printer's replies to these commands. Validate the manifest with the manifest schema, and validate the other messages by hand against their chapters. The message schema defines the file commands; the byte transfers are HTTP, not messages, and no schema covers them ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)).
-- The schemas check the shape of the slot group, the topology and a filament map, not whether they agree: that every unit in `ams.ams[]` has a topology entry with its `ams_id`, that `lane_feeds` has one entry per lane, that ids are unique, or that a slot reaches the tool an entry names. Check these against [Filament system](06-filament.md).
+- The message schema defines the file commands; the byte transfers are HTTP, not messages, and no schema covers them ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)).
+- The schema checks the shape of the slot group, the topology and a filament map, not whether they agree: that every unit in `ams.ams[]` has a topology entry with its `ams_id`, that `lane_feeds` has one entry per lane, that ids are unique, or that a slot reaches the tool an entry names. Check these against [Filament system](06-filament.md).
 
 ## Validating an implementation
 
@@ -150,9 +149,8 @@ import json, sys
 from jsonschema import Draft202012Validator
 
 msg = Draft202012Validator(json.load(open("orca_printer_comm_v1_1.schema.json")))
-man = Draft202012Validator(json.load(open("orca_capability_manifest_v1_1.schema.json")))
 
-for err in man.iter_errors(json.load(open("my_manifest.json"))):
+for err in msg.iter_errors(json.load(open("my_capabilities_reply.json"))):
     print("manifest:", err.json_path, err.message)
 
 for n, line in enumerate(open(sys.argv[1]), 1):
@@ -166,7 +164,7 @@ for n, line in enumerate(open(sys.argv[1]), 1):
         print(f"line {n}:", err.json_path, err.message)
 ```
 
-Every `push_status` you emit, your manifest, and every canonical request you accept that the schema defines SHOULD validate. The schemas are a machine-readable aid published with this specification; the text is normative, and where a schema and the text differ, the text wins.
+Every `push_status` you emit, your manifest, and every canonical request you accept that the schema defines SHOULD validate. The schema is a machine-readable aid published with this specification; the text is normative, and where the schema and the text differ, the text wins.
 
 ### Step 2: Capture real traffic
 
@@ -174,7 +172,7 @@ Record what your Printer publishes during the flows of the golden traces (connec
 
 ### Step 3: Probe the WebSocket endpoint
 
-The Slicer reaches a Printer only through `/mqtt` on port 8280, so check that path first. This script connects there with the Slicer's user name and subprotocol, sends the Slicer's connect sequence, validates the `push_status`, `get_version` and manifest answers with the schemas, and reports the longest silence on the report topic in 40 s (the liveness rule asks for at most 10 s). It needs Python with `paho-mqtt` 2.0 or later and `jsonschema` 4.0 or later; run it from the root of this specification's repository, or copy the two schema files next to it:
+The Slicer reaches a Printer only through `/mqtt` on port 8280, so check that path first. This script connects there with the Slicer's user name and subprotocol, sends the Slicer's connect sequence, validates the `push_status`, `get_version` and manifest answers with the schema, and reports the longest silence on the report topic in 40 s (the liveness rule asks for at most 10 s). It needs Python with `paho-mqtt` 2.0 or later and `jsonschema` 4.0 or later; run it from the root of this specification's repository, or copy the schema file next to it:
 
 ```python
 import json, sys, time
@@ -183,7 +181,6 @@ from jsonschema import Draft202012Validator
 
 host, port, device_id, code = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
 msg = Draft202012Validator(json.load(open("orca_printer_comm_v1_1.schema.json")))
-man = Draft202012Validator(json.load(open("orca_capability_manifest_v1_1.schema.json")))
 report, request = f"device/{device_id}/report", f"device/{device_id}/request"
 seen = [time.monotonic()]
 
@@ -191,9 +188,7 @@ def on_message(client, userdata, m):
     seen.append(time.monotonic())
     body = json.loads(m.payload)
     inner = next(iter(body.values()))
-    if inner.get("command") == "get_capabilities":
-        errors = list(man.iter_errors(inner))
-    elif inner.get("command") in ("push_status", "get_version"):
+    if inner.get("command") in ("push_status", "get_version", "get_capabilities"):
         errors = list(msg.iter_errors(body))
     else:
         errors = []
@@ -227,7 +222,7 @@ A protocol test tool and a simulator of a complete Printer are part of OrcaSonar
 
 ### Step 4: Fill in the conformance checklist
 
-The checklist is a template with one row per part of this specification. A row names the sections it covers, what to check, and the artifacts that exercise it: the schemas and traces, or the implementation's own tests where no published artifact covers the row. Mark each row of a level you implement as pass or fail and note your evidence: a capture, a test run, or the output of one of the steps above. A row of a level you do not implement is not applicable.
+The checklist is a template with one row per part of this specification. A row names the sections it covers, what to check, and the artifacts that exercise it: the schema and traces, or the implementation's own tests where no published artifact covers the row. Mark each row of a level you implement as pass or fail and note your evidence: a capture, a test run, or the output of one of the steps above. A row of a level you do not implement is not applicable.
 
 The checklist records the outcome. What to build is in the implementation checklist that closes each chapter.
 
@@ -255,7 +250,7 @@ The checklist records the outcome. What to build is in the implementation checkl
 
 - [ ] Implement everything the [Implementation guide](implementation-guide.md) lists for the levels you claim. Declare `profile` by how the Printer is built and `conformance_level` `Core` once the manifest meets that profile's Core minimum.
 - [ ] Meet every row of the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table.
-- [ ] Validate your manifest, reports and accepted requests with the schemas.
+- [ ] Validate your manifest, reports and accepted requests with the schema.
 - [ ] Capture your traffic for the golden flows and compare it with the traces.
 - [ ] Probe `/mqtt` with the [step 3](#step-3-probe-the-websocket-endpoint) script.
 - [ ] Check the full flow with a Slicer and record the evidence in the conformance checklist.

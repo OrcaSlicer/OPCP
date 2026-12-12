@@ -8,13 +8,12 @@ This repository holds the Orca Printing Communication Protocol (OPCP) and the fi
 
 ## Conformance artifacts
 
-- `orca_printer_comm_v1_1.schema.json`: the message schema
-- `orca_capability_manifest_v1_1.schema.json`: the capability manifest schema
+- `orca_printer_comm_v1_1.schema.json`: the message schema, the capability manifest included
 - `golden/*.jsonl`: traces of valid exchanges
 - `negative/*.jsonl`: traces of malformed input, refusals and recovery
 - `conformance_checklist.md`: requirement, check and artifact for each requirement
 
-[Conformance and testing](opcp/13-conformance.md) says what each artifact covers, what it cannot check, and how to test an implementation step by step. Go code reads the schemas from the `opcp` package of the module `github.com/OrcaSlicer/OPCP`, which embeds them.
+[Conformance and testing](opcp/13-conformance.md) says what each artifact covers, what it cannot check, and how to test an implementation step by step. Go code reads the schema from the `opcp` package of the module `github.com/OrcaSlicer/OPCP`, which embeds it.
 
 ## Using it from another repository
 
@@ -48,4 +47,4 @@ python3 tools/protocol_explorer/build.py opcp
 
 ## License
 
-The Markdown text of the specification is licensed under the [Creative Commons Attribution 4.0 International License](LICENSE-CC-BY-4.0). The schemas, traces, code and tools are licensed under the [Apache License 2.0](LICENSE).
+The Markdown text of the specification is licensed under the [Creative Commons Attribution 4.0 International License](LICENSE-CC-BY-4.0). The schema, traces, code and tools are licensed under the [Apache License 2.0](LICENSE).

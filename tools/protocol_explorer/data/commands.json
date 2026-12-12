@@ -129,7 +129,7 @@
    "name": "info.get_capabilities",
    "group": "Session",
    "dir": "Slicer → Printer",
-   "purpose": "Returns the capability manifest: the features as flags, and the hardware",
+   "purpose": "Returns the capability manifest: the features as flags, the airflow modes and the printer-wide fans",
    "req": {
     "info": {
      "command": "get_capabilities",
@@ -160,29 +160,11 @@
        "support_fms": false,
        "support_filament_mapping": false,
        "support_send_to_sd": true
-      },
-      "topology": {
-       "topology": {
-        "tools": [
-         {
-          "id": "T0",
-          "part_fan": true
-         }
-        ],
-        "material_units": []
-       },
-       "tools": [
-        {
-         "id": "T0",
-         "part_fan": true
-        }
-       ],
-       "material_units": []
       }
      }
     }
    },
-   "notes": "The Slicer gates the optional commands on the manifest's flags, such as <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code>, <code>support_remote_dry</code> and <code>support_air_purification</code>; the manifest lists no commands. Should validate against the manifest schema; never served from a cache.",
+   "notes": "The Slicer gates the optional commands on the manifest's flags, such as <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code>, <code>support_remote_dry</code> and <code>support_air_purification</code>; the manifest lists no commands. Should validate against the message schema; never served from a cache.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",

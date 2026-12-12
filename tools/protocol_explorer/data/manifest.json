@@ -162,7 +162,7 @@
    ],
    "title": "Profile and conformance level",
    "need": "Required",
-   "reads": "The manifest schema; no client changes its behaviour on either",
+   "reads": "The message schema; no client changes its behaviour on either",
    "html": "<code>profile</code> says who implements OPCP: <code>vendor_backend</code> when the firmware, or software on the printer's own controller, does it itself; <code>bridge_adapter</code> when a separate service translates OPCP for a firmware that speaks another protocol. <code>conformance_level</code> is <code>Core</code>, <code>Extended</code> or <code>Optional</code>. Only <code>Core</code> has machine-checked content: the schema then checks the profile's Core minimum: the status fields a <code>vendor_backend</code> must name, or the self-declaration of a <code>bridge_adapter</code>.",
    "link": [
     "13-conformance.md#the-manifests-profile-and-conformance_level",
@@ -190,7 +190,7 @@
    ],
    "title": "Status fields always sent",
    "need": "Required",
-   "reads": "The manifest schema, for the Core minimum",
+   "reads": "The message schema, for the Core minimum",
    "html": "The <code>push_status</code> fields the Printer always sends.",
    "link": [
     "04-status-reporting.md#capability-reporting-infoget_capabilities",
@@ -264,7 +264,7 @@
    "path": "bridge_requirements",
    "title": "A bridge's self-declaration",
    "need": "For bridge_adapter at Core",
-   "reads": "The manifest schema: informational",
+   "reads": "The message schema: informational",
    "html": "A <code>bridge_adapter</code> at <code>Core</code> declares that its translator meets the bridge pipeline, with six keys that must each be <code>true</code>: it reads the firmware's own interface, converts native values to the canonical ones, maps the firmware's features onto the manifest, emits canonical replies, status and events, keeps a status cache for full snapshots, and delivers firmware callbacks without races.",
    "snippet": {
     "bridge_requirements": {
@@ -335,6 +335,6 @@
   "The manifest lists no commands. A gated command goes out only when the flag its gate names is <code>true</code>; a client sends any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
   "Flags are tristate: <code>null</code> or absent is unknown, never <code>false</code>, and a client treats unknown as not supported. <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
   "A Printer should report the same values in the manifest and in <code>push_status</code>: a client may apply either. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
-  "Keys the specification does not define are allowed and ignored. The manifest should validate against <code>orca_capability_manifest_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
+  "Keys the specification does not define are allowed and ignored. The reply should validate against the message schema, <code>orca_printer_comm_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
  ]
 }

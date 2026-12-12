@@ -18,7 +18,7 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 10. MUST answer `info.get_version` with at least one module, the main firmware as `ota`, and a non-empty `sw_ver` on every module ([Version reporting](#version-reporting-infoget_version)).
 11. SHOULD give every module other than `ota` and `xm` an `sn` ([Version reporting](#version-reporting-infoget_version)).
 12. MUST answer `info.get_capabilities` with a manifest that carries every key marked **yes** and gives `null` (or no key), never `false`, for an unknown flag ([Capability reporting](#capability-reporting-infoget_capabilities)).
-13. SHOULD list every command you accept, repeat the `support_*` values of `push_status`, and make the manifest validate against the manifest schema ([Capability reporting](#capability-reporting-infoget_capabilities)).
+13. SHOULD repeat the `support_*` values of `push_status` in the manifest, and make the `info.get_capabilities` reply validate against the message schema ([Capability reporting](#capability-reporting-infoget_capabilities)).
 14. MUST keep every report under 64 KiB serialized ([`print.push_status`](#printpush_status)).
 15. SHOULD report its homed axes in `homed_axes`, and the setting of each print option it offers and can read back in `print_options`, and MUST report `home_state` if it accepts `print.home`, each in every full snapshot and in a diff when it changes ([Homed axes and print options](#homed-axes-and-print-options)).
 16. MUST report every tool, numbered 0 to n − 1, in `device.extruder` and its nozzle in `device.nozzle`, a single-tool Printer included, and with more than 15 tools report tool 0 alone ([Tool status](#tool-status), [Nozzle status](#nozzle-status)).
@@ -259,7 +259,7 @@ The current stage within a job is reported separately, in the [stage fields](#st
 
 ## Minimal conforming Printer
 
-The three answers below are complete for a single-tool Printer with no multi-material unit and no camera that implements levels 1 to 4 (Visible, Connected, Controllable, Printable). It also answers the level-4 file commands and serves the byte transfers, a file's download and its upload, as HTTP routes on the session's port; neither is among these answers ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers), [Downloading a file](07-files-and-print-jobs.md#downloading-a-file)). The answers validate against the message and manifest schemas ([Conformance artifacts](13-conformance.md#conformance-artifacts)). Values that are not fixed (temperatures, version strings, `agent_id`) are examples.
+The three answers below are complete for a single-tool Printer with no multi-material unit and no camera that implements levels 1 to 4 (Visible, Connected, Controllable, Printable). It also answers the level-4 file commands and serves the byte transfers, a file's download and its upload, as HTTP routes on the session's port; neither is among these answers ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers), [Downloading a file](07-files-and-print-jobs.md#downloading-a-file)). The answers validate against the message schema ([Conformance artifacts](13-conformance.md#conformance-artifacts)). Values that are not fixed (temperatures, version strings, `agent_id`) are examples.
 
 The full snapshot that answers `pushing.pushall` while idle:
 
@@ -695,7 +695,7 @@ If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an 
 
 The capability manifest tells the Slicer which optional features the Printer has, each as a flag. The hardware it has is in status ([Topology](06-filament.md#topology)). It lists no commands: a Printer answers a command it does not implement with `-19`, and a client sends a gated command only when the flag its gate names is `true` ([Command gating](#command-gating)). The Slicer requests it at every connect, as the fourth message of the connect sequence ([Manifest lifetime](#manifest-lifetime)). The reply is the manifest merged into a success ack.
 
-Fields marked **yes** in the table below MUST be in every manifest. The manifest SHOULD validate against the manifest schema `orca_capability_manifest_v1_1.schema.json`, which is published with this specification ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed and ignored.
+Fields marked **yes** in the table below MUST be in every manifest. The `info.get_capabilities` reply SHOULD validate against the message schema `orca_printer_comm_v1_1.schema.json`, which is published with this specification and checks a reply with `result` `0` as a manifest ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed and ignored.
 
 ```json
 { "info": { "command": "get_capabilities", "sequence_id": "20004" } }
@@ -827,7 +827,7 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] Report `homed_axes`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
 - [ ] If your manifest carries `capabilities.airduct`, send `device.airduct` whole in every full snapshot and in every diff that changes any of it, without the list of modes.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
-- [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the manifest schema. Report each flag you know truthfully, the manifest-only ones such as `support_fms`, `support_filament_slots` and `support_filament_mapping` included. Use `null`, never `false`, for unknown flags. List your printer-wide fans in `capabilities.fan_indexes`.
+- [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the message schema. Report each flag you know truthfully, the manifest-only ones such as `support_fms`, `support_filament_slots` and `support_filament_mapping` included. Use `null`, never `false`, for unknown flags. List your printer-wide fans in `capabilities.fan_indexes`.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.
 - [ ] Send the manifest flag `support_tool_select`: `true` only with two to fifteen tools that the Printer can each switch to, `false` when it knows otherwise, and no flag until it knows.
 - [ ] Keep every report under 64 KiB serialized.

@@ -116,7 +116,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `bridge_requirements` | Six booleans, all `true` | MUST, for `bridge_adapter` at `Core` | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `capabilities.flags` | `null` or no key for an unknown flag, never `false` (MUST NOT); the same values as in `push_status` | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 | `capabilities.flags.support_mqtt_alive` | `true` when the Printer publishes at least every 10 s on the LAN session | SHOULD | [Capability flags](04-status-reporting.md#capability-flags) |
-| The whole manifest validates against the manifest schema | — | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
+| The whole `info.get_capabilities` reply validates against the message schema | — | SHOULD | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
 
 **Optional at this level**
 

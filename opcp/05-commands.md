@@ -32,7 +32,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 |---|---|---|---|---|
 | [`pushing.pushall`](#pushingpushall) | 2 | S→P | Yes | — |
 | [`info.get_version`](#infoget_version) | 2 | S→P | Yes | — |
-| [`info.get_capabilities`](#infoget_capabilities) | 2 | S→P | — | — |
+| [`info.get_capabilities`](#infoget_capabilities) | 2 | S→P | Yes | — |
 | [`print.push_status`](#printpush_status) | 2 | P→S | Yes | — |
 | [`event.client.connected`](#eventclientconnected--eventclientdisconnected) | 2 (optional) | P→S | Yes | — |
 | [`event.client.disconnected`](#eventclientconnected--eventclientdisconnected) | 2 (optional) | P→S | Yes | — |
@@ -173,7 +173,7 @@ Slicer → Printer · Level 2
 
 No request fields. The Slicer sends it at every connect and discards the previous answer on disconnect.
 
-**Reply:** the manifest, which carries the keys [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) marks required and SHOULD validate against the manifest schema; that section explains every key.
+**Reply:** the manifest, which carries the keys [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) marks required and SHOULD validate against the message schema; that section explains every key.
 
 **Errors:** `-1` when the Printer cannot build the manifest. MUST NOT be served from a duplicate cache ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 

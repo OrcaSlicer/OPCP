@@ -112,7 +112,7 @@ The Slicer ignores `ext`, and the message schema accepts it. A `print` object's 
 
 ### Vendor capability flags
 
-- Name a vendor flag `support_{vendor}_{feature}`. The manifest schema requires every key in `capabilities.flags` to match `support_[a-z0-9_]+`. Values follow the tristate contract.
+- Name a vendor flag `support_{vendor}_{feature}`. The message schema requires every key in a manifest's `capabilities.flags` to match `support_[a-z0-9_]+`. Values follow the tristate contract.
 - A vendor feature switch is a vendor flag too.
 - The Slicer ignores flags it does not know.
 

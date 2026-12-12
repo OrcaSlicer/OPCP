@@ -4,7 +4,7 @@
 
 The Orca Printing Communication Protocol (OPCP) is how a slicer finds a 3D printer on its local network, connects to it, watches its status, sends it jobs and controls it. Any printer can implement it, whatever its firmware.
 
-This specification is written for printer manufacturers and community developers who want a printer to work with the programs that speak OPCP, such as OrcaSlicer's built-in **Orca** printer agent. Everything a printer has to do on the wire is described here: discovery, the connection handshake, the message format, status reporting, every command, file transfer and camera. Nothing but this document is needed to implement the protocol; the JSON Schemas and reference traces that help to check an implementation are published with it ([Conformance artifacts](13-conformance.md#conformance-artifacts)). [Implementations](#implementations) names the programs that implement the roles; nothing in the protocol depends on any of them.
+This specification is written for printer manufacturers and community developers who want a printer to work with the programs that speak OPCP, such as OrcaSlicer's built-in **Orca** printer agent. Everything a printer has to do on the wire is described here: discovery, the connection handshake, the message format, status reporting, every command, file transfer and camera. Nothing but this document is needed to implement the protocol; the JSON Schema and reference traces that help to check an implementation are published with it ([Conformance artifacts](13-conformance.md#conformance-artifacts)). [Implementations](#implementations) names the programs that implement the roles; nothing in the protocol depends on any of them.
 
 The [Orca Protocol Explorer](orca-protocol-explorer.html) is an interactive companion to this document. It animates every message flow, shows a message byte by byte, and lets you experiment with status synchronisation. Open it in a browser alongside the text.
 
@@ -110,7 +110,7 @@ The protocol is layered. Each level builds on the ones above it and lets a clien
 
 Levels 1 and 2 together are the smallest useful implementation. Levels 1 to 4 make a complete single-tool printer, whose connect-time answers the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives in full.
 
-Start building from the [Implementation guide](implementation-guide.md). It lists, level by level, everything a Printer listens on, answers, reports and declares, each line with its requirement keyword and a link to the section that specifies it. These six levels are the only level vocabulary of the specification: the Level column of the [command summary](05-commands.md#summary) agrees with the guide, and [Profiles and levels](13-conformance.md#profiles-and-levels) maps the levels onto the capability manifest's `profile` and `conformance_level`. Each chapter ends with an implementation checklist, and [Conformance and testing](13-conformance.md) explains how to check an implementation against the schemas, the reference traces, the test tool and the simulator.
+Start building from the [Implementation guide](implementation-guide.md). It lists, level by level, everything a Printer listens on, answers, reports and declares, each line with its requirement keyword and a link to the section that specifies it. These six levels are the only level vocabulary of the specification: the Level column of the [command summary](05-commands.md#summary) agrees with the guide, and [Profiles and levels](13-conformance.md#profiles-and-levels) maps the levels onto the capability manifest's `profile` and `conformance_level`. Each chapter ends with an implementation checklist, and [Conformance and testing](13-conformance.md) explains how to check an implementation against the schema, the reference traces, the test tool and the simulator.
 
 ## Chapters
 
@@ -136,7 +136,7 @@ A printer engineer keeps the [Implementation guide](implementation-guide.md) ope
 
 **Requirement keywords.** MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119 and RFC 8174, and only in capitals. A MUST is something a Slicer depends on; an implementation that ignores it will not interoperate. Every item of a chapter's "What a Printer must do" list begins with its keyword.
 
-**Schemas.** This text is normative. The JSON Schemas published with this specification ([Conformance artifacts](13-conformance.md#conformance-artifacts)) are a machine-readable aid: a Printer's messages SHOULD validate against them, and where a schema and this text differ, the text wins.
+**Schema.** This text is normative. The JSON Schema published with this specification ([Conformance artifacts](13-conformance.md#conformance-artifacts)) is a machine-readable aid: a Printer's messages SHOULD validate against it, and where the schema and this text differ, the text wins.
 
 **Client behaviour.** Where a Printer rule exists because of what a client does, the chapter states that behaviour on the role (Slicer, client) as the rule's reason, without naming a program. How a program implements a role, and where it departs from this specification, is documented in that program's own repository.
 
