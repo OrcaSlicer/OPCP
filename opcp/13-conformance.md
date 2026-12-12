@@ -110,6 +110,7 @@ Reading the example: step 5 is the Slicer's request as published on `device/{dev
 
 - The traces are examples of correct and incorrect exchanges. They are not scripts that drive a Printer: no published tool replays them against an implementation and checks the answers.
 - The message schema requires a command's request fields only in a request: a reply, which carries `result`, may leave them out. It does not check which result data a reply carries; the [Command reference](05-commands.md) gives that.
+- The message schema requires only `command` in a status report: it does not require `msg`, nor the fields a full snapshot carries, and it does not type `nozzle_temper`, `nozzle_target_temper`, `bed_temper` and `bed_target_temper`. [Status reporting](04-status-reporting.md#required-fields) gives both which fields a report carries and their types.
 - The message schema defines the file commands; the byte transfers are HTTP, not messages, and no schema covers them ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)).
 - The schema checks the shape of the slot group, the topology and a filament map, not whether they agree: that every unit in `ams.ams[]` has a topology entry with its `ams_id`, that `lane_feeds` has one entry per lane, that ids are unique, or that a slot reaches the tool an entry names. Check these against [Filament system](06-filament.md).
 
@@ -134,9 +135,6 @@ for n, line in enumerate(open(sys.argv[1]), 1):
     rec = json.loads(line)
     if rec["direction"] == "client_internal":
         continue
-    body = next(iter(rec["message"].values()))
-    if isinstance(body, dict) and "result" in body:
-        continue  # replies: check command, sequence_id, result by hand
     for err in msg.iter_errors(rec["message"]):
         print(f"line {n}:", err.json_path, err.message)
 ```
@@ -160,11 +158,16 @@ host, port, device_id, code = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.ar
 msg = Draft202012Validator(json.load(open("orca_printer_comm_v1_1.schema.json")))
 report, request = f"device/{device_id}/report", f"device/{device_id}/request"
 seen = [time.monotonic()]
+NAMESPACES = ("pushing", "info", "print", "system", "camera", "xcam", "upgrade", "files", "event")
 
 def on_message(client, userdata, m):
     seen.append(time.monotonic())
     body = json.loads(m.payload)
-    inner = next(iter(body.values()))
+    # The namespace object, found by key: metadata such as t_utc may come first.
+    inner = next((body[k] for k in body if k in NAMESPACES and isinstance(body[k], dict)), None) if isinstance(body, dict) else None
+    if inner is None:
+        print("no namespace object:", m.payload[:80])
+        return
     if inner.get("command") in ("push_status", "get_version", "get_capabilities"):
         errors = list(msg.iter_errors(body))
     else:

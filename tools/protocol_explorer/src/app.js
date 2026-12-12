@@ -660,6 +660,9 @@
   // What a packed slot names, by the slot identity rules of the filament chapter.
   function slotMeaning(v) {
     const ams = field(v, 8, 15), slot = field(v, 0, 7);
+    // The low byte first: slot_id 0xFF is none on every tool, whatever the high byte.
+    if (slot === 0xFF) return v === 0xFFFF ? 'None, or unknown: 65535, the same on every tool.'
+      : `None, or unknown: slot_id 0xFF is none whatever the ams_id, though a Printer sends 65535.`;
     if (ams <= 239) {
       if (slot <= 63) return `Box slot (${ams}, ${slot}): unit ams_id ${ams}, slot_id ${slot}.`;
       return `ams_id ${ams} is a box, and slot_id ${slot} is beyond its slots (0 to 63): not defined by OPCP.`;
@@ -667,8 +670,7 @@
     if (ams === 240) return 'ams_id 240, a sixteenth tool’s external slot, stays unused: not defined by OPCP.';
     const n = 255 - ams;
     if (slot === 0) return `Tool ${n}’s external slot (${ams}, 0), its spool holder.`;
-    if (slot === 0xFF) return `None, or unknown, for tool ${n}: ((255 − ${n}) << 8) | 0xFF.`;
-    return `ams_id ${ams} is tool ${n}’s external slot, whose slot_id is 0; slot_id ${slot} is not defined by OPCP.`;
+    return `Tool ${n}’s external slot: a Printer sends slot_id 0, and a receiver ignores the slot_id ${slot} here.`;
   }
   function decodeRows(def, v) {
     const kids = [];
@@ -1116,7 +1118,7 @@
       if (unit && unit.present === false) return { cls: 'absent', text: 'Not in status: the unit is not listed in ams.ams[]' };
       if (tray === undefined) return { cls: 'nostat', text: 'No status in this example' };
       if (!tray) return { cls: 'unconf', text: 'Not configured: no tray entry; not selectable or mappable' };
-      if (Object.keys(tray).length === 1) return { cls: 'unknown', text: 'State not known: a tray object with only id' };
+      if ('id' in tray && Object.keys(tray).every((k) => k === 'id' || k === 'rfid_state')) return { cls: 'unknown', text: 'State not known: a tray object with only id, and perhaps rfid_state' };
       if (tray.tray_type && tray.tray_info_idx && tray.tray_color) return { cls: 'rec', text: 'Configured, filament recorded: known material, usable for sync and mapping' };
       if (tray.tray_type === '' && tray.tray_info_idx === '' && tray.tray_color === '00000000' && /^0+$/.test(tray.tag_uid || '')) return { cls: 'empty', text: 'Configured, nothing loaded: empty' };
       return { cls: 'other', text: 'None of the forms in Empty, unknown and unconfigured slots' };
@@ -1126,8 +1128,9 @@
     const DRY = { 1: 'checking', 2: 'drying', 3: 'cooling', 4: 'stopping', 5: 'dry failed', 6: 'heater fault' };
     const slotKey = (v) => {
       const ams = field(v, 8, 15), slot = field(v, 0, 7);
+      if (slot === 0xFF) return null;
       if (ams <= 239 && slot <= 63) return `lane:${ams}:${slot}`;
-      if (ams >= 241 && slot === 0) return `ext:${255 - ams}`;
+      if (ams >= 241) return `ext:${255 - ams}`;
       return null;
     };
     const slotText = (v) => {
@@ -1369,7 +1372,7 @@
             info ? ['Loaded before', h('span', {}, code(`spre ${info.spre}`), ' ', slotMeaning(info.spre))] : null,
             t.nozzle ? ['Nozzle', h('span', {}, `${t.nozzle.diameter} mm, `, code(t.nozzle.type), ` (device.nozzle id ${t.nozzle.id}, named by hnow)`)] : null,
             t.inStatus === false ? ['In status', 'not reported: a Printer with more than 15 tools reports tool 0 alone'] : null,
-            n <= 14 ? ['External slot', h('span', {}, code(`(${255 - n}, 0)`), ', packed ', code((255 - n) * 256), '; none is ', code((255 - n) * 256 + 255))] : ['External slot', 'none: ams_id 240 stays unused, and a sixteenth tool has no external slot id'],
+            n <= 14 ? ['External slot', h('span', {}, code(`(${255 - n}, 0)`), ', packed ', code((255 - n) * 256), '; none is ', code(65535), ', as on every tool')] : ['External slot', 'none: ams_id 240 stays unused, and a sixteenth tool has no external slot id'],
             ['Can be fed from', reachers(m, n)]]),
           term('Tool'), termsFrom(),
           json(`Status · device.extruder.info[${m.ext ? m.ext.info.indexOf(info) : 0}]`, info),
@@ -1473,13 +1476,21 @@
     const kit = topoKit(T, () => sel, (key) => { sel = key; picked = true; if (tab !== 'mf') tab = 'part'; paint(key); });
     const playing_ = () => src.pid != null;
 
-    // A receiver's merge: the slot group's keys and each device block are replaced whole.
-    function apply(state, p) {
-      for (const [k, v] of Object.entries(p)) {
-        if (ENVELOPE.has(k)) continue;
-        if (k === 'device') { state.device = state.device || {}; for (const [dk, dv] of Object.entries(v)) state.device[dk] = clone(dv); }
-        else state[k] = clone(v);
+    // A receiver's copy (Full snapshots and diffs): a full snapshot is the new base, and a diff is merged into it, objects
+    // key by key at every depth, arrays and plain values whole, and the slot group's keys, ams and vir_slot, whole.
+    const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+    function merge(dst, src) {
+      for (const [k, v] of Object.entries(src)) {
+        if (isObj(v) && isObj(dst[k]) && k !== 'ams' && k !== 'vir_slot') merge(dst[k], v);
+        else dst[k] = clone(v);
       }
+    }
+    function apply(state, p) {
+      const body = Object.fromEntries(Object.entries(p).filter(([k]) => !ENVELOPE.has(k)));
+      if (p.msg === 0) {
+        for (const k of Object.keys(state)) delete state[k];
+        Object.assign(state, clone(body));
+      } else merge(state, body);
     }
     // How each tracked key fared in one message, against the state before it.
     function fate(before, step) {
@@ -1654,7 +1665,11 @@
         return st.status ? [sayP('The example’s status, trimmed to device and the slot group.'), specLinks(h('p', { class: 'links' }, 'From ', specLink(st.status.from.href, st.status.from.text))), codeBlock(st.status.print, st.status.print)]
           : [sayP('This example carries no status.')];
       }
-      return [sayP(f.res ? 'The Slicer’s copy after this message: a report merged in, the slot group and each device block replaced whole. Marked values differ from its copy before the message.'
+      const kind = f.step && f.step.kind;
+      const how = kind !== 'report' ? (kind === 'manifest' ? 'a manifest push, which replaces the Slicer’s manifest and leaves this copy as it was'
+          : 'a command or its reply, which leaves this copy as it was')
+        : f.step.payload.print.msg === 0 ? 'a full snapshot, the new base' : 'a report merged in key by key, the slot group replaced whole';
+      return [sayP(f.res ? `The Slicer’s copy after this message: ${how}. Marked values differ from its copy before the message.`
         : 'The Slicer’s copy before the change.'), codeBlock(f.state, prevFrame ? prevFrame.state : f.state)];
     }
     function paneDecode(m) {
@@ -1918,6 +1933,7 @@
     const fields = (D.fields && D.fields.items) || [], commands = (D.commands && D.commands.items) || [];
     const routes = (D.routes && D.routes.items) || [], terms = (D.glossary && D.glossary.items) || [];
     const exact = new Map(), loose = new Map();      // exact: full names; loose: short names, used only when unique
+    const SHORT_NAMES = new Set(['hnow', 'snow', 'star', 'spre']);
     const put = (map, key, entry) => { if (!key) return; map.set(key, map.has(key) && map.get(key) !== entry ? null : entry); };
     for (const it of commands) {
       const e = { kind: 'command', title: it.name, item: it };
@@ -1928,8 +1944,13 @@
       const e = { kind: 'field', title: it.names.length > 1 ? it.names.join(', ') : it.name, item: it };
       for (const n of [...it.names, ...it.alias]) {
         if (!exact.has(n)) put(exact, n, e);
+        // A tail is a short name only when it holds a dot or an underscore, or is one of the protocol's own short
+        // slot and nozzle names: a bare word such as message or timelapse is too common to link.
         const parts = n.split('.');
-        for (let i = 1; i < parts.length; i++) put(loose, parts.slice(i).join('.'), e);
+        for (let i = 1; i < parts.length; i++) {
+          const tail = parts.slice(i).join('.');
+          if (/[._]/.test(tail) || SHORT_NAMES.has(tail)) put(loose, tail, e);
+        }
       }
       // A field's named values, such as gcode_state's IDLE, lead to the field.
       if (it.values) for (const row of it.values.rows) {

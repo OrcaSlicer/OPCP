@@ -32,7 +32,7 @@ Every slot has a two-part address `(ams_id, slot_id)`. The same address is used 
 | Term | Definition |
 |---|---|
 | Tool | An independent hotend. Tools are numbered 0 to *n* − 1 in the same order as the G-code tool numbers. A Printer reports at most 15 tools ([Tool status](04-status-reporting.md#tool-status)). |
-| External slot | The spool holder of a tool (no box). Tool *n*'s external slot is `ams_id = 255 − n`, `slot_id = 0`; a receiver ignores `slot_id` for `ams_id` 241..255, except that in `snow`, `star` and `spre` slot `0xFF` marks the none value ([Active slot](#active-slot)). Tool 0 → 255, tool 1 → 254, tool 2 → 253, … down to 241 for tool 14. `ams_id` 240, a sixteenth tool's, stays unused. |
+| External slot | The spool holder of a tool (no box). Tool *n*'s external slot is `ams_id = 255 − n`, `slot_id = 0`; a receiver ignores `slot_id` for `ams_id` 241..255, except that in `snow`, `star` and `spre` a `slot_id` of `0xFF` marks none, whatever the `ams_id` ([Active slot](#active-slot)). Tool 0 → 255, tool 1 → 254, tool 2 → 253, … down to 241 for tool 14. `ams_id` 240, a sixteenth tool's, stays unused. |
 | Virtual tray id | The external slot's id in status: the string `"255"`, `"254"`, … (the same number as its `ams_id`). |
 | Box | A multi-material unit: a multi-slot material source (AMS, MMU, AFC unit). A box has a numeric `ams_id` from 0 to 239 that is unique on the Printer and kept for the unit; ids may be sparse. It reaches the tools its topology entry names ([Units](#units)). |
 | Box slot | `(ams_id, slot_id)` with `slot_id` = 0 .. `lane_count` − 1 inside the box, at most 63. |
@@ -122,6 +122,8 @@ Box trays and external slots carry the same fields. The only difference is `id`.
 | `cali_idx` | integer | no | Selected calibration record, `-1` for none. |
 | `tray_slot_placeholder` | any | no | Its presence marks a synthetic placeholder slot. A Printer MUST NOT send it for a real slot. |
 
+An unknown tray carries `id` and may also carry `rfid_state`; every other tray object carries the required fields ([Empty, unknown and unconfigured slots](#empty-unknown-and-unconfigured-slots)).
+
 ### Example: single tool, no box
 
 A Printer with one hotend and a spool of PETG on its holder. Its manifest's `capabilities.topology` lists the one tool and no unit.
@@ -169,10 +171,10 @@ Its status, with other `push_status` fields trimmed:
 |---|---|---|
 | Configured, filament recorded | tray with non-empty `tray_type`, `tray_info_idx` and `tray_color` | known material; usable for sync and mapping |
 | Configured, nothing loaded | tray with `tray_type` `""`, `tray_info_idx` `""`, `tray_color` `"00000000"`, `tag_uid` all zeros | empty |
-| State not known | tray object with only `id` | unknown |
+| State not known | tray object with only `id`, or only `id` and `rfid_state` | unknown |
 | Not configured | no tray entry | not selectable or mappable |
 
-A tray that lacks either `tray_type` or `tray_info_idx` is treated as "no material information". Send both, empty when nothing is loaded. A slot counts as empty only when `tray_color` and `tag_uid` are all zeros as well; any other colour (for example the `"FFFFFF00"` of a clearing request) makes its contents unknown.
+A tray that lacks either `tray_type` or `tray_info_idx` is treated as "no material information". Send both in every tray object but an unknown one, empty when nothing is loaded. A slot counts as empty only when `tray_color` and `tag_uid` are all zeros as well; any other colour (for example the `"FFFFFF00"` of a clearing request) makes its contents unknown.
 
 ### The `ams` object
 
@@ -332,9 +334,9 @@ Its status:
 
 Which slot feeds each tool is reported in `device.extruder`, from the Printer's own load and unload state ([Tool status](04-status-reporting.md#tool-status)). Every Printer with 1 to 15 tools sends it, a single-tool Printer included; a Printer with more than 15 tools sends tool 0's alone. `ams` carries no active slot.
 
-- Per tool, `info[]`'s `snow` (loaded now), `star` (being loaded) and `spre` (loaded before) are integers packed as `(ams_id << 8) | slot_id`. The external spool of tool *n* is `ams_id` `255 − n` with slot `0`, so tool 0's external spool loaded is `65280`. Nothing loaded, or unknown, is `((255 − n) << 8) | 0xFF` (65535 for tool 0, 65279 for tool 1).
+- Per tool, `info[]`'s `snow` (loaded now), `star` (being loaded) and `spre` (loaded before) are integers packed as `(ams_id << 8) | slot_id`. The external spool of tool *n* is `ams_id` `255 − n` with slot `0`, so tool 0's external spool loaded is `65280`. Nothing loaded, or unknown, is 65535 on every tool. A client checks the low byte first: any value whose `slot_id` is `0xFF` is none, whatever its high byte, and only then does it read the high byte as an address.
 - Bit 1 of `info[].info` means "filament present in the tool", and is valid only while bit 16 is set, which says the Printer has a current reading.
-- While a load or an unload runs, `state` bits 15–18 name the tool it runs on and bit 19 is set. During a load that tool's `star` names the slot being loaded, and during an unload it is the none value, `((255 − n) << 8) | 0xFF`. On a tool where no change runs, `star` equals `snow`. The step the change is on is in `ams_status` ([Filament change progress](04-status-reporting.md#filament-change-progress)).
+- While a load or an unload runs, `state` bits 15–18 name the tool it runs on and bit 19 is set. During a load that tool's `star` names the slot being loaded, and during an unload it is 65535. On a tool where no change runs, `star` equals `snow`. The step the change is on is in `ams_status` ([Filament change progress](04-status-reporting.md#filament-change-progress)).
 
 ### Example: two tools, a box on each
 
@@ -366,7 +368,7 @@ Its status, with other `push_status` fields trimmed. `state` 2 says two tools, t
         "state": 2,
         "info": [
           { "id": 0, "info": 65546, "temp": 25, "spre": 65535, "snow": 1, "star": 1, "hnow": 0 },
-          { "id": 1, "info": 8, "temp": 25, "spre": 65279, "snow": 65024, "star": 65024, "hnow": 1 }
+          { "id": 1, "info": 8, "temp": 25, "spre": 65535, "snow": 65024, "star": 65024, "hnow": 1 }
         ]
       },
       "nozzle": {

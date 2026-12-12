@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://orcaslicer.org/schemas/orca_printer_comm_v1_1.schema.json",
   "title": "Orca Printing Communication Protocol v1.1 - Canonical Message Schema",
-  "$comment": "A command's definition serves its request and its reply. Its request fields are required only in a message without result, because every reply carries result (Message envelope: Reply fields).",
+  "$comment": "A command's definition serves its request and its reply. Its request fields are required only in a message without result, because every reply carries result (Message envelope: Reply fields). A message carries exactly one namespace key (Message envelope): in dependentSchemas each known namespace forbids the others, while metadata and unknown top-level keys stay allowed.",
   "type": "object",
   "oneOf": [
     { "$ref": "#/$defs/PushingPushall" },
@@ -75,6 +75,17 @@
     { "$ref": "#/$defs/FilesRmdir" },
     { "$ref": "#/$defs/EventClientConnection" }
   ],
+  "dependentSchemas": {
+    "pushing": { "not": { "anyOf": [{ "required": ["info"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["files"] }, { "required": ["event"] }] } },
+    "info": { "not": { "anyOf": [{ "required": ["pushing"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["files"] }, { "required": ["event"] }] } },
+    "print": { "not": { "anyOf": [{ "required": ["pushing"] }, { "required": ["info"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["files"] }, { "required": ["event"] }] } },
+    "system": { "not": { "anyOf": [{ "required": ["pushing"] }, { "required": ["info"] }, { "required": ["print"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["files"] }, { "required": ["event"] }] } },
+    "camera": { "not": { "anyOf": [{ "required": ["pushing"] }, { "required": ["info"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["files"] }, { "required": ["event"] }] } },
+    "xcam": { "not": { "anyOf": [{ "required": ["pushing"] }, { "required": ["info"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["upgrade"] }, { "required": ["files"] }, { "required": ["event"] }] } },
+    "upgrade": { "not": { "anyOf": [{ "required": ["pushing"] }, { "required": ["info"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["files"] }, { "required": ["event"] }] } },
+    "files": { "not": { "anyOf": [{ "required": ["pushing"] }, { "required": ["info"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["event"] }] } },
+    "event": { "not": { "anyOf": [{ "required": ["pushing"] }, { "required": ["info"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["files"] }] } }
+  },
   "$defs": {
     "SequenceId": {
       "type": "string",
@@ -592,19 +603,19 @@
       "additionalProperties": true
     },
     "PackedSlot": {
-      "description": "A slot as (ams_id << 8) | slot_id. For tool n, ((255 - n) << 8) | 0xFF means none or unknown.",
+      "description": "A slot as (ams_id << 8) | slot_id. 65535 means none or unknown, on every tool; a client reads any value whose slot_id is 0xFF as none.",
       "type": "integer",
       "minimum": 0,
       "maximum": 65535
     },
     "NozzleStatus": {
-      "description": "The nozzles the Printer knows: each one mounted on a tool, named by that tool's hnow, and each spare (OPCP, Status reporting: Nozzle status).",
+      "description": "The nozzles the Printer knows: each one mounted on a tool, named by that tool's hnow, and each spare; an empty list when it has no nozzle to report (OPCP, Status reporting: Nozzle status).",
       "type": "object",
       "required": ["info"],
       "properties": {
         "info": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "maxItems": 64,
           "items": {
             "type": "object",

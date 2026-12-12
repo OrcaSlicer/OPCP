@@ -20,6 +20,8 @@ from sync_fields import FILAMENT, STATUS, Spec, inline, tables
 
 ROOT = pathlib.Path(__file__).resolve().parent
 REPO = ROOT.parent.parent
+# Traces sit outside opcp/, which links to no file outside itself, so the published page links to them on GitHub.
+TRACE_URL = "https://github.com/OrcaSlicer/OPCP/blob/main/"
 SLOT_GROUP = ("ams", "vir_slot")
 STATUS_KEYS = ("device",) + SLOT_GROUP
 
@@ -99,7 +101,7 @@ RULES = [
     ("A Printer reports at most 15 tools, numbered 0 to <em>n</em> − 1, and at most 64 box slots in all; a unit has 1 to 64 lanes.",
      ["04-status-reporting.md#tool-status", "06-filament.md#slot-identity"]),
     ("Each tool's <code>snow</code> (loaded now), <code>star</code> (being loaded) and <code>spre</code> (loaded before) pack a slot as "
-     "<code>(ams_id &lt;&lt; 8) | slot_id</code>. None, or unknown, is <code>((255 − n) &lt;&lt; 8) | 0xFF</code>: 65535 for tool 0, 65279 for tool 1.",
+     "<code>(ams_id &lt;&lt; 8) | slot_id</code>. None, or unknown, is 65535 on every tool, and a value whose <code>slot_id</code> is <code>0xFF</code> reads as none.",
      ["06-filament.md#active-slot", "04-status-reporting.md#tool-status"]),
     ("A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool "
      "in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
@@ -166,7 +168,7 @@ class Sources:
             value = message if value is None else merge(value, message)
         label = " and ".join(str(s) for s in src["steps"])
         return value, {"text": f"{src['trace']}, step{'s' if len(src['steps']) > 1 else ''} {label}",
-                       "href": "../" + src["trace"]}
+                       "href": TRACE_URL + src["trace"]}
 
     def prose(self, src):
         """Summary text for an example: the paragraph that leads into a JSON block, or a trace step's expectation."""

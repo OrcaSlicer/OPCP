@@ -13,7 +13,7 @@ This repository holds the Orca Printing Communication Protocol (OPCP) and the fi
 - `negative/*.jsonl`: traces of malformed input, refusals and recovery
 - `conformance_checklist.md`: requirement, check and artifact for each requirement
 
-[Conformance and testing](opcp/13-conformance.md) says what each artifact covers, what it cannot check, and how to test an implementation step by step. Go code reads the schema from the `opcp` package of the module `github.com/OrcaSlicer/OPCP`, which embeds it.
+[Conformance and testing](opcp/13-conformance.md) says what each artifact covers, what it cannot check, and how to test an implementation step by step. Go code reads the schema from the `opcp` package of the module `github.com/OrcaSlicer/OPCP`, which embeds it. The capability manifest and the topology are its `$defs/CapabilityManifest` and `$defs/Topology`.
 
 ## Using it from another repository
 

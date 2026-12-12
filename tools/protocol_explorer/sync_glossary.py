@@ -11,10 +11,9 @@ import pathlib
 import re
 import sys
 
-from sync_fields import Spec, inline
+from sync_fields import SPLITTING_PIPE, Spec, inline
 
 GLOSSARY = "glossary.md"
-ROW = re.compile(r"^\|(.+)\|(.+)\|\s*$")
 
 
 def main() -> None:
@@ -23,10 +22,14 @@ def main() -> None:
     terms = []
     for section in chapter.sections:
         for _, line in section["lines"]:
-            m = ROW.match(line)
-            if not m:
+            row = line.strip()
+            if not (row.startswith("|") and row.endswith("|")):
                 continue
-            name, meaning = m.group(1).strip(), m.group(2).strip()
+            # The lint writes a pipe inside a code span as \|, so split as the field tables are split.
+            cells = [c.strip().replace("\\|", "|") for c in SPLITTING_PIPE.split(row)[1:-1]]
+            if len(cells) != 2:
+                raise SystemExit(f"{GLOSSARY}: a glossary row needs two cells: {row}")
+            name, meaning = cells
             if name in ("Term", "---") or set(name) <= set("-: "):
                 continue
             codes = re.findall(r"`([^`]+)`", name)

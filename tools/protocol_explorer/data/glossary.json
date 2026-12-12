@@ -140,7 +140,7 @@
    "keys": [
     "full snapshot"
    ],
-   "html": "A <code>print.push_status</code> report with <code>msg</code> 0 that carries the complete state (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a>)."
+   "html": "A <code>print.push_status</code> report with <code>msg</code> 0 that carries every field the Printer reports (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a>)."
   },
   {
    "term": "Gate signal",

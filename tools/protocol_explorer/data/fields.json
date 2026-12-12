@@ -1299,7 +1299,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
+     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows its tools and has a diameter for every mounted nozzle (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
     }
    ],
    "groups": [
@@ -1328,7 +1328,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
+     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows its tools and has a diameter for every mounted nozzle (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
     }
    ],
    "groups": [
@@ -1405,7 +1405,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "The slot loaded now, the slot being loaded, and the slot loaded before, each as <code>(ams_id &lt;&lt; 8) | slot_id</code>, from the Printer's own load and unload state. Tool n's external slot is <code>ams_id</code> 255 − n, slot 0 (<a href=\"06-filament.md#slot-identity\">Slot identity</a>). None, or unknown, is <code>((255 − n) &lt;&lt; 8) | 0xFF</code>. While a load runs on the tool, its <code>star</code> names the slot being loaded; while an unload runs on it, <code>star</code> is the none value <code>((255 − n) &lt;&lt; 8) | 0xFF</code>; while no change runs on it, <code>star</code> equals <code>snow</code>",
+   "html": "The slot loaded now, the slot being loaded, and the slot loaded before, each as <code>(ams_id &lt;&lt; 8) | slot_id</code>, from the Printer's own load and unload state. Tool n's external slot is <code>ams_id</code> 255 − n, slot 0 (<a href=\"06-filament.md#slot-identity\">Slot identity</a>). None, or unknown, is 65535 on every tool, and a client reads any value whose <code>slot_id</code> is <code>0xFF</code> as none. While a load runs on the tool, its <code>star</code> names the slot being loaded; while an unload runs on it, <code>star</code> is 65535; while no change runs on it, <code>star</code> equals <code>snow</code>",
    "group": "Tool status",
    "section": "Status reporting and data model (04), Tool status",
    "anchor": "04-status-reporting.md#tool-status",
@@ -1461,8 +1461,8 @@
    "alias": [],
    "type": "array of object",
    "req": "yes",
-   "reqHtml": "<strong>yes</strong>, with <code>device.extruder</code>",
-   "html": "One entry per nozzle, at most 64; from a Printer with more than 15 tools, the entry of tool 0's nozzle alone. The entries need not be in <code>id</code> order",
+   "reqHtml": "<strong>yes</strong>, with <code>device.extruder</code> in a full snapshot",
+   "html": "One entry per nozzle, at most 64; from a Printer with more than 15 tools, the entry of tool 0's nozzle alone. An empty list when the Printer has no nozzle to report. The entries need not be in <code>id</code> order",
    "group": "Nozzle status",
    "section": "Status reporting and data model (04), Nozzle status",
    "anchor": "04-status-reporting.md#nozzle-status",
@@ -1473,7 +1473,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
+     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows its tools and has a diameter for every mounted nozzle (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
     }
    ],
    "groups": [

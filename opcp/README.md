@@ -158,7 +158,7 @@ The terms a first-time reader needs are below. The [Glossary](glossary.md) defin
 | Capability manifest | The reply to `info.get_capabilities`: the features a Printer has, as flags, and its hardware. The Slicer uses it to enable or refuse optional commands ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). |
 | Device id | The Printer's stable identifier on the LAN. It appears in discovery and in the topic names. |
 | Diff | A `print.push_status` report with `msg` 1 that carries only changed fields. |
-| Full snapshot | A `print.push_status` report with `msg` 0 that carries the complete state. |
+| Full snapshot | A `print.push_status` report with `msg` 0 that carries every field the Printer reports. |
 | Namespace | The one namespace key at the top level of a message (`print`, `pushing`, `info`, `system`, `camera`, …), which groups related commands; only optional metadata, such as a status report's `t_utc`, rides beside it. |
 | Report topic | `device/{id}/report`. The Printer publishes replies, status reports and events here. |
 | Request topic | `device/{id}/request`. Clients publish commands here. |

@@ -52,7 +52,7 @@ A breaking change requires protocol major version 2. Version 1 has no in-band wa
 
 ## Feature negotiation
 
-The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when a flag in it is `true`. The manifest lists no commands: a client sends every other command without a gate, and a Printer answers one it does not implement with `-19`. A client requests it when it connects, and again until it has a usable reply. It keeps that manifest until the Printer pushes a new one, which the Printer does whenever the manifest changes ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). The protocol defines no notice of a manifest change, so a Printer cannot count on such a change reaching a live session before the next connection. The hardware is not in the manifest: status carries it, and a change to it reaches every client at once ([Topology changes](06-filament.md#topology-changes)).
+The capability manifest, returned by `info.get_capabilities`, is the feature-negotiation mechanism. Its full field list is in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), and [Command gating](04-status-reporting.md#command-gating) gives the commands a Slicer sends only when a flag in it is `true`. The manifest lists no commands: a client sends every other command without a gate, and a Printer answers one it does not implement with `-19`. A client requests it when it connects, and again until it has a usable reply. Whenever the manifest changes, the Printer pushes the whole new manifest unasked, before the first status that reflects the change, and the client replaces its manifest; it keeps the manifest until it receives another usable manifest, a pushed one or a reply ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)). The hardware, the manifest's topology, changes the same way ([Topology changes](06-filament.md#topology-changes)).
 
 ```mermaid
 sequenceDiagram
@@ -60,7 +60,7 @@ sequenceDiagram
     participant Printer
     Slicer->>Printer: info.get_capabilities (sequence_id 20004)
     Printer-->>Slicer: manifest (protocol_version, flags, topology)
-    Note over Slicer: client keeps the manifest until the session ends
+    Note over Slicer: client keeps the manifest until it receives another usable manifest
     alt support_fms true
         Slicer->>Printer: print.ams_change_filament
         Printer-->>Slicer: reply with result 0

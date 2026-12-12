@@ -158,7 +158,7 @@
         "info": 8,
         "snow": 65024,
         "star": 65024,
-        "spre": 65279,
+        "spre": 65535,
         "hnow": 1
        }
       ]
@@ -235,9 +235,9 @@
         "id": 1,
         "temp": 25,
         "info": 8,
-        "snow": 65279,
-        "star": 65279,
-        "spre": 65279,
+        "snow": 65535,
+        "star": 65535,
+        "spre": 65535,
         "hnow": 1
        }
       ]
@@ -383,9 +383,9 @@
         "id": 1,
         "temp": 25,
         "info": 65544,
-        "snow": 65279,
-        "star": 65279,
-        "spre": 65279,
+        "snow": 65535,
+        "star": 65535,
+        "spre": 65535,
         "hnow": 1
        }
       ]
@@ -1343,7 +1343,7 @@
            "info": 8,
            "snow": 65024,
            "star": 65024,
-           "spre": 65279,
+           "spre": 65535,
            "hnow": 1
           }
          ]
@@ -1396,7 +1396,7 @@
            "info": 8,
            "snow": 65024,
            "star": 65024,
-           "spre": 65279,
+           "spre": 65535,
            "hnow": 1
           }
          ]
@@ -1449,7 +1449,7 @@
            "info": 8,
            "snow": 65024,
            "star": 65024,
-           "spre": 65279,
+           "spre": 65535,
            "hnow": 1
           }
          ]
@@ -1488,7 +1488,7 @@
            "info": 8,
            "snow": 65024,
            "star": 65024,
-           "spre": 65279,
+           "spre": 65535,
            "hnow": 1
           }
          ]
@@ -1551,7 +1551,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: heating the nozzle",
-     "detail": "state names tool 1 in bits 15–18 with bit 19. During an unload the tool's star is the none value, 65279 for tool 1.",
+     "detail": "state names tool 1 in bits 15–18 with bit 19. During an unload the tool's star is the none value, 65535, as on every tool.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -1576,8 +1576,8 @@
            "temp": 16711705,
            "info": 8,
            "snow": 65024,
-           "star": 65279,
-           "spre": 65279,
+           "star": 65535,
+           "spre": 65535,
            "hnow": 1
           }
          ]
@@ -1628,8 +1628,8 @@
            "id": 1,
            "temp": 16711705,
            "info": 8,
-           "snow": 65279,
-           "star": 65279,
+           "snow": 65535,
+           "star": 65535,
            "spre": 65024,
            "hnow": 1
           }
@@ -1834,9 +1834,9 @@
            "id": 1,
            "temp": 16056345,
            "info": 65544,
-           "snow": 65279,
+           "snow": 65535,
            "star": 2,
-           "spre": 65279,
+           "spre": 65535,
            "hnow": 1
           }
          ]
@@ -1875,7 +1875,7 @@
            "info": 65546,
            "snow": 2,
            "star": 2,
-           "spre": 65279,
+           "spre": 65535,
            "hnow": 1
           }
          ]
@@ -3239,9 +3239,9 @@
            "id": 1,
            "temp": 25,
            "info": 0,
-           "snow": 65279,
-           "star": 65279,
-           "spre": 65279,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
            "hnow": 1
           }
          ]
@@ -3277,9 +3277,9 @@
            "id": 1,
            "temp": 25,
            "info": 8,
-           "snow": 65279,
-           "star": 65279,
-           "spre": 65279,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
            "hnow": 3
           }
          ]
@@ -3370,7 +3370,7 @@
    ]
   },
   {
-   "html": "A load or an unload is reported in <code>device.extruder</code>: bits 15–19 of <code>state</code>, then the tool's <code>star</code> and <code>snow</code>. <code>ams_status</code> names the step and goes out alone when only the step moves. The slot group does not change: <code>ams</code> carries no active slot.",
+   "html": "A load or an unload is reported in <code>device.extruder</code>: bits 15–19 of <code>device.extruder.state</code>, then the tool's <code>star</code> and <code>snow</code>. <code>ams_status</code> names the step and goes out alone when only the step moves. The slot group does not change: <code>ams</code> carries no active slot.",
    "links": [
     {
      "href": "04-status-reporting.md#filament-change-progress",

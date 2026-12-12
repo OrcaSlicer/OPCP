@@ -185,7 +185,7 @@
     },
     {
      "value": "65535",
-     "from": "06 Active slot: none for tool 0"
+     "from": "06 Active slot: none, on every tool"
     },
     {
      "value": "1",
@@ -194,10 +194,6 @@
     {
      "value": "65024",
      "from": "06 Example: two tools, a box on each"
-    },
-    {
-     "value": "65279",
-     "from": "06 Active slot: none for tool 1"
     }
    ]
   }

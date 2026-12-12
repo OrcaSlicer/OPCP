@@ -143,7 +143,7 @@
         unheard: 'No Slicer is connected, so nobody receives this change.',
         wireSub: 'device/{id}/report',
         printerNote: 'Each button changes the printer. A connected Slicer receives a diff that carries only the fields that changed.',
-        slicerNote: 'A full snapshot (msg 0) replaces this copy. A diff (msg 1) is merged into it key by key.',
+        slicerNote: 'A full snapshot (msg 0) is the new base of this copy. A diff (msg 1) is merged into it key by key.',
       },
     },
 

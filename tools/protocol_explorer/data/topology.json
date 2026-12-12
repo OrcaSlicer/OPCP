@@ -1,7 +1,7 @@
 {
  "terms": {
   "Tool": "An independent hotend. Tools are numbered 0 to <em>n</em> − 1 in the same order as the G-code tool numbers. A Printer reports at most 15 tools (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>).",
-  "External slot": "The spool holder of a tool (no box). Tool <em>n</em>'s external slot is <code>ams_id = 255 − n</code>, <code>slot_id = 0</code>; a receiver ignores <code>slot_id</code> for <code>ams_id</code> 241..255, except that in <code>snow</code>, <code>star</code> and <code>spre</code> slot <code>0xFF</code> marks the none value (<a href=\"06-filament.md#active-slot\">Active slot</a>). Tool 0 → 255, tool 1 → 254, tool 2 → 253, … down to 241 for tool 14. <code>ams_id</code> 240, a sixteenth tool's, stays unused.",
+  "External slot": "The spool holder of a tool (no box). Tool <em>n</em>'s external slot is <code>ams_id = 255 − n</code>, <code>slot_id = 0</code>; a receiver ignores <code>slot_id</code> for <code>ams_id</code> 241..255, except that in <code>snow</code>, <code>star</code> and <code>spre</code> a <code>slot_id</code> of <code>0xFF</code> marks none, whatever the <code>ams_id</code> (<a href=\"06-filament.md#active-slot\">Active slot</a>). Tool 0 → 255, tool 1 → 254, tool 2 → 253, … down to 241 for tool 14. <code>ams_id</code> 240, a sixteenth tool's, stays unused.",
   "Virtual tray id": "The external slot's id in status: the string <code>\"255\"</code>, <code>\"254\"</code>, … (the same number as its <code>ams_id</code>).",
   "Box": "A multi-material unit: a multi-slot material source (AMS, MMU, AFC unit). A box has a numeric <code>ams_id</code> from 0 to 239 that is unique on the Printer and kept for the unit; ids may be sparse. It reaches the tools its topology entry names (<a href=\"06-filament.md#units\">Units</a>).",
   "Box slot": "<code>(ams_id, slot_id)</code> with <code>slot_id</code> = 0 .. <code>lane_count</code> − 1 inside the box, at most 63."
@@ -45,7 +45,7 @@
    ]
   },
   {
-   "html": "Each tool's <code>snow</code> (loaded now), <code>star</code> (being loaded) and <code>spre</code> (loaded before) pack a slot as <code>(ams_id &lt;&lt; 8) | slot_id</code>. None, or unknown, is <code>((255 − n) &lt;&lt; 8) | 0xFF</code>: 65535 for tool 0, 65279 for tool 1.",
+   "html": "Each tool's <code>snow</code> (loaded now), <code>star</code> (being loaded) and <code>spre</code> (loaded before) pack a slot as <code>(ams_id &lt;&lt; 8) | slot_id</code>. None, or unknown, is 65535 on every tool, and a value whose <code>slot_id</code> is <code>0xFF</code> reads as none.",
    "links": [
     {
      "href": "06-filament.md#active-slot",
@@ -375,7 +375,7 @@
            "id": 1,
            "info": 8,
            "temp": 25,
-           "spre": 65279,
+           "spre": 65535,
            "snow": 65024,
            "star": 65024,
            "hnow": 1
@@ -724,7 +724,7 @@
       },
       "from": {
        "text": "golden/06_filament_slots.jsonl, step 8",
-       "href": "../golden/06_filament_slots.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/golden/06_filament_slots.jsonl"
       }
      },
      "topology": {
@@ -754,7 +754,7 @@
       },
       "from": {
        "text": "golden/06_filament_slots.jsonl, step 2",
-       "href": "../golden/06_filament_slots.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/golden/06_filament_slots.jsonl"
       }
      }
     }
@@ -863,7 +863,7 @@
       },
       "from": {
        "text": "golden/09_slot_group.jsonl, step 3",
-       "href": "../golden/09_slot_group.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/golden/09_slot_group.jsonl"
       }
      },
      "topology": {
@@ -889,7 +889,7 @@
       },
       "from": {
        "text": "golden/09_slot_group.jsonl, step 2",
-       "href": "../golden/09_slot_group.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/golden/09_slot_group.jsonl"
       }
      }
     },
@@ -943,7 +943,7 @@
       },
       "from": {
        "text": "golden/09_slot_group.jsonl, steps 3 and 5",
-       "href": "../golden/09_slot_group.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/golden/09_slot_group.jsonl"
       }
      },
      "topology": {
@@ -958,7 +958,7 @@
       },
       "from": {
        "text": "golden/09_slot_group.jsonl, step 4",
-       "href": "../golden/09_slot_group.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/golden/09_slot_group.jsonl"
       }
      }
     }
@@ -1171,7 +1171,7 @@
       },
       "from": {
        "text": "negative/08_slot_tool_reach.jsonl, step 2",
-       "href": "../negative/08_slot_tool_reach.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/negative/08_slot_tool_reach.jsonl"
       }
      },
      "topology": {
@@ -1219,7 +1219,7 @@
       },
       "from": {
        "text": "negative/08_slot_tool_reach.jsonl, step 1",
-       "href": "../negative/08_slot_tool_reach.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/negative/08_slot_tool_reach.jsonl"
       }
      }
     }
@@ -1363,7 +1363,7 @@
       },
       "from": {
        "text": "negative/09_more_than_15_tools.jsonl, step 2",
-       "href": "../negative/09_more_than_15_tools.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/negative/09_more_than_15_tools.jsonl"
       }
      },
      "topology": {
@@ -1454,7 +1454,7 @@
       },
       "from": {
        "text": "negative/09_more_than_15_tools.jsonl, step 1",
-       "href": "../negative/09_more_than_15_tools.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/negative/09_more_than_15_tools.jsonl"
       }
      },
      "flags": {
@@ -1466,7 +1466,7 @@
       },
       "from": {
        "text": "negative/09_more_than_15_tools.jsonl, step 1",
-       "href": "../negative/09_more_than_15_tools.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/negative/09_more_than_15_tools.jsonl"
       }
      }
     },
@@ -1602,7 +1602,7 @@
       },
       "from": {
        "text": "negative/09_more_than_15_tools.jsonl, steps 2 and 15",
-       "href": "../negative/09_more_than_15_tools.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/negative/09_more_than_15_tools.jsonl"
       }
      },
      "topology": {
@@ -1693,7 +1693,7 @@
       },
       "from": {
        "text": "negative/09_more_than_15_tools.jsonl, step 1",
-       "href": "../negative/09_more_than_15_tools.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/negative/09_more_than_15_tools.jsonl"
       }
      },
      "flags": {
@@ -1705,7 +1705,7 @@
       },
       "from": {
        "text": "negative/09_more_than_15_tools.jsonl, step 1",
-       "href": "../negative/09_more_than_15_tools.jsonl"
+       "href": "https://github.com/OrcaSlicer/OPCP/blob/main/negative/09_more_than_15_tools.jsonl"
       }
      }
     }
