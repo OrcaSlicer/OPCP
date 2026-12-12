@@ -6,31 +6,31 @@
   "items": [
    {
     "id": "visible-1",
-    "text": "Generate a <code>device_id</code> of at most 82 bytes once and use it unchanged in <code>UDN</code>, <code>USN</code>, the identity page and the MQTT topics."
+    "text": "Generate a <code>device_id</code> of at most 82 bytes once and use it unchanged in <code>USN</code>, the identity page and the MQTT topics."
    },
    {
     "id": "visible-2",
-    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>Basic:1</code> by unicast within 2 s, in at most 4096 bytes."
+    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>urn:orcaslicer-org:device:orcasonar</code> by unicast within 2 s, in at most 4096 bytes."
    },
    {
     "id": "visible-3",
-    "text": "Send <code>USN: uuid:&lt;device_id&gt;::urn:schemas-upnp-org:device:Basic:1</code> and a <code>LOCATION</code> with an explicit port."
+    "text": "Send <code>USN: uuid:&lt;device_id&gt;::urn:orcaslicer-org:device:orcasonar</code>, and the identity page's URL with an explicit port as <code>LOCATION</code>."
    },
    {
     "id": "visible-4",
-    "text": "Leave out the <code>SERVER</code> header, and answer from an address where your HTTP endpoints are reachable."
+    "text": "Answer from an address where your HTTP endpoints are reachable."
    },
    {
     "id": "visible-5",
-    "text": "Serve the UPnP description at <code>LOCATION</code> without authentication, with <code>UDN</code>, <code>friendlyName</code> and <code>modelNumber</code>."
+    "text": "Put the name and the model in the answer as <code>DEVICE-NAME.ORCASLICER.ORG</code> and <code>MODEL-ID.ORCASLICER.ORG</code>, in UTF-8 without control characters."
    },
    {
     "id": "visible-6",
-    "text": "Set <code>modelNumber</code> and <code>model_id=</code> to the <code>model_id</code> of the printer's OrcaSlicer profile."
+    "text": "Set <code>MODEL-ID.ORCASLICER.ORG</code> and <code>model_id=</code> to the <code>model_id</code> of the printer's OrcaSlicer profile."
    },
    {
     "id": "visible-7",
-    "text": "Answer <code>GET /</code> on 8280 with <code>text/plain</code> lines <code>device_id=</code>, <code>device_name=</code> and <code>model_id=</code>. A web page there goes only to a request whose <code>Accept</code> names <code>text/html</code>."
+    "text": "Answer <code>GET /</code> with <code>text/plain</code> lines <code>device_id=</code>, <code>device_name=</code> and <code>model_id=</code>, on 8280 too (SHOULD). A web page there goes only to a request whose <code>Accept</code> names <code>text/html</code>."
    },
    {
     "id": "visible-8",
@@ -53,7 +53,7 @@
    },
    {
     "id": "connected-3",
-    "text": "Authenticate user <code>orcasonar</code> with the access code as password, and refuse a wrong code with CONNACK return code 5."
+    "text": "Authenticate user <code>orcasonar</code> with the access code as password, refuse a wrong code at CONNECT, and do it with return code 5 (SHOULD)."
    },
    {
     "id": "connected-4",
@@ -73,11 +73,15 @@
    },
    {
     "id": "connected-8",
-    "text": "Return a manifest that validates, lists exactly the commands you accept, and gives <code>null</code> for unknown flags."
+    "text": "Return a manifest that validates, carries a truthful flag for each feature you know, and gives <code>null</code> for unknown flags."
    },
    {
     "id": "connected-9",
-    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s, declaring <code>support_mqtt_alive: true</code> when you keep that cadence on the Cloud leg too."
+    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s."
+   },
+   {
+    "id": "connected-10",
+    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code>, and every nozzle you know in <code>device.nozzle</code>, each tool's <code>hnow</code> naming the nozzle mounted on it, a single-tool Printer included; with more than 15 tools, report tool 0 and its nozzle alone. Describe your tools in the manifest's <code>capabilities.topology</code>."
    }
   ]
  },
@@ -88,11 +92,11 @@
   "items": [
    {
     "id": "controllable-1",
-    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>: reply, then report <code>PAUSE</code>, <code>RUNNING</code> or <code>FAILED</code>."
+    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>: reply, then report <code>PAUSE</code>, <code>RUNNING</code> or <code>FAILED</code>, a cancel with <code>print_error</code> <code>0x0300400C</code>."
    },
    {
     "id": "controllable-2",
-    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> -19."
+    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>result</code> -19 (SHOULD)."
    },
    {
     "id": "controllable-3",
@@ -100,15 +104,15 @@
    },
    {
     "id": "controllable-4",
-    "text": "Implement <code>print.xyz_ctrl</code> with <code>distance</code> in millimetres and <code>dir</code> applied as given."
+    "text": "Implement <code>print.xyz_ctrl</code> for X, Y and Z: a jog with <code>distance</code> in millimetres and <code>dir</code> applied as given, or a move to <code>position</code>."
    },
    {
     "id": "controllable-5",
-    "text": "Run <code>print.gcode_line</code> scripts, and treat any <code>M112</code> line as an emergency stop that bypasses queued work and any command rate limit."
+    "text": "Implement <code>print.emergency_stop</code>, which bypasses queued work and any command rate limit, and treat an <code>M112</code> line in a <code>print.gcode_line</code> script the same way."
    },
    {
     "id": "controllable-6",
-    "text": "Expect fan changes as <code>gcode_line</code> <code>M106 P1|P2|P3 S0-255</code>: part, auxiliary and chamber fan; with the bit-field status form, as <code>print.set_fan</code> <code>fan_index</code> 1 to 3 with <code>speed</code> 0–100."
+    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. Report the printer-wide fans with <code>support_aux_fan</code> and <code>support_chamber_fan</code>, and each tool's <code>part_fan</code> in the manifest's topology."
    },
    {
     "id": "controllable-7",
@@ -116,15 +120,23 @@
    },
    {
     "id": "controllable-8",
-    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with -19 and leave it out of <code>supported_commands</code>."
+    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with -19."
    },
    {
     "id": "controllable-9",
-    "text": "Fail with <code>errno</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
+    "text": "Answer <code>result</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
    },
    {
     "id": "controllable-10",
-    "text": "Acknowledge a <code>pause</code>, <code>resume</code>, <code>stop</code> or <code>gcode_line</code> that the firmware has not finished within 10 s with <code>\"running\": true</code> and a <code>reason</code>, never with a failure."
+    "text": "Acknowledge a <code>pause</code>, <code>resume</code>, <code>stop</code>, <code>home</code> or <code>gcode_line</code> that the firmware has not finished within 10 s with <code>\"running\": true</code> and a <code>reason</code>, never with a failure."
+   },
+   {
+    "id": "controllable-11",
+    "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed_axes</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
+   },
+   {
+    "id": "controllable-13",
+    "text": "If you report <code>support_air_purification</code> <code>true</code>, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on <code>print.close_air_filt</code>, and change nothing outside stage 66."
    }
   ]
  },
@@ -135,15 +147,15 @@
   "items": [
    {
     "id": "printable-1",
-    "text": "Serve authenticated <code>GET /files/space</code> and <code>POST /files/upload</code> on the LAN session port."
+    "text": "Serve the byte transfers on the LAN session port, each with the access code in <code>X-Api-Key</code>: <code>GET /files/download</code>, and an upload as <code>POST /files/uploads</code>, a <code>PUT</code> to its <code>upload_url</code> and the commit."
    },
    {
     "id": "printable-2",
-    "text": "Return <code>free_bytes</code> as a nonnegative integer from the native space endpoint."
+    "text": "Answer <code>files.space</code> with <code>free_bytes</code> as a nonnegative integer."
    },
    {
     "id": "printable-3",
-    "text": "Store each upload atomically under its file name, replace an existing file, and answer <code>201</code> or <code>200</code>, also for <code>verify_job.gcode</code>."
+    "text": "Store each upload atomically at its commit under the path it names, replace an existing file, and answer <code>201</code> only once the file is in place, also for <code>verify_job.gcode</code>."
    },
    {
     "id": "printable-4",
@@ -155,15 +167,19 @@
    },
    {
     "id": "printable-6",
-    "text": "Show the job in <code>push_status</code> at once: <code>gcode_state</code>, <code>subtask_name</code>, <code>mc_percent</code>, through to <code>FINISH</code> or <code>FAILED</code>."
+    "text": "Show the job in <code>push_status</code> at once: <code>gcode_state</code>, <code>subtask_name</code>, <code>print_percent</code>, through to <code>FINISH</code> or <code>FAILED</code>."
    },
    {
     "id": "printable-7",
-    "text": "Implement <code>files.list</code> (one level, <code>entries</code> under 56 KiB), <code>files.metadata</code> and <code>files.delete</code>, each within 10 s."
+    "text": "Answer <code>files.list</code> (one level, the whole reply within 56 KiB), <code>files.metadata</code> and <code>files.delete</code>, which in the <code>timelapse</code> root deletes a video with its picture; answer <code>files.move</code>, <code>files.mkdir</code> and <code>files.rmdir</code>, or -19 to each you leave out."
    },
    {
     "id": "printable-8",
-    "text": "Serve <code>GET /files/thumbnail?root=gcodes&amp;path=…</code> on 8280: <code>200</code> image, <code>204</code> no thumbnail, <code>404</code> unknown."
+    "text": "Answer <code>GET /files/download</code> with <code>Range</code> and <code>If-Range</code>, and with <code>part=thumbnail</code> the file's picture: <code>200</code> image, <code>204</code> none, <code>404</code> unknown."
+   },
+   {
+    "id": "printable-9",
+    "text": "Answer <code>info.get_print_history</code> from all the history you keep, newest first, at most <code>limit</code> jobs, within 48 KiB, also while the firmware is disconnected."
    }
   ]
  },
@@ -174,7 +190,7 @@
   "items": [
    {
     "id": "multi-material-1",
-    "text": "Send <code>ams</code> and one <code>vir_slot</code> entry per tool in every full snapshot, also with no multi-material unit."
+    "text": "Send the slot group, <code>ams</code> and one <code>vir_slot</code> entry per tool, in every full snapshot, also with no multi-material unit, and describe every unit in the manifest's topology."
    },
    {
     "id": "multi-material-2",
@@ -182,15 +198,15 @@
    },
    {
     "id": "multi-material-3",
-    "text": "Give every box a stable <code>ams_id</code>, and keep every flat index 4 × <code>ams_id</code> + <code>slot_id</code> at 30 or below."
+    "text": "Describe every unit in the manifest's <code>material_units</code>, with an <code>ams_id</code> from 0 to 239 kept for its serial, 1 to 64 lanes and the tools it <code>feeds</code>; report at most 64 box slots in all."
    },
    {
     "id": "multi-material-4",
-    "text": "Use the exact JSON types: string ids and temperatures, hex-string bitmasks, <code>RRGGBBAA</code> colours, a 16-digit <code>tag_uid</code>."
+    "text": "Use the exact JSON types: string ids and temperatures, <code>RRGGBBAA</code> colours, a 16-digit <code>tag_uid</code>."
    },
    {
     "id": "multi-material-5",
-    "text": "Send the complete <code>ams.ams</code> and <code>vir_slot</code> arrays in every diff that changes them."
+    "text": "Send the whole slot group in every diff that changes any part of it. Whenever your topology changes, push the whole new manifest before any status shows the change."
    },
    {
     "id": "multi-material-6",
@@ -202,11 +218,19 @@
    },
    {
     "id": "multi-material-8",
-    "text": "Advertise <code>filament_slots</code>, <code>fms</code> and <code>filament_mapping</code> truthfully, and list only the commands you accept."
+    "text": "Report <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code> and <code>support_remote_dry</code> truthfully in the manifest."
    },
    {
     "id": "multi-material-9",
-    "text": "With <code>filament_mapping</code>, apply the map atomically with the start and for that job only, on <code>gcode_file</code> and <code>project_file</code>."
+    "text": "With <code>support_filament_mapping</code>, apply the map atomically with the start of <code>print.gcode_file</code> and for that job only, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
+   },
+   {
+    "id": "multi-material-10",
+    "text": "With <code>support_fms</code>, load and unload with <code>print.ams_change_filament</code> by <code>extruder_id</code>, refuse a slot that cannot reach the tool, and keep each tool's <code>snow</code>, <code>star</code> and <code>spre</code> in <code>device.extruder</code> current."
+   },
+   {
+    "id": "multi-material-11",
+    "text": "Give every unit with <code>dryer</code> <code>true</code> its <code>dry_temp_min</code> and <code>dry_temp_max</code>; with <code>support_remote_dry</code>, accept <code>print.ams_filament_drying</code>, refuse a <code>temp</code> outside them with -19 and report <code>dry_status</code> and the other drying fields in <code>ams.ams[]</code>."
    }
   ]
  },
@@ -217,11 +241,11 @@
   "items": [
    {
     "id": "camera-1",
-    "text": "Advertise streams in <code>ipcam.stream_mode</code> in every full snapshot, best first, with a playable entry at the top."
+    "text": "Advertise streams in <code>ipcam.streams</code> in every full snapshot, best first, with a playable entry at the top."
    },
    {
     "id": "camera-2",
-    "text": "Withdraw a stream with <code>\"stream_mode\": []</code> in a diff."
+    "text": "Withdraw a stream with <code>\"streams\": []</code> in a diff."
    },
    {
     "id": "camera-3",
@@ -233,7 +257,7 @@
    },
    {
     "id": "camera-5",
-    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code> and <code>ipcam_resolution_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer -19 for the rest."
+    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code>, <code>ipcam_resolution_set</code> and <code>ipcam_cap_pic_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer -19 for the rest."
    },
    {
     "id": "camera-6",
@@ -242,49 +266,10 @@
    {
     "id": "camera-7",
     "text": "Send every <code>ipcam</code> and <code>xcam</code> field with exactly the JSON type its table gives, for example <code>ipcam_dev</code> as the string <code>\"1\"</code>."
-   }
-  ]
- },
- {
-  "id": "cloud",
-  "title": "7 · Cloud",
-  "blurb": "The printer can be reached remotely through the Cloud.",
-  "items": [
-   {
-    "id": "cloud-1",
-    "text": "Redeem the pairing code with one <code>POST /register</code>, then persist <code>api_url</code>, <code>connector_id</code>, token and <code>printer_id</code> together."
    },
    {
-    "id": "cloud-2",
-    "text": "Open <code>wss://{api}/api/v1/printer-connectors/{connector_id}/mqtt</code> with <code>Authorization: Bearer &lt;connector-token&gt;</code>."
-   },
-   {
-    "id": "cloud-3",
-    "text": "Subscribe to <code>device/{printer_id}/request</code> right after CONNACK, and publish only to <code>device/{printer_id}/report</code>."
-   },
-   {
-    "id": "cloud-4",
-    "text": "With the <code>hibernate</code> capability, honour every <code>pushing.hibernate</code> and <code>pushing.awake</code> on the Cloud session, whatever band its <code>sequence_id</code> is in; start each session awake, send no snapshot on <code>awake</code>, and while awake publish at least every 10 s."
-   },
-   {
-    "id": "cloud-5",
-    "text": "Keep <code>result</code> and Cloud-minted <code>sequence_id</code>s out of <code>push_status</code>, and every MQTT packet under 64 KiB."
-   },
-   {
-    "id": "cloud-6",
-    "text": "Send <code>{\"type\":\"ping\"}</code> every 120 s, and redial with jittered backoff that never comes before <code>Retry-After</code>."
-   },
-   {
-    "id": "cloud-7",
-    "text": "Post <code>orca.printer_state.v1</code> checkpoints on every <code>job.state</code> change, in order and unmerged, and at least every 15 min."
-   },
-   {
-    "id": "cloud-8",
-    "text": "Implement <code>print.project_file</code>: download with a bearer token, store atomically, start unless <code>start</code> is false, reply once."
-   },
-   {
-    "id": "cloud-9",
-    "text": "Treat only <code>401 CONNECTOR_UNKNOWN</code> and <code>403 CONNECTOR_REVOKED</code> as a lost pairing, and self-deauth only after 24 h and a <code>verify</code>."
+    "id": "camera-8",
+    "text": "If you record timelapses (<code>support_timelapse</code> <code>true</code>), answer <code>camera.ipcam_get_media_info</code> and <code>camera.ipcam_delete_oldest_timelapse</code> and report the room in <code>device.cam.tl_free_kb</code> and <code>tl_total_kb</code>."
    }
   ]
  }

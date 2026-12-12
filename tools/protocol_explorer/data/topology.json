@@ -1,0 +1,1715 @@
+{
+ "terms": {
+  "Tool": "An independent hotend. Tools are numbered 0 to <em>n</em> − 1 in the same order as the G-code tool numbers. A Printer reports at most 15 tools (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>).",
+  "External slot": "The spool holder of a tool (no box). Tool <em>n</em>'s external slot is <code>ams_id = 255 − n</code>, <code>slot_id = 0</code>; a receiver ignores <code>slot_id</code> for <code>ams_id</code> 241..255, except that in <code>snow</code>, <code>star</code> and <code>spre</code> slot <code>0xFF</code> marks the none value (<a href=\"06-filament.md#active-slot\">Active slot</a>). Tool 0 → 255, tool 1 → 254, tool 2 → 253, … down to 241 for tool 14. <code>ams_id</code> 240, a sixteenth tool's, stays unused.",
+  "Virtual tray id": "The external slot's id in status: the string <code>\"255\"</code>, <code>\"254\"</code>, … (the same number as its <code>ams_id</code>).",
+  "Box": "A multi-material unit: a multi-slot material source (AMS, MMU, AFC unit). A box has a numeric <code>ams_id</code> from 0 to 239 that is unique on the Printer and kept for the unit; ids may be sparse. It reaches the tools its topology entry names (<a href=\"06-filament.md#units\">Units</a>).",
+  "Box slot": "<code>(ams_id, slot_id)</code> with <code>slot_id</code> = 0 .. <code>lane_count</code> − 1 inside the box, at most 63."
+ },
+ "termsAnchor": "06-filament.md#slot-identity",
+ "termsSection": "Filament system (06), Slot identity",
+ "rules": [
+  {
+   "html": "Every slot is addressed as <code>(ams_id, slot_id)</code>. A box has an <code>ams_id</code> from 0 to 239, unique on the Printer and kept for the unit, and its slots are <code>slot_id</code> 0 to <code>lane_count</code> − 1, at most 63.",
+   "links": [
+    {
+     "href": "06-filament.md#slot-identity",
+     "text": "Filament system (06), Slot identity"
+    }
+   ]
+  },
+  {
+   "html": "Tool <em>n</em>'s external slot, its spool holder, is <code>(255 − n, 0)</code>: 255 for tool 0 down to 241 for tool 14; <code>ams_id</code> 240 stays unused. In status it is the <code>vir_slot</code> entry whose <code>id</code> is the string <code>\"255\"</code>, <code>\"254\"</code>, …, one entry per tool.",
+   "links": [
+    {
+     "href": "06-filament.md#slot-identity",
+     "text": "Filament system (06), Slot identity"
+    },
+    {
+     "href": "06-filament.md#external-slots-vir_slot",
+     "text": "Filament system (06), External slots (vir_slot)"
+    }
+   ]
+  },
+  {
+   "html": "A Printer reports at most 15 tools, numbered 0 to <em>n</em> − 1, and at most 64 box slots in all; a unit has 1 to 64 lanes.",
+   "links": [
+    {
+     "href": "04-status-reporting.md#tool-status",
+     "text": "Status reporting and data model (04), Tool status"
+    },
+    {
+     "href": "06-filament.md#slot-identity",
+     "text": "Filament system (06), Slot identity"
+    }
+   ]
+  },
+  {
+   "html": "Each tool's <code>snow</code> (loaded now), <code>star</code> (being loaded) and <code>spre</code> (loaded before) pack a slot as <code>(ams_id &lt;&lt; 8) | slot_id</code>. None, or unknown, is <code>((255 − n) &lt;&lt; 8) | 0xFF</code>: 65535 for tool 0, 65279 for tool 1.",
+   "links": [
+    {
+     "href": "06-filament.md#active-slot",
+     "text": "Filament system (06), Active slot"
+    },
+    {
+     "href": "04-status-reporting.md#tool-status",
+     "text": "Status reporting and data model (04), Tool status"
+    }
+   ]
+  },
+  {
+   "html": "A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
+   "links": [
+    {
+     "href": "06-filament.md#units",
+     "text": "Filament system (06), Units"
+    }
+   ]
+  },
+  {
+   "html": "A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a topology entry with the same <code>ams_id</code>, and a unit the topology lists and <code>ams</code> does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its lanes reaches tool 0.",
+   "links": [
+    {
+     "href": "06-filament.md#slot-identity",
+     "text": "Filament system (06), Slot identity"
+    },
+    {
+     "href": "06-filament.md#units",
+     "text": "Filament system (06), Units"
+    }
+   ]
+  },
+  {
+   "html": "The slot group, <code>ams</code> and <code>vir_slot</code>, travels whole, and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",
+   "links": [
+    {
+     "href": "06-filament.md#the-slot-group",
+     "text": "Filament system (06), The slot group"
+    }
+   ]
+  },
+  {
+   "html": "The topology is in the manifest, and status names units and tools only by id. When its topology changes, the Printer pushes its whole new manifest before any status shows the change, so a client never reads status against an older topology.",
+   "links": [
+    {
+     "href": "06-filament.md#topology",
+     "text": "Filament system (06), Topology"
+    },
+    {
+     "href": "06-filament.md#topology-changes",
+     "text": "Filament system (06), Topology changes"
+    },
+    {
+     "href": "04-status-reporting.md#manifest-lifetime",
+     "text": "Status reporting and data model (04), Manifest lifetime"
+    }
+   ]
+  },
+  {
+   "html": "A Printer with more than 15 tools reports as a single-tool Printer: tool 0 alone in <code>device.extruder</code> and <code>device.nozzle</code>, one <code>vir_slot</code> entry, <code>\"255\"</code>, and only the units with a lane that reaches tool 0. Its topology still lists every tool and unit, and a client offers only the lanes that reach T0.",
+   "links": [
+    {
+     "href": "04-status-reporting.md#tool-status",
+     "text": "Status reporting and data model (04), Tool status"
+    },
+    {
+     "href": "06-filament.md#slot-identity",
+     "text": "Filament system (06), Slot identity"
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "id": "one-tool-spool",
+   "title": "One tool, its spool loaded",
+   "summary": [
+    "A single-tool Printer mid-print, with one external spool and an MJPEG camera. Its manifest, its topology included, is the example in <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>: the snapshot repeats each flag to which the manifest gives a value."
+   ],
+   "states": [
+    {
+     "label": "",
+     "summary": [],
+     "status": {
+      "print": {
+       "device": {
+        "extruder": {
+         "state": 1,
+         "info": [
+          {
+           "id": 0,
+           "temp": 13762770,
+           "info": 65546,
+           "snow": 65280,
+           "star": 65280,
+           "spre": 65535,
+           "hnow": 0
+          }
+         ]
+        },
+        "nozzle": {
+         "info": [
+          {
+           "id": 0,
+           "diameter": 0.4,
+           "type": "HS01"
+          }
+         ]
+        }
+       },
+       "ams": {
+        "ams": []
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "PLA",
+         "tray_info_idx": "OFDSrzZ8",
+         "tray_color": "FFFFFFFF",
+         "nozzle_temp_min": "190",
+         "nozzle_temp_max": "230",
+         "tag_uid": "0000000000000000"
+        }
+       ]
+      },
+      "from": {
+       "text": "Status reporting and data model (04), Example: full snapshot",
+       "href": "04-status-reporting.md#example-full-snapshot"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0",
+         "part_fan": true
+        }
+       ],
+       "material_units": []
+      },
+      "from": {
+       "text": "Status reporting and data model (04), Capability reporting (info.get_capabilities)",
+       "href": "04-status-reporting.md#capability-reporting-infoget_capabilities"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "one-tool-no-box",
+   "title": "One tool, no box",
+   "summary": [
+    "A Printer with one hotend and a spool of PETG on its holder. Its manifest's <code>capabilities.topology</code> lists the one tool and no unit."
+   ],
+   "states": [
+    {
+     "label": "",
+     "summary": [],
+     "status": {
+      "print": {
+       "ams": {
+        "ams": []
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "PETG",
+         "tray_info_idx": "OFYPdQJh",
+         "tray_color": "161616FF",
+         "nozzle_temp_min": "230",
+         "nozzle_temp_max": "260",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ]
+      },
+      "from": {
+       "text": "Filament system (06), Example: single tool, no box",
+       "href": "06-filament.md#example-single-tool-no-box"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0",
+         "part_fan": true
+        }
+       ],
+       "material_units": []
+      },
+      "from": {
+       "text": "Filament system (06), Example: single tool, no box",
+       "href": "06-filament.md#example-single-tool-no-box"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "one-box",
+   "title": "One tool, one 4-slot box",
+   "summary": [
+    "One tool fed by box 0, which its manifest's topology describes with <code>lane_count</code> 4 and <code>feeds</code> <code>[\"T0\"]</code>. Slots 0 and 1 hold filament, slot 2 is empty, slot 3 has not been reported yet; the external slot is empty."
+   ],
+   "states": [
+    {
+     "label": "",
+     "summary": [],
+     "status": {
+      "print": {
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "F72323FF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "3"
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ]
+      },
+      "from": {
+       "text": "Filament system (06), Example: one 4-slot box",
+       "href": "06-filament.md#example-one-4-slot-box"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0"
+        }
+       ],
+       "material_units": [
+        {
+         "ams_id": 0,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T0"
+         ],
+         "dryer": false,
+         "rfid": false
+        }
+       ]
+      },
+      "from": {
+       "text": "Filament system (06), Example: one 4-slot box",
+       "href": "06-filament.md#example-one-4-slot-box"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "two-tools",
+   "title": "Two tools, a box on each",
+   "summary": [
+    "Tool 0 is fed by a 4-slot box with <code>ams_id</code> 0; tool 1 by a 2-slot box with <code>ams_id</code> 1. Each tool also has an external slot. Tool 0 has slot 1 of box 0 loaded and a sensor that sees it; tool 1 has its external spool loaded, which it has no sensor to see. Its manifest's topology lists the two boxes and says which tool has a filament sensor."
+   ],
+   "states": [
+    {
+     "label": "",
+     "summary": [],
+     "status": {
+      "print": {
+       "device": {
+        "extruder": {
+         "state": 2,
+         "info": [
+          {
+           "id": 0,
+           "info": 65546,
+           "temp": 25,
+           "spre": 65535,
+           "snow": 1,
+           "star": 1,
+           "hnow": 0
+          },
+          {
+           "id": 1,
+           "info": 8,
+           "temp": 25,
+           "spre": 65279,
+           "snow": 65024,
+           "star": 65024,
+           "hnow": 1
+          }
+         ]
+        },
+        "nozzle": {
+         "info": [
+          {
+           "id": 0,
+           "diameter": 0.4,
+           "type": "HS01"
+          },
+          {
+           "id": 1,
+           "diameter": 0.4,
+           "type": "HS01"
+          }
+         ]
+        }
+       },
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "000000FF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         },
+         {
+          "id": "1",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "2850E0FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        },
+        {
+         "id": "254",
+         "tray_type": "ABS",
+         "tray_info_idx": "OFY9muEs",
+         "tray_color": "E0E0E0FF",
+         "nozzle_temp_min": "240",
+         "nozzle_temp_max": "270",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ]
+      },
+      "from": {
+       "text": "Filament system (06), Example: two tools, a box on each",
+       "href": "06-filament.md#example-two-tools-a-box-on-each"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0",
+         "filament_sensor": true
+        },
+        {
+         "id": "T1",
+         "filament_sensor": false
+        }
+       ],
+       "material_units": [
+        {
+         "ams_id": 0,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T0"
+         ],
+         "dryer": false,
+         "rfid": false
+        },
+        {
+         "ams_id": 1,
+         "model": "Box 2",
+         "lane_count": 2,
+         "feeds": [
+          "T1"
+         ],
+         "dryer": false,
+         "rfid": false
+        }
+       ]
+      },
+      "from": {
+       "text": "Filament system (06), Example: two tools, a box on each",
+       "href": "06-filament.md#example-two-tools-a-box-on-each"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "toolchanger-lanes",
+   "title": "Four tools, lanes to different tools",
+   "summary": [
+    "The manifest topology of a four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at 45 to 65 °C, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3."
+   ],
+   "states": [
+    {
+     "label": "",
+     "summary": [],
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0"
+        },
+        {
+         "id": "T1"
+        },
+        {
+         "id": "T2"
+        },
+        {
+         "id": "T3"
+        }
+       ],
+       "material_units": [
+        {
+         "ams_id": 0,
+         "sn": "SN-A0017",
+         "model": "Dryer Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T0"
+         ],
+         "dryer": true,
+         "dry_temp_min": 45,
+         "dry_temp_max": 65,
+         "rfid": true
+        },
+        {
+         "ams_id": 1,
+         "model": "Box 9",
+         "lane_count": 9,
+         "feeds": [
+          "T2"
+         ],
+         "dryer": false,
+         "rfid": false
+        },
+        {
+         "ams_id": 2,
+         "model": "Box Turtle",
+         "lane_count": 4,
+         "feeds": [
+          "T1",
+          "T3"
+         ],
+         "lane_feeds": [
+          "T1",
+          "T1",
+          "T3",
+          "T3"
+         ],
+         "dryer": false,
+         "rfid": false
+        }
+       ]
+      },
+      "from": {
+       "text": "Filament system (06), Units",
+       "href": "06-filament.md#units"
+      }
+     },
+     "stated": {
+      "html": "Its <code>ams</code> lists the trays of each unit present under the same ids, nine for unit 1, and <code>vir_slot</code> one external slot per tool, <code>\"255\"</code> to <code>\"252\"</code>.",
+      "topology": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "idex-unit",
+   "title": "Two tools, a 6-lane unit on T0",
+   "summary": [
+    "Step 2: the manifest: slot settings offered, without the feeder commands or filament mapping; its topology describes the two tools and unit 1, six lanes all feeding T0",
+    "Step 8: the whole slot group: one vir_slot entry per tool, and unit 1 with its six trays listed by slot_id and no mask or ams.ams[].info"
+   ],
+   "states": [
+    {
+     "label": "",
+     "summary": [],
+     "status": {
+      "print": {
+       "ams": {
+        "ams": [
+         {
+          "id": "1",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "4",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "5",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FF0000FF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000",
+            "setting_id": ""
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000"
+        },
+        {
+         "id": "254",
+         "tray_type": "ABS",
+         "tray_info_idx": "OFY9muEs",
+         "tray_color": "0000FFFF",
+         "nozzle_temp_min": "240",
+         "nozzle_temp_max": "270",
+         "tag_uid": "0000000000000000",
+         "setting_id": ""
+        }
+       ]
+      },
+      "from": {
+       "text": "golden/06_filament_slots.jsonl, step 8",
+       "href": "../golden/06_filament_slots.jsonl"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0",
+         "part_fan": true
+        },
+        {
+         "id": "T1",
+         "part_fan": true
+        }
+       ],
+       "material_units": [
+        {
+         "ams_id": 1,
+         "model": "Box 6",
+         "lane_count": 6,
+         "feeds": [
+          "T0"
+         ],
+         "dryer": false,
+         "rfid": false
+        }
+       ]
+      },
+      "from": {
+       "text": "golden/06_filament_slots.jsonl, step 2",
+       "href": "../golden/06_filament_slots.jsonl"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "unit-unplugged",
+   "title": "A unit unplugged",
+   "summary": [],
+   "states": [
+    {
+     "label": "Unit plugged in",
+     "summary": [
+      "Step 2: the manifest: its topology lists the one tool and the 4-slot unit",
+      "Step 3: full snapshot of a single-tool Printer with one 4-slot unit: the slot group is ams and vir_slot; ams carries the box settings insert_flag, power_on_flag, version and cali_stat"
+     ],
+     "status": {
+      "print": {
+       "device": {
+        "extruder": {
+         "state": 1,
+         "info": [
+          {
+           "id": 0,
+           "temp": 27,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 0
+          }
+         ]
+        },
+        "nozzle": {
+         "info": [
+          {
+           "id": 0,
+           "diameter": 0.4,
+           "type": "HS01"
+          }
+         ]
+        }
+       },
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "F72323FF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "1",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "161616FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           }
+          ],
+          "humidity": "4",
+          "temp": "24"
+         }
+        ],
+        "insert_flag": true,
+        "power_on_flag": false,
+        "version": 3,
+        "cali_stat": 0
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "PLA",
+         "tray_info_idx": "OFDSrzZ8",
+         "tray_color": "FFFFFFFF",
+         "nozzle_temp_min": "190",
+         "nozzle_temp_max": "230",
+         "tag_uid": "0000000000000000"
+        }
+       ]
+      },
+      "from": {
+       "text": "golden/09_slot_group.jsonl, step 3",
+       "href": "../golden/09_slot_group.jsonl"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0",
+         "part_fan": true
+        }
+       ],
+       "material_units": [
+        {
+         "ams_id": 0,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T0"
+         ],
+         "dryer": false,
+         "rfid": false
+        }
+       ]
+      },
+      "from": {
+       "text": "golden/09_slot_group.jsonl, step 2",
+       "href": "../golden/09_slot_group.jsonl"
+      }
+     }
+    },
+    {
+     "label": "Unit unplugged",
+     "summary": [
+      "Step 4: the unit is unplugged, and this Printer counts that as a change to its topology: before any status shows it, the Printer pushes its whole new manifest, without a sequence_id, whose topology lists no unit",
+      "Step 7: the client reads the slots against the pushed topology: unit 0 is gone with its slot controls, the spool holder keeps its controls, and the client sends no manifest request"
+     ],
+     "status": {
+      "print": {
+       "device": {
+        "extruder": {
+         "state": 1,
+         "info": [
+          {
+           "id": 0,
+           "temp": 27,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 0
+          }
+         ]
+        },
+        "nozzle": {
+         "info": [
+          {
+           "id": 0,
+           "diameter": 0.4,
+           "type": "HS01"
+          }
+         ]
+        }
+       },
+       "ams": {
+        "ams": []
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "PLA",
+         "tray_info_idx": "OFDSrzZ8",
+         "tray_color": "FFFFFFFF",
+         "nozzle_temp_min": "190",
+         "nozzle_temp_max": "230",
+         "tag_uid": "0000000000000000"
+        }
+       ]
+      },
+      "from": {
+       "text": "golden/09_slot_group.jsonl, steps 3 and 5",
+       "href": "../golden/09_slot_group.jsonl"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0",
+         "part_fan": true
+        }
+       ],
+       "material_units": []
+      },
+      "from": {
+       "text": "golden/09_slot_group.jsonl, step 4",
+       "href": "../golden/09_slot_group.jsonl"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "switched-unit",
+   "title": "Four tools, a unit behind a switch",
+   "summary": [
+    "A four-tool toolchanger whose unit 1 sits behind a switch that routes it to T1 or T3; the full snapshot (step 2) has it routed to T1. The trace refuses a mapping whose slot cannot reach the tool it names (step 3), a mapping that names no tool for a slot that reaches several (step 5) and a load into a tool the slot cannot reach (step 7), and accepts the load of unit 1 into T3 (step 11)."
+   ],
+   "states": [
+    {
+     "label": "",
+     "summary": [],
+     "status": {
+      "print": {
+       "device": {
+        "extruder": {
+         "state": 4,
+         "info": [
+          {
+           "id": 0,
+           "temp": 26,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 0
+          },
+          {
+           "id": 1,
+           "temp": 26,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 1
+          },
+          {
+           "id": 2,
+           "temp": 26,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 2
+          },
+          {
+           "id": 3,
+           "temp": 26,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 3
+          }
+         ]
+        },
+        "nozzle": {
+         "info": [
+          {
+           "id": 0,
+           "diameter": 0.4,
+           "type": "HS01"
+          },
+          {
+           "id": 1,
+           "diameter": 0.4,
+           "type": "HS01"
+          },
+          {
+           "id": 2,
+           "diameter": 0.4,
+           "type": "HS01"
+          },
+          {
+           "id": 3,
+           "diameter": 0.4,
+           "type": "HS01"
+          }
+         ]
+        }
+       },
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           }
+          ]
+         },
+         {
+          "id": "1",
+          "tool_now": 1,
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000"
+        },
+        {
+         "id": "254",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000"
+        },
+        {
+         "id": "253",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000"
+        },
+        {
+         "id": "252",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000"
+        }
+       ]
+      },
+      "from": {
+       "text": "negative/08_slot_tool_reach.jsonl, step 2",
+       "href": "../negative/08_slot_tool_reach.jsonl"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0"
+        },
+        {
+         "id": "T1"
+        },
+        {
+         "id": "T2"
+        },
+        {
+         "id": "T3"
+        }
+       ],
+       "material_units": [
+        {
+         "ams_id": 0,
+         "sn": "SN-A0017",
+         "model": "Dryer Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T0"
+         ],
+         "dryer": true,
+         "dry_temp_min": 45,
+         "dry_temp_max": 65,
+         "rfid": true
+        },
+        {
+         "ams_id": 1,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T1",
+          "T3"
+         ],
+         "dryer": false,
+         "rfid": false
+        }
+       ]
+      },
+      "from": {
+       "text": "negative/08_slot_tool_reach.jsonl, step 1",
+       "href": "../negative/08_slot_tool_reach.jsonl"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "sixteen-tools",
+   "title": "16 tools: tool 0 alone",
+   "summary": [
+    "A toolchanger with 16 tools reports as a single-tool Printer: status carries tool 0 alone, one vir_slot entry and only units 0 and 2, whose lanes reach T0; unit 1 feeds T5 alone and is left out. Its manifest's topology still lists every tool and unit, and its flags have support_tool_select false."
+   ],
+   "states": [
+    {
+     "label": "Unit 2 routed to T0",
+     "summary": [],
+     "status": {
+      "print": {
+       "device": {
+        "extruder": {
+         "state": 1,
+         "info": [
+          {
+           "id": 0,
+           "temp": 26,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 0
+          }
+         ]
+        },
+        "nozzle": {
+         "info": [
+          {
+           "id": 0,
+           "diameter": 0.4,
+           "type": "HS01"
+          }
+         ]
+        }
+       },
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           }
+          ]
+         },
+         {
+          "id": "2",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "2850E0FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           }
+          ],
+          "tool_now": 0
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000"
+        }
+       ]
+      },
+      "from": {
+       "text": "negative/09_more_than_15_tools.jsonl, step 2",
+       "href": "../negative/09_more_than_15_tools.jsonl"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0"
+        },
+        {
+         "id": "T1"
+        },
+        {
+         "id": "T2"
+        },
+        {
+         "id": "T3"
+        },
+        {
+         "id": "T4"
+        },
+        {
+         "id": "T5"
+        },
+        {
+         "id": "T6"
+        },
+        {
+         "id": "T7"
+        },
+        {
+         "id": "T8"
+        },
+        {
+         "id": "T9"
+        },
+        {
+         "id": "T10"
+        },
+        {
+         "id": "T11"
+        },
+        {
+         "id": "T12"
+        },
+        {
+         "id": "T13"
+        },
+        {
+         "id": "T14"
+        },
+        {
+         "id": "T15"
+        }
+       ],
+       "material_units": [
+        {
+         "ams_id": 0,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T0"
+         ],
+         "dryer": false,
+         "rfid": false
+        },
+        {
+         "ams_id": 1,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T5"
+         ],
+         "dryer": false,
+         "rfid": false
+        },
+        {
+         "ams_id": 2,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T0",
+          "T15"
+         ],
+         "dryer": false,
+         "rfid": false
+        }
+       ]
+      },
+      "from": {
+       "text": "negative/09_more_than_15_tools.jsonl, step 1",
+       "href": "../negative/09_more_than_15_tools.jsonl"
+      }
+     },
+     "flags": {
+      "value": {
+       "support_filament_slots": true,
+       "support_fms": true,
+       "support_filament_mapping": true,
+       "support_tool_select": false
+      },
+      "from": {
+       "text": "negative/09_more_than_15_tools.jsonl, step 1",
+       "href": "../negative/09_more_than_15_tools.jsonl"
+      }
+     }
+    },
+    {
+     "label": "Unit 2 routed to T15",
+     "summary": [
+      "Step 16: tool_now is left out while the switch feeds T15; the lanes still reach T0, and a load into tool 0 routes the switch there"
+     ],
+     "status": {
+      "print": {
+       "device": {
+        "extruder": {
+         "state": 1,
+         "info": [
+          {
+           "id": 0,
+           "temp": 26,
+           "info": 8,
+           "snow": 65535,
+           "star": 65535,
+           "spre": 65535,
+           "hnow": 0
+          }
+         ]
+        },
+        "nozzle": {
+         "info": [
+          {
+           "id": 0,
+           "diameter": 0.4,
+           "type": "HS01"
+          }
+         ]
+        }
+       },
+       "ams": {
+        "ams": [
+         {
+          "id": "0",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PLA",
+            "tray_info_idx": "OFDSrzZ8",
+            "tray_color": "FFFFFFFF",
+            "nozzle_temp_min": "190",
+            "nozzle_temp_max": "230",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           }
+          ]
+         },
+         {
+          "id": "2",
+          "tray": [
+           {
+            "id": "0",
+            "tray_type": "PETG",
+            "tray_info_idx": "OFYPdQJh",
+            "tray_color": "2850E0FF",
+            "nozzle_temp_min": "230",
+            "nozzle_temp_max": "260",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "1",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "2",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           },
+           {
+            "id": "3",
+            "tray_type": "",
+            "tray_info_idx": "",
+            "tray_color": "00000000",
+            "nozzle_temp_min": "0",
+            "nozzle_temp_max": "0",
+            "tag_uid": "0000000000000000"
+           }
+          ]
+         }
+        ]
+       },
+       "vir_slot": [
+        {
+         "id": "255",
+         "tray_type": "",
+         "tray_info_idx": "",
+         "tray_color": "00000000",
+         "nozzle_temp_min": "0",
+         "nozzle_temp_max": "0",
+         "tag_uid": "0000000000000000"
+        }
+       ]
+      },
+      "from": {
+       "text": "negative/09_more_than_15_tools.jsonl, steps 2 and 15",
+       "href": "../negative/09_more_than_15_tools.jsonl"
+      }
+     },
+     "topology": {
+      "value": {
+       "tools": [
+        {
+         "id": "T0"
+        },
+        {
+         "id": "T1"
+        },
+        {
+         "id": "T2"
+        },
+        {
+         "id": "T3"
+        },
+        {
+         "id": "T4"
+        },
+        {
+         "id": "T5"
+        },
+        {
+         "id": "T6"
+        },
+        {
+         "id": "T7"
+        },
+        {
+         "id": "T8"
+        },
+        {
+         "id": "T9"
+        },
+        {
+         "id": "T10"
+        },
+        {
+         "id": "T11"
+        },
+        {
+         "id": "T12"
+        },
+        {
+         "id": "T13"
+        },
+        {
+         "id": "T14"
+        },
+        {
+         "id": "T15"
+        }
+       ],
+       "material_units": [
+        {
+         "ams_id": 0,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T0"
+         ],
+         "dryer": false,
+         "rfid": false
+        },
+        {
+         "ams_id": 1,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T5"
+         ],
+         "dryer": false,
+         "rfid": false
+        },
+        {
+         "ams_id": 2,
+         "model": "Box 4",
+         "lane_count": 4,
+         "feeds": [
+          "T0",
+          "T15"
+         ],
+         "dryer": false,
+         "rfid": false
+        }
+       ]
+      },
+      "from": {
+       "text": "negative/09_more_than_15_tools.jsonl, step 1",
+       "href": "../negative/09_more_than_15_tools.jsonl"
+      }
+     },
+     "flags": {
+      "value": {
+       "support_filament_slots": true,
+       "support_fms": true,
+       "support_filament_mapping": true,
+       "support_tool_select": false
+      },
+      "from": {
+       "text": "negative/09_more_than_15_tools.jsonl, step 1",
+       "href": "../negative/09_more_than_15_tools.jsonl"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

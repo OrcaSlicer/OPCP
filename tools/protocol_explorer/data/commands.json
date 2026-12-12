@@ -1,5 +1,5 @@
 {
- "lede": "Every command the protocol defines, in the order of the specification's command summary: the level it belongs to and the wire signal that enables a gated one. Open a row to see the request and reply on the wire.",
+ "lede": "Every MQTT command of the specification's command summary, in its order, then the HTTP routes, the answer to a failed transfer and the camera streams, each with the level it belongs to and what enables a gated one. The SSDP datagrams and the WebSocket upgrade are not listed here: the Discovery and Connect flows show them. Open a row to see the request and reply on the wire.",
  "items": [
   {
    "name": "pushing.pushall",
@@ -20,12 +20,63 @@
      "msg": 0,
      "sequence_id": "30001",
      "gcode_state": "IDLE",
-     "mc_percent": 0,
+     "print_percent": 0,
+     "print_remain_time": 0,
      "print_error": 0,
-     "nozzle_temper": 24.6,
+     "nozzle_temper": 24.2,
+     "nozzle_target_temper": 0,
      "bed_temper": 23.9,
-     "t_utc": 1794816000000
-    }
+     "bed_target_temper": 0,
+     "device": {
+      "extruder": {
+       "state": 1,
+       "info": [
+        {
+         "id": 0,
+         "temp": 24,
+         "info": 8,
+         "snow": 65535,
+         "star": 65535,
+         "spre": 65535,
+         "hnow": 0
+        }
+       ]
+      },
+      "nozzle": {
+       "info": [
+        {
+         "id": 0,
+         "diameter": 0.4,
+         "type": "N/A"
+        }
+       ]
+      }
+     },
+     "sdcard": true,
+     "support_send_to_sd": true,
+     "topology": {
+      "tools": [
+       {
+        "id": "T0",
+        "part_fan": true
+       }
+      ],
+      "material_units": []
+     },
+     "ams": {
+      "ams": []
+     },
+     "vir_slot": [
+      {
+       "id": "255",
+       "tray_type": "",
+       "tray_info_idx": "",
+       "tray_color": "00000000",
+       "tag_uid": "0000000000000000"
+      }
+     ]
+    },
+    "t_utc": 1794816000000
    },
    "notes": "Answered by a full <code>print.push_status</code> (<code>msg</code> 0) with the Printer's own <code>sequence_id</code>, not by an ack. Never served from a duplicate cache.",
    "level": "2",
@@ -49,8 +100,7 @@
     "info": {
      "command": "get_version",
      "sequence_id": "20003",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "module": [
       {
        "name": "ota",
@@ -79,7 +129,7 @@
    "name": "info.get_capabilities",
    "group": "Session",
    "dir": "Slicer → Printer",
-   "purpose": "Returns the capability manifest: commands, features and flags",
+   "purpose": "Returns the capability manifest: the features as flags and the printer-wide fans",
    "req": {
     "info": {
      "command": "get_capabilities",
@@ -90,54 +140,20 @@
     "info": {
      "command": "get_capabilities",
      "sequence_id": "20004",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "protocol_version": "1.1.0",
      "schema_version": "1.1.0",
-     "profile": "vendor_backend",
-     "conformance_level": "Core",
-     "supported_commands": [
-      "info.get_capabilities",
-      "info.get_version",
-      "print.ams_filament_setting",
-      "print.gcode_file",
-      "print.gcode_line",
-      "print.pause",
-      "print.push_status",
-      "print.resume",
-      "print.set_bed_temp",
-      "print.set_nozzle_temp",
-      "print.stop",
-      "pushing.pushall",
-      "system.get_access_code"
-     ],
-     "required_status_fields": [
-      "command",
-      "msg",
-      "gcode_state",
-      "mc_percent",
-      "print_error",
-      "nozzle_temper",
-      "bed_temper"
-     ],
-     "supported_features": {
-      "lan": true,
-      "cloud": false,
-      "diff_updates": true,
-      "fms": false,
-      "filament_slots": true,
-      "filament_mapping": false
-     },
      "capabilities": {
-      "flags_schema": "orca.capabilities.v1",
       "flags": {
-       "support_send_to_sd": true,
-       "support_ams_humidity": null
+       "support_filament_slots": true,
+       "support_fms": false,
+       "support_filament_mapping": false,
+       "support_send_to_sd": true
       }
      }
     }
    },
-   "notes": "The Slicer gates the filament commands on <code>fms</code>, <code>filament_slots</code> and <code>filament_mapping</code>. Should validate against the manifest schema; never served from a cache.",
+   "notes": "The Slicer gates the optional commands on the manifest's flags, such as <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code>, <code>support_remote_dry</code> and <code>support_air_purification</code>; the manifest lists no commands. Should validate against the message schema; never served from a cache.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",
@@ -158,7 +174,7 @@
     }
    },
    "res": null,
-   "notes": "Carries the Printer's own <code>sequence_id</code> (normally the next value of one counter, <code>30000</code>–<code>999999999</code>; the idle keep-alive carries none) and never a <code>result</code>. A diff carries only changed fields, arrays whole. Answer an inbound one with <code>errno</code> -19.",
+   "notes": "Carries the Printer's own <code>sequence_id</code> (normally the next value of one counter, <code>30000</code>–<code>999999999</code>; the idle keep-alive carries none) and never a <code>result</code>. A diff carries only changed fields, arrays whole. Answer an inbound one with <code>result</code> -19.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",
@@ -202,38 +218,6 @@
    "gateNote": ""
   },
   {
-   "name": "event.console.output",
-   "group": "Session",
-   "dir": "Printer → Cloud or Slicer",
-   "purpose": "Streams the firmware's console lines while someone watches",
-   "req": {
-    "event": {
-     "event": "console.output",
-     "run": "b7e2c41f",
-     "lines": [
-      {
-       "n": 1042,
-       "t": 1794816000120,
-       "text": "// Run Current: 0.90A Hold Current: 0.90A"
-      },
-      {
-       "n": 1043,
-       "t": 1794816000480,
-       "text": "!! No trigger on x after full movement",
-       "level": "error"
-      }
-     ]
-    }
-   },
-   "res": null,
-   "notes": "Optional. No <code>command</code> and no <code>sequence_id</code>. 1 to 50 lines and at most 8 KiB per message, at most 10 messages in any 10 s; a gap in <code>n</code> shows dropped lines.",
-   "level": "2",
-   "levelName": "2 · Connected (optional)",
-   "gate": "Cloud: connector capabilities <code>console_stream</code> and <code>hibernate</code>, sent only from a Cloud <code>pushing.awake</code> that starts the stream until the next <code>pushing.hibernate</code> (Console stream); LAN: —",
-   "anchor": "05-commands.md#eventconsoleoutput",
-   "gateNote": ""
-  },
-  {
    "name": "print.pause",
    "group": "Print control",
    "dir": "Slicer → Printer",
@@ -249,11 +233,10 @@
     "print": {
      "command": "pause",
      "sequence_id": "20017",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "Reply, then report <code>gcode_state</code> <code>PAUSE</code>. Outside <code>RUNNING</code> there is nothing to act on: change nothing and answer <code>errno</code> -19.",
+   "notes": "Reply, then report <code>gcode_state</code> <code>PAUSE</code>. Outside <code>RUNNING</code> there is nothing to act on: change nothing; the command SHOULD be answered <code>result</code> -19 and a <code>reason</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -276,11 +259,12 @@
     "print": {
      "command": "resume",
      "sequence_id": "20018",
-     "result": "success",
-     "errno": 0
+     "result": 0,
+     "running": true,
+     "reason": "accepted; still running"
     }
    },
-   "notes": "Reply, then report <code>RUNNING</code>. Outside <code>PAUSE</code>, change nothing and answer <code>errno</code> -19. Sent to handle a device error, it also carries the error code in <code>err</code>.",
+   "notes": "Reply, then report <code>RUNNING</code>. Outside <code>PAUSE</code>, change nothing and answer <code>result</code> -19. Sent to handle a device error, it also carries the error code in <code>err</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -304,16 +288,40 @@
     "print": {
      "command": "stop",
      "sequence_id": "20021",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "Reply, then report <code>FAILED</code> with <code>print_error</code> 0. Ignore <code>job_id</code>.",
+   "notes": "Reply, then report <code>FAILED</code> with <code>print_error</code> <code>0x0300400C</code>, the cancel code. Ignore <code>job_id</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
    "anchor": "05-commands.md#printpause--printresume--printstop",
    "gateNote": ""
+  },
+  {
+   "name": "print.emergency_stop",
+   "group": "Print control",
+   "dir": "Slicer → Printer",
+   "purpose": "Stops the printer at once",
+   "req": {
+    "print": {
+     "command": "emergency_stop",
+     "sequence_id": "20022"
+    }
+   },
+   "res": {
+    "print": {
+     "command": "emergency_stop",
+     "sequence_id": "20022",
+     "result": 0
+    }
+   },
+   "notes": "No request fields. Stop the firmware ahead of queued commands and any running script, past any command rate limit; a running job never makes it refuse. Answer -6020 while the firmware is not connected. Every Printer implements it, so a client that offers an emergency stop sends this command.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "",
+   "gateNote": "",
+   "anchor": "05-commands.md#printemergency_stop"
   },
   {
    "name": "print.clean_print_error",
@@ -325,21 +333,20 @@
      "command": "clean_print_error",
      "sequence_id": "20032",
      "subtask_id": "1186",
-     "print_error": 50348044
+     "print_error": 50348038
     }
    },
    "res": {
     "print": {
      "command": "clean_print_error",
      "sequence_id": "20032",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent to handle a device error, together with <code>system.uiop</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0, for a code whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printclean_print_error",
    "gateNote": ""
   },
@@ -352,7 +359,7 @@
     "print": {
      "command": "idle_ignore",
      "sequence_id": "20033",
-     "err": "50348044",
+     "err": "50348038",
      "type": 0
     }
    },
@@ -360,14 +367,13 @@
     "print": {
      "command": "idle_ignore",
      "sequence_id": "20033",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent to handle a device error. <code>err</code> is the error code as a decimal string; <code>type</code> is always 0.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0, for a code whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printidle_ignore--printignore",
    "gateNote": ""
   },
@@ -388,14 +394,13 @@
     "print": {
      "command": "ignore",
      "sequence_id": "20039",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent to handle a device error, with <code>param</code> <code>\"reserve\"</code> and the decimal error code in <code>err</code>. Ignore <code>job_id</code> when present.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0, for a code whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printidle_ignore--printignore",
    "gateNote": ""
   },
@@ -412,21 +417,20 @@
      "action": "close",
      "source": 1,
      "type": "dialog",
-     "err": "0300400C"
+     "err": "03004006"
     }
    },
    "res": {
     "system": {
      "command": "uiop",
      "sequence_id": "20034",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Sent with <code>print.clean_print_error</code>. Here <code>err</code> is 8 hex digits, not decimal.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0: sent when the user dismisses the error",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>: sent when the user dismisses the error",
    "anchor": "05-commands.md#systemuiop",
    "gateNote": ""
   },
@@ -446,14 +450,13 @@
     "print": {
      "command": "buzzer_ctrl",
      "sequence_id": "20035",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "The Slicer sends only the silence form, <code>mode</code> 0, from an error dialog. A Printer without a buzzer answers -19.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0, for a code whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printbuzzer_ctrl",
    "gateNote": ""
   },
@@ -473,8 +476,7 @@
     "print": {
      "command": "set_bed_temp",
      "sequence_id": "20012",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>temp</code> is in °C; 0 turns the heater off.",
@@ -501,11 +503,10 @@
     "print": {
      "command": "set_nozzle_temp",
      "sequence_id": "20014",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "The Slicer always sends <code>extruder_index</code>, 0 on a single-tool printer.",
+   "notes": "<code>extruder_index</code> is optional: absent means the tool that is current when the command runs (tool 0 on a Printer with more than 15 tools). The Slicer always sends it.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -528,8 +529,7 @@
     "print": {
      "command": "set_ctt",
      "sequence_id": "20040",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Use -2 and -4 only with the meanings the error model gives them; a firmware failure is -1.",
@@ -543,7 +543,7 @@
    "name": "print.xyz_ctrl",
    "group": "Motion and heat",
    "dir": "Slicer → Printer",
-   "purpose": "Jogs one axis by a relative distance in millimetres",
+   "purpose": "Jogs X, Y or Z by a relative distance, or moves it to a position",
    "req": {
     "print": {
      "command": "xyz_ctrl",
@@ -557,11 +557,10 @@
     "print": {
      "command": "xyz_ctrl",
      "sequence_id": "20037",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "Apply <code>dir</code> as given. Refuse with -19 while printing.",
+   "notes": "Either <code>dir</code> and <code>distance</code> (a jog) or <code>position</code> (a move to a position, in G-code coordinates), for <code>axis</code> X, Y or Z. Apply <code>dir</code> as given. Refuse with -19 while printing, for an axis that is not homed and for a request with both forms or neither; -4 when the firmware refuses. The Slicer homes with <code>print.home</code>; extruding is <code>print.set_extrusion_length</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -569,26 +568,107 @@
    "gateNote": ""
   },
   {
+   "name": "print.home",
+   "group": "Motion and heat",
+   "dir": "Slicer → Printer",
+   "purpose": "Homes axes",
+   "req": {
+    "print": {
+     "command": "home",
+     "sequence_id": "20039",
+     "axes": "xyz"
+    }
+   },
+   "res": {
+    "print": {
+     "command": "home",
+     "sequence_id": "20039",
+     "result": 0
+    }
+   },
+   "notes": "<code>axes</code> holds the letters <code>x</code>, <code>y</code> and <code>z</code>; absent or <code>\"\"</code> homes all three. Refused with -19 while a job is preparing or printing, for <code>z</code> while a job is paused, and while another homing runs. May reply <code>\"running\": true</code>; status <code>home_state</code> then reports <code>homing</code>, <code>idle</code> or <code>failed</code>, and <code>homed_axes</code> the homed axes.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "",
+   "gateNote": "",
+   "anchor": "05-commands.md#printhome"
+  },
+  {
+   "name": "print.set_extrusion_length",
+   "group": "Motion and heat",
+   "dir": "Slicer → Printer",
+   "purpose": "Extrudes or retracts on the current tool",
+   "req": {
+    "print": {
+     "command": "set_extrusion_length",
+     "sequence_id": "20043",
+     "extruder_index": 1,
+     "length": 10,
+     "speed": 5
+    }
+   },
+   "res": {
+    "print": {
+     "command": "set_extrusion_length",
+     "sequence_id": "20043",
+     "result": 0
+    }
+   },
+   "notes": "<code>length</code> is in millimetres, negative to retract; <code>speed</code>, optional, in mm/s. <code>extruder_index</code> must be the current tool when the extrusion runs, or the Printer refuses with -19, as it does while printing and for an extrusion the firmware would refuse.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "",
+   "anchor": "05-commands.md#printset_extrusion_length",
+   "gateNote": ""
+  },
+  {
+   "name": "print.motors_off",
+   "group": "Motion and heat",
+   "dir": "Slicer → Printer",
+   "purpose": "Turns the stepper motors off",
+   "req": {
+    "print": {
+     "command": "motors_off",
+     "sequence_id": "20041"
+    }
+   },
+   "res": {
+    "print": {
+     "command": "motors_off",
+     "sequence_id": "20041",
+     "result": 0
+    }
+   },
+   "notes": "No request fields. Afterwards <code>homed_axes</code> reports no axis homed. Refused with -19 while a job is printing or paused.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "",
+   "gateNote": "",
+   "anchor": "05-commands.md#printmotors_off"
+  },
+  {
    "name": "print.gcode_line",
    "group": "G-code",
    "dir": "Slicer → Printer",
-   "purpose": "Runs raw G-code lines",
+   "purpose": "Runs raw G-code lines: a console passthrough",
    "req": {
     "print": {
      "command": "gcode_line",
      "sequence_id": "20011",
-     "param": "G28\n"
+     "param": "M105\n"
     }
    },
    "res": {
     "print": {
      "command": "gcode_line",
      "sequence_id": "20011",
-     "result": "success",
-     "errno": 0
+     "result": 0,
+     "output": [
+      "T:25.0 /0.0 B:25.1 /0.0"
+     ]
     }
    },
-   "notes": "Fan changes arrive as <code>M106 P&lt;1|2|3&gt; S&lt;0-255&gt;</code> unless the status frames use the bit-field status form, which gets <code>print.set_fan</code> instead. A script that is one fan line sets that fan, or is -19 for a fan the Printer does not report. Treat a script with <code>M112</code> as an emergency stop that skips the queue and any command rate limit.",
+   "notes": "Pass the script to the firmware unchanged. A client sends every standard control as its own command. A script with <code>M112</code> is an emergency stop that skips the queue and any command rate limit; a client that offers an emergency stop sends <code>print.emergency_stop</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -611,8 +691,7 @@
     "print": {
      "command": "print_speed",
      "sequence_id": "20044",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>param</code> is a string, <code>\"1\"</code> to <code>\"4\"</code>. Report the level in <code>spd_lvl</code> and the speed factor in <code>spd_mag</code>.",
@@ -638,8 +717,7 @@
     "print": {
      "command": "print_option",
      "sequence_id": "20045",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "The Slicer sends one option per request.",
@@ -653,7 +731,7 @@
    "name": "print.set_fan",
    "group": "Fans and lights",
    "dir": "Slicer → Printer",
-   "purpose": "Sets the speed of one fan, for a Printer that uses the bit-field status form",
+   "purpose": "Sets the speed of one fan",
    "req": {
     "print": {
      "command": "set_fan",
@@ -666,16 +744,40 @@
     "print": {
      "command": "set_fan",
      "sequence_id": "20049",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "Without <code>device.airduct</code>, <code>fan_index</code> <code>1</code> is the part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage in steps of 10. Answer -19 for a fan the Printer does not report.",
+   "notes": "<code>fan_index</code> <code>1</code> is the active tool's part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage, 0 to 100, which the Printer rounds to its fan's steps. Answer -19 for a fan the Printer does not have or cannot set.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "the bit-field status form: status carries <code>cfg</code>, <code>fun</code>, <code>aux</code> and <code>stat</code> (Multi-tool Printers)",
+   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> with the manifest flags <code>support_aux_fan</code> and <code>support_chamber_fan</code> (<code>print.set_fan</code>)",
    "anchor": "05-commands.md#printset_fan",
    "gateNote": ""
+  },
+  {
+   "name": "print.close_air_filt",
+   "group": "Fans and lights",
+   "dir": "Slicer → Printer",
+   "purpose": "Stops the chamber-air purification after a print",
+   "req": {
+    "print": {
+     "command": "close_air_filt",
+     "sequence_id": "20095"
+    }
+   },
+   "res": {
+    "print": {
+     "command": "close_air_filt",
+     "sequence_id": "20095",
+     "result": 0
+    }
+   },
+   "notes": "No request fields. Offered while <code>stg_cur</code> is <code>66</code>, Purifying the chamber air. Outside stage 66 it changes nothing and is answered -19.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "manifest flag <code>support_air_purification</code> <code>true</code>, while status <code>stg_cur</code> is <code>66</code> (<code>print.close_air_filt</code>)",
+   "gateNote": "",
+   "anchor": "05-commands.md#printclose_air_filt"
   },
   {
    "name": "system.ledctrl",
@@ -698,8 +800,7 @@
     "system": {
      "command": "ledctrl",
      "sequence_id": "20046",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "One request per light; a client may switch <code>chamber_light</code> and <code>chamber_light2</code> together, and a Printer with one light answers the other with -19. <code>toolhead_light</code> is the active tool's light; <code>work_light</code> is answered -19 by a Printer without one, and -1 means the lights are not ready yet.",
@@ -725,8 +826,7 @@
     "print": {
      "command": "calibration",
      "sequence_id": "20036",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>option</code> is a bit mask: bit 1 bed levelling, bit 2 vibration compensation, bit 3 motor noise, and so on.",
@@ -748,7 +848,6 @@
      "nozzle_diameter": "0.4",
      "filaments": [
       {
-       "tray_id": 2,
        "ams_id": 0,
        "slot_id": 2,
        "extruder_id": 0,
@@ -766,11 +865,10 @@
     "print": {
      "command": "extrusion_cali_set",
      "sequence_id": "20061",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "Coefficients inside <code>filaments[]</code> are strings.",
+   "notes": "Coefficients inside <code>filaments[]</code> are strings. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; <code>extruder_id</code> and <code>nozzle_id</code> say where the result is stored.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "status <code>cali_version</code> ≥ 0 (Calibration)",
@@ -797,8 +895,7 @@
     "print": {
      "command": "extrusion_cali_del",
      "sequence_id": "20062",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "",
@@ -825,8 +922,7 @@
     "print": {
      "command": "extrusion_cali_get",
      "sequence_id": "20063",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "nozzle_diameter": "0.4",
      "filaments": [
       {
@@ -861,8 +957,7 @@
     "print": {
      "command": "refresh_nozzle",
      "sequence_id": "20068",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "",
@@ -888,11 +983,10 @@
     "upgrade": {
      "command": "upgrade_confirm",
      "sequence_id": "20081",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "The Cloud relays it only from the printer's owner.",
+   "notes": "Sent after the user agrees to an update the Printer offers: status <code>upgrade_state.new_version_state</code> <code>1</code>, or <code>upgrade_state.force_upgrade</code> <code>true</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "status <code>upgrade_state.force_upgrade</code> <code>true</code>, or status <code>upgrade_state.new_version_state</code> <code>1</code> without <code>dis_state</code> (Firmware and upgrade)",
@@ -915,11 +1009,10 @@
     "upgrade": {
      "command": "consistency_confirm",
      "sequence_id": "20082",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "The Cloud relays it only from the printer's owner.",
+   "notes": "Sent after the user agrees to the repair that <code>upgrade_state.consistency_request</code> <code>true</code> asks for.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "status <code>upgrade_state.consistency_request</code> <code>true</code>",
@@ -930,7 +1023,7 @@
    "name": "system.print_cache_set",
    "group": "System",
    "dir": "Slicer → Printer",
-   "purpose": "Sets whether files printed from the cloud stay on printer storage",
+   "purpose": "Sets whether files printed from a vendor's cloud service stay on the printer's storage",
    "req": {
     "system": {
      "command": "print_cache_set",
@@ -942,8 +1035,7 @@
     "system": {
      "command": "print_cache_set",
      "sequence_id": "20091",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "",
@@ -961,13 +1053,14 @@
    "req": {
     "print": {
      "command": "gcode_file",
-     "sequence_id": "1794816000123456789",
+     "sequence_id": "20055",
      "param": "benchy.gcode",
      "filament_mapping": [
       {
        "filament_index": 0,
        "ams_id": 0,
-       "slot_id": 2
+       "slot_id": 2,
+       "extruder_id": 0
       }
      ]
     }
@@ -975,27 +1068,52 @@
    "res": {
     "print": {
      "command": "gcode_file",
-     "sequence_id": "1794816000123456789",
-     "result": "success",
-     "errno": 0
+     "sequence_id": "20055",
+     "result": 0
     }
    },
-   "notes": "<code>param</code> is relative to the <code>gcodes</code> root. The Slicer sends <code>filament_mapping</code> only when the Printer advertises it, and does not wait for the reply.",
+   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "<code>filament_mapping</code> feature (level 5) for mapped starts",
+   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts",
    "anchor": "05-commands.md#printgcode_file",
    "gateNote": ""
+  },
+  {
+   "name": "files.space",
+   "group": "Files",
+   "dir": "Slicer → Printer",
+   "purpose": "Reports the free space in the gcodes root",
+   "req": {
+    "files": {
+     "command": "space",
+     "sequence_id": "20061"
+    }
+   },
+   "res": {
+    "files": {
+     "command": "space",
+     "sequence_id": "20061",
+     "result": 0,
+     "free_bytes": 31457280000
+    }
+   },
+   "notes": "No request fields. <code>free_bytes</code> counts the bytes available in the <code>gcodes</code> root, a nonnegative integer never truncated to 32 bits; -4 when the Printer cannot determine it. The Slicer sends it before it uploads a job, and fails closed when the command fails, the reply is malformed or the space is smaller than the file.",
+   "level": "4",
+   "levelName": "4 · Printable",
+   "gate": "",
+   "gateNote": "",
+   "anchor": "05-commands.md#files"
   },
   {
    "name": "files.list",
    "group": "Files",
    "dir": "Slicer → Printer",
-   "purpose": "Lists one directory level of printer storage",
+   "purpose": "Lists one directory level of the gcodes or timelapse root",
    "req": {
     "files": {
      "command": "list",
-     "sequence_id": "1794816000123456790",
+     "sequence_id": "20062",
      "root": "gcodes",
      "path": ""
     }
@@ -1003,39 +1121,52 @@
    "res": {
     "files": {
      "command": "list",
-     "sequence_id": "1794816000123456790",
-     "result": "success",
-     "errno": 0,
+     "sequence_id": "20062",
+     "result": 0,
      "root": "gcodes",
      "path": "",
      "entries": [
       {
-       "name": "benchy.gcode",
-       "path": "benchy.gcode",
+       "name": "archive",
+       "path": "archive",
+       "is_dir": true,
+       "size": 4096,
+       "modified": 1762900000
+      },
+      {
+       "name": "Cube.gcode",
+       "path": "Cube.gcode",
        "is_dir": false,
-       "size": 1843200,
-       "modified": 1794815000.5
+       "size": 1834512,
+       "modified": 1763012345
+      },
+      {
+       "name": "Vase.gcode.3mf",
+       "path": "Vase.gcode.3mf",
+       "is_dir": false,
+       "size": 2241907,
+       "modified": 1762998000
       }
      ],
      "truncated": false
     }
    },
-   "notes": "Keep <code>entries</code> under 56 KiB and set <code>truncated</code> when entries were left out. The Slicer waits 10 s for the reply.",
+   "notes": "<code>root</code> is <code>gcodes</code> (default) or <code>timelapse</code>; an omitted or empty <code>path</code> names the root. Directories first, then files, each sorted by name, never recursive. The whole reply stays within 56 KiB: the Printer drops entries from the end and sets <code>truncated</code>. A <code>path</code> that names a file fails with -19.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "LAN: —; Cloud: connector capability <code>files</code>",
-   "anchor": "05-commands.md#files",
-   "gateNote": ""
+   "gate": "",
+   "gateNote": "",
+   "anchor": "05-commands.md#files"
   },
   {
    "name": "files.metadata",
    "group": "Files",
    "dir": "Slicer → Printer",
-   "purpose": "Returns print time, filament use and temperatures of a file",
+   "purpose": "Reports a file's print time, filament and first-layer temperatures",
    "req": {
     "files": {
      "command": "metadata",
-     "sequence_id": "1763012345678901302",
+     "sequence_id": "20063",
      "root": "gcodes",
      "path": "Cube.gcode"
     }
@@ -1043,9 +1174,8 @@
    "res": {
     "files": {
      "command": "metadata",
-     "sequence_id": "1763012345678901302",
-     "result": "success",
-     "errno": 0,
+     "sequence_id": "20063",
+     "result": 0,
      "path": "Cube.gcode",
      "size": 1834512,
      "modified": 1763012345,
@@ -1056,22 +1186,22 @@
      "nozzle_temp": 220
     }
    },
-   "notes": "The Printer derives the values from the file; missing ones count as 0.",
+   "notes": "<code>path</code> is required, as the list gives it, in the <code>gcodes</code> or <code>timelapse</code> root. The Printer derives the values from the file: <code>estimated_time</code> in seconds, <code>filament_total</code> in millimetres, <code>filament_weight_total</code> in grams; a value the file does not give is left out, and a client reads it as 0. A <code>path</code> that names a directory fails with -19.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "LAN: —; Cloud: connector capability <code>files</code>",
-   "anchor": "05-commands.md#files",
-   "gateNote": ""
+   "gate": "",
+   "gateNote": "",
+   "anchor": "05-commands.md#files"
   },
   {
    "name": "files.delete",
    "group": "Files",
    "dir": "Slicer → Printer",
-   "purpose": "Deletes one file in the gcodes root",
+   "purpose": "Deletes one regular file in the gcodes root, or a timelapse video with its picture",
    "req": {
     "files": {
      "command": "delete",
-     "sequence_id": "1763012345678901303",
+     "sequence_id": "20064",
      "root": "gcodes",
      "path": "Cube.gcode"
     }
@@ -1079,484 +1209,27 @@
    "res": {
     "files": {
      "command": "delete",
-     "sequence_id": "1763012345678901303",
-     "result": "success",
-     "errno": 0,
+     "sequence_id": "20064",
+     "result": 0,
      "path": "Cube.gcode"
     }
    },
-   "notes": "Writes are allowed in <code>gcodes</code> only, and a directory fails.",
+   "notes": "Takes the <code>gcodes</code> and the <code>timelapse</code> root. In <code>timelapse</code> the file is a video, and its picture goes with it; a picture's path, and the video the Printer is still recording, answer -19. A directory fails, and so does a write the Printer refuses while a job is loaded. The reply echoes <code>path</code>.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "LAN: —; Cloud: connector capability <code>files</code>",
-   "anchor": "05-commands.md#files",
-   "gateNote": ""
-  },
-  {
-   "name": "print.ams_change_filament",
-   "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Loads a slot into the tool, or unloads the tool",
-   "req": {
-    "print": {
-     "command": "ams_change_filament",
-     "sequence_id": "20050",
-     "target": 2,
-     "ams_id": 0,
-     "slot_id": 2,
-     "curr_temp": 210,
-     "tar_temp": 255
-    }
-   },
-   "res": {
-    "print": {
-     "command": "ams_change_filament",
-     "sequence_id": "20050",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "<code>slot_id</code> 255 means unload; <code>ams_id</code> 255 with <code>slot_id</code> 0 loads the external spool. Report progress in <code>tray_tar</code>/<code>tray_now</code>.",
-   "level": "5",
-   "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
-   "anchor": "05-commands.md#filament",
-   "gateNote": ""
-  },
-  {
-   "name": "print.ams_control",
-   "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Resumes, retries or aborts a filament change in progress",
-   "req": {
-    "print": {
-     "command": "ams_control",
-     "sequence_id": "20047",
-     "param": "resume"
-    }
-   },
-   "res": {
-    "print": {
-     "command": "ams_control",
-     "sequence_id": "20047",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "<code>param</code> is <code>resume</code>, <code>reset</code>, <code>pause</code>, <code>done</code> or <code>abort</code>.",
-   "level": "5",
-   "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
-   "anchor": "05-commands.md#filament",
-   "gateNote": ""
-  },
-  {
-   "name": "print.ams_user_setting",
-   "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Sets box RFID and remaining-filament options",
-   "req": {
-    "print": {
-     "command": "ams_user_setting",
-     "sequence_id": "20053",
-     "ams_id": -1,
-     "startup_read_option": false,
-     "tray_read_option": true,
-     "calibrate_remain_flag": false
-    }
-   },
-   "res": {
-    "print": {
-     "command": "ams_user_setting",
-     "sequence_id": "20053",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "The Slicer sends <code>ams_id</code> -1, meaning all boxes.",
-   "level": "5",
-   "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
-   "anchor": "05-commands.md#filament",
-   "gateNote": ""
-  },
-  {
-   "name": "print.ams_filament_setting",
-   "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Records the filament loaded in one slot",
-   "req": {
-    "print": {
-     "command": "ams_filament_setting",
-     "sequence_id": "20044",
-     "ams_id": 0,
-     "slot_id": 2,
-     "tray_id": 2,
-     "tray_info_idx": "OFY9muEs",
-     "tray_type": "ABS",
-     "tray_color": "F72323FF",
-     "nozzle_temp_min": 240,
-     "nozzle_temp_max": 270
-    }
-   },
-   "res": {
-    "print": {
-     "command": "ams_filament_setting",
-     "sequence_id": "20044",
-     "result": "success",
-     "errno": 0,
-     "ams_id": 0,
-     "slot_id": 2,
-     "tray_id": 2,
-     "tray_info_idx": "OFY9muEs",
-     "setting_id": "",
-     "tray_type": "ABS",
-     "tray_color": "F72323FF",
-     "nozzle_temp_min": 240,
-     "nozzle_temp_max": 270
-    }
-   },
-   "notes": "Address by <code>ams_id</code>/<code>slot_id</code> and ignore <code>tray_id</code>. Reply (SHOULD) with the complete slot as stored; a failure reply carries no slot fields. Then publish the new <code>ams</code> or <code>vir_slot</code>.",
-   "level": "5",
-   "levelName": "5 · Multi-material",
-   "gate": "<code>filament_slots</code>",
-   "anchor": "05-commands.md#filament",
-   "gateNote": ""
-  },
-  {
-   "name": "print.ams_get_rfid",
-   "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Re-reads the RFID tag of a slot",
-   "req": {
-    "print": {
-     "command": "ams_get_rfid",
-     "sequence_id": "20054",
-     "tray_id": 1
-    }
-   },
-   "res": {
-    "print": {
-     "command": "ams_get_rfid",
-     "sequence_id": "20054",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "<code>tray_id</code> is the flat index 4 × <code>ams_id</code> + <code>slot_id</code>.",
-   "level": "5",
-   "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
-   "anchor": "05-commands.md#filament",
-   "gateNote": ""
-  },
-  {
-   "name": "print.auto_stop_ams_dry",
-   "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Stops box drying",
-   "req": {
-    "print": {
-     "command": "auto_stop_ams_dry",
-     "sequence_id": "20055"
-    }
-   },
-   "res": {
-    "print": {
-     "command": "auto_stop_ams_dry",
-     "sequence_id": "20055",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "No request fields.",
-   "level": "5",
-   "levelName": "5 · Multi-material",
-   "gate": "<code>fms</code> + advertised",
-   "anchor": "05-commands.md#filament",
-   "gateNote": ""
-  },
-  {
-   "name": "camera.ipcam_record_set",
-   "group": "Camera",
-   "dir": "Slicer → Printer",
-   "purpose": "Turns video recording during prints on or off",
-   "req": {
-    "camera": {
-     "command": "ipcam_record_set",
-     "sequence_id": "20071",
-     "control": "enable"
-    }
-   },
-   "res": {
-    "camera": {
-     "command": "ipcam_record_set",
-     "sequence_id": "20071",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "Report the value in <code>ipcam.ipcam_record</code>.",
-   "level": "6",
-   "levelName": "6 · Camera",
-   "gate": "status <code>ipcam.ipcam_dev</code> <code>\"1\"</code> or absent, and status <code>sdcard</code> <code>true</code>",
-   "anchor": "05-commands.md#camera-and-ai-detection",
-   "gateNote": ""
-  },
-  {
-   "name": "camera.ipcam_timelapse",
-   "group": "Camera",
-   "dir": "Slicer → Printer",
-   "purpose": "Turns timelapse capture on or off",
-   "req": {
-    "camera": {
-     "command": "ipcam_timelapse",
-     "sequence_id": "20070",
-     "control": "enable"
-    }
-   },
-   "res": {
-    "camera": {
-     "command": "ipcam_timelapse",
-     "sequence_id": "20070",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "Report the value in <code>ipcam.timelapse</code>.",
-   "level": "6",
-   "levelName": "6 · Camera",
    "gate": "",
-   "anchor": "05-commands.md#camera-and-ai-detection",
-   "gateNote": ""
-  },
-  {
-   "name": "camera.ipcam_resolution_set",
-   "group": "Camera",
-   "dir": "Slicer → Printer",
-   "purpose": "Sets the camera resolution to 720p or 1080p",
-   "req": {
-    "camera": {
-     "command": "ipcam_resolution_set",
-     "sequence_id": "20072",
-     "resolution": "1080p"
-    }
-   },
-   "res": {
-    "camera": {
-     "command": "ipcam_resolution_set",
-     "sequence_id": "20072",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "Report the value in <code>ipcam.resolution</code>.",
-   "level": "6",
-   "levelName": "6 · Camera",
-   "gate": "<code>support_1080dpi</code> <code>true</code> (manifest or status) and more than one status <code>ipcam.resolution_supported</code> value",
-   "anchor": "05-commands.md#camera-and-ai-detection",
-   "gateNote": ""
-  },
-  {
-   "name": "xcam.xcam_control_set",
-   "group": "Camera",
-   "dir": "Slicer → Printer",
-   "purpose": "Turns an AI-detection module on or off",
-   "req": {
-    "xcam": {
-     "command": "xcam_control_set",
-     "sequence_id": "23002",
-     "module_name": "spaghetti_detector",
-     "control": true,
-     "enable": true,
-     "print_halt": true,
-     "halt_print_sensitivity": "medium"
-    }
-   },
-   "res": {
-    "xcam": {
-     "command": "xcam_control_set",
-     "sequence_id": "23002",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "Accept the aliases, and report canonical module names in the <code>xcam</code> status object.",
-   "level": "6",
-   "levelName": "6 · Camera",
-   "gate": "per module (manifest or status): <code>printing_monitor</code> <code>support_ai_monitoring</code>, <code>first_layer_inspector</code> <code>support_first_layer_inspect</code>, <code>buildplate_marker_detector</code> <code>support_build_plate_marker_detect</code> or status <code>xcam.buildplate_marker_detector</code>; the other detectors have no OPCP signal",
-   "anchor": "05-commands.md#camera-and-ai-detection",
-   "gateNote": ""
-  },
-  {
-   "name": "pushing.hibernate",
-   "group": "Session",
-   "dir": "Cloud → Printer",
-   "purpose": "Tells the Printer that nobody watches it through the Cloud",
-   "req": {
-    "pushing": {
-     "command": "hibernate",
-     "sequence_id": "90003"
-    }
-   },
-   "res": {
-    "pushing": {
-     "command": "hibernate",
-     "sequence_id": "90003",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "The Cloud's own: honour it on the Cloud channel, whatever band its <code>sequence_id</code> is in, and answer it <code>-19</code> on the LAN. Stop status reports and idle reports on the Cloud leg; keep replies and <code>pushing.pushall</code> answers flowing.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "Sent by the Cloud only, to a Printer whose connector capability map sets <code>hibernate</code>",
    "gateNote": "",
-   "anchor": "05-commands.md#pushinghibernate--pushingawake"
-  },
-  {
-   "name": "pushing.awake",
-   "group": "Session",
-   "dir": "Cloud → Printer",
-   "purpose": "Tells the Printer that someone watches it through the Cloud again",
-   "req": {
-    "pushing": {
-     "command": "awake",
-     "sequence_id": "90001"
-    }
-   },
-   "res": {
-    "pushing": {
-     "command": "awake",
-     "sequence_id": "90001",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "The Cloud's own: honour it on the Cloud channel, whatever band its <code>sequence_id</code> is in, and answer it <code>-19</code> on the LAN. Resume status reports; send no snapshot, since whoever needs a full frame sends <code>pushing.pushall</code>. Every Cloud session starts awake.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "Sent by the Cloud only, to a Printer whose connector capability map sets <code>hibernate</code>",
-   "gateNote": "",
-   "anchor": "05-commands.md#pushinghibernate--pushingawake"
-  },
-  {
-   "name": "upgrade.start",
-   "group": "Firmware",
-   "dir": "Slicer or Cloud → Printer",
-   "purpose": "Starts a firmware update, or the Printer service's own update",
-   "req": {
-    "upgrade": {
-     "command": "start",
-     "sequence_id": "20080",
-     "url": "https://firmware.example.com/ota/printer-1.10.0.bin",
-     "module": "ota",
-     "version": "01.10.00.00",
-     "src_id": 1
-    }
-   },
-   "res": {
-    "upgrade": {
-     "command": "start",
-     "sequence_id": "20080",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "The Cloud relays only <code>module</code> <code>\"orcasonar\"</code>, the Printer service's own update, and only from the printer's owner. A Printer that cannot update its own service answers it -19. A firmware module reports its progress in <code>upgrade_state</code>.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "Cloud: only <code>module: \"orcasonar\"</code>, from the owner",
-   "anchor": "05-commands.md#upgradestart",
-   "gateNote": ""
-  },
-  {
-   "name": "print.project_file",
-   "group": "Cloud",
-   "dir": "Cloud → Printer",
-   "purpose": "Downloads a file from a Cloud URL into gcodes and optionally starts it",
-   "req": {
-    "print": {
-     "command": "project_file",
-     "sequence_id": "2000004711",
-     "url": "https://api.example.com/api/v1/printers/11111111-1111-4111-8111-111111111111/print-jobs/5d0c7e2a-0000-4000-8000-000000000001/download?token=<download-token>",
-     "param": "benchy.gcode",
-     "subtask_name": "benchy",
-     "size": 1843200,
-     "start": true,
-     "expires_at": 1794816900
-    }
-   },
-   "res": {
-    "print": {
-     "command": "project_file",
-     "sequence_id": "2000004711",
-     "result": "success",
-     "errno": 0,
-     "filename": "benchy.gcode",
-     "size": 1843200
-    }
-   },
-   "notes": "Download with <code>Authorization: Bearer</code>, store atomically, start unless <code>start</code> is false, reply once. Apply <code>filament_mapping</code> as on <code>print.gcode_file</code>.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "",
-   "anchor": "05-commands.md#printproject_file",
-   "gateNote": ""
-  },
-  {
-   "name": "files.thumbnails",
-   "group": "Files",
-   "dir": "Cloud → Printer",
-   "purpose": "Returns embedded thumbnails, base64-encoded, through the Cloud",
-   "req": {
-    "files": {
-     "command": "thumbnails",
-     "sequence_id": "1763012345678901304",
-     "root": "gcodes",
-     "paths": [
-      "Cube.gcode"
-     ],
-     "max_width": 64,
-     "max_bytes": 40960
-    }
-   },
-   "res": {
-    "files": {
-     "command": "thumbnails",
-     "sequence_id": "1763012345678901304",
-     "result": "success",
-     "errno": 0,
-     "root": "gcodes",
-     "items": [
-      {
-       "path": "Cube.gcode",
-       "size": 1834512,
-       "modified": 1763012345,
-       "width": 48,
-       "height": 48,
-       "content_type": "image/png",
-       "data": "iVBORw0KGgo="
-      }
-     ]
-    }
-   },
-   "notes": "Cloud only, Cloud capability <code>file_thumbnails</code>. Slicers use it only through the Cloud. Up to 40 paths, image data within <code>max_bytes</code> and the whole reply under 56 KiB.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "connector capability <code>file_thumbnails</code>",
-   "anchor": "05-commands.md#files",
-   "gateNote": ""
+   "anchor": "05-commands.md#files"
   },
   {
    "name": "files.move",
    "group": "Files",
-   "dir": "Cloud → Printer",
+   "dir": "Slicer → Printer",
    "purpose": "Renames or moves a file inside the gcodes root",
    "req": {
     "files": {
      "command": "move",
-     "sequence_id": "2004211401",
+     "sequence_id": "20065",
      "root": "gcodes",
      "path": "Cube.gcode",
      "to": "archive/Cube.gcode"
@@ -1565,377 +1238,92 @@
    "res": {
     "files": {
      "command": "move",
-     "sequence_id": "2004211401",
-     "result": "success",
-     "errno": 0,
-     "path": "Cube.gcode"
+     "sequence_id": "20065",
+     "result": 0,
+     "path": "Cube.gcode",
+     "to": "archive/Cube.gcode"
     }
    },
-   "notes": "Cloud capability <code>files</code>. The destination must not exist, and its parent directory must.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "connector capability <code>files</code>",
-   "anchor": "05-commands.md#files",
-   "gateNote": ""
-  },
-  {
-   "name": "files.mkdir",
-   "group": "Files",
-   "dir": "Cloud → Printer",
-   "purpose": "Creates a directory, with any missing parents",
-   "req": {
-    "files": {
-     "command": "mkdir",
-     "sequence_id": "2004211402",
-     "root": "gcodes",
-     "path": "archive"
-    }
-   },
-   "res": {
-    "files": {
-     "command": "mkdir",
-     "sequence_id": "2004211402",
-     "result": "success",
-     "errno": 0,
-     "path": "archive"
-    }
-   },
-   "notes": "Cloud capability <code>files</code>. An existing directory is a success.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "connector capability <code>files</code>",
-   "anchor": "05-commands.md#files",
-   "gateNote": ""
-  },
-  {
-   "name": "files.rmdir",
-   "group": "Files",
-   "dir": "Cloud → Printer",
-   "purpose": "Removes one empty directory",
-   "req": {
-    "files": {
-     "command": "rmdir",
-     "sequence_id": "2004211403",
-     "root": "gcodes",
-     "path": "archive"
-    }
-   },
-   "res": {
-    "files": {
-     "command": "rmdir",
-     "sequence_id": "2004211403",
-     "result": "success",
-     "errno": 0,
-     "path": "archive"
-    }
-   },
-   "notes": "Cloud capability <code>files</code>. A regular file, a directory that is not empty, and the root itself fail.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "connector capability <code>files</code>",
+   "notes": "Only in the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. <code>to</code> is the destination, relative to the same root: it must not exist yet, and its parent directory must. The reply echoes <code>path</code> and <code>to</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
+   "level": "4",
+   "levelName": "4 · Printable (optional)",
+   "gate": "",
    "gateNote": "",
    "anchor": "05-commands.md#files"
   },
   {
-   "name": "files.upload",
+   "name": "files.mkdir",
    "group": "Files",
-   "dir": "Cloud → Printer",
-   "purpose": "Pushes a printer file to the Cloud for a browser download",
+   "dir": "Slicer → Printer",
+   "purpose": "Creates a directory in the gcodes root, with any missing parents",
    "req": {
     "files": {
-     "command": "upload",
-     "sequence_id": "2004211400",
-     "export_id": "0f3c2a1b4d5e6f708192a3b4c5d6e7f8",
-     "attempt_id": "6a1e9c40-0000-4000-8000-000000000001",
-     "ticket": "<opaque>",
+     "command": "mkdir",
+     "sequence_id": "20066",
      "root": "gcodes",
-     "path": "Cube.gcode",
-     "size": 1834512,
-     "modified": 1763012345,
-     "budget_s": 600,
-     "allow_while_printing": true
+     "path": "archive/2026"
     }
    },
    "res": {
     "files": {
-     "command": "upload",
-     "sequence_id": "2004211400",
-     "result": "success",
-     "errno": 0,
-     "state": "started",
-     "export_id": "0f3c2a1b4d5e6f708192a3b4c5d6e7f8",
-     "attempt_id": "6a1e9c40-0000-4000-8000-000000000001",
-     "remaining_s": 600
+     "command": "mkdir",
+     "sequence_id": "20066",
+     "result": 0,
+     "path": "archive/2026"
     }
    },
-   "notes": "Optional, Cloud capability <code>file_download</code>. Answer within the Cloud's 8 s timeout; one export runs at a time. Unsupported on the LAN.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "connector capability <code>file_download</code>",
-   "anchor": "05-commands.md#files",
-   "gateNote": ""
+   "notes": "Only in the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. An existing directory is a success. The reply echoes <code>path</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
+   "level": "4",
+   "levelName": "4 · Printable (optional)",
+   "gate": "",
+   "gateNote": "",
+   "anchor": "05-commands.md#files"
   },
   {
-   "name": "files.upload_cancel",
+   "name": "files.rmdir",
    "group": "Files",
-   "dir": "Cloud → Printer",
-   "purpose": "Aborts a running files.upload",
+   "dir": "Slicer → Printer",
+   "purpose": "Removes one empty directory from the gcodes root",
    "req": {
     "files": {
-     "command": "upload_cancel",
-     "sequence_id": "2004211403",
-     "export_id": "0f3c2a1b4d5e6f708192a3b4c5d6e7f8",
-     "attempt_id": "6a1e9c40-0000-4000-8000-000000000001"
+     "command": "rmdir",
+     "sequence_id": "20067",
+     "root": "gcodes",
+     "path": "archive/2026"
     }
    },
    "res": {
     "files": {
-     "command": "upload_cancel",
-     "sequence_id": "2004211403",
-     "result": "success",
-     "errno": 0,
-     "cancelled": true
+     "command": "rmdir",
+     "sequence_id": "20067",
+     "result": 0,
+     "path": "archive/2026"
     }
    },
-   "notes": "Optional, Cloud channel only. Frees the export slot and answers <code>cancelled</code> true or false.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "connector capability <code>file_download</code>",
-   "anchor": "05-commands.md#files",
-   "gateNote": ""
-  },
-  {
-   "name": "timelapse.wake",
-   "group": "Camera",
-   "dir": "Cloud → Printer",
-   "purpose": "Asks the Printer to open its timelapse signaling socket now",
-   "req": {
-    "timelapse": {
-     "command": "wake",
-     "sequence_id": "90000"
-    }
-   },
-   "res": {
-    "timelapse": {
-     "command": "wake",
-     "sequence_id": "90000",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "Cloud capability <code>timelapse</code>. Fixed <code>sequence_id</code> <code>90000</code>; never deduplicate it. Not implemented: -19; cannot serve a transfer: -1.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "connector capability <code>timelapse</code>",
-   "anchor": "05-commands.md#camera-and-ai-detection",
-   "gateNote": ""
-  },
-  {
-   "name": "system.get_access_code",
-   "group": "System",
-   "dir": "Cloud → Printer",
-   "purpose": "Returns the LAN access code",
-   "req": {
-    "system": {
-     "command": "get_access_code",
-     "sequence_id": "2000004710"
-    }
-   },
-   "res": {
-    "system": {
-     "command": "get_access_code",
-     "sequence_id": "2000004710",
-     "result": "success",
-     "errno": 0,
-     "access_code": "<access-code>"
-    }
-   },
-   "notes": "Sent by the Cloud for an owner's or operator's printer-information request. A <code>vendor_backend</code> manifest at <code>Core</code> must list it.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "Cloud: owner or operator role, for the printer-information request",
-   "anchor": "05-commands.md#systemget_access_code",
-   "gateNote": ""
-  },
-  {
-   "name": "system.set_update_policy",
-   "group": "Cloud",
-   "dir": "Cloud → Printer",
-   "purpose": "Sets the release channel of the Printer service's own updates; it never installs one by itself",
-   "req": {
-    "system": {
-     "command": "set_update_policy",
-     "sequence_id": "2000004712",
-     "enabled": false,
-     "channel": "beta"
-    }
-   },
-   "res": {
-    "system": {
-     "command": "set_update_policy",
-     "sequence_id": "2000004712",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "The Cloud sends it after the first SUBSCRIBE of every session, with <code>enabled</code> <code>false</code> for older Printer services and no <code>channel</code>, so the Printer keeps its own channel; it sends <code>channel</code> only when the owner changes it through the Cloud, and relays the command only from the owner. A Printer ignores <code>enabled</code>. Unless implemented, answer -19 <code>\"unsupported command\"</code>.",
-   "level": "7",
-   "levelName": "7 · Cloud",
+   "notes": "Only in the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. A regular file, a directory that is not empty, and the root itself fail with -19. The reply echoes <code>path</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
+   "level": "4",
+   "levelName": "4 · Printable (optional)",
    "gate": "",
-   "anchor": "05-commands.md#systemset_update_policy",
-   "gateNote": ""
-  },
-  {
-   "name": "system.set_settings",
-   "group": "Cloud",
-   "dir": "Cloud → Printer",
-   "purpose": "Applies Cloud-editable device settings",
-   "req": {
-    "system": {
-     "command": "set_settings",
-     "sequence_id": "2000004713",
-     "camera": {
-      "enabled": true,
-      "fps": 8
-     },
-     "discovery": {
-      "mdns_enabled": false
-     }
-    }
-   },
-   "res": {
-    "system": {
-     "command": "set_settings",
-     "sequence_id": "2000004713",
-     "result": "success",
-     "errno": 0,
-     "applied": "restarting"
-    }
-   },
-   "notes": "This entry defines the settings shape; a Printer whose settings differ answers -19 <code>\"unsupported command\"</code>. The <code>devices</code> section maps lights and fans, applies at once (<code>\"applied\": \"now\"</code>), and a refusal names its <code>field</code> and <code>object</code>.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "",
-   "anchor": "05-commands.md#systemset_settings",
-   "gateNote": ""
-  },
-  {
-   "name": "system.get_settings",
-   "group": "Cloud",
-   "dir": "Cloud → Printer",
-   "purpose": "Returns the current Cloud-editable settings",
-   "req": {
-    "system": {
-     "command": "get_settings",
-     "sequence_id": "2000004714"
-    }
-   },
-   "res": {
-    "system": {
-     "command": "get_settings",
-     "sequence_id": "2000004714",
-     "result": "success",
-     "errno": 0,
-     "settings": {
-      "camera": {
-       "enabled": false,
-       "source_type": "mjpeg",
-       "source_url": "http://192.0.2.10/webcam/?action=stream",
-       "fps": 8,
-       "max_peers": 2
-      },
-      "discovery": {
-       "mdns_enabled": true,
-       "ssdp_enabled": true
-      },
-      "moonraker_compat": {
-       "enabled": false
-      }
-     },
-     "local": {
-      "camera_webrtc_enabled": true,
-      "update_enabled": true,
-      "update_channel": "stable",
-      "connector_version": "1.4.2",
-      "camera_source_available": true,
-      "update_busy": false,
-      "update_last_check": 1794816000,
-      "update_last_outcome": "up_to_date",
-      "update_latest_version": "1.4.2"
-     }
-    }
-   },
-   "notes": "Never served from a duplicate cache. <code>settings.devices</code> is the stored light and fan mapping, and <code>local.devices</code> the view an editor shows, at most 16 KiB.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "",
-   "anchor": "05-commands.md#systemget_settings",
-   "gateNote": ""
-  },
-  {
-   "name": "info.get_macros",
-   "group": "Cloud",
-   "dir": "Cloud → Printer",
-   "purpose": "Lists the firmware macros a person can run",
-   "req": {
-    "info": {
-     "command": "get_macros",
-     "sequence_id": "2000004720"
-    }
-   },
-   "res": {
-    "info": {
-     "command": "get_macros",
-     "sequence_id": "2000004720",
-     "result": "success",
-     "errno": 0,
-     "macros": [
-      {
-       "name": "LIGHTS_ON",
-       "description": "Case light on"
-      },
-      {
-       "name": "PURGE",
-       "description": "",
-       "params": [
-        {
-         "name": "LENGTH",
-         "default": "30"
-        },
-        {
-         "name": "TEMP"
-        }
-       ]
-      }
-     ],
-     "truncated": false
-    }
-   },
-   "notes": "At most 200 macros, sorted by name, without helper macros; the whole reply within 48 KiB, with <code>truncated</code> when anything was cut. A macro runs as <code>print.gcode_line</code>.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "connector capability <code>macros</code>",
-   "anchor": "05-commands.md#infoget_macros",
-   "gateNote": ""
+   "gateNote": "",
+   "anchor": "05-commands.md#files"
   },
   {
    "name": "info.get_print_history",
-   "group": "Cloud",
-   "dir": "Slicer or Cloud → Printer",
+   "group": "Print history",
+   "dir": "Slicer → Printer",
    "purpose": "Reads the print jobs the Printer keeps, newest first, with totals",
    "req": {
     "info": {
      "command": "get_print_history",
-     "sequence_id": "2000004730",
+     "sequence_id": "20093",
      "limit": 2
     }
    },
    "res": {
     "info": {
      "command": "get_print_history",
-     "sequence_id": "2000004730",
-     "result": "success",
-     "errno": 0,
+     "sequence_id": "20093",
+     "result": 0,
      "stats": {
       "total_prints": 12,
       "completed": 9,
@@ -1966,11 +1354,412 @@
      "truncated": false
     }
    },
-   "notes": "The history lives on the Printer; the Cloud keeps none. <code>limit</code> 1–50, default 50. Jobs newest first, with status <code>printing</code>, <code>paused</code>, <code>completed</code>, <code>cancelled</code>, <code>failed</code> or <code>interrupted</code>; <code>ended_time</code> is null only while printing or paused, <code>duration_seconds</code> also when the Printer recorded no time, and a job found cut off (for example by a restart) is <code>interrupted</code> with <code>ended_time</code> when it was found; <code>stats</code> count every finished job the Printer may return. The <code>info</code> object stays within 48 KiB, oldest jobs dropped first, with <code>truncated</code>. Jobs from before the current pairing are never returned. Answered from current history, also while the firmware is disconnected; <code>-19</code> from a Printer without a history.",
-   "level": "7",
-   "levelName": "7 · Cloud",
-   "gate": "Cloud: connector capability <code>print_history</code>; LAN: listed in <code>supported_commands</code>",
+   "notes": "The history lives on the Printer. <code>limit</code> 1–50, default 50. Jobs newest first, with status <code>printing</code>, <code>paused</code>, <code>completed</code>, <code>cancelled</code>, <code>failed</code> or <code>interrupted</code>; <code>ended_time</code> is null only while printing or paused, <code>duration_seconds</code> also when the Printer recorded no time, and a job found cut off (for example by a restart) is <code>interrupted</code> with <code>ended_time</code> when it was found; <code>stats</code> count every finished job the Printer keeps. The <code>info</code> object stays within 48 KiB, oldest jobs dropped first, with <code>truncated</code>. Answered from all the history the Printer keeps, never from a cached copy, also while the firmware is disconnected; a Printer with no jobs answers with <code>jobs</code> <code>[]</code> and every total <code>0</code>.",
+   "level": "4",
+   "levelName": "4 · Printable",
+   "gate": "",
    "anchor": "05-commands.md#infoget_print_history",
+   "gateNote": ""
+  },
+  {
+   "name": "print.ams_change_filament",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Loads a slot into the tool, or unloads the tool",
+   "req": {
+    "print": {
+     "command": "ams_change_filament",
+     "sequence_id": "20050",
+     "ams_id": 0,
+     "slot_id": 2,
+     "extruder_id": 0,
+     "curr_temp": 210,
+     "tar_temp": 255
+    }
+   },
+   "res": {
+    "print": {
+     "command": "ams_change_filament",
+     "sequence_id": "20050",
+     "result": 0
+    }
+   },
+   "notes": "Load the slot <code>(ams_id, slot_id)</code> into the tool <code>extruder_id</code>; <code>slot_id</code> 255 unloads the tool <code>extruder_id</code>. Tool <em>n</em>'s external spool is <code>ams_id</code> 255 − <em>n</em>, <code>slot_id</code> 0. Refuse with -19 a slot that cannot reach the tool; ignore <code>target</code>. Report progress in <code>ams_status</code> and the tool's <code>star</code> and <code>snow</code> in <code>device.extruder</code>.",
+   "level": "5",
+   "levelName": "5 · Multi-material",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
+   "anchor": "05-commands.md#filament",
+   "gateNote": ""
+  },
+  {
+   "name": "print.ams_control",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Resumes, retries or aborts a filament change in progress",
+   "req": {
+    "print": {
+     "command": "ams_control",
+     "sequence_id": "20047",
+     "param": "resume"
+    }
+   },
+   "res": {
+    "print": {
+     "command": "ams_control",
+     "sequence_id": "20047",
+     "result": 0
+    }
+   },
+   "notes": "<code>param</code> is <code>resume</code>, <code>reset</code>, <code>pause</code>, <code>done</code> or <code>abort</code>.",
+   "level": "5",
+   "levelName": "5 · Multi-material",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
+   "anchor": "05-commands.md#filament",
+   "gateNote": ""
+  },
+  {
+   "name": "print.ams_user_setting",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Sets box RFID and remaining-filament options",
+   "req": {
+    "print": {
+     "command": "ams_user_setting",
+     "sequence_id": "20053",
+     "ams_id": -1,
+     "startup_read_option": false,
+     "tray_read_option": true,
+     "calibrate_remain_flag": false
+    }
+   },
+   "res": {
+    "print": {
+     "command": "ams_user_setting",
+     "sequence_id": "20053",
+     "result": 0
+    }
+   },
+   "notes": "The Slicer sends <code>ams_id</code> -1, meaning all boxes.",
+   "level": "5",
+   "levelName": "5 · Multi-material",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
+   "anchor": "05-commands.md#filament",
+   "gateNote": ""
+  },
+  {
+   "name": "print.ams_filament_setting",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Records the filament loaded in one slot",
+   "req": {
+    "print": {
+     "command": "ams_filament_setting",
+     "sequence_id": "20044",
+     "ams_id": 0,
+     "slot_id": 2,
+     "tray_info_idx": "OFY9muEs",
+     "tray_type": "ABS",
+     "tray_color": "F72323FF",
+     "nozzle_temp_min": 240,
+     "nozzle_temp_max": 270
+    }
+   },
+   "res": {
+    "print": {
+     "command": "ams_filament_setting",
+     "sequence_id": "20044",
+     "result": 0,
+     "ams_id": 0,
+     "slot_id": 2,
+     "tray_info_idx": "OFY9muEs",
+     "setting_id": "",
+     "tray_type": "ABS",
+     "tray_color": "F72323FF",
+     "nozzle_temp_min": 240,
+     "nozzle_temp_max": 270
+    }
+   },
+   "notes": "Address by <code>ams_id</code>/<code>slot_id</code> and ignore <code>tray_id</code>. Reply (SHOULD) with the complete slot as stored; a failure reply carries no slot fields. Then publish the new <code>ams</code> or <code>vir_slot</code>.",
+   "level": "5",
+   "levelName": "5 · Multi-material",
+   "gate": "manifest flag <code>support_filament_slots</code> <code>true</code>",
+   "anchor": "05-commands.md#filament",
+   "gateNote": ""
+  },
+  {
+   "name": "print.ams_get_rfid",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Re-reads the RFID tag of a slot",
+   "req": {
+    "print": {
+     "command": "ams_get_rfid",
+     "sequence_id": "20054",
+     "ams_id": 0,
+     "slot_id": 1
+    }
+   },
+   "res": {
+    "print": {
+     "command": "ams_get_rfid",
+     "sequence_id": "20054",
+     "result": 0
+    }
+   },
+   "notes": "Address the slot by <code>ams_id</code> and <code>slot_id</code>; ignore <code>tray_id</code>. The tray's <code>rfid_state</code> shows the read.",
+   "level": "5",
+   "levelName": "5 · Multi-material",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
+   "anchor": "05-commands.md#filament",
+   "gateNote": ""
+  },
+  {
+   "name": "print.auto_stop_ams_dry",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Stops box drying",
+   "req": {
+    "print": {
+     "command": "auto_stop_ams_dry",
+     "sequence_id": "20055"
+    }
+   },
+   "res": {
+    "print": {
+     "command": "auto_stop_ams_dry",
+     "sequence_id": "20055",
+     "result": 0
+    }
+   },
+   "notes": "No request fields.",
+   "level": "5",
+   "levelName": "5 · Multi-material",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
+   "anchor": "05-commands.md#filament",
+   "gateNote": ""
+  },
+  {
+   "name": "print.ams_filament_drying",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Starts or stops drying one unit",
+   "req": {
+    "print": {
+     "command": "ams_filament_drying",
+     "sequence_id": "20096",
+     "ams_id": 0,
+     "mode": 1,
+     "filament": "PLA",
+     "temp": 55,
+     "duration": 8,
+     "humidity": 0,
+     "rotate_tray": false,
+     "cooling_temp": 45,
+     "close_power_conflict": false
+    }
+   },
+   "res": {
+    "print": {
+     "command": "ams_filament_drying",
+     "sequence_id": "20096",
+     "result": 0
+    }
+   },
+   "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours, 1 to 24; <code>mode</code> <code>0</code> stops. The unit reports <code>dry_status</code>, <code>dry_sub_status</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code> in <code>ams.ams[]</code>.",
+   "level": "5",
+   "levelName": "5 · Multi-material",
+   "gate": "manifest flag <code>support_remote_dry</code> <code>true</code>, for a unit whose topology entry has <code>dryer</code> <code>true</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#filament"
+  },
+  {
+   "name": "camera.ipcam_record_set",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Turns video recording during prints on or off",
+   "req": {
+    "camera": {
+     "command": "ipcam_record_set",
+     "sequence_id": "20071",
+     "control": "enable"
+    }
+   },
+   "res": {
+    "camera": {
+     "command": "ipcam_record_set",
+     "sequence_id": "20071",
+     "result": 0
+    }
+   },
+   "notes": "Report the value in <code>ipcam.ipcam_record</code>.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "status <code>ipcam.ipcam_dev</code> <code>\"1\"</code> or absent, and status <code>sdcard</code> <code>true</code>",
+   "anchor": "05-commands.md#camera-and-ai-detection",
+   "gateNote": ""
+  },
+  {
+   "name": "camera.ipcam_timelapse",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Turns timelapse capture on or off",
+   "req": {
+    "camera": {
+     "command": "ipcam_timelapse",
+     "sequence_id": "20070",
+     "control": "enable"
+    }
+   },
+   "res": {
+    "camera": {
+     "command": "ipcam_timelapse",
+     "sequence_id": "20070",
+     "result": 0
+    }
+   },
+   "notes": "Report the value in <code>ipcam.timelapse</code>.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "",
+   "anchor": "05-commands.md#camera-and-ai-detection",
+   "gateNote": ""
+  },
+  {
+   "name": "camera.ipcam_resolution_set",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Sets the camera resolution to 720p or 1080p",
+   "req": {
+    "camera": {
+     "command": "ipcam_resolution_set",
+     "sequence_id": "20072",
+     "resolution": "1080p"
+    }
+   },
+   "res": {
+    "camera": {
+     "command": "ipcam_resolution_set",
+     "sequence_id": "20072",
+     "result": 0
+    }
+   },
+   "notes": "Report the value in <code>ipcam.resolution</code>.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "<code>support_1080dpi</code> <code>true</code> (manifest or status) and more than one status <code>ipcam.resolution_supported</code> value",
+   "anchor": "05-commands.md#camera-and-ai-detection",
+   "gateNote": ""
+  },
+  {
+   "name": "camera.ipcam_cap_pic_set",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Turns print snapshots sent to a vendor's cloud service on or off",
+   "req": {
+    "camera": {
+     "command": "ipcam_cap_pic_set",
+     "sequence_id": "23004",
+     "control": "enable"
+    }
+   },
+   "res": {
+    "camera": {
+     "command": "ipcam_cap_pic_set",
+     "sequence_id": "23004",
+     "result": 0,
+     "control": "enable"
+    }
+   },
+   "notes": "Report the value in <code>ipcam.cap_pic</code>; a Printer without the feature leaves the field out.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "status <code>ipcam.cap_pic</code> present",
+   "gateNote": "",
+   "anchor": "05-commands.md#camera-and-ai-detection"
+  },
+  {
+   "name": "camera.ipcam_get_media_info",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Asks whether the timelapse storage has room for a print's video",
+   "req": {
+    "camera": {
+     "command": "ipcam_get_media_info",
+     "sequence_id": "23005",
+     "sub_command": "is_timelapse_storage_enough",
+     "total_layer": 250
+    }
+   },
+   "res": {
+    "camera": {
+     "command": "ipcam_get_media_info",
+     "sequence_id": "23005",
+     "result": 0,
+     "is_enough": false,
+     "file_count": 6
+    }
+   },
+   "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. The reply carries <code>is_enough</code> and <code>file_count</code> and does not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), while status <code>ipcam.timelapse</code> is <code>\"enable\"</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#camera-and-ai-detection"
+  },
+  {
+   "name": "camera.ipcam_delete_oldest_timelapse",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Deletes the oldest timelapse videos until a print's video fits",
+   "req": {
+    "camera": {
+     "command": "ipcam_delete_oldest_timelapse",
+     "sequence_id": "23006",
+     "total_layer": 250
+    }
+   },
+   "res": {
+    "camera": {
+     "command": "ipcam_delete_oldest_timelapse",
+     "sequence_id": "23006",
+     "result": 0
+    }
+   },
+   "notes": "The Printer replies once the room is free, and status <code>device.cam.tl_free_kb</code> reports it; a client sends the print after the reply.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), while status <code>ipcam.timelapse</code> is <code>\"enable\"</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#camera-and-ai-detection"
+  },
+  {
+   "name": "xcam.xcam_control_set",
+   "group": "Camera",
+   "dir": "Slicer → Printer",
+   "purpose": "Turns an AI-detection module on or off",
+   "req": {
+    "xcam": {
+     "command": "xcam_control_set",
+     "sequence_id": "23002",
+     "module_name": "printing_monitor",
+     "control": true,
+     "enable": true,
+     "print_halt": true,
+     "halt_print_sensitivity": "medium"
+    }
+   },
+   "res": {
+    "xcam": {
+     "command": "xcam_control_set",
+     "sequence_id": "23002",
+     "result": 0
+    }
+   },
+   "notes": "Accept the aliases, and report canonical module names in the <code>xcam</code> status object.",
+   "level": "6",
+   "levelName": "6 · Camera",
+   "gate": "per module (manifest or status): <code>printing_monitor</code> <code>support_ai_monitoring</code>, <code>first_layer_inspector</code> <code>support_first_layer_inspect</code>, <code>buildplate_marker_detector</code> <code>support_build_plate_marker_detect</code> or status <code>xcam.buildplate_marker_detector</code>; the other detectors have no OPCP signal",
+   "anchor": "05-commands.md#camera-and-ai-detection",
    "gateNote": ""
   },
   {
@@ -1992,8 +1781,7 @@
     "print": {
      "command": "skip_objects",
      "sequence_id": "20031",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>obj_list</code> holds object ids from the print's object table.",
@@ -2007,7 +1795,7 @@
    "name": "print.back_to_center",
    "group": "Motion and heat",
    "dir": "Slicer → Printer",
-   "purpose": "Homes or centres the toolhead",
+   "purpose": "Moves the toolhead to the centre",
    "req": {
     "print": {
      "command": "back_to_center",
@@ -2018,11 +1806,10 @@
     "print": {
      "command": "back_to_center",
      "sequence_id": "20038",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "No request fields. Refused with -19 while printing.",
+   "notes": "No request fields. It homes no axis; a client homes with <code>print.home</code>. Refused with -19 while printing.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "",
@@ -2032,7 +1819,7 @@
   {
    "name": "print.select_extruder",
    "group": "Motion and heat",
-   "dir": "Slicer or Cloud → Printer",
+   "dir": "Slicer → Printer",
    "purpose": "Switches the active tool on a multi-tool printer",
    "req": {
     "print": {
@@ -2045,50 +1832,21 @@
     "print": {
      "command": "select_extruder",
      "sequence_id": "20042",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "The manifest flag <code>support_tool_select</code> says whether the Printer accepts it. Refused while a job is printing or paused and for a tool the Printer cannot switch to.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "Cloud: manifest flag <code>support_tool_select</code> <code>true</code>",
+   "gate": "manifest flag <code>support_tool_select</code> <code>true</code>",
    "anchor": "05-commands.md#printselect_extruder",
-   "gateNote": ""
-  },
-  {
-   "name": "print.set_extrusion_length",
-   "group": "Motion and heat",
-   "dir": "Slicer → Printer",
-   "purpose": "Extrudes or retracts on one tool",
-   "req": {
-    "print": {
-     "command": "set_extrusion_length",
-     "sequence_id": "20043",
-     "extruder_index": 0,
-     "length": -10
-    }
-   },
-   "res": {
-    "print": {
-     "command": "set_extrusion_length",
-     "sequence_id": "20043",
-     "result": "success",
-     "errno": 0
-    }
-   },
-   "notes": "<code>length</code> is in millimetres.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#printset_extrusion_length",
    "gateNote": ""
   },
   {
    "name": "print.project_prepare",
    "group": "Print control",
    "dir": "Slicer → Printer",
-   "purpose": "Prepares a cloud job",
+   "purpose": "Prepares a job from a vendor's cloud service",
    "req": {
     "print": {
      "command": "project_prepare",
@@ -2100,8 +1858,7 @@
     "print": {
      "command": "project_prepare",
      "sequence_id": "20030",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Defined by the message schema; no OPCP client sends it.",
@@ -2124,7 +1881,6 @@
      "mode": 0,
      "filaments": [
       {
-       "tray_id": 2,
        "ams_id": 0,
        "slot_id": 2,
        "extruder_id": 0,
@@ -2142,11 +1898,10 @@
     "print": {
      "command": "extrusion_cali",
      "sequence_id": "20060",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
-   "notes": "<code>nozzle_diameter</code> is a string.",
+   "notes": "<code>nozzle_diameter</code> is a string. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; for a slot that reaches several tools, its <code>extruder_id</code> decides.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "",
@@ -2169,8 +1924,7 @@
     "print": {
      "command": "extrusion_cali_get_result",
      "sequence_id": "20064",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "nozzle_diameter": "0.4",
      "filaments": [
       {
@@ -2178,7 +1932,6 @@
        "setting_id": "",
        "ams_id": 0,
        "slot_id": 2,
-       "tray_id": 2,
        "k_value": "0.038",
        "n_coef": "0.000",
        "confidence": 0
@@ -2202,7 +1955,6 @@
     "print": {
      "command": "extrusion_cali_sel",
      "sequence_id": "20065",
-     "tray_id": 2,
      "ams_id": 0,
      "slot_id": 2,
      "cali_idx": 3,
@@ -2214,8 +1966,7 @@
     "print": {
      "command": "extrusion_cali_sel",
      "sequence_id": "20065",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "Apply it or answer -19.",
@@ -2234,11 +1985,11 @@
     "print": {
      "command": "flowrate_cali",
      "sequence_id": "20066",
-     "tray_id": 2,
+     "ams_id": 0,
+     "slot_id": 2,
      "nozzle_diameter": "0.4",
      "filaments": [
       {
-       "tray_id": 2,
        "ams_id": 0,
        "slot_id": 2,
        "extruder_id": 0,
@@ -2256,8 +2007,7 @@
     "print": {
      "command": "flowrate_cali",
      "sequence_id": "20066",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "",
@@ -2283,12 +2033,12 @@
     "print": {
      "command": "flowrate_get_result",
      "sequence_id": "20067",
-     "result": "success",
-     "errno": 0,
+     "result": 0,
      "nozzle_diameter": "0.4",
      "filaments": [
       {
-       "tray_id": 2,
+       "ams_id": 0,
+       "slot_id": 2,
        "filament_id": "OFDSrzZ8",
        "setting_id": "",
        "flow_ratio": "0.975",
@@ -2320,8 +2070,7 @@
     "system": {
      "command": "set_door_stat",
      "sequence_id": "20090",
-     "result": "success",
-     "errno": 0
+     "result": 0
     }
    },
    "notes": "<code>config</code>: 0 ignore, 1 warn, 2 pause the print.",
@@ -2333,44 +2082,44 @@
   },
   {
    "name": "system.bind",
-   "group": "Cloud",
-   "dir": "Slicer → Printer",
-   "purpose": "Schema entry for cloud binding, with no implementation",
+   "group": "Vendor cloud binding",
+   "dir": "→ Printer",
+   "purpose": "Schema entry for binding to a vendor's cloud service, with no implementation",
    "req": null,
    "res": null,
-   "notes": "Defined in the message schema only (<code>access_code</code> string): no client sends it, and a Printer answers it -19. Pairing does not use it.",
+   "notes": "Defined in the message schema only (<code>access_code</code> string): no client sends it, and a Printer answers it -19.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "",
-   "anchor": "05-commands.md#cloud-and-binding",
+   "anchor": "05-commands.md#vendor-cloud-binding",
    "gateNote": ""
   },
   {
    "name": "system.connect",
-   "group": "Cloud",
-   "dir": "Slicer → Printer",
-   "purpose": "Schema entry for cloud binding, with no implementation",
+   "group": "Vendor cloud binding",
+   "dir": "→ Printer",
+   "purpose": "Schema entry for binding to a vendor's cloud service, with no implementation",
    "req": null,
    "res": null,
    "notes": "Defined in the message schema only: no client sends it, and a Printer answers it -19.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "",
-   "anchor": "05-commands.md#cloud-and-binding",
+   "anchor": "05-commands.md#vendor-cloud-binding",
    "gateNote": ""
   },
   {
    "name": "system.disconnect",
-   "group": "Cloud",
-   "dir": "Slicer → Printer",
-   "purpose": "Schema entry for cloud binding, with no implementation",
+   "group": "Vendor cloud binding",
+   "dir": "→ Printer",
+   "purpose": "Schema entry for binding to a vendor's cloud service, with no implementation",
    "req": null,
    "res": null,
    "notes": "Defined in the message schema only: no client sends it, and a Printer answers it -19.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "",
-   "anchor": "05-commands.md#cloud-and-binding",
+   "anchor": "05-commands.md#vendor-cloud-binding",
    "gateNote": ""
   }
  ]

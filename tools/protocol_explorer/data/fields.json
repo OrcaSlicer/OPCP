@@ -1,0 +1,3930 @@
+{
+ "chapters": [
+  {
+   "num": "04",
+   "title": "Status reporting and data model",
+   "file": "04-status-reporting.md"
+  },
+  {
+   "num": "06",
+   "title": "Filament system",
+   "file": "06-filament.md"
+  },
+  {
+   "num": "07",
+   "title": "Files and print jobs",
+   "file": "07-files-and-print-jobs.md"
+  },
+  {
+   "num": "08",
+   "title": "Camera",
+   "file": "08-camera.md"
+  }
+ ],
+ "registry": {
+  "intro": [
+   "All fields live in the <code>print</code> object of <code>push_status</code>. The <strong>Required</strong> column uses three values:",
+   "Use exactly the types below: a receiver may stop reading a report at a field of the wrong type. In particular, fan speeds are decimal <strong>strings</strong> and layer numbers are <strong>integers</strong>."
+  ],
+  "required": [
+   "<strong>yes</strong>: a Printer MUST always send the field.",
+   "<strong>print</strong>: a Printer that accepts prints MUST send it; the Slicer sends no print without it.",
+   "<strong>no</strong>: optional. A receiver keeps its own default until the field arrives."
+  ],
+  "anchor": "04-status-reporting.md#field-registry"
+ },
+ "groups": [
+  {
+   "name": "print.push_status",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), print.push_status",
+   "anchor": "04-status-reporting.md#printpush_status",
+   "intro": [
+    "<code>print.push_status</code> is the Printer's unsolicited status report. Its envelope fields are below; the status fields it carries are in the <a href=\"04-status-reporting.md#field-registry\">field registry</a>.",
+    "A <code>push_status</code> MUST NOT carry a <code>result</code> field, which belongs to replies (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>). A report MUST stay under 64 KiB serialized (<a href=\"03-message-envelope.md#size-limits\">Size limits</a>)."
+   ]
+  },
+  {
+   "name": "Required fields",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Required fields",
+   "anchor": "04-status-reporting.md#required-fields",
+   "intro": [
+    "Besides <code>command</code> and <code>msg</code> (<a href=\"04-status-reporting.md#printpush_status\"><code>print.push_status</code></a>), these are the fields the registry marks <strong>yes</strong> or <strong>print</strong>. Each is specified in full in the section linked from its row."
+   ]
+  },
+  {
+   "name": "Job and progress",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "intro": []
+  },
+  {
+   "name": "Stage fields",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Stage fields",
+   "anchor": "04-status-reporting.md#stage-fields",
+   "intro": []
+  },
+  {
+   "name": "Temperatures",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "intro": []
+  },
+  {
+   "name": "Tool status",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "intro": [
+    "Every Printer reports its tools in <code>device.extruder</code>, a single-tool Printer included, numbered 0 to n − 1 whatever its firmware calls them. It sends the block as soon as it knows each tool's current and target temperature and which tool is current, and it never reports a guessed current tool. The block holds at most 15 tools; a Printer with more reports tool 0 alone (below)."
+   ]
+  },
+  {
+   "name": "Nozzle status",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "intro": [
+    "<code>device.nozzle</code> lists the nozzles the Printer knows, beside <code>device.extruder</code>: each nozzle mounted on a tool, and each spare it holds off the tools, such as in a rack. Each tool's <code>hnow</code> names the nozzle mounted on it (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>). It is the one report of a nozzle: the manifest, its topology included, describes none."
+   ]
+  },
+  {
+   "name": "Filament change progress",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Filament change progress",
+   "anchor": "04-status-reporting.md#filament-change-progress",
+   "intro": [
+    "A client learns that a load or an unload runs, and on which tool, from bits 15–19 of <code>device.extruder.state</code> (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>). <code>ams_status</code> tells it which step the change is on."
+   ]
+  },
+  {
+   "name": "Fans, speed and lights",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "intro": []
+  },
+  {
+   "name": "Storage and status-level capability flags",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Storage and status-level capability flags",
+   "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
+   "intro": []
+  },
+  {
+   "name": "Errors",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Errors",
+   "anchor": "04-status-reporting.md#errors",
+   "intro": []
+  },
+  {
+   "name": "Connectivity",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Connectivity",
+   "anchor": "04-status-reporting.md#connectivity",
+   "intro": []
+  },
+  {
+   "name": "Firmware update state",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "intro": []
+  },
+  {
+   "name": "Homed axes and print options",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Homed axes and print options",
+   "anchor": "04-status-reporting.md#homed-axes-and-print-options",
+   "intro": []
+  },
+  {
+   "name": "Fields defined in other chapters",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "intro": []
+  },
+  {
+   "name": "Additional job and motion fields",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
+   "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
+   "intro": [
+    "A Printer MAY send these fields for any client that shows them. The Slicer reads none of them."
+   ]
+  },
+  {
+   "name": "Capability flags",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "intro": [
+    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command."
+   ]
+  },
+  {
+   "name": "Trays",
+   "chapter": "06",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "intro": [
+    "Box trays and external slots carry the same fields. The only difference is <code>id</code>."
+   ]
+  },
+  {
+   "name": "The ams object",
+   "chapter": "06",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "intro": []
+  },
+  {
+   "name": "Units",
+   "chapter": "06",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "intro": [
+    "A unit is described in two places, linked by its <code>ams_id</code>. <code>ams.ams[]</code> in status lists the units present now, with what is in them; <code>material_units[]</code> in the manifest's topology (<a href=\"06-filament.md#topology\">Topology</a>) says what each unit is and which tools it can feed. Every unit in <code>ams.ams[]</code> has a topology entry with the same <code>ams_id</code>. A unit the topology lists and <code>ams</code> does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its lanes reaches tool 0 (<a href=\"06-filament.md#slot-identity\">Slot identity</a>). When a unit is unplugged, a Printer may keep its entry, so that status shows it absent, or send a topology without it (<a href=\"06-filament.md#topology-changes\">Topology changes</a>).",
+    "Each unit in <code>ams.ams[]</code>:"
+   ]
+  },
+  {
+   "name": "Storage state in print.push_status",
+   "chapter": "07",
+   "section": "Files and print jobs (07), Storage state in print.push_status",
+   "anchor": "07-files-and-print-jobs.md#storage-state-in-printpush_status",
+   "intro": [
+    "The Slicer refuses to print or send over the LAN unless the Printer reports usable storage. Two <code>push_status</code> fields gate it. <strong>Required</strong> uses the values of the <a href=\"04-status-reporting.md#field-registry\">field registry</a>: <em>print</em> means the Slicer needs the field before it lets the user print or send."
+   ]
+  },
+  {
+   "name": "Job status in print.push_status",
+   "chapter": "07",
+   "section": "Files and print jobs (07), Job status in print.push_status",
+   "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+   "intro": [
+    "The status chapter owns the full <a href=\"04-status-reporting.md#field-registry\">field registry</a>. These fields are the ones that show a job's life:"
+   ]
+  },
+  {
+   "name": "Advertising the camera in status",
+   "chapter": "08",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "intro": [
+    "The Printer describes its camera in the <code>ipcam</code> object of the <code>print</code> body of <code>push_status</code> (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a> gives the <code>msg</code> full/diff semantics). All <code>ipcam</code> fields are optional. A Printer without a camera omits <code>ipcam</code>."
+   ]
+  },
+  {
+   "name": "streams entries",
+   "chapter": "08",
+   "section": "Camera (08), streams entries",
+   "anchor": "08-camera.md#streams-entries",
+   "intro": []
+  },
+  {
+   "name": "Camera orientation",
+   "chapter": "08",
+   "section": "Camera (08), Camera orientation",
+   "anchor": "08-camera.md#camera-orientation",
+   "intro": [
+    "A camera mounted upside down or on its side captures a turned picture. The Printer sends every frame as the camera captures it, and reports in <code>ipcam</code> how a viewer turns the picture upright. It does not turn the frames itself: that would mean decoding and encoding every JPEG on the Printer's CPU."
+   ]
+  },
+  {
+   "name": "Camera AI modules",
+   "chapter": "08",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "intro": [
+    "The Slicer sends <code>printing_monitor</code>, <code>first_layer_inspector</code> and <code>buildplate_marker_detector</code> to a Printer whose flags or status offer them (<a href=\"05-commands.md#summary\">Summary</a>); no OPCP signal offers the others.",
+    "The Printer reports the module states in the <code>xcam</code> object of <code>push_status</code>. All fields are optional; the Slicer reads these:"
+   ]
+  }
+ ],
+ "items": [
+  {
+   "name": "command",
+   "names": [
+    "command"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>\"push_status\"</code>",
+   "group": "print.push_status",
+   "section": "Status reporting and data model (04), print.push_status",
+   "anchor": "04-status-reporting.md#printpush_status",
+   "also": [],
+   "groups": [
+    "print.push_status"
+   ]
+  },
+  {
+   "name": "msg",
+   "names": [
+    "msg"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>0</code> = full snapshot, <code>1</code> = diff, always as an integer. A client may discard a report with any other value, <code>\"0\"</code> and <code>\"1\"</code> included",
+   "group": "print.push_status",
+   "section": "Status reporting and data model (04), print.push_status",
+   "anchor": "04-status-reporting.md#printpush_status",
+   "also": [],
+   "groups": [
+    "print.push_status"
+   ]
+  },
+  {
+   "name": "sequence_id",
+   "names": [
+    "sequence_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "should",
+   "reqHtml": "SHOULD",
+   "html": "Numeric string from the Printer's one counter for a report of state, normally its next value, in the Printer band <code>30000</code>–<code>999999999</code>. The idle keep-alive carries none (<a href=\"03-message-envelope.md#sequence_id\"><code>sequence_id</code></a>)",
+   "group": "print.push_status",
+   "section": "Status reporting and data model (04), print.push_status",
+   "anchor": "04-status-reporting.md#printpush_status",
+   "also": [],
+   "groups": [
+    "print.push_status"
+   ]
+  },
+  {
+   "name": "gcode_state",
+   "names": [
+    "gcode_state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Job state (see <a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "string",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Job state (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)"
+    },
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "string",
+     "reqHtml": "",
+     "html": "<code>IDLE</code>, <code>PREPARE</code>, <code>RUNNING</code>, <code>PAUSE</code>, <code>FINISH</code>, <code>FAILED</code>, <code>SLICING</code>"
+    }
+   ],
+   "values": {
+    "section": "Status reporting and data model (04), Print state machine",
+    "anchor": "04-status-reporting.md#print-state-machine",
+    "head": [
+     "<code>gcode_state</code>",
+     "Meaning",
+     "Job in progress"
+    ],
+    "rows": [
+     [
+      "<code>IDLE</code>",
+      "No job",
+      "no"
+     ],
+     [
+      "<code>PREPARE</code>",
+      "Job accepted, file being prepared; progress in <code>gcode_file_prepare_percent</code>",
+      "yes"
+     ],
+     [
+      "<code>RUNNING</code>",
+      "Printing",
+      "yes"
+     ],
+     [
+      "<code>PAUSE</code>",
+      "Paused",
+      "yes"
+     ],
+     [
+      "<code>FINISH</code>",
+      "Job completed",
+      "no"
+     ],
+     [
+      "<code>FAILED</code>",
+      "Job ended by a cancel (<code>print_error</code> <code>0x0300400C</code>) or by a fault (any other positive <code>print_error</code>)",
+      "no"
+     ],
+     [
+      "<code>SLICING</code>",
+      "Slicing in a vendor's cloud service; position in <code>queue_number</code>",
+      "yes"
+     ]
+    ]
+   },
+   "groups": [
+    "Job and progress",
+    "Required fields",
+    "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "print_percent",
+   "names": [
+    "print_percent"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer (or string of digits)",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Progress, 0–100",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "integer (or string of digits)",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Progress, 0–100 (<a href=\"04-status-reporting.md#job-and-progress\">Job and progress</a>)"
+    },
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "integer (or string of digits)",
+     "reqHtml": "",
+     "html": "0–100"
+    }
+   ],
+   "groups": [
+    "Job and progress",
+    "Required fields",
+    "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "print_remain_time",
+   "names": [
+    "print_remain_time"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer (or numeric string)",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Remaining time in <strong>minutes</strong>. <code>0</code> while unknown",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "integer (or numeric string)",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Remaining time in <strong>minutes</strong>, <code>0</code> while unknown (<a href=\"04-status-reporting.md#job-and-progress\">Job and progress</a>)"
+    },
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "integer (or numeric string)",
+     "reqHtml": "",
+     "html": "Minutes"
+    }
+   ],
+   "groups": [
+    "Job and progress",
+    "Required fields",
+    "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "subtask_name",
+   "names": [
+    "subtask_name"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Job display name. Needed while a job is loaded; it may be absent while <code>IDLE</code>",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "string",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Job display name. Needed while a job is loaded; it may be absent while <code>IDLE</code> (<a href=\"04-status-reporting.md#job-and-progress\">Job and progress</a>)"
+    },
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "string",
+     "reqHtml": "",
+     "html": "Name of the printing file, shown verbatim as the task name"
+    }
+   ],
+   "groups": [
+    "Job and progress",
+    "Required fields",
+    "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "gcode_file",
+   "names": [
+    "gcode_file"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "File being printed. A name that contains <code>auto_cali_for_user</code> marks the Printer's built-in calibration (<a href=\"05-commands.md#printcalibration\"><code>print.calibration</code></a>), and one that contains <code>extrusion_cali</code>, <code>auto_filament_cali</code>, <code>user_cali_manual_pa</code> or <code>abs_flowcalib_cali</code> a calibration print; a client may refuse to start a print while the built-in calibration runs. A Printer SHOULD NOT report a user job under such a name",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "string",
+     "reqHtml": "",
+     "html": "Path of the printing file"
+    }
+   ],
+   "groups": [
+    "Job and progress",
+    "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "layer_num",
+   "names": [
+    "layer_num"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Current layer",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "integer",
+     "reqHtml": "",
+     "html": "Current and total layer"
+    }
+   ],
+   "groups": [
+    "Job and progress",
+    "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "total_layer_num",
+   "names": [
+    "total_layer_num"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Total layers; <code>0</code> when unknown",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "integer",
+     "reqHtml": "",
+     "html": "Current and total layer"
+    }
+   ],
+   "groups": [
+    "Job and progress",
+    "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "gcode_file_prepare_percent",
+   "names": [
+    "gcode_file_prepare_percent"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Progress of <code>PREPARE</code>, decimal 0–100",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "string",
+     "reqHtml": "",
+     "html": "Optional progress while the Printer prepares the job. The Slicer reads it only as a string (<code>\"42\"</code>); a JSON number makes it throw while parsing the report, so it MUST NOT be sent as a number. Read while <code>gcode_state</code> is <code>PREPARE</code>."
+    }
+   ],
+   "groups": [
+    "Job and progress",
+    "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "thumbnail_url",
+   "names": [
+    "thumbnail_url"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>http://</code> or <code>https://</code> URL of a PNG or JPEG image of a local job, which a client fetches with a plain <code>GET</code> without credentials. Every subscriber reads the report, so the URL MUST NOT carry credentials",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [],
+   "groups": [
+    "Job and progress"
+   ]
+  },
+  {
+   "name": "print_type",
+   "names": [
+    "print_type"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Values <code>idle</code>, <code>local</code>, <code>system</code>. <code>system</code> marks a system or calibration job",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [],
+   "groups": [
+    "Job and progress"
+   ]
+  },
+  {
+   "name": "queue_number",
+   "names": [
+    "queue_number"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Position in the slicing queue of a vendor's cloud service",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [],
+   "groups": [
+    "Job and progress"
+   ]
+  },
+  {
+   "name": "job_id",
+   "names": [
+    "job_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string or integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Job identity. OPCP 1.1 defines no job id for a Printer to report, and a Printer SHOULD omit it",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [],
+   "groups": [
+    "Job and progress"
+   ]
+  },
+  {
+   "name": "task_id",
+   "names": [
+    "task_id",
+    "subtask_id",
+    "project_id",
+    "profile_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Task identity in a vendor's cloud service. When <code>subtask_id</code>, <code>project_id</code> and <code>profile_id</code> are all present and none is empty or <code>\"0\"</code>, a client may treat the job as a task of a vendor's cloud service. A Printer SHOULD omit them, or send <code>\"0\"</code>, so the job is treated as a local file job",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [],
+   "groups": [
+    "Job and progress"
+   ]
+  },
+  {
+   "name": "plate_idx",
+   "names": [
+    "plate_idx"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer or numeric string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Plate index of the job",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [],
+   "groups": [
+    "Job and progress"
+   ]
+  },
+  {
+   "name": "job_attr",
+   "names": [
+    "job_attr"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Job bitmask (bits 4–7 = job state)",
+   "group": "Job and progress",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "also": [],
+   "groups": [
+    "Job and progress"
+   ]
+  },
+  {
+   "name": "stg",
+   "names": [
+    "stg"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Stage ids of the current job, in order; <code>stg_cur</code> is meaningful only while <code>stg</code> is non-empty",
+   "group": "Stage fields",
+   "section": "Status reporting and data model (04), Stage fields",
+   "anchor": "04-status-reporting.md#stage-fields",
+   "also": [],
+   "groups": [
+    "Stage fields"
+   ]
+  },
+  {
+   "name": "stg_cur",
+   "names": [
+    "stg_cur"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Current stage id (labels below), <code>255</code> or <code>-1</code> when idle",
+   "group": "Stage fields",
+   "section": "Status reporting and data model (04), Stage fields",
+   "anchor": "04-status-reporting.md#stage-fields",
+   "also": [],
+   "values": {
+    "section": "Status reporting and data model (04), Stage fields",
+    "anchor": "04-status-reporting.md#stage-fields",
+    "head": [
+     "Id",
+     "Label"
+    ],
+    "rows": [
+     [
+      "0",
+      "Printing"
+     ],
+     [
+      "1",
+      "Auto bed leveling"
+     ],
+     [
+      "2",
+      "Heatbed preheating"
+     ],
+     [
+      "3",
+      "Vibration compensation"
+     ],
+     [
+      "4",
+      "Changing filament"
+     ],
+     [
+      "5",
+      "M400 pause"
+     ],
+     [
+      "6",
+      "Paused (filament ran out)"
+     ],
+     [
+      "7",
+      "Heating nozzle"
+     ],
+     [
+      "8",
+      "Calibrating dynamic flow"
+     ],
+     [
+      "9",
+      "Scanning bed surface"
+     ],
+     [
+      "10",
+      "Inspecting first layer"
+     ],
+     [
+      "11",
+      "Identifying build plate type"
+     ],
+     [
+      "12",
+      "Calibrating Micro Lidar"
+     ],
+     [
+      "13",
+      "Homing toolhead"
+     ],
+     [
+      "14",
+      "Cleaning nozzle tip"
+     ],
+     [
+      "15",
+      "Checking extruder temperature"
+     ],
+     [
+      "16",
+      "Paused by the user"
+     ],
+     [
+      "17",
+      "Pause (front cover fall off)"
+     ],
+     [
+      "18",
+      "Calibrating the micro lidar"
+     ],
+     [
+      "19",
+      "Calibrating flow ratio"
+     ],
+     [
+      "20",
+      "Pause (nozzle temperature malfunction)"
+     ],
+     [
+      "21",
+      "Pause (heatbed temperature malfunction)"
+     ],
+     [
+      "22",
+      "Filament unloading"
+     ],
+     [
+      "23",
+      "Pause (step loss)"
+     ],
+     [
+      "24",
+      "Filament loading"
+     ],
+     [
+      "25",
+      "Motor noise cancellation"
+     ],
+     [
+      "26",
+      "Pause (AMS offline)"
+     ],
+     [
+      "27",
+      "Pause (low speed of the heatbreak fan)"
+     ],
+     [
+      "28",
+      "Pause (chamber temperature control problem)"
+     ],
+     [
+      "29",
+      "Cooling chamber"
+     ],
+     [
+      "30",
+      "Pause (G-code inserted by user)"
+     ],
+     [
+      "31",
+      "Motor noise showoff"
+     ],
+     [
+      "32",
+      "Pause (nozzle clumping)"
+     ],
+     [
+      "33",
+      "Pause (cutter error)"
+     ],
+     [
+      "34",
+      "Pause (first layer error)"
+     ],
+     [
+      "35",
+      "Pause (nozzle clog)"
+     ],
+     [
+      "36",
+      "Measuring motion precision"
+     ],
+     [
+      "37",
+      "Enhancing motion precision"
+     ],
+     [
+      "38",
+      "Measure motion accuracy"
+     ],
+     [
+      "39",
+      "Nozzle offset calibration"
+     ],
+     [
+      "40",
+      "High temperature auto bed leveling"
+     ],
+     [
+      "41",
+      "Auto Check: Quick Release Lever"
+     ],
+     [
+      "42",
+      "Auto Check: Door and Upper Cover"
+     ],
+     [
+      "43",
+      "Laser Calibration"
+     ],
+     [
+      "44",
+      "Auto Check: Platform"
+     ],
+     [
+      "45",
+      "Confirming BirdsEye Camera location"
+     ],
+     [
+      "46",
+      "Calibrating BirdsEye Camera"
+     ],
+     [
+      "47",
+      "Auto bed leveling - phase 1"
+     ],
+     [
+      "48",
+      "Auto bed leveling - phase 2"
+     ],
+     [
+      "49",
+      "Heating chamber"
+     ],
+     [
+      "50",
+      "Cooling heatbed"
+     ],
+     [
+      "51",
+      "Printing calibration lines"
+     ],
+     [
+      "52",
+      "Auto Check: Material"
+     ],
+     [
+      "53",
+      "Live View Camera Calibration"
+     ],
+     [
+      "54",
+      "Waiting for heatbed to reach target temperature"
+     ],
+     [
+      "55",
+      "Auto Check: Material Position"
+     ],
+     [
+      "56",
+      "Cutting Module Offset Calibration"
+     ],
+     [
+      "57",
+      "Measuring Surface"
+     ],
+     [
+      "58",
+      "Thermal Preconditioning for first layer optimization"
+     ],
+     [
+      "65",
+      "Calibrating the detection position of nozzle clumping"
+     ],
+     [
+      "66",
+      "Purifying the chamber air"
+     ]
+    ]
+   },
+   "groups": [
+    "Stage fields"
+   ]
+  },
+  {
+   "name": "nozzle_temper",
+   "names": [
+    "nozzle_temper"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Tool 0's nozzle °C",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "number",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Tool 0's nozzle °C and target °C (<a href=\"04-status-reporting.md#temperatures\">Temperatures</a>)"
+    }
+   ],
+   "groups": [
+    "Temperatures",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "nozzle_target_temper",
+   "names": [
+    "nozzle_target_temper"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Tool 0's nozzle target °C, <code>0</code> = off",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "number",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Tool 0's nozzle °C and target °C (<a href=\"04-status-reporting.md#temperatures\">Temperatures</a>)"
+    }
+   ],
+   "groups": [
+    "Temperatures",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "bed_temper",
+   "names": [
+    "bed_temper"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Bed °C",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "number",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Bed °C and target °C (<a href=\"04-status-reporting.md#temperatures\">Temperatures</a>)"
+    }
+   ],
+   "groups": [
+    "Temperatures",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "bed_target_temper",
+   "names": [
+    "bed_target_temper"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Bed target °C, <code>0</code> = off",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "number",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Bed °C and target °C (<a href=\"04-status-reporting.md#temperatures\">Temperatures</a>)"
+    }
+   ],
+   "groups": [
+    "Temperatures",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "chamber_temper",
+   "names": [
+    "chamber_temper"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Chamber °C",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [],
+   "groups": [
+    "Temperatures"
+   ]
+  },
+  {
+   "name": "ctt",
+   "names": [
+    "ctt"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Chamber target °C, set with <code>print.set_ctt</code>",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [],
+   "groups": [
+    "Temperatures"
+   ]
+  },
+  {
+   "name": "frame_temper",
+   "names": [
+    "frame_temper"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Frame °C",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [],
+   "groups": [
+    "Temperatures"
+   ]
+  },
+  {
+   "name": "nozzle_temp_range",
+   "names": [
+    "nozzle_temp_range"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of 2 integers",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Allowed <code>[min, max]</code> of the nozzle target",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [],
+   "groups": [
+    "Temperatures"
+   ]
+  },
+  {
+   "name": "bed_temp_range",
+   "names": [
+    "bed_temp_range"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of 2 integers",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Allowed <code>[min, max]</code> of the bed target",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [],
+   "groups": [
+    "Temperatures"
+   ]
+  },
+  {
+   "name": "bed_temperature_limit",
+   "names": [
+    "bed_temperature_limit"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Bed target cap when <code>bed_temp_range</code> is absent",
+   "group": "Temperatures",
+   "section": "Status reporting and data model (04), Temperatures",
+   "anchor": "04-status-reporting.md#temperatures",
+   "also": [],
+   "groups": [
+    "Temperatures"
+   ]
+  },
+  {
+   "name": "device.extruder.state",
+   "names": [
+    "device.extruder.state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Bits 0–3: the tool count, 1 to 15. Bits 4–7: the current tool. Bits 8–11: the target tool, equal to the current tool unless a switch is in progress. Bits 12–14: the switch state, <code>0</code> idle, <code>1</code> busy, <code>2</code> switching, <code>3</code> failed. Bits 15–18: the tool being loaded or unloaded. Bit 19: set while a load or an unload runs. A Printer that cannot see a switch or a load sends <code>0</code> in bits 12–19; one that reports <code>ams_status</code> sets bits 15–19 for as long as its <code>main</code> is <code>1</code> (<a href=\"04-status-reporting.md#filament-change-progress\">Filament change progress</a>)",
+   "group": "Tool status",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
+    }
+   ],
+   "groups": [
+    "Tool status",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "device.extruder.info",
+   "names": [
+    "device.extruder.info"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "One entry per tool, in ascending <code>id</code> order, <code>id</code> 0 to n − 1 with no gap. A Printer sends no other key in an entry than those below",
+   "group": "Tool status",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
+    }
+   ],
+   "groups": [
+    "Tool status",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "device.extruder.info[].id",
+   "names": [
+    "device.extruder.info[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "The tool's number",
+   "group": "Tool status",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "also": [],
+   "groups": [
+    "Tool status"
+   ]
+  },
+  {
+   "name": "device.extruder.info[].temp",
+   "names": [
+    "device.extruder.info[].temp"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Current °C in bits 0–15 and target °C in bits 16–31, both in whole degrees",
+   "group": "Tool status",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "also": [],
+   "groups": [
+    "Tool status"
+   ]
+  },
+  {
+   "name": "device.extruder.info[].info",
+   "names": [
+    "device.extruder.info[].info"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Bit 16: the Printer has a current reading of whether filament is present in the tool. Bit 1: filament is present in the tool; <code>0</code> while bit 16 is <code>0</code>, because a client may read bit 1 alone. Bit 3: a nozzle is mounted. A Printer sends every other bit as <code>0</code>, and a client ignores them",
+   "group": "Tool status",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "also": [],
+   "groups": [
+    "Tool status"
+   ]
+  },
+  {
+   "name": "device.extruder.info[].snow",
+   "names": [
+    "device.extruder.info[].snow",
+    "device.extruder.info[].star",
+    "device.extruder.info[].spre"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "The slot loaded now, the slot being loaded, and the slot loaded before, each as <code>(ams_id &lt;&lt; 8) | slot_id</code>, from the Printer's own load and unload state. Tool n's external slot is <code>ams_id</code> 255 − n, slot 0 (<a href=\"06-filament.md#slot-identity\">Slot identity</a>). None, or unknown, is <code>((255 − n) &lt;&lt; 8) | 0xFF</code>. While a load runs on the tool, its <code>star</code> names the slot being loaded; while an unload runs on it, <code>star</code> is the none value <code>((255 − n) &lt;&lt; 8) | 0xFF</code>; while no change runs on it, <code>star</code> equals <code>snow</code>",
+   "group": "Tool status",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "also": [],
+   "groups": [
+    "Tool status"
+   ]
+  },
+  {
+   "name": "device.extruder.info[].hnow",
+   "names": [
+    "device.extruder.info[].hnow"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "The <code>id</code> of the <code>device.nozzle</code> entry of the nozzle mounted on the tool now, 0 to 63 (<a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>). While bit 3 of <code>info</code> is <code>0</code>, no nozzle is mounted, and a client ignores <code>hnow</code>",
+   "group": "Tool status",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "also": [],
+   "groups": [
+    "Tool status"
+   ]
+  },
+  {
+   "name": "device.extruder.info[].filam_bak",
+   "names": [
+    "device.extruder.info[].filam_bak"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>[]</code> or absent",
+   "group": "Tool status",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "also": [],
+   "groups": [
+    "Tool status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info",
+   "names": [
+    "device.nozzle.info"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>, with <code>device.extruder</code>",
+   "html": "One entry per nozzle, at most 64; from a Printer with more than 15 tools, the entry of tool 0's nozzle alone. The entries need not be in <code>id</code> order",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows them (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>)"
+    }
+   ],
+   "groups": [
+    "Nozzle status",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].id",
+   "names": [
+    "device.nozzle.info[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "The nozzle's number, 0 to 63, which no other entry has. It is an index with no other meaning: a nozzle keeps its number for as long as the Printer knows it, through a swap, and the numbers need not run without gaps",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].diameter",
+   "names": [
+    "device.nozzle.info[].diameter"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Millimetres, greater than 0, such as <code>0.4</code>",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].type",
+   "names": [
+    "device.nozzle.info[].type"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "A four-character code such as <code>HS01</code>, whose second character is the flow (<code>S</code> standard, <code>H</code> high flow) and whose last two are the material (<code>00</code> stainless steel, <code>01</code> hardened steel, <code>05</code> tungsten carbide); the material's name, <code>\"brass\"</code>, <code>\"stainless_steel\"</code>, <code>\"hardened_steel\"</code> or <code>\"tungsten_carbide\"</code>, when the flow is not known; <code>\"N/A\"</code> when the Printer does not know the nozzle",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "ams_status",
+   "names": [
+    "ams_status"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>main &lt;&lt; 8 | sub</code>. <code>main</code> <code>0</code>: no filament change runs; <code>1</code>: a load or an unload runs, on any tool. Other <code>main</code> values are reserved. Absent means the Printer does not report it, and a client then shows no step of a change",
+   "group": "Filament change progress",
+   "section": "Status reporting and data model (04), Filament change progress",
+   "anchor": "04-status-reporting.md#filament-change-progress",
+   "also": [],
+   "values": {
+    "section": "Status reporting and data model (04), Filament change progress",
+    "anchor": "04-status-reporting.md#filament-change-progress",
+    "head": [
+     "<code>sub</code>",
+     "While the Printer is",
+     "Loading from a box",
+     "Loading from an external spool",
+     "Unloading"
+    ],
+    "rows": [
+     [
+      "<code>0x02</code>",
+      "heating the nozzle",
+      "yes",
+      "yes",
+      "yes"
+     ],
+     [
+      "<code>0x03</code>",
+      "cutting the filament",
+      "yes",
+      "—",
+      "yes"
+     ],
+     [
+      "<code>0x04</code>",
+      "pulling back the loaded filament",
+      "yes",
+      "—",
+      "yes"
+     ],
+     [
+      "<code>0x05</code>",
+      "pushing the new filament to the nozzle",
+      "yes",
+      "yes",
+      "—"
+     ],
+     [
+      "<code>0x06</code>",
+      "waiting for the user to confirm that the filament comes out",
+      "—",
+      "yes",
+      "—"
+     ],
+     [
+      "<code>0x07</code>",
+      "purging the old filament",
+      "yes",
+      "yes",
+      "—"
+     ],
+     [
+      "<code>0x08</code>",
+      "checking where the filament is",
+      "yes",
+      "—",
+      "yes"
+     ],
+     [
+      "<code>0x09</code>",
+      "changing filament, at a step it cannot tell",
+      "yes",
+      "yes",
+      "yes"
+     ]
+    ]
+   },
+   "groups": [
+    "Filament change progress"
+   ]
+  },
+  {
+   "name": "fan_gear",
+   "names": [
+    "fan_gear"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Packed PWM, 0–255 per byte. Bits 0–7 = part cooling, bits 8–15 = auxiliary (<code>big_fan1</code>), bits 16–23 = chamber (<code>big_fan2</code>). When present, the three string fields below are ignored",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "cooling_fan_speed",
+   "names": [
+    "cooling_fan_speed"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Part cooling fan, decimal <strong>0–15</strong>",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "big_fan1_speed",
+   "names": [
+    "big_fan1_speed"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Auxiliary fan, decimal 0–15",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "big_fan2_speed",
+   "names": [
+    "big_fan2_speed"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Chamber fan, decimal 0–15",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "heatbreak_fan_speed",
+   "names": [
+    "heatbreak_fan_speed"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Heatbreak fan, decimal",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "spd_mag",
+   "names": [
+    "spd_mag"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Speed percentage (100 = normal). SHOULD report the factor in effect after <code>print.print_speed</code>",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "spd_lvl",
+   "names": [
+    "spd_lvl"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Speed preset: 1 Silent, 2 Standard, 3 Sport, 4 Ludicrous. The factor each level maps to is the Printer's choice (<a href=\"05-commands.md#printprint_speed\"><code>print.print_speed</code></a>)",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "lights_report",
+   "names": [
+    "lights_report"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>{\"node\": string, \"mode\": \"on\" | \"off\" | \"flashing\"}</code>, one entry per light the Printer shows (a light its owner hid is left out), in the order <code>chamber_light</code>, <code>chamber_light2</code>, <code>toolhead_light</code>, <code>work_light</code> (<a href=\"05-commands.md#systemledctrl\"><code>system.ledctrl</code></a>). Once a session has reported a light, a Printer with no light left sends <code>[]</code>, never leaving the field out",
+   "group": "Fans, speed and lights",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "also": [],
+   "groups": [
+    "Fans, speed and lights"
+   ]
+  },
+  {
+   "name": "sdcard",
+   "names": [
+    "sdcard"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "print",
+   "reqHtml": "<strong>print</strong>",
+   "html": "Printer storage present and usable. MUST be in every full snapshot. <code>false</code> or absent: the Slicer sends no LAN print (<a href=\"07-files-and-print-jobs.md#storage-state-in-printpush_status\">Storage state</a>)",
+   "group": "Storage and status-level capability flags",
+   "section": "Status reporting and data model (04), Storage and status-level capability flags",
+   "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "boolean",
+     "reqHtml": "<strong>print</strong>",
+     "html": "Printer storage present and usable. MUST be in every full snapshot (<a href=\"04-status-reporting.md#storage-and-status-level-capability-flags\">Storage</a>)"
+    },
+    {
+     "group": "Storage state in print.push_status",
+     "section": "Files and print jobs (07), Storage state in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#storage-state-in-printpush_status",
+     "type": "boolean",
+     "reqHtml": "print",
+     "html": "<code>true</code> when the <code>gcodes</code> root can accept a job. A Slicer reads a full snapshot (<code>msg: 0</code>, or no <code>msg</code>) <strong>without</strong> this field as \"no storage\", so it MUST be present in every full snapshot. A diff carries it when it changes."
+    }
+   ],
+   "groups": [
+    "Storage and status-level capability flags",
+    "Required fields",
+    "Storage state in print.push_status"
+   ]
+  },
+  {
+   "name": "support_send_to_sd",
+   "names": [
+    "support_send_to_sd"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "print",
+   "reqHtml": "<strong>print</strong>",
+   "html": "The Printer accepts files sent to its storage (<a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>)",
+   "group": "Storage and status-level capability flags",
+   "section": "Status reporting and data model (04), Storage and status-level capability flags",
+   "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
+   "also": [
+    {
+     "group": "Capability flags",
+     "section": "Status reporting and data model (04), Capability flags",
+     "anchor": "04-status-reporting.md#capability-flags",
+     "type": "boolean",
+     "reqHtml": "",
+     "html": "Accepts files sent to its storage (<a href=\"07-files-and-print-jobs.md\">Files and print jobs</a>)"
+    },
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "boolean",
+     "reqHtml": "<strong>print</strong>",
+     "html": "Printer accepts files sent to its storage (<a href=\"04-status-reporting.md#storage-and-status-level-capability-flags\">Storage</a>)"
+    },
+    {
+     "group": "Storage state in print.push_status",
+     "section": "Files and print jobs (07), Storage state in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#storage-state-in-printpush_status",
+     "type": "boolean",
+     "reqHtml": "print",
+     "html": "<code>true</code> when the Printer accepts files sent to its storage. It is also read from the <code>flags</code> of the <code>info.get_capabilities</code> reply; the last value seen wins."
+    }
+   ],
+   "groups": [
+    "Storage and status-level capability flags",
+    "Capability flags",
+    "Required fields",
+    "Storage state in print.push_status"
+   ]
+  },
+  {
+   "name": "support_bed_leveling",
+   "names": [
+    "support_bed_leveling"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "0 none, 1 on/off, 2 automatic; non-zero: <code>print.calibration</code> bit 1 levels the bed (<a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>)",
+   "group": "Storage and status-level capability flags",
+   "section": "Status reporting and data model (04), Storage and status-level capability flags",
+   "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
+   "also": [
+    {
+     "group": "Capability flags",
+     "section": "Status reporting and data model (04), Capability flags",
+     "anchor": "04-status-reporting.md#capability-flags",
+     "type": "integer",
+     "reqHtml": "",
+     "html": "<code>0</code> none, <code>1</code> on/off, <code>2</code> automatic. Non-zero: <code>print.calibration</code> bit 1 levels the bed"
+    }
+   ],
+   "groups": [
+    "Storage and status-level capability flags",
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "Other support_*",
+   "names": [
+    "Other support_*"
+   ],
+   "label": "Other <code>support_*</code>",
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The flags of <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
+   "group": "Storage and status-level capability flags",
+   "section": "Status reporting and data model (04), Storage and status-level capability flags",
+   "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
+   "also": [],
+   "groups": [
+    "Storage and status-level capability flags"
+   ]
+  },
+  {
+   "name": "flag3",
+   "names": [
+    "flag3"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Bit field. SHOULD be omitted",
+   "group": "Storage and status-level capability flags",
+   "section": "Status reporting and data model (04), Storage and status-level capability flags",
+   "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
+   "also": [],
+   "groups": [
+    "Storage and status-level capability flags"
+   ]
+  },
+  {
+   "name": "print_error",
+   "names": [
+    "print_error"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Active job error code, <code>0</code> (or any value ≤ 0) = none. Each change to a new positive value reports a new fault, except the cancel code <code>0x0300400C</code> (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>). Bits 12–15 give the level: <code>0x4</code> error, <code>0x8</code> warning, <code>0xC</code> info",
+   "group": "Errors",
+   "section": "Status reporting and data model (04), Errors",
+   "anchor": "04-status-reporting.md#errors",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "integer",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Active job error code, <code>0</code> = none (<a href=\"04-status-reporting.md#errors\">Errors</a>)"
+    },
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "integer",
+     "reqHtml": "",
+     "html": "The fault's positive code on a print fault, and the cancel code <code>0x0300400C</code> after a cancel (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)"
+    }
+   ],
+   "groups": [
+    "Errors",
+    "Required fields",
+    "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "hms",
+   "names": [
+    "hms"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Health items <code>{\"attr\": uint32, \"code\": uint32}</code>. <code>attr</code> bits 24–31 = module, 16–23 = module number, 8–15 = part. <code>code</code> bits 16–31 = level, 0–15 = message code. Other keys are ignored. The list replaces the stored one; send <code>[]</code> to clear",
+   "group": "Errors",
+   "section": "Status reporting and data model (04), Errors",
+   "anchor": "04-status-reporting.md#errors",
+   "also": [],
+   "groups": [
+    "Errors"
+   ]
+  },
+  {
+   "name": "wifi_signal",
+   "names": [
+    "wifi_signal"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>\"&lt;dBm&gt;dBm\"</code>, for example <code>\"-52dBm\"</code>",
+   "group": "Connectivity",
+   "section": "Status reporting and data model (04), Connectivity",
+   "anchor": "04-status-reporting.md#connectivity",
+   "also": [],
+   "groups": [
+    "Connectivity"
+   ]
+  },
+  {
+   "name": "net",
+   "names": [
+    "net"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>conf</code> (integer, bit 0 = wired) and <code>info[]</code> (<code>ip</code> as uint32, first octet in the low byte). A client may use these addresses to reach the Printer. A Printer SHOULD omit <code>net</code>, and one that sends it MUST give only addresses at which a client on its LAN reaches it",
+   "group": "Connectivity",
+   "section": "Status reporting and data model (04), Connectivity",
+   "anchor": "04-status-reporting.md#connectivity",
+   "also": [],
+   "groups": [
+    "Connectivity"
+   ]
+  },
+  {
+   "name": "online",
+   "names": [
+    "online"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>ahb</code> (boolean), <code>rfid</code> (boolean), <code>version</code> (integer). A change of <code>version</code> makes the Slicer re-request <code>info.get_version</code>",
+   "group": "Connectivity",
+   "section": "Status reporting and data model (04), Connectivity",
+   "anchor": "04-status-reporting.md#connectivity",
+   "also": [],
+   "groups": [
+    "Connectivity"
+   ]
+  },
+  {
+   "name": "upgrade_state.status",
+   "names": [
+    "upgrade_state.status"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Values: <code>DOWNLOADING</code>, <code>FLASHING</code>, <code>UPGRADE_REQUEST</code>, <code>PRE_FLASH_START</code> and <code>PRE_FLASH_SUCCESS</code> (in progress: a client sends no print), and <code>UPGRADE_SUCCESS</code>, <code>DOWNLOAD_FAIL</code>, <code>FLASH_FAIL</code>, <code>PRE_FLASH_FAIL</code> and <code>UPGRADE_FAIL</code> (finished). Used only when <code>dis_state</code> is absent",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [],
+   "groups": [
+    "Firmware update state"
+   ]
+  },
+  {
+   "name": "upgrade_state.dis_state",
+   "names": [
+    "upgrade_state.dis_state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "0 none, 1 available, 2 in progress (a client sends no print), 3 finished (a client requests <code>info.get_version</code> again). A client may ignore <code>1</code> on the LAN, so a Printer that offers an update over the LAN SHOULD omit <code>dis_state</code> and use <code>new_version_state</code> (<a href=\"05-commands.md#firmware-and-upgrade\">Firmware and upgrade</a>)",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [],
+   "groups": [
+    "Firmware update state"
+   ]
+  },
+  {
+   "name": "upgrade_state.progress",
+   "names": [
+    "upgrade_state.progress"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Decimal percentage. MUST be a string",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [],
+   "groups": [
+    "Firmware update state"
+   ]
+  },
+  {
+   "name": "upgrade_state.new_version_state",
+   "names": [
+    "upgrade_state.new_version_state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>1</code> = the Printer offers a new version. With <code>dis_state</code> absent and <code>status</code> neither in progress nor finished, a client may then send <code>upgrade.upgrade_confirm</code>",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [],
+   "groups": [
+    "Firmware update state"
+   ]
+  },
+  {
+   "name": "upgrade_state.force_upgrade",
+   "names": [
+    "upgrade_state.force_upgrade",
+    "upgrade_state.consistency_request"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>true</code>: the Printer needs an update (or a firmware-consistency repair) before it prints. A client sends no print meanwhile, and sends <code>upgrade.upgrade_confirm</code> (or <code>upgrade.consistency_confirm</code>) once its user agrees",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [],
+   "groups": [
+    "Firmware update state"
+   ]
+  },
+  {
+   "name": "upgrade_state.err_code",
+   "names": [
+    "upgrade_state.err_code"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Last update error",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [],
+   "groups": [
+    "Firmware update state"
+   ]
+  },
+  {
+   "name": "upgrade_state.module",
+   "names": [
+    "upgrade_state.module",
+    "upgrade_state.message",
+    "upgrade_state.ota_new_version_number"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Display data",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [],
+   "groups": [
+    "Firmware update state"
+   ]
+  },
+  {
+   "name": "upgrade_state.new_ver_list",
+   "names": [
+    "upgrade_state.new_ver_list"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>{name, cur_ver, new_ver}</code> per module",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [],
+   "groups": [
+    "Firmware update state"
+   ]
+  },
+  {
+   "name": "homed_axes",
+   "names": [
+    "homed_axes"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The axes that are homed, as the lowercase letters <code>x</code>, <code>y</code> and <code>z</code> in that order; <code>\"\"</code> when none is. Homing an axis adds its letter. Turning the motors off (<a href=\"05-commands.md#printmotors_off\"><code>print.motors_off</code></a>, or the firmware's own command) and a firmware restart remove them",
+   "group": "Homed axes and print options",
+   "section": "Status reporting and data model (04), Homed axes and print options",
+   "anchor": "04-status-reporting.md#homed-axes-and-print-options",
+   "also": [],
+   "groups": [
+    "Homed axes and print options"
+   ]
+  },
+  {
+   "name": "home_state",
+   "names": [
+    "home_state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The outcome of <a href=\"05-commands.md#printhome\"><code>print.home</code></a>: <code>\"homing\"</code> from the moment the Printer accepts it until homing ends, then <code>\"idle\"</code>, or <code>\"failed\"</code> until the next <code>print.home</code>; <code>\"idle\"</code> before any homing. A Printer that accepts <code>print.home</code> MUST send it. It reports <code>\"failed\"</code> also when the firmware disconnects or restarts during homing",
+   "group": "Homed axes and print options",
+   "section": "Status reporting and data model (04), Homed axes and print options",
+   "anchor": "04-status-reporting.md#homed-axes-and-print-options",
+   "also": [],
+   "groups": [
+    "Homed axes and print options"
+   ]
+  },
+  {
+   "name": "print_options",
+   "names": [
+    "print_options"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The setting in effect of each print option the Printer offers and can read back, as a boolean keyed by its <a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a> field: <code>auto_recovery</code>, <code>sound_enable</code>, <code>nozzle_blob_detect</code>, <code>filament_tangle_detect</code>, <code>auto_switch_filament</code> or <code>air_print_detect</code>",
+   "group": "Homed axes and print options",
+   "section": "Status reporting and data model (04), Homed axes and print options",
+   "anchor": "04-status-reporting.md#homed-axes-and-print-options",
+   "also": [],
+   "groups": [
+    "Homed axes and print options"
+   ]
+  },
+  {
+   "name": "ams",
+   "names": [
+    "ams",
+    "vir_slot"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object, array",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Level 5, the slot group (<a href=\"06-filament.md#the-slot-group\">The slot group</a>). <code>ams.ams[]</code> lists the units present with their trays, and <code>vir_slot[]</code> holds one spool holder per tool. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit",
+   "group": "Fields defined in other chapters",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "also": [],
+   "groups": [
+    "Fields defined in other chapters"
+   ]
+  },
+  {
+   "name": "ipcam",
+   "names": [
+    "ipcam",
+    "xcam"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Defined in <a href=\"08-camera.md#advertising-the-camera-in-status\">Advertising the camera in status</a> and <a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>",
+   "group": "Fields defined in other chapters",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "also": [],
+   "groups": [
+    "Fields defined in other chapters"
+   ]
+  },
+  {
+   "name": "device.cam.tl_free_kb",
+   "names": [
+    "device.cam.tl_free_kb",
+    "device.cam.tl_total_kb"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The free and the total room, in KiB, of the storage the Printer saves timelapse videos to, from a Printer that offers the timelapse storage check (<a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
+   "group": "Fields defined in other chapters",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "also": [],
+   "groups": [
+    "Fields defined in other chapters"
+   ]
+  },
+  {
+   "name": "s_obj",
+   "names": [
+    "s_obj"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The objects of the current job that the Printer skips, by the object ids <a href=\"05-commands.md#printskip_objects\"><code>print.skip_objects</code></a> takes, the whole list each time; <code>[]</code> when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped",
+   "group": "Fields defined in other chapters",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "also": [],
+   "groups": [
+    "Fields defined in other chapters"
+   ]
+  },
+  {
+   "name": "cali_version",
+   "names": [
+    "cali_version"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Version of the Printer's pressure-advance table, at the top level of the <code>print</code> object, changed whenever the table changes. <code>0</code> or more: the Printer keeps a table and accepts <code>print.extrusion_cali_get</code>, <code>print.extrusion_cali_set</code> and <code>print.extrusion_cali_del</code>; a client reads the table again on each change. Absent means no table (<a href=\"05-commands.md#calibration\">Calibration</a>)",
+   "group": "Fields defined in other chapters",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "also": [],
+   "groups": [
+    "Fields defined in other chapters"
+   ]
+  },
+  {
+   "name": "print_duration",
+   "names": [
+    "print_duration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Elapsed print time, seconds",
+   "group": "Additional job and motion fields",
+   "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
+   "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
+   "also": [],
+   "groups": [
+    "Additional job and motion fields"
+   ]
+  },
+  {
+   "name": "fila_used_mm",
+   "names": [
+    "fila_used_mm"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Filament used in this job, mm",
+   "group": "Additional job and motion fields",
+   "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
+   "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
+   "also": [],
+   "groups": [
+    "Additional job and motion fields"
+   ]
+  },
+  {
+   "name": "flow_factor",
+   "names": [
+    "flow_factor"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Flow multiplier (1.0 = 100 %)",
+   "group": "Additional job and motion fields",
+   "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
+   "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
+   "also": [],
+   "groups": [
+    "Additional job and motion fields"
+   ]
+  },
+  {
+   "name": "spd_now",
+   "names": [
+    "spd_now"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Toolhead speed, mm/s",
+   "group": "Additional job and motion fields",
+   "section": "Status reporting and data model (04), Additional job and motion fields (optional)",
+   "anchor": "04-status-reporting.md#additional-job-and-motion-fields-optional",
+   "also": [],
+   "groups": [
+    "Additional job and motion fields"
+   ]
+  },
+  {
+   "name": "support_filament_slots",
+   "names": [
+    "support_filament_slots"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Stores slot records and accepts <a href=\"06-filament.md#printams_filament_setting--write-a-slot-record\"><code>print.ams_filament_setting</code></a> (<a href=\"06-filament.md#capability-advertisement\">Capability advertisement</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_fms",
+   "names": [
+    "support_fms"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Bridges the physical filament commands: <code>print.ams_change_filament</code>, <code>print.ams_control</code>, <code>print.ams_user_setting</code>, <code>print.ams_get_rfid</code> and <code>print.auto_stop_ams_dry</code> (<a href=\"06-filament.md#loading-unloading-and-box-control\">Loading, unloading and box control</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_filament_mapping",
+   "names": [
+    "support_filament_mapping"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>filament_mapping</code> on <code>print.gcode_file</code> (<a href=\"06-filament.md#per-print-filament-mapping\">Per-print filament mapping</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_remote_dry",
+   "names": [
+    "support_remote_dry"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <a href=\"06-filament.md#printams_filament_drying--dry-a-unit\"><code>print.ams_filament_drying</code></a> for every unit whose <code>material_units[]</code> entry has <code>dryer</code> <code>true</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_air_purification",
+   "names": [
+    "support_air_purification"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Purifies the chamber air after a print, reporting <code>stg_cur</code> <code>66</code>, and stops it on <a href=\"05-commands.md#printclose_air_filt\"><code>print.close_air_filt</code></a>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_chamber",
+   "names": [
+    "support_chamber"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "The build space is enclosed",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_chamber_temp_edit",
+   "names": [
+    "support_chamber_temp_edit"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, or <code>{min, max}</code> in the manifest; in <code>push_status</code> with <code>support_chamber_temp_edit_range</code> <code>[min, max]</code>",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>print.set_ctt</code> within the range",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_aux_fan",
+   "names": [
+    "support_aux_fan",
+    "support_chamber_fan"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Has the auxiliary or the chamber fan, which <a href=\"05-commands.md#printset_fan\"><code>print.set_fan</code></a> sets as <code>fan_index</code> <code>2</code> or <code>3</code>. A client goes by the manifest's values, not by status (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_timelapse",
+   "names": [
+    "support_timelapse"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Records timelapses, reported in <code>ipcam.timelapse</code>, and answers the timelapse storage check (<a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_first_layer_inspect",
+   "names": [
+    "support_first_layer_inspect",
+    "support_ai_monitoring",
+    "support_build_plate_marker_detect"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>xcam.xcam_control_set</code> for <code>first_layer_inspector</code>, <code>printing_monitor</code> and <code>buildplate_marker_detector</code> respectively",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_lidar_calibration",
+   "names": [
+    "support_lidar_calibration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "With <code>support_ai_monitoring</code>: accepts <code>print.calibration</code> bit 0",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_auto_recovery_step_loss",
+   "names": [
+    "support_auto_recovery_step_loss",
+    "support_prompt_sound",
+    "support_filament_tangle_detect",
+    "support_filament_backup"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>print.print_option</code> <code>auto_recovery</code>, <code>sound_enable</code>, <code>filament_tangle_detect</code> and <code>auto_switch_filament</code> respectively",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_update_remain",
+   "names": [
+    "support_update_remain"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>print.ams_user_setting</code> <code>calibrate_remain_flag</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_1080dpi",
+   "names": [
+    "support_1080dpi"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>camera.ipcam_resolution_set</code> <code>\"1080p\"</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_cloud_print_only",
+   "names": [
+    "support_cloud_print_only"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts prints only through a vendor's cloud service; a client does not upload over the LAN",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_motor_noise_cali",
+   "names": [
+    "support_motor_noise_cali",
+    "support_nozzle_offset_calibration",
+    "support_high_tempbed_calibration",
+    "support_clump_position_calibration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>print.calibration</code> bits 3, 4, 5 and 6 respectively",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_user_preset",
+   "names": [
+    "support_user_preset"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Stores any <code>tray_info_idx</code>, user presets included",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_refresh_nozzle",
+   "names": [
+    "support_refresh_nozzle"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>print.refresh_nozzle</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_save_remote_print_file_to_storage",
+   "names": [
+    "support_save_remote_print_file_to_storage"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>system.print_cache_set</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_tool_select",
+   "names": [
+    "support_tool_select"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Has two to fifteen tools, each reachable with <a href=\"05-commands.md#printselect_extruder\"><code>print.select_extruder</code></a> (below)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_print_all",
+   "names": [
+    "support_print_all",
+    "support_print_without_sd",
+    "support_tunnel_mqtt",
+    "support_nozzle_blob_detect",
+    "support_ams_humidity",
+    "support_command_ams_switch",
+    "support_flow_calibration",
+    "support_auto_flow_calibration",
+    "support_chamber_temp_display",
+    "support_chamber_temp_switch_heating",
+    "support_build_plate_marker_detect_type"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "—",
+   "req": "",
+   "reqHtml": "",
+   "html": "Reserved, with no meaning in OPCP 1.1. A Printer leaves them out",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "ams.ams",
+   "names": [
+    "ams.ams"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of unit objects",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "One entry per box present now, in any order. <code>[]</code> when the Printer has no box. The presence of <code>ams.ams</code> is what makes the Slicer parse the rest of this object.",
+   "group": "The ams object",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "also": [],
+   "groups": [
+    "The ams object"
+   ]
+  },
+  {
+   "name": "ams.insert_flag",
+   "names": [
+    "ams.insert_flag",
+    "ams.power_on_flag",
+    "ams.calibrate_remain_flag"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Box behaviour settings (see <code>print.ams_user_setting</code>).",
+   "group": "The ams object",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "also": [],
+   "groups": [
+    "The ams object"
+   ]
+  },
+  {
+   "name": "ams.version",
+   "names": [
+    "ams.version",
+    "ams.cali_stat"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Box firmware state.",
+   "group": "The ams object",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "also": [],
+   "groups": [
+    "The ams object"
+   ]
+  },
+  {
+   "name": "ams.cfs",
+   "names": [
+    "ams.cfs"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The steps of a filament change that the Printer runs, which a client lists; <code>ams_status</code> marks the one running (<a href=\"04-status-reporting.md#filament-change-progress\">Filament change progress</a>). A Printer without the corresponding hardware omits this and the two rows above.",
+   "group": "The ams object",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "also": [],
+   "groups": [
+    "The ams object"
+   ]
+  },
+  {
+   "name": "ams.ams[].id",
+   "names": [
+    "ams.ams[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string (decimal)",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "The box's <code>ams_id</code>, e.g. <code>\"0\"</code>, the same as its topology entry's.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray",
+   "names": [
+    "ams.ams[].tray"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of tray objects",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "One entry per configured slot of the box, <code>id</code> the <code>slot_id</code>, below the unit's <code>lane_count</code>, each id once. A slot that is not configured is not listed (<a href=\"06-filament.md#empty-unknown-and-unconfigured-slots\">Empty, unknown and unconfigured slots</a>).",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].tool_now",
+   "names": [
+    "ams.ams[].tool_now"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "For a unit behind a switch, the tool the switch routes it to now. On a Printer with more than 15 tools, sent only while that tool is 0 (<a href=\"06-filament.md#slot-identity\">Slot identity</a>).",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].temp",
+   "names": [
+    "ams.ams[].temp"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string (decimal °C)",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Box temperature.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].humidity",
+   "names": [
+    "ams.ams[].humidity"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Humidity level, <code>\"1\"</code> (wettest) to <code>\"5\"</code> (driest). A Printer that measures relative humidity reports the level as 5 below 20 %, 4 below 40 %, 3 below 60 %, 2 below 80 %, else 1.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].humidity_raw",
+   "names": [
+    "ams.ams[].humidity_raw"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Relative humidity, percent.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_time",
+   "names": [
+    "ams.ams[].dry_time"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Remaining drying time, minutes.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_status",
+   "names": [
+    "ams.ams[].dry_status"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The unit's drying: <code>0</code> off, <code>1</code> checking, <code>2</code> drying, <code>3</code> cooling down after drying, <code>4</code> stopping, <code>5</code> failed, <code>6</code> the heater runs out of control and the unit cannot stop it (<a href=\"06-filament.md#printams_filament_drying--dry-a-unit\"><code>print.ams_filament_drying</code></a>).",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_sub_status",
+   "names": [
+    "ams.ams[].dry_sub_status"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "While <code>dry_status</code> is <code>2</code>: <code>1</code> heating, <code>2</code> dehumidifying. Absent means <code>0</code>, neither.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_setting",
+   "names": [
+    "ams.ams[].dry_setting"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The drying that runs: <code>dry_filament</code> (string, the filament type), <code>dry_temperature</code> (integer, °C) and <code>dry_duration</code> (integer, hours).",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_sf_reason",
+   "names": [
+    "ams.ams[].dry_sf_reason"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Why the unit cannot start drying now (<a href=\"06-filament.md#printams_filament_drying--dry-a-unit\"><code>print.ams_filament_drying</code></a>). Absent or <code>[]</code> when it can.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].id",
+   "names": [
+    "ams.ams[].tray[].id"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].id"
+   ],
+   "type": "string (decimal)",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Box tray: the <code>slot_id</code>, <code>\"0\"</code>.. External slot: the virtual tray id <code>\"255\"</code>, <code>\"254\"</code>, ….",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].tray_type",
+   "names": [
+    "ams.ams[].tray[].tray_type"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].tray_type"
+   ],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Material type as the Orca filament library names it: the preset's <code>filament_type</code>, such as <code>\"PLA\"</code>, <code>\"PETG\"</code> or <code>\"ABS\"</code> (<a href=\"06-filament.md#generic-filaments\">Generic filaments</a>). <code>\"\"</code> when nothing is loaded.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].tray_info_idx",
+   "names": [
+    "ams.ams[].tray[].tray_info_idx"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].tray_info_idx"
+   ],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Filament id of the loaded material (see <a href=\"06-filament.md#filament-identity\">Filament identity</a>). <code>\"\"</code> when nothing is loaded or the id is unknown.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].tray_color",
+   "names": [
+    "ams.ams[].tray[].tray_color"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].tray_color"
+   ],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>RRGGBBAA</code>, 8 hex digits, uppercase recommended. Use alpha <code>FF</code> for opaque filament. <code>\"00000000\"</code> when no colour is recorded. Never send <code>\"\"</code>: the Slicer ignores an empty string, and a box tray keeps its previous colour.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].nozzle_temp_min",
+   "names": [
+    "ams.ams[].tray[].nozzle_temp_min"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].nozzle_temp_min"
+   ],
+   "type": "string (decimal °C)",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>\"0\"</code> when unset. Never a JSON number (<a href=\"06-filament.md#delivery-rules\">Delivery rules</a>).",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].nozzle_temp_max",
+   "names": [
+    "ams.ams[].tray[].nozzle_temp_max"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].nozzle_temp_max"
+   ],
+   "type": "string (decimal °C)",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>\"0\"</code> when unset.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].tag_uid",
+   "names": [
+    "ams.ams[].tray[].tag_uid"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].tag_uid"
+   ],
+   "type": "string (16 hex digits)",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "RFID tag UID; <code>\"0000000000000000\"</code> when the spool has no tag. Any non-zero digit marks a vendor RFID spool, whose record a Slicer treats as read-only.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].setting_id",
+   "names": [
+    "ams.ams[].tray[].setting_id"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].setting_id"
+   ],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Filament preset <code>setting_id</code> when known. Informational: the Slicer stores it but does not match on it.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].rfid_state",
+   "names": [
+    "ams.ams[].tray[].rfid_state"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].rfid_state"
+   ],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>\"reading\"</code> while the Printer reads the slot's spool tag, <code>\"done\"</code> once a read has ended. Absent before any read.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].remain",
+   "names": [
+    "ams.ams[].tray[].remain"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].remain"
+   ],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Percent of filament remaining, <code>-1</code> for unknown.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].cols",
+   "names": [
+    "ams.ams[].tray[].cols"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].cols"
+   ],
+   "type": "array of strings",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Multi-colour filament: one <code>RRGGBBAA</code> per colour.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].ctype",
+   "names": [
+    "ams.ams[].tray[].ctype"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].ctype"
+   ],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Colour type of a multi-colour spool.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].tray_sub_brands",
+   "names": [
+    "ams.ams[].tray[].tray_sub_brands",
+    "ams.ams[].tray[].tray_weight",
+    "ams.ams[].tray[].tray_diameter",
+    "ams.ams[].tray[].tray_temp",
+    "ams.ams[].tray[].tray_time",
+    "ams.ams[].tray[].bed_temp",
+    "ams.ams[].tray[].bed_temp_type",
+    "ams.ams[].tray[].tray_uuid",
+    "ams.ams[].tray[].xcam_info"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].tray_sub_brands",
+    "vir_slot[].tray_weight",
+    "vir_slot[].tray_diameter",
+    "vir_slot[].tray_temp",
+    "vir_slot[].tray_time",
+    "vir_slot[].bed_temp",
+    "vir_slot[].bed_temp_type",
+    "vir_slot[].tray_uuid",
+    "vir_slot[].xcam_info"
+   ],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Spool metadata, shown for RFID spools.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].k",
+   "names": [
+    "ams.ams[].tray[].k",
+    "ams.ams[].tray[].n"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].k",
+    "vir_slot[].n"
+   ],
+   "type": "number",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Pressure-advance values of the slot.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].cali_idx",
+   "names": [
+    "ams.ams[].tray[].cali_idx"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].cali_idx"
+   ],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Selected calibration record, <code>-1</code> for none.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ams.ams[].tray[].tray_slot_placeholder",
+   "names": [
+    "ams.ams[].tray[].tray_slot_placeholder"
+   ],
+   "label": null,
+   "alias": [
+    "vir_slot[].tray_slot_placeholder"
+   ],
+   "type": "any",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Its presence marks a synthetic placeholder slot. A Printer MUST NOT send it for a real slot.",
+   "group": "Trays",
+   "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
+   "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
+   "also": [],
+   "groups": [
+    "Trays"
+   ]
+  },
+  {
+   "name": "ipcam.streams",
+   "names": [
+    "ipcam.streams"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "cond",
+   "reqHtml": "Required for LAN playback",
+   "html": "Reachable stream URLs, best first. Each entry is <code>{mode, url}</code> (<a href=\"08-camera.md#streams-entries\"><code>streams</code> entries</a>). Absent when no usable stream exists.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.resolution",
+   "names": [
+    "ipcam.resolution"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "<code>720p</code> or <code>1080p</code>: the current capture resolution.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.resolution_supported",
+   "names": [
+    "ipcam.resolution_supported"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of string",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "Resolutions the Printer accepts in <code>ipcam_resolution_set</code>.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.ipcam_record",
+   "names": [
+    "ipcam.ipcam_record"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "<code>enable</code> / <code>disable</code>: record video while printing.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.timelapse",
+   "names": [
+    "ipcam.timelapse"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "<code>enable</code> / <code>disable</code>: timelapse capture.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.ipcam_dev",
+   "names": [
+    "ipcam.ipcam_dev"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "<code>\"1\"</code> camera present, <code>\"0\"</code> absent; a missing value counts as <code>\"1\"</code>. It does not gate playback.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.rtsp_url",
+   "names": [
+    "ipcam.rtsp_url"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "An RTSP URL that a Slicer does not play from: put an RTSP stream in <code>streams</code> instead. Like the rest of <code>push_status</code>, every client reads it and may log and share it, so it MUST NOT carry credentials either (<a href=\"11-security.md#secrets-in-logs-and-reports\">Secrets in logs and reports</a>).",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.flip_h",
+   "names": [
+    "ipcam.flip_h"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "Mirror the picture left to right (<a href=\"08-camera.md#camera-orientation\">Camera orientation</a>).",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [
+    {
+     "group": "Camera orientation",
+     "section": "Camera (08), Camera orientation",
+     "anchor": "08-camera.md#camera-orientation",
+     "type": "boolean",
+     "reqHtml": "",
+     "html": "Default <code>false</code>. Mirror the picture left to right"
+    }
+   ],
+   "groups": [
+    "Advertising the camera in status",
+    "Camera orientation"
+   ]
+  },
+  {
+   "name": "ipcam.flip_v",
+   "names": [
+    "ipcam.flip_v"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "Mirror the picture top to bottom (<a href=\"08-camera.md#camera-orientation\">Camera orientation</a>).",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [
+    {
+     "group": "Camera orientation",
+     "section": "Camera (08), Camera orientation",
+     "anchor": "08-camera.md#camera-orientation",
+     "type": "boolean",
+     "reqHtml": "",
+     "html": "Default <code>false</code>. Mirror the picture top to bottom"
+    }
+   ],
+   "groups": [
+    "Advertising the camera in status",
+    "Camera orientation"
+   ]
+  },
+  {
+   "name": "ipcam.rotation",
+   "names": [
+    "ipcam.rotation"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "Turn the picture clockwise by <code>0</code>, <code>90</code>, <code>180</code> or <code>270</code> degrees (<a href=\"08-camera.md#camera-orientation\">Camera orientation</a>).",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [
+    {
+     "group": "Camera orientation",
+     "section": "Camera (08), Camera orientation",
+     "anchor": "08-camera.md#camera-orientation",
+     "type": "integer",
+     "reqHtml": "",
+     "html": "Default <code>0</code>. Turn the picture clockwise by <code>0</code>, <code>90</code>, <code>180</code> or <code>270</code> degrees"
+    }
+   ],
+   "groups": [
+    "Advertising the camera in status",
+    "Camera orientation"
+   ]
+  },
+  {
+   "name": "ipcam.cap_pic",
+   "names": [
+    "ipcam.cap_pic"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "<code>enable</code> / <code>disable</code>: print snapshots, which the Printer takes of the printed parts during a print and sends to a vendor's cloud service (<a href=\"08-camera.md#camera-control-commands\">Camera control commands</a>). A Printer without the feature leaves it out.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.streams[].mode",
+   "names": [
+    "ipcam.streams[].mode"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "Yes",
+   "html": "<code>rtsp</code>, <code>http</code> or <code>http_snapshot</code> (table below). The Slicer skips entries with any other value.",
+   "group": "streams entries",
+   "section": "Camera (08), streams entries",
+   "anchor": "08-camera.md#streams-entries",
+   "also": [],
+   "values": {
+    "section": "Camera (08), streams entries",
+    "anchor": "08-camera.md#streams-entries",
+    "head": [
+     "<code>mode</code>",
+     "Meaning",
+     "Preference"
+    ],
+    "rows": [
+     [
+      "<code>rtsp</code>",
+      "RTSP video stream",
+      "1 (best)"
+     ],
+     [
+      "<code>http</code>",
+      "Continuous MJPEG stream (<code>multipart/x-mixed-replace</code>)",
+      "2"
+     ],
+     [
+      "<code>http_snapshot</code>",
+      "URL that returns one still image per request",
+      "3"
+     ]
+    ]
+   },
+   "groups": [
+    "streams entries"
+   ]
+  },
+  {
+   "name": "ipcam.streams[].url",
+   "names": [
+    "ipcam.streams[].url"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "Yes",
+   "html": "Absolute URL that a LAN client can open without credentials. The scheme matches the mode: <code>http</code>/<code>https</code> for <code>http</code> and <code>http_snapshot</code>, <code>rtsp</code>/<code>rtsps</code> for <code>rtsp</code>.",
+   "group": "streams entries",
+   "section": "Camera (08), streams entries",
+   "anchor": "08-camera.md#streams-entries",
+   "also": [],
+   "groups": [
+    "streams entries"
+   ]
+  },
+  {
+   "name": "xcam.printing_monitor",
+   "names": [
+    "xcam.printing_monitor"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "AI print monitoring on or off",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.spaghetti_detector",
+   "names": [
+    "xcam.spaghetti_detector"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Legacy form of <code>printing_monitor</code>, read only when <code>printing_monitor</code> is absent",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.print_halt",
+   "names": [
+    "xcam.print_halt"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Legacy: with <code>spaghetti_detector</code>, <code>true</code> shows the sensitivity as <code>medium</code>",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.halt_print_sensitivity",
+   "names": [
+    "xcam.halt_print_sensitivity"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "<code>low</code>, <code>medium</code> or <code>high</code>",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.first_layer_inspector",
+   "names": [
+    "xcam.first_layer_inspector"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "First-layer inspection on or off",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.buildplate_marker_detector",
+   "names": [
+    "xcam.buildplate_marker_detector"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Build-plate marker detection on or off. Its presence also tells the Slicer the Printer has this detector: an <code>xcam</code> without it hides the option, so a Printer with the detector MUST send it in every <code>xcam</code> it sends",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.cfg",
+   "names": [
+    "xcam.cfg"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Bambu's bit field of detector states. The Slicer does not read it, and reads the fields above whatever it says; a client built on Bambu Studio's parser takes AI print monitoring from it instead of <code>printing_monitor</code>, so a Printer SHOULD omit it",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  }
+ ]
+}

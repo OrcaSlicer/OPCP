@@ -13,7 +13,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 ROW = re.compile(r"\| \[`([^`]+)`\]\(#([^)]+)\) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| (.*) \|\s*$")
 LEVELS = {"2": "2 · Connected", "3": "3 · Controllable", "4": "4 · Printable",
-          "5": "5 · Multi-material", "6": "6 · Camera", "7": "7 · Cloud"}
+          "5": "5 · Multi-material", "6": "6 · Camera"}
 
 
 def to_html(cell: str) -> str:

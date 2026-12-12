@@ -1,0 +1,455 @@
+{
+ "device.extruder.state": [
+  {
+   "label": "device.extruder.state",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "width": 20,
+   "parts": [
+    {
+     "lo": 0,
+     "hi": 3,
+     "name": "Tool count",
+     "text": "the tool count, 1 to 15",
+     "min": 1,
+     "max": 15
+    },
+    {
+     "lo": 4,
+     "hi": 7,
+     "name": "Current tool",
+     "tool": true
+    },
+    {
+     "lo": 8,
+     "hi": 11,
+     "name": "Target tool",
+     "tool": true,
+     "text": "equal to the current tool unless a switch is in progress"
+    },
+    {
+     "lo": 12,
+     "hi": 14,
+     "name": "Switch state",
+     "values": {
+      "0": "idle",
+      "1": "busy",
+      "2": "switching",
+      "3": "failed"
+     }
+    },
+    {
+     "lo": 15,
+     "hi": 18,
+     "name": "Loading tool",
+     "text": "the tool being loaded or unloaded"
+    },
+    {
+     "lo": 19,
+     "hi": 19,
+     "name": "Load or unload",
+     "values": {
+      "0": "clear",
+      "1": "set: a load or an unload runs"
+     }
+    }
+   ],
+   "note": "A Printer that cannot see a switch or a load sends 0 in bits 12–19; one that reports ams_status sets bits 15–19 for as long as its main is 1.",
+   "rest": "not defined by OPCP",
+   "examples": [
+    {
+     "value": "1",
+     "from": "04 Example: full snapshot"
+    },
+    {
+     "value": "2",
+     "from": "06 Example: two tools, a box on each"
+    },
+    {
+     "value": "274",
+     "from": "golden/07_filament_mapping"
+    },
+    {
+     "value": "557058",
+     "from": "golden/03_filament_change"
+    }
+   ]
+  }
+ ],
+ "device.extruder.info[].temp": [
+  {
+   "label": "device.extruder.info[].temp",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "width": 32,
+   "parts": [
+    {
+     "lo": 0,
+     "hi": 15,
+     "name": "Current",
+     "text": "current °C, in whole degrees",
+     "unit": "°C"
+    },
+    {
+     "lo": 16,
+     "hi": 31,
+     "name": "Target",
+     "text": "target °C, in whole degrees",
+     "unit": "°C"
+    }
+   ],
+   "rest": "not defined by OPCP",
+   "examples": [
+    {
+     "value": "13762770",
+     "from": "04 Example: full snapshot"
+    },
+    {
+     "value": "24",
+     "from": "04 Minimal conforming Printer"
+    },
+    {
+     "value": "14418080",
+     "from": "golden/03_filament_change"
+    }
+   ]
+  }
+ ],
+ "device.extruder.info[].info": [
+  {
+   "label": "device.extruder.info[].info",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
+   "width": 32,
+   "parts": [
+    {
+     "lo": 1,
+     "hi": 1,
+     "name": "Filament present",
+     "text": "filament is present in the tool",
+     "validIf": 16
+    },
+    {
+     "lo": 3,
+     "hi": 3,
+     "name": "Nozzle mounted",
+     "text": "a nozzle is mounted"
+    },
+    {
+     "lo": 16,
+     "hi": 16,
+     "name": "Current reading",
+     "text": "the Printer has a current reading for bit 1"
+    }
+   ],
+   "rest": "sent as 0 by a Printer, and ignored by a client",
+   "examples": [
+    {
+     "value": "65546",
+     "from": "04 Example: full snapshot"
+    },
+    {
+     "value": "8",
+     "from": "06 Example: two tools, a box on each"
+    }
+   ],
+   "restZero": true
+  }
+ ],
+ "device.extruder.info[].snow": [
+  {
+   "label": "snow, star and spre",
+   "section": "Filament system (06), Active slot",
+   "anchor": "06-filament.md#active-slot",
+   "kind": "slot",
+   "width": 16,
+   "parts": [
+    {
+     "lo": 8,
+     "hi": 15,
+     "name": "ams_id",
+     "text": "the unit, or 255 − n for tool n's external slot"
+    },
+    {
+     "lo": 0,
+     "hi": 7,
+     "name": "slot_id",
+     "text": "the slot within the unit, 0 for an external slot"
+    }
+   ],
+   "rest": "not defined by OPCP",
+   "examples": [
+    {
+     "value": "65280",
+     "from": "06 Active slot: tool 0's external spool"
+    },
+    {
+     "value": "65535",
+     "from": "06 Active slot: none for tool 0"
+    },
+    {
+     "value": "1",
+     "from": "06 Example: two tools, a box on each"
+    },
+    {
+     "value": "65024",
+     "from": "06 Example: two tools, a box on each"
+    },
+    {
+     "value": "65279",
+     "from": "06 Active slot: none for tool 1"
+    }
+   ]
+  }
+ ],
+ "ams_status": [
+  {
+   "label": "ams_status",
+   "section": "Status reporting and data model (04), Filament change progress",
+   "anchor": "04-status-reporting.md#filament-change-progress",
+   "width": 16,
+   "parts": [
+    {
+     "lo": 8,
+     "hi": 31,
+     "name": "main",
+     "values": {
+      "0": "no filament change runs",
+      "1": "a load or an unload runs, on any tool"
+     },
+     "other": "reserved"
+    },
+    {
+     "lo": 0,
+     "hi": 7,
+     "name": "sub",
+     "values": {
+      "2": "heating the nozzle",
+      "3": "cutting the filament",
+      "4": "pulling back the loaded filament",
+      "5": "pushing the new filament to the nozzle",
+      "6": "waiting for the user to confirm that the filament comes out",
+      "7": "purging the old filament",
+      "8": "checking where the filament is",
+      "9": "changing filament, at a step it cannot tell"
+     },
+     "hex": true,
+     "only": {
+      "lo": 8,
+      "hi": 31,
+      "value": 1,
+      "text": "names a step only while main is 1"
+     }
+    }
+   ],
+   "rest": "not defined by OPCP",
+   "examples": [
+    {
+     "value": "261",
+     "from": "04 Filament change progress"
+    },
+    {
+     "value": "258",
+     "from": "golden/03_filament_change"
+    },
+    {
+     "value": "0",
+     "from": "golden/03_filament_change"
+    }
+   ]
+  }
+ ],
+ "fan_gear": [
+  {
+   "label": "fan_gear",
+   "section": "Status reporting and data model (04), Fans, speed and lights",
+   "anchor": "04-status-reporting.md#fans-speed-and-lights",
+   "width": 24,
+   "parts": [
+    {
+     "lo": 0,
+     "hi": 7,
+     "name": "Part cooling",
+     "text": "part cooling fan, PWM 0–255"
+    },
+    {
+     "lo": 8,
+     "hi": 15,
+     "name": "Auxiliary",
+     "text": "auxiliary fan (big_fan1), PWM 0–255"
+    },
+    {
+     "lo": 16,
+     "hi": 23,
+     "name": "Chamber",
+     "text": "chamber fan (big_fan2), PWM 0–255"
+    }
+   ],
+   "note": "When fan_gear is present, cooling_fan_speed, big_fan1_speed and big_fan2_speed are ignored.",
+   "rest": "not defined by OPCP",
+   "examples": [
+    {
+     "value": "128",
+     "from": "04 Example: full snapshot"
+    },
+    {
+     "value": "0",
+     "from": "04 Minimal conforming Printer"
+    }
+   ]
+  }
+ ],
+ "print_error": [
+  {
+   "label": "print_error",
+   "section": "Status reporting and data model (04), Errors",
+   "anchor": "04-status-reporting.md#errors",
+   "width": 32,
+   "parts": [
+    {
+     "lo": 12,
+     "hi": 15,
+     "name": "Level",
+     "values": {
+      "4": "error",
+      "8": "warning",
+      "12": "info"
+     },
+     "hex": true
+    }
+   ],
+   "specials": {
+    "50348044": "0x0300400C, the cancel code: the job ended by a user cancel, not by a fault"
+   },
+   "nonPositive": "0 or any value ≤ 0: no error",
+   "note": "OPCP 1.1 defines no print_error code but the cancel code; a Printer SHOULD keep its codes in this bit layout.",
+   "rest": "not defined by OPCP",
+   "examples": [
+    {
+     "value": "0x0300400C",
+     "from": "04 Print state machine: the cancel code"
+    },
+    {
+     "value": "0",
+     "from": "04 Minimal conforming Printer"
+    }
+   ]
+  }
+ ],
+ "hms": [
+  {
+   "label": "hms[].attr",
+   "section": "Status reporting and data model (04), Errors",
+   "anchor": "04-status-reporting.md#errors",
+   "width": 32,
+   "parts": [
+    {
+     "lo": 24,
+     "hi": 31,
+     "name": "Module"
+    },
+    {
+     "lo": 16,
+     "hi": 23,
+     "name": "Module number"
+    },
+    {
+     "lo": 8,
+     "hi": 15,
+     "name": "Part"
+    }
+   ],
+   "rest": "not defined by OPCP",
+   "examples": []
+  },
+  {
+   "label": "hms[].code",
+   "section": "Status reporting and data model (04), Errors",
+   "anchor": "04-status-reporting.md#errors",
+   "width": 32,
+   "parts": [
+    {
+     "lo": 16,
+     "hi": 31,
+     "name": "Level"
+    },
+    {
+     "lo": 0,
+     "hi": 15,
+     "name": "Message code"
+    }
+   ],
+   "note": "OPCP 1.1 allocates no hms codes to vendors.",
+   "rest": "not defined by OPCP",
+   "examples": []
+  }
+ ],
+ "job_attr": [
+  {
+   "label": "job_attr",
+   "section": "Status reporting and data model (04), Job and progress",
+   "anchor": "04-status-reporting.md#job-and-progress",
+   "width": 32,
+   "parts": [
+    {
+     "lo": 4,
+     "hi": 7,
+     "name": "Job state",
+     "text": "job state; OPCP gives no meaning to its values"
+    }
+   ],
+   "rest": "not defined by OPCP",
+   "examples": []
+  }
+ ],
+ "net": [
+  {
+   "label": "net.conf",
+   "section": "Status reporting and data model (04), Connectivity",
+   "anchor": "04-status-reporting.md#connectivity",
+   "width": 32,
+   "parts": [
+    {
+     "lo": 0,
+     "hi": 0,
+     "name": "Wired",
+     "text": "bit 0 = wired"
+    }
+   ],
+   "rest": "not defined by OPCP",
+   "examples": []
+  },
+  {
+   "label": "net.info[].ip",
+   "section": "Status reporting and data model (04), Connectivity",
+   "anchor": "04-status-reporting.md#connectivity",
+   "kind": "ipv4",
+   "width": 32,
+   "parts": [
+    {
+     "lo": 0,
+     "hi": 7,
+     "name": "First octet",
+     "text": "the first octet, in the low byte"
+    },
+    {
+     "lo": 8,
+     "hi": 15,
+     "name": "Second octet"
+    },
+    {
+     "lo": 16,
+     "hi": 23,
+     "name": "Third octet"
+    },
+    {
+     "lo": 24,
+     "hi": 31,
+     "name": "Fourth octet"
+    }
+   ],
+   "rest": "not defined by OPCP",
+   "examples": []
+  }
+ ]
+}
