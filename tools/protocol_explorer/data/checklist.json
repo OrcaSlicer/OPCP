@@ -180,6 +180,10 @@
    {
     "id": "printable-9",
     "text": "Answer <code>info.get_print_history</code> from all the history you keep, newest first, at most <code>limit</code> jobs, within 48 KiB, also while the firmware is disconnected."
+   },
+   {
+    "id": "printable-10",
+    "text": "Carry out each job option on <code>print.project_file</code> and <code>print.gcode_file</code> whose flag you report (<code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code>, <code>nozzle_offset_cali</code>), report each step as its stage, and refuse one you do not offer with <code>-19</code>."
    }
   ]
  },

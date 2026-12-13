@@ -1084,10 +1084,10 @@
      "result": 0
     }
    },
-   "notes": "How the Slicer starts its jobs. <code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>; a project sent for one plate keeps that plate's number. <code>file</code> is the archive's path relative to the <code>gcodes</code> root. The Printer refuses a file that is not a <code>.gcode.3mf</code> and a plate the archive holds no G-code for, and reports the plate's N as <code>plate_idx</code> while the job runs. <code>filament_mapping</code> works as on <code>print.gcode_file</code>.",
+   "notes": "How the Slicer starts its jobs. <code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>; a project sent for one plate keeps that plate's number. <code>file</code> is the archive's path relative to the <code>gcodes</code> root. The Printer refuses a file that is not a <code>.gcode.3mf</code> and a plate the archive holds no G-code for, and reports the plate's N as <code>plate_idx</code> while the job runs. <code>filament_mapping</code> works as on <code>print.gcode_file</code>. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts",
+   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
    "anchor": "05-commands.md#printproject_file",
    "gateNote": ""
   },
@@ -1118,10 +1118,10 @@
      "result": 0
     }
    },
-   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and <code>print.gcode_file</code> refuses one with -19. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools.",
+   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and <code>print.gcode_file</code> refuses one with -19. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts",
+   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
    "anchor": "05-commands.md#printgcode_file",
    "gateNote": ""
   },
@@ -1749,7 +1749,7 @@
    "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. The reply carries <code>is_enough</code> and <code>file_count</code> and does not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), while status <code>ipcam.timelapse</code> is <code>\"enable\"</code>",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), before a print that records a timelapse",
    "gateNote": "",
    "anchor": "05-commands.md#camera-and-ai-detection"
   },
@@ -1775,7 +1775,7 @@
    "notes": "The Printer replies once the room is free, and status <code>device.cam.tl_free_kb</code> reports it; a client sends the print after the reply.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), while status <code>ipcam.timelapse</code> is <code>\"enable\"</code>",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), before a print that records a timelapse",
    "gateNote": "",
    "anchor": "05-commands.md#camera-and-ai-detection"
   },
@@ -1951,7 +1951,7 @@
    "notes": "<code>nozzle_diameter</code> is a string. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; for a slot that reaches several tools, its <code>extruder_id</code> decides.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "manifest flag <code>support_pa_calibration</code> <code>true</code>",
+   "gate": "manifest flag <code>support_pa_calibration</code> <code>1</code> or more",
    "anchor": "05-commands.md#printextrusion_cali",
    "gateNote": ""
   },
@@ -1989,7 +1989,7 @@
    "notes": "",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "manifest flag <code>support_pa_calibration</code> <code>true</code>",
+   "gate": "manifest flag <code>support_pa_calibration</code> <code>1</code> or more",
    "anchor": "05-commands.md#printextrusion_cali_get_result",
    "gateNote": ""
   },

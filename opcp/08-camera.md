@@ -15,7 +15,7 @@ This part of the protocol lets the Slicer show a printer's live camera and chang
 7. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
 8. SHOULD report the camera's orientation in `ipcam` beside its stream entries, and send the frames as the camera captures them ([Camera orientation](#camera-orientation)).
 9. MUST, with AI detection, implement `xcam.xcam_control_set` and report each module's state in `xcam` under its module name, and, with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
-10. MUST, when you report `support_timelapse` `true`, implement `camera.ipcam_timelapse`, answer `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and report the room of your timelapse storage in `device.cam` ([Timelapse storage](#timelapse-storage)).
+10. MUST, when you report `support_timelapse` `true`, implement `camera.ipcam_timelapse` and the `timelapse` job option ([Job options](07-files-and-print-jobs.md#job-options)), answer `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and report the room of your timelapse storage in `device.cam` ([Timelapse storage](#timelapse-storage)).
 
 ## Advertising the camera in status
 
@@ -201,7 +201,7 @@ Camera settings use the `camera` namespace, wrapped in the standard request/ack 
 | Command | Request fields | Effect | Reflected in status |
 |---|---|---|---|
 | `ipcam_record_set` | `control`: string, `enable` \| `disable` | Record video while printing | `ipcam.ipcam_record` |
-| `ipcam_timelapse` | `control`: string, `enable` \| `disable` | Timelapse capture | `ipcam.timelapse` |
+| `ipcam_timelapse` | `control`: string, `enable` \| `disable` | Timelapse capture of the prints whose start carries no `timelapse` job option | `ipcam.timelapse` |
 | `ipcam_resolution_set` | `resolution`: string, `720p` \| `1080p` | Capture resolution | `ipcam.resolution` |
 | `ipcam_cap_pic_set` | `control`: string, `enable` \| `disable` | Print snapshots sent to a vendor's cloud service | `ipcam.cap_pic` |
 
@@ -251,7 +251,7 @@ A Printer sends both in every full snapshot and in a diff when either changes. I
 
 A client that offers the check:
 
-1. Before it sends a print while status `ipcam.timelapse` is `"enable"`, sends `camera.ipcam_get_media_info` with the layer count of the plate.
+1. Before it sends a print that records a timelapse, one with the `timelapse` job option `true`, or without it while status `ipcam.timelapse` is `"enable"` ([Job options](07-files-and-print-jobs.md#job-options)), sends `camera.ipcam_get_media_info` with the layer count of the plate.
 2. With `is_enough` `true`, sends the print.
 3. With `is_enough` `false`, MAY ask its user whether to delete the oldest videos, which helps only while `file_count` is above `0`. On the user's yes, it sends `camera.ipcam_delete_oldest_timelapse` with the same `total_layer`, and sends the print after that reply.
 4. With no reply within a few seconds, or a negative `result`, sends the print.

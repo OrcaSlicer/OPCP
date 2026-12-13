@@ -556,7 +556,7 @@ A Printer leaves out the string field of a fan it does not have or does not show
 |---|---|---|---|
 | `sdcard` | boolean | **print** | Printer storage present and usable. MUST be in every full snapshot. `false` or absent: the Slicer sends no LAN print ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)) |
 | `support_send_to_sd` | boolean | **print** | The Printer accepts files sent to its storage ([Capability flags](#capability-flags)) |
-| `support_bed_leveling` | integer | no | 0 none, 1 on/off, 2 automatic; non-zero: `print.calibration` bit 1 levels the bed ([Capability flags](#capability-flags)) |
+| `support_bed_leveling` | integer | no | 0 none, 1 on/off, 2 automatic; 1 or more: `print.calibration` bit 1 levels the bed, and a print start takes `auto_bed_leveling` ([Capability flags](#capability-flags)) |
 | Other `support_*` | boolean | no | The flags of [Capability flags](#capability-flags) |
 | `flag3` | integer | no | Bit field. SHOULD be omitted |
 
@@ -736,12 +736,13 @@ A client gates these commands on the manifest:
 | `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.auto_stop_ams_dry` | `support_fms` is `true` |
 | `print.ams_get_rfid` | `support_fms` is `true`, for a slot of a unit whose `material_units[]` entry has `rfid` `true` |
 | `filament_mapping` on `print.project_file` and `print.gcode_file` | `support_filament_mapping` is `true` |
+| Each job option on `print.project_file` and `print.gcode_file` | its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)) |
 | `print.close_air_filt` | `support_air_purification` is `1` or more, while status `stg_cur` is `66` |
 | `print.ams_filament_drying` | `support_remote_dry` is `true`, for a unit whose `material_units[]` entry has `dryer` `true` |
 | `camera.ipcam_timelapse` | `support_timelapse` is `true` (manifest or status) |
-| `camera.ipcam_get_media_info`, `camera.ipcam_delete_oldest_timelapse` | `support_timelapse` is `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
+| `camera.ipcam_get_media_info`, `camera.ipcam_delete_oldest_timelapse` | `support_timelapse` is `true` (manifest or status), before a print that records a timelapse |
 | `print.skip_objects` | `support_skip_objects` is `true`, while a job started with `print.project_file` runs whose plate has `label_object_enabled` `true` |
-| `print.extrusion_cali`, `print.extrusion_cali_get_result` | `support_pa_calibration` is `true` |
+| `print.extrusion_cali`, `print.extrusion_cali_get_result` | `support_pa_calibration` is `1` or more |
 | `print.flowrate_cali`, `print.flowrate_get_result` | `support_flow_ratio_calibration` is `true` |
 | `system.set_door_stat` | `support_door_check` is `true` |
 
@@ -771,11 +772,11 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_remote_dry` | boolean, manifest | Accepts [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) for every unit whose `material_units[]` entry has `dryer` `true` |
 | `support_air_purification` | integer, manifest | `0` none. `1`: purifies the chamber air after a print by filtering it inside the build space, reporting `stg_cur` `66`; stops it on [`print.close_air_filt`](05-commands.md#printclose_air_filt); accepts [`print.print_option`](05-commands.md#printprint_option) `air_purification` `0` and `1`. `2`: as `1`, and can also exhaust the air out of the Printer, `air_purification` `2` |
 | `support_send_to_sd` | boolean | Accepts files sent to its storage ([Files and print jobs](07-files-and-print-jobs.md)) |
-| `support_bed_leveling` | integer | `0` none, `1` on/off, `2` automatic. Non-zero: `print.calibration` bit 1 levels the bed |
+| `support_bed_leveling` | integer | `0` none, `1` on/off, `2` automatic. `1` or more: `print.calibration` bit 1 levels the bed, and a print start takes `auto_bed_leveling` `0` and `1`, and `2` at `2` ([Job options](07-files-and-print-jobs.md#job-options)) |
 | `support_chamber` | boolean | The build space is enclosed |
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest; in `push_status` with `support_chamber_temp_edit_range` `[min, max]` | Accepts `print.set_ctt` within the range |
 | `support_aux_fan`, `support_chamber_fan` | boolean, manifest | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3` |
-| `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse`; accepts `camera.ipcam_timelapse`, which turns recording on and off, and answers the timelapse storage check ([Camera control commands](08-camera.md#camera-control-commands), [Timelapse storage](08-camera.md#timelapse-storage)) |
+| `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse`; accepts `camera.ipcam_timelapse`, which turns recording on and off for jobs that do not say, and the `timelapse` job option ([Job options](07-files-and-print-jobs.md#job-options)), and answers the timelapse storage check ([Camera control commands](08-camera.md#camera-control-commands), [Timelapse storage](08-camera.md#timelapse-storage)) |
 | `support_first_layer_inspect`, `support_ai_monitoring`, `support_build_plate_marker_detect` | boolean | Accepts `xcam.xcam_control_set` for `first_layer_inspector`, `printing_monitor` and `buildplate_marker_detector` respectively |
 | `support_lidar_calibration` | boolean | With `support_ai_monitoring`: accepts `print.calibration` bit 0 |
 | `support_nozzle_blob_detect`, `support_air_print_detect` | boolean, manifest | Accepts `print.print_option` `nozzle_blob_detect` and `air_print_detect` respectively |
@@ -783,12 +784,13 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_update_remain` | boolean | Accepts `print.ams_user_setting` `calibrate_remain_flag` |
 | `support_1080dpi` | boolean | Accepts `camera.ipcam_resolution_set` `"1080p"` |
 | `support_cloud_print_only` | boolean | Accepts prints only through a vendor's cloud service; a client does not upload over the LAN |
-| `support_motor_noise_cali`, `support_nozzle_offset_calibration`, `support_high_tempbed_calibration`, `support_clump_position_calibration` | boolean | Accepts `print.calibration` bits 3, 4, 5 and 6 respectively |
+| `support_motor_noise_cali`, `support_high_tempbed_calibration`, `support_clump_position_calibration` | boolean | Accepts `print.calibration` bits 3, 5 and 6 respectively |
+| `support_nozzle_offset_calibration` | integer | `0` none, `1` on/off, `2` automatic. `1` or more: accepts `print.calibration` bit 4, and a print start takes `nozzle_offset_cali` `0` and `1`, and `2` at `2` ([Job options](07-files-and-print-jobs.md#job-options)) |
 | `support_user_preset` | boolean | Stores any `tray_info_idx`, user presets included |
 | `support_refresh_nozzle` | boolean | Accepts `print.refresh_nozzle` |
 | `support_save_remote_print_file_to_storage` | boolean | Accepts `system.print_cache_set` |
 | `support_skip_objects` | boolean, manifest | Skips objects of a running `print.project_file` job on [`print.skip_objects`](05-commands.md#printskip_objects), by their `identify_id`, and reports them in `s_obj` |
-| `support_pa_calibration` | boolean, manifest | Runs pressure-advance calibration: accepts [`print.extrusion_cali`](05-commands.md#printextrusion_cali) and `print.extrusion_cali_get_result` |
+| `support_pa_calibration` | integer, manifest | `0` none, `1` on/off, `2` automatic. `1` or more: runs pressure-advance calibration, accepting [`print.extrusion_cali`](05-commands.md#printextrusion_cali) and `print.extrusion_cali_get_result`, and a print start takes `extrude_cali_flag` `0` and `1`, and `2` at `2` ([Job options](07-files-and-print-jobs.md#job-options)) |
 | `support_flow_ratio_calibration` | boolean, manifest | Runs flow-ratio calibration: accepts [`print.flowrate_cali`](05-commands.md#printflowrate_cali) and `print.flowrate_get_result` |
 | `support_door_check` | boolean, manifest | Senses its door opening, and accepts [`system.set_door_stat`](05-commands.md#systemset_door_stat) |
 | `support_tool_select` | boolean, manifest | Has two to fifteen tools, each reachable with [`print.select_extruder`](05-commands.md#printselect_extruder) (below) |

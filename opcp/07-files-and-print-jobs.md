@@ -18,6 +18,7 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 10. MAY implement `files.move`, `files.mkdir` and `files.rmdir`, and MUST answer one it does not implement `-19` ([Deleting and moving files](#deleting-and-moving-files)).
 11. MAY record timelapse videos into the `timelapse` root, where a client lists, fetches and deletes them ([Timelapse](#timelapse)).
 12. MUST, when you report `support_skip_objects` `true`, serve the files of the current job's project at `GET /files/project_file` ([Files of the current project](#files-of-the-current-project)).
+13. MUST carry out each job option a print start carries whose flag you report, and refuse a start that carries one you do not offer ([Job options](#job-options)).
 
 ## Endpoints and ports
 
@@ -510,8 +511,9 @@ Two commands start a file that is already in the `gcodes` root. `print.project_f
 1. Resolve the file, the `file` of `print.project_file` or the `param` of `print.gcode_file`, inside `gcodes` under the [confinement rules](#the-gcodes-root). If the file does not exist, answer an error. The Printer MUST NOT fall back to whatever file the firmware might find under that name.
 2. Refuse the start while a job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)). The Slicer's print dialog counts these states as printing and starts no print in them, but other clients may.
 3. For `print.project_file`, open the archive and take the plate's G-code that `param` names, refusing a file that is not a `.gcode.3mf` and a plate the archive holds no G-code for. For `print.gcode_file`, refuse a `.gcode.3mf`, which starts only with `print.project_file`.
-4. Apply `filament_mapping`, if present, before the start ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)).
-5. Start the print, then answer.
+4. Check the job options, if present: refuse an option the Printer does not offer, or a value above the level of its flag ([Job options](#job-options)).
+5. Apply `filament_mapping`, if present, before the start ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)).
+6. Start the print, carrying out the job options, then answer.
 
 ### `print.project_file`
 
@@ -537,6 +539,7 @@ Two commands start a file that is already in the `gcodes` root. `print.project_f
 | `param` | string | yes | The plate to print, named by its G-code in the archive: `Metadata/plate_<N>.gcode`, `N` from 1. |
 | `file` | string | yes | Path of the `.gcode.3mf` relative to `gcodes`; subdirectories are allowed. The Slicer strips a leading `/`. |
 | `filament_mapping` | array of objects | no | Per-print filament-to-slot assignment, as on [`print.gcode_file`](#printgcode_file). |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | Job options, each sent only when its flag offers it ([Job options](#job-options)). |
 
 The command and its `param` are those of Bambu's printers. A Printer ignores Bambu's other fields, such as `url` and `ams_mapping`: the file is named by `file`, and the mapping is `filament_mapping`. While the job runs, the Printer reports the plate's `N` as `plate_idx` ([Job status](#job-status-in-printpush_status)).
 
@@ -568,8 +571,26 @@ The command and its `param` are those of Bambu's printers. A Printer ignores Bam
 | `filament_mapping[].ams_id` | integer | yes | A unit id, 0–239, or tool n's spool holder, `255` − n, with `slot_id` `0` ([Slot identity](06-filament.md#slot-identity)). |
 | `filament_mapping[].slot_id` | integer | yes | 0–63 |
 | `filament_mapping[].extruder_id` | integer | when the slot reaches more than one tool | The tool that prints this filament, 0 to n − 1. Optional for a slot that reaches one tool, which then decides. Whenever it is present, the Printer refuses the start with `-19` if the slot cannot reach that tool. |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | Job options, as on `print.project_file` ([Job options](#job-options)). |
 
-The two commands carry only these fields: version 1.1 defines no job options (bed levelling, flow calibration, timelapse recording). A Printer that needs such behaviour takes it from the G-code.
+### Job options
+
+Both commands may carry job options: choices that apply to this print only, as a user makes them when sending it. Each is offered by a flag ([Capability flags](04-status-reporting.md#capability-flags)), and a client sends an option only when its flag offers it. A field left out means the Printer does as it would without the option: it records a timelapse or not by its standing setting, `ipcam.timelapse` ([Camera control commands](08-camera.md#camera-control-commands)), and runs its own start sequence for the rest.
+
+| Field | Type | Values | Offered by |
+|---|---|---|---|
+| `timelapse` | boolean | `true` records a timelapse of this print and `false` records none, whatever `ipcam.timelapse` says | `support_timelapse` `true` |
+| `auto_bed_leveling` | integer | `0` no bed leveling before this print, `1` level the bed, `2` the Printer decides, such as leveling only when a quick check finds the bed out of true | `support_bed_leveling` `1` or more; `2` only when it is `2` |
+| `extrude_cali_flag` | integer | `0` no flow dynamics (pressure-advance) calibration before this print, `1` calibrate, `2` the Printer decides, such as leaving out a filament it calibrated recently | `support_pa_calibration` `1` or more; `2` only when it is `2` |
+| `nozzle_offset_cali` | integer | `0` no nozzle offset calibration before this print, `1` calibrate, `2` the Printer decides | `support_nozzle_offset_calibration` `1` or more; `2` only when it is `2` |
+
+The fields and their values are those of Bambu's printers. How a Printer runs a step or leaves it out is its own; while a step runs, it reports it as a stage: `stg_cur` `1` for bed leveling, `8` for flow dynamics calibration and `39` for nozzle offset calibration ([Stage fields](04-status-reporting.md#stage-fields)). A Printer reports a flag at a level only when it can carry out every value that level offers on every job: one whose start sequence always levels the bed, and so cannot honour `auto_bed_leveling` `0`, does not report `support_bed_leveling`.
+
+The Printer refuses a start that carries an option its flags do not offer, or a value above the level its flag reports, with `-19` and a `reason` that names the option, and starts nothing ([Reply](#reply)). Bambu's other job fields, such as `bed_leveling`, `flow_cali`, `vibration_cali`, `layer_inspect`, `use_ams` and `bed_type`, are not OPCP job options, and a Printer ignores them.
+
+```json
+{"print":{"command":"project_file","sequence_id":"20131","param":"Metadata/plate_1.gcode","file":"Cube.gcode.3mf","timelapse":true,"auto_bed_leveling":2,"extrude_cali_flag":1}}
+```
 
 ### Reply
 
@@ -592,6 +613,7 @@ The success reply means the firmware accepted the start:
 | `print.gcode_file` for a `.gcode.3mf` | -19 | no |
 | A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` | -19 | no |
 | Mapping invalid, or not supported by the Printer | -19 | no |
+| A job option the Printer does not offer, or a value above the level of its flag ([Job options](#job-options)) | -19 | no |
 | Print state unknown, or start outcome ambiguous | -4 | yes, once `print.push_status` shows whether the job started |
 | Firmware refusal or error | -4 | only when the cause is transient |
 | Command not supported | -19 (`reason: "unsupported command"`) | no |
@@ -712,6 +734,7 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Take an upload in three requests: create, a `PUT` of exactly `size` bytes, commit. Accept at least 1 GiB, store the file atomically at the commit, replacing an existing file, answer `201` only once it is in place, and answer a repeated commit with the upload's outcome.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
 - [ ] Implement `print.project_file` and `print.gcode_file`: confine `file` and `param` to `gcodes` (no escape, no dotfile, refusing a name only for a control character, whitespace, `;`, `#`, `*` or `\`), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print the plate `print.project_file` names and refuse a `.gcode.3mf` on `print.gcode_file`, apply an optional `filament_mapping`, start, then reply.
+- [ ] Carry out each job option whose flag you report, report each step as its stage, and refuse a start that carries an option you do not offer with `-19`.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, as `subtask_name` that file's name, and for a `print.project_file` job the plate's `N` as `plate_idx`.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Answer `files.list` with one directory level, filtered, sorted and from `offset` as the request asks, within 56 KiB for the whole reply, with `total`, and with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.

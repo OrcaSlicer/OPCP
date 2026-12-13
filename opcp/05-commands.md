@@ -66,8 +66,8 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`upgrade.upgrade_confirm`](#upgradeupgrade_confirm--upgradeconsistency_confirm) | 3 | S→P | Yes | status `upgrade_state.force_upgrade` `true`, or status `upgrade_state.new_version_state` `1` without `dis_state` and with a `status` neither in progress nor finished ([Firmware and upgrade](#firmware-and-upgrade)) |
 | [`upgrade.consistency_confirm`](#upgradeupgrade_confirm--upgradeconsistency_confirm) | 3 | S→P | Yes | status `upgrade_state.consistency_request` `true` |
 | [`system.print_cache_set`](#systemprint_cache_set) | 3 | S→P | Yes | `support_save_remote_print_file_to_storage` `true` (manifest or status) ([Capability flags](04-status-reporting.md#capability-flags)) |
-| [`print.project_file`](#printproject_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts |
-| [`print.gcode_file`](#printgcode_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts |
+| [`print.project_file`](#printproject_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts; each job option by its flag ([Job options](07-files-and-print-jobs.md#job-options)) |
+| [`print.gcode_file`](#printgcode_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts; each job option by its flag ([Job options](07-files-and-print-jobs.md#job-options)) |
 | [`files.space`](#files) | 4 | S→P | Yes | — |
 | [`files.list`](#files) | 4 | S→P | Yes | — |
 | [`files.metadata`](#files) | 4 | S→P | Yes | — |
@@ -87,15 +87,15 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`camera.ipcam_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status) |
 | [`camera.ipcam_resolution_set`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_1080dpi` `true` (manifest or status) and more than one status `ipcam.resolution_supported` value |
 | [`camera.ipcam_cap_pic_set`](#camera-and-ai-detection) | 6 | S→P | Yes | status `ipcam.cap_pic` present |
-| [`camera.ipcam_get_media_info`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
-| [`camera.ipcam_delete_oldest_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
+| [`camera.ipcam_get_media_info`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), before a print that records a timelapse |
+| [`camera.ipcam_delete_oldest_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), before a print that records a timelapse |
 | [`xcam.xcam_control_set`](#camera-and-ai-detection) | 6 | S→P | Yes | per module (manifest or status): `printing_monitor` `support_ai_monitoring`, `first_layer_inspector` `support_first_layer_inspect`, `buildplate_marker_detector` `support_build_plate_marker_detect` or status `xcam.buildplate_marker_detector`; the other detectors have no OPCP signal |
 | [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | manifest flag `support_skip_objects` `true`, while a `print.project_file` job whose plate labels its objects runs |
 | [`print.back_to_center`](#printback_to_center) | — | S→P | Yes | — |
 | [`print.select_extruder`](#printselect_extruder) | — | S→P | Yes | manifest flag `support_tool_select` `true` |
 | [`print.project_prepare`](#printproject_prepare) | — | →P | Yes | — |
-| [`print.extrusion_cali`](#printextrusion_cali) | — | S→P | Yes | manifest flag `support_pa_calibration` `true` |
-| [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) | — | S→P | Yes | manifest flag `support_pa_calibration` `true` |
+| [`print.extrusion_cali`](#printextrusion_cali) | — | S→P | Yes | manifest flag `support_pa_calibration` `1` or more |
+| [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) | — | S→P | Yes | manifest flag `support_pa_calibration` `1` or more |
 | [`print.extrusion_cali_sel`](#printextrusion_cali_sel) | — | S→P | Yes | status `cali_version` ≥ 0 |
 | [`print.flowrate_cali`](#printflowrate_cali) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`print.flowrate_get_result`](#printflowrate_get_result) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
@@ -735,7 +735,7 @@ A Printer runs the steps whose bits are set and ignores bits it does not impleme
 | 1 | Bed levelling | `support_bed_leveling` non-zero (manifest or status) |
 | 2 | Vibration compensation | — |
 | 3 | Motor noise cancellation | `support_motor_noise_cali` `true` (manifest or status) |
-| 4 | Nozzle offset calibration | `support_nozzle_offset_calibration` `true` (manifest or status) |
+| 4 | Nozzle offset calibration | `support_nozzle_offset_calibration` `1` or more (manifest or status) |
 | 5 | High-temperature heatbed calibration | `support_high_tempbed_calibration` `true` (manifest or status) |
 | 6 | Nozzle-clumping detection position | `support_clump_position_calibration` `true` (manifest or status) |
 
@@ -959,6 +959,7 @@ Slicer → Printer · Level 4
 | `param` | string | Yes | The plate, named by its G-code in the archive: `"Metadata/plate_2.gcode"`. |
 | `file` | string | Yes | Path of the `.gcode.3mf` relative to the Printer's G-code root (`"Cube.gcode.3mf"`, `"sub/part.gcode.3mf"`). |
 | `filament_mapping` | array of object | No | As on `print.gcode_file`. |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | No | Job options, each sent only when its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)). |
 
 **Reply:** plain ack, and the plate's `N` in status `plate_idx` while the job runs. **Errors:** as `print.gcode_file`, and `-19` for a file that is not a `.gcode.3mf` or a plate the archive holds no G-code for ([Reply](07-files-and-print-jobs.md#reply)).
 
@@ -981,8 +982,9 @@ Slicer → Printer · Level 4
 |---|---|---|---|
 | `param` | string | Yes | File path relative to the Printer's G-code root (`"benchy.gcode"`, `"sub/part.gcode"`). |
 | `filament_mapping` | array of object | No | Per-print assignment `{filament_index, ams_id, slot_id}` (integers), with `extruder_id`, the tool that prints the filament, required when the slot reaches more than one tool. Absent or empty means no mapping. |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | No | Job options, each sent only when its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)). |
 
-**Reply:** plain ack. **Errors:** `-19` missing, unsafe or absent file, a `.gcode.3mf`, printer already printing or paused, invalid mapping (a slot that cannot reach the entry's `extruder_id` included), mapping not configured; `-4` print state unknown, firmware refusal, or start outcome ambiguous ([Reply](07-files-and-print-jobs.md#reply)).
+**Reply:** plain ack. **Errors:** `-19` missing, unsafe or absent file, a `.gcode.3mf`, printer already printing or paused, invalid mapping (a slot that cannot reach the entry's `extruder_id` included), mapping not configured, a job option the Printer does not offer; `-4` print state unknown, firmware refusal, or start outcome ambiguous ([Reply](07-files-and-print-jobs.md#reply)).
 
 ```json
 {"print":{"command":"gcode_file","sequence_id":"20055","param":"benchy.gcode","filament_mapping":[{"filament_index":0,"ams_id":0,"slot_id":2,"extruder_id":0}]}}
@@ -1099,11 +1101,11 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 | Command | Key fields | Purpose |
 |---|---|---|
 | `camera.ipcam_record_set` | `control`: `"enable"` / `"disable"` | Record during prints. Gate: status `ipcam.ipcam_dev` `"1"` or absent, and status `sdcard` `true`. |
-| `camera.ipcam_timelapse` | `control`: `"enable"` / `"disable"` | Timelapse during prints. Gate: `support_timelapse`. |
+| `camera.ipcam_timelapse` | `control`: `"enable"` / `"disable"` | Timelapse during prints that do not say, without the `timelapse` job option. Gate: `support_timelapse`. |
 | `camera.ipcam_resolution_set` | `resolution`: `"720p"` / `"1080p"` | Camera resolution. Gate: `support_1080dpi` `true` and more than one status `ipcam.resolution_supported` value. |
 | [`camera.ipcam_cap_pic_set`](08-camera.md#camera-control-commands) | `control`: `"enable"` / `"disable"` | Print snapshots sent to a vendor's cloud service. Gate: status `ipcam.cap_pic` present. |
-| [`camera.ipcam_get_media_info`](08-camera.md#cameraipcam_get_media_info) | `sub_command`: `"is_timelapse_storage_enough"`, `total_layer` | Whether the timelapse storage has room for a print's video. Gate: `support_timelapse`, while recording is on. |
-| [`camera.ipcam_delete_oldest_timelapse`](08-camera.md#cameraipcam_delete_oldest_timelapse) | `total_layer` | Delete the oldest timelapse videos until a print's video fits. Gate: `support_timelapse`, while recording is on. |
+| [`camera.ipcam_get_media_info`](08-camera.md#cameraipcam_get_media_info) | `sub_command`: `"is_timelapse_storage_enough"`, `total_layer` | Whether the timelapse storage has room for a print's video. Gate: `support_timelapse`, before a print that records a timelapse. |
+| [`camera.ipcam_delete_oldest_timelapse`](08-camera.md#cameraipcam_delete_oldest_timelapse) | `total_layer` | Delete the oldest timelapse videos until a print's video fits. Gate: `support_timelapse`, before a print that records a timelapse. |
 | `xcam.xcam_control_set` | `module_name` (required), `control` (boolean), `enable` (boolean, same value), `print_halt` (boolean), `halt_print_sensitivity` (string) | Enable an AI-detection module. |
 
 ```json
@@ -1203,7 +1205,7 @@ Prepares a job from a vendor's cloud service. Defined by the message schema; no 
 Starts pressure-advance calibration.\
 Slicer → Printer · outside the levels
 
-The manifest flag `support_pa_calibration` says whether the Printer accepts it and [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) ([Capability flags](04-status-reporting.md#capability-flags)).
+The manifest flag `support_pa_calibration`, at `1` or more, says whether the Printer accepts it and [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) ([Capability flags](04-status-reporting.md#capability-flags)).
 
 While it runs, the Printer reports it in `gcode_file` under a name that contains `auto_filament_cali` ([Job and progress](04-status-reporting.md#job-and-progress)).
 
@@ -1233,7 +1235,7 @@ While it runs, the Printer reports it in `gcode_file` under a name that contains
 Fetches the result of the last pressure-advance run.\
 Slicer → Printer · outside the levels
 
-Gated, like [`print.extrusion_cali`](#printextrusion_cali), on the manifest flag `support_pa_calibration`.
+Gated, like [`print.extrusion_cali`](#printextrusion_cali), on the manifest flag `support_pa_calibration` at `1` or more.
 
 <details>
 <summary>Request, reply and examples</summary>

@@ -264,7 +264,12 @@
                 "support_air_print_detect": { "type": ["boolean", "null"], "description": "Accepts print.print_option air_print_detect." },
                 "support_tool_select": { "type": ["boolean", "null"], "description": "Has two to fifteen tools, each reachable with print.select_extruder." },
                 "support_skip_objects": { "type": ["boolean", "null"], "description": "Skips objects of the running print on print.skip_objects, and reports them in s_obj." },
-                "support_pa_calibration": { "type": ["boolean", "null"], "description": "Runs pressure-advance calibration: accepts print.extrusion_cali and print.extrusion_cali_get_result." },
+                "support_pa_calibration": {
+                  "type": ["integer", "null"],
+                  "minimum": 0,
+                  "maximum": 2,
+                  "description": "0 none, 1 on/off, 2 automatic. 1 or more: runs pressure-advance calibration, accepting print.extrusion_cali and print.extrusion_cali_get_result, and a print start takes extrude_cali_flag 0 and 1, and 2 at 2."
+                },
                 "support_flow_ratio_calibration": { "type": ["boolean", "null"], "description": "Runs flow-ratio calibration: accepts print.flowrate_cali and print.flowrate_get_result." },
                 "support_door_check": { "type": ["boolean", "null"], "description": "Senses its door opening, and accepts system.set_door_stat." },
                 "support_aux_fan": {
@@ -1059,6 +1064,10 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string", "pattern": "^Metadata/plate_[1-9][0-9]*\\.gcode$", "description": "The plate, named by its G-code in the archive." },
             "file": { "type": "string", "minLength": 1, "description": "Path of the .gcode.3mf relative to the gcodes root." },
+            "timelapse": { "type": "boolean", "description": "Job option: record a timelapse of this print, or none (OPCP, Files and print jobs: Job options)." },
+            "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed leveling, 1 level, 2 the Printer decides." },
+            "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no flow dynamics calibration, 1 calibrate, 2 the Printer decides." },
+            "nozzle_offset_cali": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no nozzle offset calibration, 1 calibrate, 2 the Printer decides." },
             "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
           },
           "additionalProperties": true
@@ -1082,6 +1091,10 @@
             "command": { "const": "gcode_file" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string" },
+            "timelapse": { "type": "boolean", "description": "Job option: record a timelapse of this print, or none (OPCP, Files and print jobs: Job options)." },
+            "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed leveling, 1 level, 2 the Printer decides." },
+            "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no flow dynamics calibration, 1 calibrate, 2 the Printer decides." },
+            "nozzle_offset_cali": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no nozzle offset calibration, 1 calibrate, 2 the Printer decides." },
             "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
           },
           "additionalProperties": true

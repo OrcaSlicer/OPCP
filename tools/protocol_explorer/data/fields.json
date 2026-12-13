@@ -1883,7 +1883,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "0 none, 1 on/off, 2 automatic; non-zero: <code>print.calibration</code> bit 1 levels the bed (<a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>)",
+   "html": "0 none, 1 on/off, 2 automatic; 1 or more: <code>print.calibration</code> bit 1 levels the bed, and a print start takes <code>auto_bed_leveling</code> (<a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>)",
    "group": "Storage and status-level capability flags",
    "section": "Status reporting and data model (04), Storage and status-level capability flags",
    "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
@@ -1894,7 +1894,7 @@
      "anchor": "04-status-reporting.md#capability-flags",
      "type": "integer",
      "reqHtml": "",
-     "html": "<code>0</code> none, <code>1</code> on/off, <code>2</code> automatic. Non-zero: <code>print.calibration</code> bit 1 levels the bed"
+     "html": "<code>0</code> none, <code>1</code> on/off, <code>2</code> automatic. <code>1</code> or more: <code>print.calibration</code> bit 1 levels the bed, and a print start takes <code>auto_bed_leveling</code> <code>0</code> and <code>1</code>, and <code>2</code> at <code>2</code> (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>)"
     }
    ],
    "groups": [
@@ -2603,7 +2603,7 @@
    "type": "boolean",
    "req": "",
    "reqHtml": "",
-   "html": "Records timelapses, reported in <code>ipcam.timelapse</code>; accepts <code>camera.ipcam_timelapse</code>, which turns recording on and off, and answers the timelapse storage check (<a href=\"08-camera.md#camera-control-commands\">Camera control commands</a>, <a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
+   "html": "Records timelapses, reported in <code>ipcam.timelapse</code>; accepts <code>camera.ipcam_timelapse</code>, which turns recording on and off for jobs that do not say, and the <code>timelapse</code> job option (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>), and answers the timelapse storage check (<a href=\"08-camera.md#camera-control-commands\">Camera control commands</a>, <a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2755,7 +2755,6 @@
    "name": "support_motor_noise_cali",
    "names": [
     "support_motor_noise_cali",
-    "support_nozzle_offset_calibration",
     "support_high_tempbed_calibration",
     "support_clump_position_calibration"
    ],
@@ -2764,7 +2763,26 @@
    "type": "boolean",
    "req": "",
    "reqHtml": "",
-   "html": "Accepts <code>print.calibration</code> bits 3, 4, 5 and 6 respectively",
+   "html": "Accepts <code>print.calibration</code> bits 3, 5 and 6 respectively",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_nozzle_offset_calibration",
+   "names": [
+    "support_nozzle_offset_calibration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "",
+   "reqHtml": "",
+   "html": "<code>0</code> none, <code>1</code> on/off, <code>2</code> automatic. <code>1</code> or more: accepts <code>print.calibration</code> bit 4, and a print start takes <code>nozzle_offset_cali</code> <code>0</code> and <code>1</code>, and <code>2</code> at <code>2</code> (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2856,10 +2874,10 @@
    ],
    "label": null,
    "alias": [],
-   "type": "boolean, manifest",
+   "type": "integer, manifest",
    "req": "",
    "reqHtml": "",
-   "html": "Runs pressure-advance calibration: accepts <a href=\"05-commands.md#printextrusion_cali\"><code>print.extrusion_cali</code></a> and <code>print.extrusion_cali_get_result</code>",
+   "html": "<code>0</code> none, <code>1</code> on/off, <code>2</code> automatic. <code>1</code> or more: runs pressure-advance calibration, accepting <a href=\"05-commands.md#printextrusion_cali\"><code>print.extrusion_cali</code></a> and <code>print.extrusion_cali_get_result</code>, and a print start takes <code>extrude_cali_flag</code> <code>0</code> and <code>1</code>, and <code>2</code> at <code>2</code> (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
