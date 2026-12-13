@@ -17,6 +17,7 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 9. MUST answer `files.list`, `files.metadata` and `files.delete`, and serve the download with ranges and with `part=thumbnail` ([Listing a directory](#listing-a-directory), [File metadata](#file-metadata), [Deleting and moving files](#deleting-and-moving-files), [Downloading a file](#downloading-a-file)).
 10. MAY implement `files.move`, `files.mkdir` and `files.rmdir`, and MUST answer one it does not implement `-19` ([Deleting and moving files](#deleting-and-moving-files)).
 11. MAY record timelapse videos into the `timelapse` root, where a client lists, fetches and deletes them ([Timelapse](#timelapse)).
+12. MUST, when you report `support_skip_objects` `true`, serve the files of the running job's project at `GET /files/project_file` ([Files of the running project](#files-of-the-running-project)).
 
 ## Endpoints and ports
 
@@ -25,6 +26,7 @@ The byte transfers use the same host, port and transport security as the LAN ses
 | Endpoint | Port | Used for | Required |
 |---|---|---|---|
 | `GET /files/download` | LAN session port | A file's bytes, or its picture with `part=thumbnail` | MUST |
+| `GET /files/project_file` | LAN session port | A file of the running job's project | MUST with `support_skip_objects` |
 | `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | LAN session port | Upload | MUST |
 | MQTT `files.space`, `files.list`, `files.metadata`, `files.delete` | 8280 (the MQTT session) | Free-space check, file browser, delete a file | MUST |
 | MQTT `files.move`, `files.mkdir`, `files.rmdir` | 8280 (the MQTT session) | Rename, move, directories | MAY |
@@ -123,7 +125,9 @@ A `.gcode.3mf` lists the objects of each plate in `Metadata/slice_info.config`. 
 - `label_object_enabled` `true` says that the plate's G-code labels each object, so that its moves can be skipped. A client offers to skip objects only on such a plate.
 - `name` is the label the plate's G-code gives the object; G-code written for Bambu printers labels it with its `identify_id` instead. A Printer finds an object's moves by that label. Some G-code names each object only once, where it defines the objects, and marks the moves with a number that the definition gives the name; a Printer then reads the definitions to find the number of the object a `name` gives.
 
-A client reads the plate's objects from the project: its own copy of a job it sent, or the stored `.gcode.3mf`, which it can download. A plain `.gcode` lists no objects, so a job started with `print.gcode_file` has none to skip.
+The project also holds `Metadata/pick_<N>.png`, a picture of plate `N` from above in which each object copy is one flat colour whose red, green and blue bytes are its `identify_id`, lowest byte in red. A client shows it so that its user can pick objects by clicking them.
+
+A client reads both files from the running job's project with [`GET /files/project_file`](#files-of-the-running-project), so it reads the project the job runs from. A plain `.gcode` lists no objects, so a job started with `print.gcode_file` has none to skip.
 
 ### Storage state in `print.push_status`
 
@@ -148,6 +152,7 @@ A client reads and changes the Printer's storage with commands in the `files` na
 | Delete a file | `files.delete` | `path` ([Deleting and moving files](#deleting-and-moving-files)) | MUST |
 | Rename or move a file, create or remove a directory | `files.move`, `files.mkdir`, `files.rmdir` | `path`, and `to` for `files.move` | MAY; a Printer without one answers `-19` |
 | Download a file or its picture | `GET /files/download?root&path`, optionally `&part=thumbnail` | The file's bytes, or its picture ([Downloading a file](#downloading-a-file)) | MUST |
+| Read a file of the running job's project | `GET /files/project_file?file_rel_path` | The file's bytes ([Files of the running project](#files-of-the-running-project)) | MUST with `support_skip_objects` |
 | Upload a file | `POST /files/uploads`, then a `PUT` to its `upload_url` and `POST /files/uploads/{upload_id}/commit` | `{upload_id, upload_url, expires_at}`, then `201 {path, size}` at the commit ([Uploading a file](#uploading-a-file)) | MUST |
 
 **File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list`, `files.metadata` and `files.delete` take the `gcodes` and the `timelapse` root; `files.move`, `files.mkdir` and `files.rmdir` take only `gcodes`. A success reply carries `result` `0` and the fields its section below gives. A failure is a negative `result` with a `reason` ([Error model](03-message-envelope.md#error-model)):
@@ -398,6 +403,29 @@ With `part=thumbnail` the answer is the file's picture, `image/png` or `image/jp
 - a video's picture, stored beside it: `<name>.jpg` beside `<name>.mp4`.
 
 A Printer answers `204` when the file has none. A client fetches pictures only for the tiles on screen, and SHOULD fetch them again when it lists the directory again, since a file can change under the same path.
+
+### Files of the running project
+
+`GET /files/project_file` returns one file of the project the running job was started from, the `.gcode.3mf` that [`print.project_file`](#printproject_file) named, as Bambu's printers do. The request names only the file inside the archive. A client needs neither the project's path nor to follow which job runs, and it reads the project the job actually runs from, even when another file has since been stored under the same name or the stored one was deleted.
+
+```http
+GET /files/project_file?file_rel_path=Metadata/slice_info.config HTTP/1.1
+Host: 192.0.2.10:8280
+X-Api-Key: <access-code>
+```
+
+| Parameter | Required | Description |
+|---|---|---|
+| `file_rel_path` | yes | The file's path inside the archive, such as `Metadata/slice_info.config` or `Metadata/pick_1.png`. It names a file in the archive, never a path in the Printer's storage. |
+
+| Response | Meaning |
+|---|---|
+| `200` | The file's bytes, with the `Content-Type` its extension gives and an `ETag` that changes when another job starts |
+| `401` | The access code is missing or wrong |
+| `404` | The running project holds no such file |
+| `409` | No job started with `print.project_file` runs: the Printer is idle, or runs a legacy `.gcode` |
+
+An error carries the body of [File commands and transfers](#file-commands-and-transfers). A Printer that reports `support_skip_objects` `true` MUST serve every file of the project this way. A client that offers to skip objects reads `Metadata/slice_info.config` and `Metadata/pick_<N>.png` of the running plate `N`, `plate_idx` in status ([Objects of a job](#objects-of-a-job)), and can keep them for as long as the `ETag` stays the same.
 
 ### Uploading a file
 

@@ -1109,7 +1109,7 @@ These commands belong to no level: the protocol defines them, but no level requi
 Skips objects of the running print.\
 Slicer → Printer · outside the levels
 
-The manifest flag `support_skip_objects` says whether the Printer accepts it ([Capability flags](04-status-reporting.md#capability-flags)). A client sends it only while a job started with [`print.project_file`](#printproject_file) runs, and only when the job's plate has `label_object_enabled` `true` ([Objects of a job](07-files-and-print-jobs.md#objects-of-a-job)).
+The manifest flag `support_skip_objects` says whether the Printer accepts it ([Capability flags](04-status-reporting.md#capability-flags)). A client sends it only while a job started with [`print.project_file`](#printproject_file) runs, and only when the job's plate has `label_object_enabled` `true` ([Objects of a job](07-files-and-print-jobs.md#objects-of-a-job)). It reads the plate's objects from the running project with [`GET /files/project_file`](07-files-and-print-jobs.md#files-of-the-running-project).
 
 | Field | Type | Required | Description |
 |---|---|---|---|

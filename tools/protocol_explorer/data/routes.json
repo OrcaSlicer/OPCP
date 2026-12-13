@@ -129,6 +129,22 @@
    "section": "Files and print jobs (07), Downloading a file"
   },
   {
+   "name": "GET /files/project_file",
+   "channel": "HTTP",
+   "where": "LAN",
+   "group": "Files",
+   "dir": "Slicer → Printer",
+   "purpose": "Reads one file of the running job's project, such as the plate's objects for skipping",
+   "req": "GET /files/project_file?file_rel_path=Metadata/slice_info.config HTTP/1.1\r\nHost: 192.0.2.10:8280\r\nX-Api-Key: <access-code>\r\n\r\n",
+   "res": "HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nETag: \"<etag>\"\r\n\r\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<config>\n  <plate>\n    <metadata key=\"index\" value=\"1\"/>\n    <metadata key=\"label_object_enabled\" value=\"true\"/>\n    <object identify_id=\"148\" name=\"Cube_id_0_copy_0\" skipped=\"false\"/>\n    <object identify_id=\"151\" name=\"Vase_id_1_copy_0\" skipped=\"false\"/>\n  </plate>\n</config>",
+   "notes": "The request names only the file inside the archive: the Printer serves it from the project the running job was started from with <code>print.project_file</code>, as Bambu's printers do, so a client reads the project the job runs from without knowing its path. <code>404</code> for a file the project lacks, <code>409</code> while no project job runs. The <code>ETag</code> changes when another job starts. A Printer that reports <code>support_skip_objects</code> MUST serve it.",
+   "level": "",
+   "levelName": "Outside the levels",
+   "gate": "manifest flag <code>support_skip_objects</code> <code>true</code>",
+   "anchor": "07-files-and-print-jobs.md#files-of-the-running-project",
+   "section": "Files and print jobs (07), Files of the running project"
+  },
+  {
    "name": "Transfer error",
    "channel": "HTTP",
    "where": "LAN",
