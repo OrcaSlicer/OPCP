@@ -18,13 +18,13 @@
     { "$ref": "#/$defs/PrintXyzCtrl" },
     { "$ref": "#/$defs/PrintHome" },
     { "$ref": "#/$defs/PrintMotorsOff" },
-    { "$ref": "#/$defs/PrintBackToCenter" },
     { "$ref": "#/$defs/PrintSkipObjects" },
     { "$ref": "#/$defs/PrintSpeed" },
     { "$ref": "#/$defs/PrintOption" },
     { "$ref": "#/$defs/PrintSetFan" },
     { "$ref": "#/$defs/PrintCloseAirFilt" },
     { "$ref": "#/$defs/PrintGcodeLine" },
+    { "$ref": "#/$defs/PrintProjectFile" },
     { "$ref": "#/$defs/PrintGcodeFile" },
     { "$ref": "#/$defs/PrintSetExtrusionLength" },
     { "$ref": "#/$defs/PrintSelectExtruder" },
@@ -49,14 +49,10 @@
     { "$ref": "#/$defs/PrintIgnore" },
     { "$ref": "#/$defs/PrintRefreshNozzle" },
     { "$ref": "#/$defs/PrintBuzzerCtrl" },
-    { "$ref": "#/$defs/PrintProjectPrepare" },
     { "$ref": "#/$defs/SystemLedCtrl" },
     { "$ref": "#/$defs/SystemSetDoorStat" },
     { "$ref": "#/$defs/SystemPrintCacheSet" },
     { "$ref": "#/$defs/SystemUiop" },
-    { "$ref": "#/$defs/SystemBind" },
-    { "$ref": "#/$defs/SystemConnect" },
-    { "$ref": "#/$defs/SystemDisconnect" },
     { "$ref": "#/$defs/CameraRecordSet" },
     { "$ref": "#/$defs/CameraTimelapse" },
     { "$ref": "#/$defs/CameraResolutionSet" },
@@ -65,7 +61,6 @@
     { "$ref": "#/$defs/CameraDeleteOldestTimelapse" },
     { "$ref": "#/$defs/XcamControlSet" },
     { "$ref": "#/$defs/UpgradeConfirm" },
-    { "$ref": "#/$defs/UpgradeConsistencyConfirm" },
     { "$ref": "#/$defs/FilesSpace" },
     { "$ref": "#/$defs/FilesList" },
     { "$ref": "#/$defs/FilesMetadata" },
@@ -254,10 +249,23 @@
                   "description": "Accepts print.ams_filament_drying for every unit whose material_units entry has dryer true."
                 },
                 "support_air_purification": {
-                  "type": ["boolean", "null"],
-                  "description": "Purifies the chamber air after a print, reporting stg_cur 66, and stops it on print.close_air_filt."
+                  "type": ["integer", "null"],
+                  "minimum": 0,
+                  "maximum": 2,
+                  "description": "0 none. 1: purifies the chamber air after a print by filtering it inside, reporting stg_cur 66; stops it on print.close_air_filt; accepts print.print_option air_purification 0 and 1. 2: as 1, and can also exhaust it outside, air_purification 2."
                 },
+                "support_nozzle_blob_detect": { "type": ["boolean", "null"], "description": "Accepts print.print_option nozzle_blob_detect." },
+                "support_air_print_detect": { "type": ["boolean", "null"], "description": "Accepts print.print_option air_print_detect." },
                 "support_tool_select": { "type": ["boolean", "null"], "description": "Has two to fifteen tools, each reachable with print.select_extruder." },
+                "support_skip_objects": { "type": ["boolean", "null"], "description": "Skips objects of the running print on print.skip_objects, and reports them in s_obj." },
+                "support_pa_calibration": {
+                  "type": ["integer", "null"],
+                  "minimum": 0,
+                  "maximum": 2,
+                  "description": "0 none, 1 on/off, 2 automatic. 1 or more: runs pressure-advance calibration, accepting print.extrusion_cali and print.extrusion_cali_get_result, and a print start takes extrude_cali_flag 0 and 1, and 2 at 2."
+                },
+                "support_flow_ratio_calibration": { "type": ["boolean", "null"], "description": "Runs flow-ratio calibration: accepts print.flowrate_cali and print.flowrate_get_result." },
+                "support_door_check": { "type": ["boolean", "null"], "description": "Senses its door opening, and accepts system.set_door_stat." },
                 "support_aux_fan": {
                   "type": ["boolean", "null"],
                   "description": "Has the auxiliary fan, fan_index 2 of print.set_fan. A client goes by the manifest's value, not by status."
@@ -454,6 +462,8 @@
         "print": {
           "type": "object",
           "required": ["command"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["msg"] },
           "properties": {
             "command": { "const": "push_status" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -477,7 +487,7 @@
               ]
             },
             "print_error": { "type": "integer" },
-            "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by the ids print.skip_objects takes, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
+            "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by their identify_id in the job's project, as print.skip_objects takes them, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
             "device": {
               "type": "object",
               "properties": {
@@ -497,7 +507,11 @@
             },
             "homed_axes": { "type": "string", "pattern": "^x?y?z?$", "description": "The homed axes, lower case, in the order x, y, z. OPCP, Status reporting: Homed axes and print options." },
             "home_state": { "type": "string", "enum": ["idle", "homing", "failed"], "description": "The outcome of print.home. OPCP, Status reporting: Homed axes and print options." },
-            "print_options": { "type": "object", "additionalProperties": { "type": "boolean" } },
+            "print_options": {
+              "type": "object",
+              "properties": { "air_purification": { "type": "integer", "enum": [0, 1, 2] } },
+              "additionalProperties": { "type": "boolean" }
+            },
             "ams_status": { "type": "integer", "minimum": 0, "maximum": 511, "description": "main << 8 | sub: main 1 while a load or an unload runs, sub its step. OPCP, Status reporting: Filament change progress." },
             "ams": {
               "type": "object",
@@ -510,7 +524,7 @@
                 "calibrate_remain_flag": { "type": "boolean" },
                 "version": { "type": "integer" },
                 "cali_stat": { "type": "integer" },
-                "cfs": { "type": "array" }
+                "cfs": { "type": "array", "items": { "type": "integer", "minimum": 2, "maximum": 8 } }
               },
               "not": {
                 "description": "A slot is named by its pair (ams_id, slot_id): no mask, flat index or active slot is reported in ams. OPCP, Filament system: Slot identity.",
@@ -712,7 +726,10 @@
           "required": ["command", "sequence_id"],
           "properties": {
             "command": { "enum": ["pause", "resume", "stop"] },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" }
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "param": { "type": "string" },
+            "err": { "type": "string" },
+            "job_id": { "type": "string" }
           },
           "additionalProperties": true
         }
@@ -872,24 +889,6 @@
       },
       "additionalProperties": true
     },
-    "PrintBackToCenter": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["print"],
-      "properties": {
-        "print": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "back_to_center" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
     "PrintSkipObjects": {
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
@@ -906,7 +905,9 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "obj_list": {
               "type": "array",
-              "items": { "type": "integer", "minimum": 0 }
+              "minItems": 1,
+              "items": { "type": "integer", "minimum": 0 },
+              "description": "The objects to skip, by their identify_id in the running job's Metadata/slice_info.config."
             }
           },
           "additionalProperties": true
@@ -949,14 +950,12 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "option": { "type": "integer" },
             "auto_recovery": { "type": "boolean" },
-            "fan_speed": { "type": "integer", "minimum": 0, "maximum": 255 },
-            "aux_fan_speed": { "type": "integer", "minimum": 0, "maximum": 255 },
-            "chamber_fan_speed": { "type": "integer", "minimum": 0, "maximum": 255 },
             "auto_switch_filament": { "type": "boolean" },
             "air_print_detect": { "type": "boolean" },
             "nozzle_blob_detect": { "type": "boolean" },
             "sound_enable": { "type": "boolean" },
-            "filament_tangle_detect": { "type": "boolean" }
+            "filament_tangle_detect": { "type": "boolean" },
+            "air_purification": { "type": "integer", "enum": [0, 1, 2] }
           },
           "additionalProperties": true
         }
@@ -1024,7 +1023,36 @@
       },
       "additionalProperties": true
     },
+    "PrintProjectFile": {
+      "description": "print.project_file: start one plate of a sliced project, a .gcode.3mf in the gcodes root (OPCP, Files and print jobs: Starting a print).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["param", "file"] },
+          "properties": {
+            "command": { "const": "project_file" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "param": { "type": "string", "pattern": "^Metadata/plate_[1-9][0-9]*\\.gcode$", "description": "The plate, named by its G-code in the archive." },
+            "file": { "type": "string", "minLength": 1, "description": "Path of the .gcode.3mf relative to the gcodes root." },
+            "timelapse": { "type": "boolean", "description": "Job option: record a timelapse of this print, or none (OPCP, Files and print jobs: Job options)." },
+            "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed leveling, 1 level, 2 the Printer decides." },
+            "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no flow dynamics calibration, 1 calibrate, 2 the Printer decides." },
+            "nozzle_offset_cali": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no nozzle offset calibration, 1 calibrate, 2 the Printer decides." },
+            "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
     "PrintGcodeFile": {
+      "description": "print.gcode_file: start a plain .gcode in the gcodes root, the legacy form (OPCP, Files and print jobs: Starting a print).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["print"],
@@ -1039,6 +1067,10 @@
             "command": { "const": "gcode_file" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string" },
+            "timelapse": { "type": "boolean", "description": "Job option: record a timelapse of this print, or none (OPCP, Files and print jobs: Job options)." },
+            "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed leveling, 1 level, 2 the Printer decides." },
+            "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no flow dynamics calibration, 1 calibrate, 2 the Printer decides." },
+            "nozzle_offset_cali": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no nozzle offset calibration, 1 calibrate, 2 the Printer decides." },
             "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
           },
           "additionalProperties": true
@@ -1354,10 +1386,17 @@
             "command": { "const": "extrusion_cali_get" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "filament_id": { "type": "string" },
-            "nozzle_diameter": { "type": ["string", "number"] },
+            "nozzle_diameter": { "type": ["string", "number"], "description": "In a request, only the entries for that diameter; absent, the whole table. In a reply, the request's value, when the request named one." },
             "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14 },
             "nozzle_id": { "type": "string" },
             "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
+          },
+          "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+          "then": {
+            "required": ["filaments"],
+            "properties": {
+              "filaments": { "items": { "required": ["nozzle_diameter"], "properties": { "nozzle_diameter": { "type": "string", "description": "The entry's nozzle diameter, which each entry carries because a read of the whole table holds every diameter's entries." } } } }
+            }
           },
           "additionalProperties": true
         }
@@ -1536,7 +1575,7 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "err": { "type": "string" },
             "param": { "type": "string" },
-            "job_id": { "type": ["string", "integer"] }
+            "job_id": { "type": "string" }
           },
           "additionalProperties": true
         }
@@ -1575,25 +1614,6 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ctrl": { "type": "string" },
             "mode": { "type": "integer" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "PrintProjectPrepare": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["print"],
-      "properties": {
-        "print": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "project_prepare" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "job_id": { "type": ["string", "integer"] }
           },
           "additionalProperties": true
         }
@@ -1682,7 +1702,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "if": { "required": ["result"] },
-          "else": { "required": ["name", "action"] },
+          "else": { "required": ["name", "action", "source", "type", "err"] },
           "properties": {
             "command": { "const": "uiop" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1690,62 +1710,7 @@
             "action": { "type": "string" },
             "source": { "type": "integer" },
             "type": { "type": "string" },
-            "err": { "type": "string" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "SystemBind": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["system"],
-      "properties": {
-        "system": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "bind" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "access_code": { "type": "string" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "SystemConnect": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["system"],
-      "properties": {
-        "system": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "connect" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "SystemDisconnect": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["system"],
-      "properties": {
-        "system": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "disconnect" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" }
+            "err": { "type": "string", "pattern": "^[0-9A-F]{8}$" }
           },
           "additionalProperties": true
         }
@@ -1928,25 +1893,6 @@
       },
       "additionalProperties": true
     },
-    "UpgradeConsistencyConfirm": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["upgrade"],
-      "properties": {
-        "upgrade": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "consistency_confirm" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "src_id": { "type": "integer" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
     "FilesRoot": {
       "description": "The root a files.list, files.metadata or files.delete request names: gcodes, the default when root is absent, or timelapse (OPCP, Files and print jobs: The gcodes root).",
       "type": "string",
@@ -1996,7 +1942,7 @@
       "additionalProperties": true
     },
     "FilesList": {
-      "description": "files.list: one directory level (OPCP, Files and print jobs: Listing a directory). root, path, entries and truncated are fields of the success reply too, which stays within 56 KiB serialized; that limit is not expressible here.",
+      "description": "files.list: one directory level, filtered, sorted and a page at a time (OPCP, Files and print jobs: Listing a directory). A success reply carries root, path, entries, total and truncated, and stays within 56 KiB serialized; that limit, the sort order and the filter are not expressible here.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2005,13 +1951,20 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
+          "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+          "then": { "required": ["root", "path", "entries", "total", "truncated"] },
           "properties": {
             "command": { "const": "list" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesRoot" },
             "path": { "type": "string", "description": "A directory relative to the root; omitted or empty, the root itself." },
-            "entries": { "type": "array", "items": { "$ref": "#/$defs/FilesEntry" }, "description": "Reply: one directory level, never recursive; directories first, then files, each sorted by name." },
-            "truncated": { "type": "boolean", "description": "Reply: true when entries were left out to fit the reply." }
+            "sort": { "enum": ["name", "modified", "size"], "description": "Request: the sort key; name when absent." },
+            "order": { "enum": ["asc", "desc"], "description": "Request: asc when absent." },
+            "filter": { "type": "string", "maxLength": 256, "description": "Request: an RE2 regular expression a file's name must match; directories are always listed." },
+            "offset": { "type": "integer", "minimum": 0, "description": "Request: how many entries of the sorted list come before the first one the reply carries; 0 when absent." },
+            "entries": { "type": "array", "items": { "$ref": "#/$defs/FilesEntry" }, "description": "Reply: one directory level, never recursive; directories first, then files, each group in the order asked." },
+            "total": { "type": "integer", "minimum": 0, "description": "Reply: how many entries the directory holds after the filter, directories included." },
+            "truncated": { "type": "boolean", "description": "Reply: true when entries that follow the last one in entries were left out to fit the reply." }
           },
           "additionalProperties": true
         }
@@ -2041,7 +1994,8 @@
             "filament_total": { "type": "number", "description": "Reply: millimetres of filament." },
             "filament_weight_total": { "type": "number", "description": "Reply: grams." },
             "bed_temp": { "type": "integer", "description": "Reply: first-layer bed temperature, degrees Celsius." },
-            "nozzle_temp": { "type": "integer", "description": "Reply: first-layer nozzle temperature, degrees Celsius." }
+            "nozzle_temp": { "type": "integer", "description": "Reply: first-layer nozzle temperature, degrees Celsius." },
+            "plates": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Reply, for a .gcode.3mf: the plates the archive holds G-code for, ascending." }
           },
           "additionalProperties": true
         }

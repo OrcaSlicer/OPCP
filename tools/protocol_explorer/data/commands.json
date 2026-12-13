@@ -705,7 +705,7 @@
    "name": "print.print_option",
    "group": "Fans and lights",
    "dir": "Slicer → Printer",
-   "purpose": "Sets printer options such as prompt sounds and detection switches",
+   "purpose": "Turns the Printer's standing options on and off, such as prompt sounds and detection switches",
    "req": {
     "print": {
      "command": "print_option",
@@ -720,10 +720,10 @@
      "result": 0
     }
    },
-   "notes": "The Slicer sends one option per request.",
+   "notes": "Each field is a setting the Printer keeps for every job until it is changed again, offered by its own flag. The Slicer sends one option per request; a Printer reports each setting back in <code>print_options</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "one flag per field (manifest or status): <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code>; the other fields have no OPCP signal (<code>print.print_option</code>)",
+   "gate": "one flag per field: <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code> (manifest or status); <code>nozzle_blob_detect</code> <code>support_nozzle_blob_detect</code>, <code>air_print_detect</code> <code>support_air_print_detect</code>, <code>air_purification</code> <code>support_air_purification</code> <code>1</code> or more (manifest) (<code>print.print_option</code>)",
    "anchor": "05-commands.md#printprint_option",
    "gateNote": ""
   },
@@ -775,7 +775,7 @@
    "notes": "No request fields. Offered while <code>stg_cur</code> is <code>66</code>, Purifying the chamber air. Outside stage 66 it changes nothing and is answered -19.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "manifest flag <code>support_air_purification</code> <code>true</code>, while status <code>stg_cur</code> is <code>66</code> (<code>print.close_air_filt</code>)",
+   "gate": "manifest flag <code>support_air_purification</code> <code>1</code> or more, while status <code>stg_cur</code> is <code>66</code> (<code>print.close_air_filt</code>)",
    "gateNote": "",
    "anchor": "05-commands.md#printclose_air_filt"
   },
@@ -909,13 +909,12 @@
    "name": "print.extrusion_cali_get",
    "group": "Calibration",
    "dir": "Slicer → Printer",
-   "purpose": "Lists stored pressure-advance entries for a filament",
+   "purpose": "Reads the Printer's pressure-advance table, whole or narrowed to a filament, a diameter, a tool or a nozzle",
    "req": {
     "print": {
      "command": "extrusion_cali_get",
      "sequence_id": "20063",
-     "filament_id": "OFDSrzZ8",
-     "nozzle_diameter": "0.4"
+     "filament_id": ""
     }
    },
    "res": {
@@ -923,19 +922,31 @@
      "command": "extrusion_cali_get",
      "sequence_id": "20063",
      "result": 0,
-     "nozzle_diameter": "0.4",
      "filaments": [
       {
        "filament_id": "OFDSrzZ8",
        "name": "PLA 0.4",
        "cali_idx": 3,
        "k_value": "0.040",
-       "n_coef": "0.000"
+       "n_coef": "0.000",
+       "extruder_id": 0,
+       "nozzle_id": "HS00-0.4",
+       "nozzle_diameter": "0.4"
+      },
+      {
+       "filament_id": "OFDSrzZ8",
+       "name": "PLA 0.6",
+       "cali_idx": 5,
+       "k_value": "0.028",
+       "n_coef": "0.000",
+       "extruder_id": 1,
+       "nozzle_id": "HS00-0.6",
+       "nozzle_diameter": "0.6"
       }
      ]
     }
    },
-   "notes": "A client reads the table again, with <code>filament_id</code> <code>\"\"</code>, whenever <code>cali_version</code> changes.",
+   "notes": "A read with <code>filament_id</code> <code>\"\"</code> and no other field returns the whole table, each entry with its own <code>nozzle_diameter</code>. A client reads it this way whenever <code>cali_version</code> changes and picks each tool's entries itself, so a nozzle swap needs no new read. <code>nozzle_diameter</code>, <code>extruder_id</code> and <code>nozzle_id</code> narrow a read. A Printer whose whole table does not fit in a reply answers <code>-1</code>, and the client then reads once per diameter in <code>device.nozzle</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "status <code>cali_version</code> ≥ 0 (Calibration)",
@@ -989,34 +1000,8 @@
    "notes": "Sent after the user agrees to an update the Printer offers: status <code>upgrade_state.new_version_state</code> <code>1</code>, or <code>upgrade_state.force_upgrade</code> <code>true</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>upgrade_state.force_upgrade</code> <code>true</code>, or status <code>upgrade_state.new_version_state</code> <code>1</code> without <code>dis_state</code> (Firmware and upgrade)",
-   "anchor": "05-commands.md#upgradeupgrade_confirm--upgradeconsistency_confirm",
-   "gateNote": ""
-  },
-  {
-   "name": "upgrade.consistency_confirm",
-   "group": "Firmware",
-   "dir": "Slicer → Printer",
-   "purpose": "Answers a firmware-consistency prompt",
-   "req": {
-    "upgrade": {
-     "command": "consistency_confirm",
-     "sequence_id": "20082",
-     "src_id": 1
-    }
-   },
-   "res": {
-    "upgrade": {
-     "command": "consistency_confirm",
-     "sequence_id": "20082",
-     "result": 0
-    }
-   },
-   "notes": "Sent after the user agrees to the repair that <code>upgrade_state.consistency_request</code> <code>true</code> asks for.",
-   "level": "3",
-   "levelName": "3 · Controllable",
-   "gate": "status <code>upgrade_state.consistency_request</code> <code>true</code>",
-   "anchor": "05-commands.md#upgradeupgrade_confirm--upgradeconsistency_confirm",
+   "gate": "status <code>upgrade_state.force_upgrade</code> <code>true</code>, or status <code>upgrade_state.new_version_state</code> <code>1</code> without <code>dis_state</code> and with a <code>status</code> neither in progress nor finished (Firmware and upgrade)",
+   "anchor": "05-commands.md#upgradeupgrade_confirm",
    "gateNote": ""
   },
   {
@@ -1041,20 +1026,60 @@
    "notes": "",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>support_save_remote_print_file_to_storage</code> <code>true</code> (Capability flags)",
+   "gate": "<code>support_save_remote_print_file_to_storage</code> <code>true</code> (manifest or status) (Capability flags)",
    "anchor": "05-commands.md#systemprint_cache_set",
+   "gateNote": ""
+  },
+  {
+   "name": "print.project_file",
+   "group": "Print control",
+   "dir": "Slicer → Printer",
+   "purpose": "Starts one plate of a sliced project, a .gcode.3mf already in the gcodes root",
+   "req": {
+    "print": {
+     "command": "project_file",
+     "sequence_id": "20054",
+     "param": "Metadata/plate_2.gcode",
+     "file": "Cube.gcode.3mf",
+     "timelapse": true,
+     "auto_bed_leveling": 2,
+     "extrude_cali_flag": 1,
+     "filament_mapping": [
+      {
+       "filament_index": 0,
+       "ams_id": 0,
+       "slot_id": 2,
+       "extruder_id": 0
+      }
+     ]
+    }
+   },
+   "res": {
+    "print": {
+     "command": "project_file",
+     "sequence_id": "20054",
+     "result": 0
+    }
+   },
+   "notes": "How the Slicer starts its jobs. <code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>; a project sent for one plate keeps that plate's number. <code>file</code> is the archive's path relative to the <code>gcodes</code> root. The Printer refuses a file that is not a <code>.gcode.3mf</code> and a plate the archive holds no G-code for, and reports the plate's N as <code>plate_idx</code> while the job runs. <code>filament_mapping</code> works as on <code>print.gcode_file</code>. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
+   "level": "4",
+   "levelName": "4 · Printable",
+   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
+   "anchor": "05-commands.md#printproject_file",
    "gateNote": ""
   },
   {
    "name": "print.gcode_file",
    "group": "Print control",
    "dir": "Slicer → Printer",
-   "purpose": "Starts printing a file already in the gcodes root",
+   "purpose": "Starts printing a plain .gcode already in the gcodes root, the legacy form",
    "req": {
     "print": {
      "command": "gcode_file",
      "sequence_id": "20055",
      "param": "benchy.gcode",
+     "timelapse": false,
+     "auto_bed_leveling": 1,
      "filament_mapping": [
       {
        "filament_index": 0,
@@ -1072,10 +1097,10 @@
      "result": 0
     }
    },
-   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools.",
+   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and <code>print.gcode_file</code> refuses one with -19. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts",
+   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
    "anchor": "05-commands.md#printgcode_file",
    "gateNote": ""
   },
@@ -1109,7 +1134,7 @@
    "name": "files.list",
    "group": "Files",
    "dir": "Slicer → Printer",
-   "purpose": "Lists one directory level of the gcodes or timelapse root",
+   "purpose": "Lists one directory level of the gcodes or timelapse root, filtered, sorted and a page at a time",
    "req": {
     "files": {
      "command": "list",
@@ -1148,10 +1173,11 @@
        "modified": 1762998000
       }
      ],
+     "total": 3,
      "truncated": false
     }
    },
-   "notes": "<code>root</code> is <code>gcodes</code> (default) or <code>timelapse</code>; an omitted or empty <code>path</code> names the root. Directories first, then files, each sorted by name, never recursive. The whole reply stays within 56 KiB: the Printer drops entries from the end and sets <code>truncated</code>. A <code>path</code> that names a file fails with -19.",
+   "notes": "<code>root</code> is <code>gcodes</code> (default) or <code>timelapse</code>; an omitted or empty <code>path</code> names the root. Never recursive. <code>filter</code>, an RE2 regular expression, keeps the files whose names match it and every directory; <code>sort</code> (<code>name</code>, <code>modified</code> or <code>size</code>) and <code>order</code> (<code>asc</code> or <code>desc</code>) order directories first, then files; <code>offset</code> skips that many entries. <code>total</code> counts the entries after the filter. The whole reply stays within 56 KiB: the Printer ends <code>entries</code> early and sets <code>truncated</code>, and the client reads on with a larger <code>offset</code>. A <code>path</code> that names a file, an unknown <code>sort</code> or <code>order</code>, and an invalid <code>filter</code> fail with -19.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",
@@ -1509,7 +1535,7 @@
    "notes": "Address the slot by <code>ams_id</code> and <code>slot_id</code>; ignore <code>tray_id</code>. The tray's <code>rfid_state</code> shows the read.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "manifest flag <code>support_fms</code> <code>true</code>",
+   "gate": "manifest flag <code>support_fms</code> <code>true</code>, for a slot of a unit whose topology entry has <code>rfid</code> <code>true</code>",
    "anchor": "05-commands.md#filament",
    "gateNote": ""
   },
@@ -1620,7 +1646,7 @@
    "notes": "Report the value in <code>ipcam.timelapse</code>.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status)",
    "anchor": "05-commands.md#camera-and-ai-detection",
    "gateNote": ""
   },
@@ -1702,7 +1728,7 @@
    "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. The reply carries <code>is_enough</code> and <code>file_count</code> and does not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), while status <code>ipcam.timelapse</code> is <code>\"enable\"</code>",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), before a print that records a timelapse",
    "gateNote": "",
    "anchor": "05-commands.md#camera-and-ai-detection"
   },
@@ -1728,7 +1754,7 @@
    "notes": "The Printer replies once the room is free, and status <code>device.cam.tl_free_kb</code> reports it; a client sends the print after the reply.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), while status <code>ipcam.timelapse</code> is <code>\"enable\"</code>",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), before a print that records a timelapse",
    "gateNote": "",
    "anchor": "05-commands.md#camera-and-ai-detection"
   },
@@ -1772,8 +1798,8 @@
      "command": "skip_objects",
      "sequence_id": "20031",
      "obj_list": [
-      3,
-      7
+      148,
+      151
      ]
     }
    },
@@ -1784,36 +1810,11 @@
      "result": 0
     }
    },
-   "notes": "<code>obj_list</code> holds object ids from the print's object table.",
+   "notes": "<code>obj_list</code> names each object by its <code>identify_id</code> in the running job's <code>Metadata/slice_info.config</code>. A client sends it only during a <code>print.project_file</code> job whose plate has <code>label_object_enabled</code> <code>true</code>; status <code>s_obj</code> then lists the skipped ids.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_skip_objects</code> <code>true</code>, while a <code>print.project_file</code> job whose plate labels its objects runs",
    "anchor": "05-commands.md#printskip_objects",
-   "gateNote": ""
-  },
-  {
-   "name": "print.back_to_center",
-   "group": "Motion and heat",
-   "dir": "Slicer → Printer",
-   "purpose": "Moves the toolhead to the centre",
-   "req": {
-    "print": {
-     "command": "back_to_center",
-     "sequence_id": "20038"
-    }
-   },
-   "res": {
-    "print": {
-     "command": "back_to_center",
-     "sequence_id": "20038",
-     "result": 0
-    }
-   },
-   "notes": "No request fields. It homes no axis; a client homes with <code>print.home</code>. Refused with -19 while printing.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#printback_to_center",
    "gateNote": ""
   },
   {
@@ -1840,32 +1841,6 @@
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_tool_select</code> <code>true</code>",
    "anchor": "05-commands.md#printselect_extruder",
-   "gateNote": ""
-  },
-  {
-   "name": "print.project_prepare",
-   "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Prepares a job from a vendor's cloud service",
-   "req": {
-    "print": {
-     "command": "project_prepare",
-     "sequence_id": "20030",
-     "job_id": "1186"
-    }
-   },
-   "res": {
-    "print": {
-     "command": "project_prepare",
-     "sequence_id": "20030",
-     "result": 0
-    }
-   },
-   "notes": "Defined by the message schema; no OPCP client sends it.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#printproject_prepare",
    "gateNote": ""
   },
   {
@@ -1904,7 +1879,7 @@
    "notes": "<code>nozzle_diameter</code> is a string. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; for a slot that reaches several tools, its <code>extruder_id</code> decides.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_pa_calibration</code> <code>1</code> or more",
    "anchor": "05-commands.md#printextrusion_cali",
    "gateNote": ""
   },
@@ -1942,7 +1917,7 @@
    "notes": "",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_pa_calibration</code> <code>1</code> or more",
    "anchor": "05-commands.md#printextrusion_cali_get_result",
    "gateNote": ""
   },
@@ -1972,7 +1947,7 @@
    "notes": "Apply it or answer -19.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "status <code>cali_version</code> ≥ 0",
    "anchor": "05-commands.md#printextrusion_cali_sel",
    "gateNote": ""
   },
@@ -2013,7 +1988,7 @@
    "notes": "",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_flow_ratio_calibration</code> <code>true</code>",
    "anchor": "05-commands.md#printflowrate_cali",
    "gateNote": ""
   },
@@ -2050,7 +2025,7 @@
    "notes": "",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_flow_ratio_calibration</code> <code>true</code>",
    "anchor": "05-commands.md#printflowrate_get_result",
    "gateNote": ""
   },
@@ -2076,50 +2051,8 @@
    "notes": "<code>config</code>: 0 ignore, 1 warn, 2 pause the print.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_door_check</code> <code>true</code>",
    "anchor": "05-commands.md#systemset_door_stat",
-   "gateNote": ""
-  },
-  {
-   "name": "system.bind",
-   "group": "Vendor cloud binding",
-   "dir": "→ Printer",
-   "purpose": "Schema entry for binding to a vendor's cloud service, with no implementation",
-   "req": null,
-   "res": null,
-   "notes": "Defined in the message schema only (<code>access_code</code> string): no client sends it, and a Printer answers it -19.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#vendor-cloud-binding",
-   "gateNote": ""
-  },
-  {
-   "name": "system.connect",
-   "group": "Vendor cloud binding",
-   "dir": "→ Printer",
-   "purpose": "Schema entry for binding to a vendor's cloud service, with no implementation",
-   "req": null,
-   "res": null,
-   "notes": "Defined in the message schema only: no client sends it, and a Printer answers it -19.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#vendor-cloud-binding",
-   "gateNote": ""
-  },
-  {
-   "name": "system.disconnect",
-   "group": "Vendor cloud binding",
-   "dir": "→ Printer",
-   "purpose": "Schema entry for binding to a vendor's cloud service, with no implementation",
-   "req": null,
-   "res": null,
-   "notes": "Defined in the message schema only: no client sends it, and a Printer answers it -19.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#vendor-cloud-binding",
    "gateNote": ""
   }
  ]

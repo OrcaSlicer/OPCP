@@ -1006,6 +1006,7 @@
     const codeIds = (text) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
     const L = {
       manifest: true, f_slots: true, f_fms: true, f_map: true, f_dry: true, f_purge: true, f_tl: true,
+      f_bed: '2', f_pa: '1', f_noz: '0',
       ctt: true, aux: true, chamber: true,
       dryer: true, part_fan: 'true', stg66: false, tl: true,
     };
@@ -1018,6 +1019,9 @@
         ['f_dry', '`support_remote_dry`', 'flags'],
         ['f_purge', '`support_air_purification`', 'flags'],
         ['f_tl', '`support_timelapse`', 'flags, or status'],
+        ['f_bed', '`support_bed_leveling`', [['0', '0'], ['1', '1'], ['2', '2']]],
+        ['f_pa', '`support_pa_calibration`', [['0', '0'], ['1', '1'], ['2', '2']]],
+        ['f_noz', '`support_nozzle_offset_calibration`', [['0', '0'], ['1', '1'], ['2', '2']]],
         ['ctt', '`support_chamber_temp_edit`', 'flags, or status'],
         ['aux', '`support_aux_fan`', 'flags'],
         ['chamber', '`support_chamber_fan`', 'flags'],
@@ -1026,7 +1030,7 @@
       ]],
       ['Status right now', [
         ['stg66', '`stg_cur` is `66`: purifying the air', null],
-        ['tl', '`ipcam.timelapse` is `"enable"`', null],
+        ['tl', '`ipcam.timelapse` is `"enable"`: the standing setting', null],
       ]],
     ];
     $('#mf-knobs').replaceChildren(...KNOBS.map(([title, list]) => h('div', { class: 'grp' }, h('h4', { text: title }), list.map(([key, label, kind]) => {
@@ -1068,9 +1072,19 @@
         }
       }
       add('Skip the air purification', 'print.close_air_filt', m && L.f_purge && L.stg66 ? 'on' : 'off',
-        !m ? NO : !L.f_purge ? '`support_air_purification` is not true.' : L.stg66 ? '`support_air_purification` is true, and `stg_cur` is `66`.' : 'Only while `stg_cur` is `66`.');
-      add('Check timelapse room before a print', 'camera.ipcam_get_media_info', L.f_tl && L.tl ? 'on' : 'off',
-        !L.f_tl ? '`support_timelapse` is not true in the manifest or status.' : L.tl ? '`support_timelapse` is true, and recording is on.' : 'Only while `ipcam.timelapse` is `"enable"`.');
+        !m ? NO : !L.f_purge ? '`support_air_purification` is 0 or absent.' : L.stg66 ? '`support_air_purification` is 1 or more, and `stg_cur` is `66`.' : 'Only while `stg_cur` is `66`.');
+      add('Timelapse of this print', 'timelapse on print.project_file', L.f_tl ? 'on' : 'off',
+        L.f_tl ? '`support_timelapse` is true: on or off for this print, whatever `ipcam.timelapse` says.' : '`support_timelapse` is not true in the manifest or status.');
+      const level = (name, field, flag, v, needsManifest) => {
+        if (needsManifest && !m) return add(name, field + ' on print.project_file', 'off', NO);
+        if (v === '0') return add(name, field + ' on print.project_file', 'off', `\`${flag}\` is 0 or absent.`);
+        add(name, field + ' on print.project_file', 'on', v === '1' ? `\`${flag}\` is 1: on or off.` : `\`${flag}\` is 2: on, off or Auto.`);
+      };
+      level('Bed leveling before this print', 'auto_bed_leveling', 'support_bed_leveling', L.f_bed, false);
+      level('Flow dynamics calibration before this print', 'extrude_cali_flag', 'support_pa_calibration', L.f_pa, true);
+      level('Nozzle offset calibration before this print', 'nozzle_offset_cali', 'support_nozzle_offset_calibration', L.f_noz, false);
+      add('Check timelapse room before a print', 'camera.ipcam_get_media_info', L.f_tl ? 'on' : 'off',
+        !L.f_tl ? '`support_timelapse` is not true in the manifest or status.' : L.tl ? '`support_timelapse` is true; checked before a print that records, which is every print that does not say otherwise while `ipcam.timelapse` is `"enable"`.' : '`support_timelapse` is true; checked before a print whose `timelapse` is true.');
       return out;
     }
     function update() {

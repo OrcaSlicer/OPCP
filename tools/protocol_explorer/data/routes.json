@@ -105,7 +105,7 @@
    "purpose": "Stores the uploaded file under its path",
    "req": "POST /files/uploads/7f3a9c21/commit HTTP/1.1\r\nHost: 192.0.2.10:8280\r\nX-Api-Key: <access-code>\r\n\r\n",
    "res": "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\n\r\n{\"path\":\"Cube.gcode\",\"size\":1834512}",
-   "notes": "The Printer replaces the destination atomically and answers <code>201</code> only once the file is in place; it starts no print, which the Slicer sends next as <code>print.gcode_file</code>. The commit is idempotent: a client that loses the answer repeats it, never the bytes, and gets <code>201</code>, or <code>410</code> when the upload failed or expired.",
+   "notes": "The Printer replaces the destination atomically and answers <code>201</code> only once the file is in place; it starts no print, which the Slicer sends next as <code>print.project_file</code>, or <code>print.gcode_file</code> for a legacy <code>.gcode</code>. The commit is idempotent: a client that loses the answer repeats it, never the bytes, and gets <code>201</code>, or <code>410</code> when the upload failed or expired.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",
@@ -127,6 +127,22 @@
    "gate": "",
    "anchor": "07-files-and-print-jobs.md#downloading-a-file",
    "section": "Files and print jobs (07), Downloading a file"
+  },
+  {
+   "name": "GET /files/project_file",
+   "channel": "HTTP",
+   "where": "LAN",
+   "group": "Files",
+   "dir": "Slicer → Printer",
+   "purpose": "Reads one file of the current job's project, such as the plate's objects for skipping",
+   "req": "GET /files/project_file?file_rel_path=Metadata/slice_info.config HTTP/1.1\r\nHost: 192.0.2.10:8280\r\nX-Api-Key: <access-code>\r\n\r\n",
+   "res": "HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nETag: \"<etag>\"\r\n\r\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<config>\n  <plate>\n    <metadata key=\"index\" value=\"1\"/>\n    <metadata key=\"label_object_enabled\" value=\"true\"/>\n    <object identify_id=\"148\" name=\"Cube_id_0_copy_0\" skipped=\"false\"/>\n    <object identify_id=\"151\" name=\"Vase_id_1_copy_0\" skipped=\"false\"/>\n  </plate>\n</config>",
+   "notes": "The request names only the file inside the archive: the Printer serves it from the project the current job was started from with <code>print.project_file</code>, as Bambu's printers do, so a client reads that project without knowing its path. A job stays current until the next job starts or it is cleared, so a finished job's project can still be read. <code>404</code> for a file the project lacks, <code>409</code> while no project job is current. The <code>ETag</code> changes when another job starts. A Printer that reports <code>support_skip_objects</code> MUST serve it.",
+   "level": "",
+   "levelName": "Outside the levels",
+   "gate": "manifest flag <code>support_skip_objects</code> <code>true</code>",
+   "anchor": "07-files-and-print-jobs.md#files-of-the-current-project",
+   "section": "Files and print jobs (07), Files of the current project"
   },
   {
    "name": "Transfer error",

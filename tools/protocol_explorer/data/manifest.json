@@ -75,7 +75,7 @@
      "support_fms": true,
      "support_filament_mapping": true,
      "support_remote_dry": true,
-     "support_air_purification": true,
+     "support_air_purification": 1,
      "support_send_to_sd": true,
      "support_bed_leveling": 2,
      "support_chamber": true,

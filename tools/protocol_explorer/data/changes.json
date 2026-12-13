@@ -2805,7 +2805,7 @@
    "title": "A box is plugged in",
    "printer": "A",
    "summary": "A third box is plugged in on tool 1. The Printer gives it id 2, the lowest that is not reserved.",
-   "client": "The Slicer replaces its manifest, then reads the report's slots against the new topology and shows box 2 with its controls. Before it keeps a record it held for id 2, it compares sn.",
+   "client": "The Slicer replaces its manifest, then reads the report's slots against the new topology and shows box 2 with its controls. Id 2 names the same unit for as long as its topology entry carries the same sn.",
    "links": [
     {
      "href": "06-filament.md#topology-changes",

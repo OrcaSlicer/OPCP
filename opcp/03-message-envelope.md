@@ -109,7 +109,7 @@ A Printer MUST send exactly one reply per accepted request, on the report topic.
 | `result` | integer | Yes | The command's outcome: `0` on success, a negative code from the [error table](#error-model) on failure. |
 | `reason` | string | On failure | Human-readable cause. MAY be present (often `""`) on success. MUST NOT contain an absolute path on the Printer's host: every subscriber reads it. |
 | `running` | boolean | No | `true` in an ack for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished. |
-| `err_code` | integer | No | Positive device error code, which a client reports to the user. Omit it unless the code is in the device-error catalogue. |
+| `err_code` | integer | No | Positive device error code, in the bit layout of `print_error`, which a client reports to the user as the failure of this request. It opens none of the [error-dialog commands](05-commands.md#error-dialog), which answer status `print_error` alone. Omit it unless a client can look the code up ([Errors](04-status-reporting.md#errors)); `reason` says in words what failed. |
 | command data | any | Per command | Result data (`module`, `free_bytes`, `entries`, …) as listed in the [Command reference](05-commands.md). |
 
 Success reply:
@@ -211,7 +211,7 @@ sequenceDiagram
 - Firmware may answer `print.pause`, `print.resume`, `print.stop`, `print.home` and `print.gcode_line` only when the whole macro, homing or script has finished, and a heat-and-wait, homing, or a vendor resume that reheats the nozzle and purges can take minutes. When the firmware has not answered one of these five within the reply time, the Printer MUST reply with an ack that carries `"running": true` and a `reason` saying that the command is still running. It MUST NOT answer the command as a failure while it keeps running, because a failure invites a sender to repeat a move or a resume. A sender learns how the command ends from the status reports: for a resume, `gcode_state` leaving `PAUSE`; for a homing, `home_state` ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
 - A firmware error that arrives before such an ack is answered as a failure, as usual.
 - A Printer MAY acknowledge a `print.resume` sent while the firmware was idle as running before the reply time ends, once the firmware reports itself busy with it and at least 2 s have passed without an answer.
-- Some firmwares answer a print start (`print.gcode_file`) only after the start G-code has heated the bed and nozzle. A Printer MAY acknowledge such a start as running once the firmware shows it started: the job's file in a printing or preparing state, or the firmware, idle when the start was sent, busy with it for at least 2 s. A firmware error that arrives later then shows in the status reports, not in the reply.
+- Some firmwares answer a print start (`print.project_file` or `print.gcode_file`) only after the start G-code has heated the bed and nozzle. A Printer MAY acknowledge such a start as running once the firmware shows it started: the job's file in a printing or preparing state, or the firmware, idle when the start was sent, busy with it for at least 2 s. A firmware error that arrives later then shows in the status reports, not in the reply.
 - A Printer MAY acknowledge a `camera.ipcam_delete_oldest_timelapse` whose deletions outlast the reply time with `"running": true` and a `reason`. A client sends its print on that ack as it would on the final reply, so a Printer that acknowledges early finishes the deletions before that print records its timelapse; `device.cam.tl_free_kb` reports the room they free ([Timelapse storage](08-camera.md#timelapse-storage)).
 - Any other command whose firmware work outlasts the reply time MAY be answered `result -4` while the work continues, so a `-4` does not prove that nothing happened.
 
@@ -247,7 +247,7 @@ The command classes:
 | Read | `pushing.pushall`, `info.*`, `files.space`, `files.list`, `files.metadata` | Yes |
 | Set-point | `set_bed_temp`, `set_nozzle_temp`, `set_ctt`, `print_speed`, `print_option`, `ledctrl`, `camera.*`, `xcam.*`, `system.set_*` | Yes, by target value |
 | Action | `pause`, `resume`, `stop`, `xyz_ctrl`, `home`, `set_extrusion_length`, `motors_off`, `gcode_line`, `ams_change_filament`, `skip_objects` | No |
-| Job start | `gcode_file` | No |
+| Job start | `project_file`, `gcode_file` | No |
 
 ## Value conventions
 
@@ -255,7 +255,6 @@ The command classes:
 |---|---|
 | Temperatures | Degrees Celsius, JSON number (the Slicer sends integers). |
 | Lengths and distances | Millimetres, JSON number. |
-| Fan speeds in `print.print_option` | Integer `0`–`255`. |
 | Speed level (`print.print_speed`) | **String** `"1"`–`"4"`. |
 | Nozzle diameter in calibration commands | **String** of a decimal number of millimetres, such as `"0.4"`; `"0"` when the sender has no diameter to give. |
 | Calibration coefficients inside `filaments[]` (`k_value`, `n_coef`, `max_volumetric_speed`, `def_flow_ratio`) | **Strings** of decimal numbers. |

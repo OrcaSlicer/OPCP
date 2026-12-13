@@ -278,7 +278,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "yes",
-   "html": "<code>0</code> = full snapshot, <code>1</code> = diff, always as an integer. A client may discard a report with any other value, <code>\"0\"</code> and <code>\"1\"</code> included",
+   "html": "<code>0</code> = full snapshot, <code>1</code> = diff, always as an integer. A client may discard a report without it or with any other value, <code>\"0\"</code> and <code>\"1\"</code> included",
    "group": "print.push_status",
    "section": "Status reporting and data model (04), print.push_status",
    "anchor": "04-status-reporting.md#printpush_status",
@@ -514,7 +514,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "no",
-   "html": "File being printed. A name that contains <code>auto_cali_for_user</code> marks the Printer's built-in calibration (<a href=\"05-commands.md#printcalibration\"><code>print.calibration</code></a>), and one that contains <code>extrusion_cali</code>, <code>auto_filament_cali</code>, <code>user_cali_manual_pa</code> or <code>abs_flowcalib_cali</code> a calibration print; a client may refuse to start a print while the built-in calibration runs. A Printer SHOULD NOT report a user job under such a name",
+   "html": "File being printed. A Printer reports each of its calibration runs under a name that says which it is, with <code>print_type</code> <code>\"system\"</code>: one that contains <code>auto_cali_for_user</code> for the built-in calibration (<a href=\"05-commands.md#printcalibration\"><code>print.calibration</code></a>), <code>auto_filament_cali</code> for pressure-advance calibration (<a href=\"05-commands.md#printextrusion_cali\"><code>print.extrusion_cali</code></a>) and <code>abs_flowcalib_cali</code> for flow-ratio calibration (<a href=\"05-commands.md#printflowrate_cali\"><code>print.flowrate_cali</code></a>). A client also reads a name that contains <code>extrusion_cali</code> or <code>user_cali_manual_pa</code> as a calibration print, and may refuse to start a print while the built-in calibration runs. A Printer SHOULD NOT report a user job under any of these names",
    "group": "Job and progress",
    "section": "Status reporting and data model (04), Job and progress",
    "anchor": "04-status-reporting.md#job-and-progress",
@@ -728,13 +728,23 @@
    "type": "integer or numeric string",
    "req": "no",
    "reqHtml": "no",
-   "html": "Plate index of the job",
+   "html": "The plate of a job started with <a href=\"07-files-and-print-jobs.md#printproject_file\"><code>print.project_file</code></a>: the <code>N</code> of its <code>Metadata/plate_&lt;N&gt;.gcode</code>",
    "group": "Job and progress",
    "section": "Status reporting and data model (04), Job and progress",
    "anchor": "04-status-reporting.md#job-and-progress",
-   "also": [],
+   "also": [
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "integer or numeric string",
+     "reqHtml": "",
+     "html": "The plate of a <code>print.project_file</code> job"
+    }
+   ],
    "groups": [
-    "Job and progress"
+    "Job and progress",
+    "Job status in print.push_status"
    ]
   },
   {
@@ -1548,7 +1558,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "<code>main &lt;&lt; 8 | sub</code>. <code>main</code> <code>0</code>: no filament change runs; <code>1</code>: a load or an unload runs, on any tool. Other <code>main</code> values are reserved. Absent means the Printer does not report it, and a client then shows no step of a change",
+   "html": "<code>main &lt;&lt; 8 | sub</code>. <code>main</code> <code>0</code>: no filament change runs; <code>1</code>: a load or an unload runs, on any tool. Other <code>main</code> values are reserved. Absent means the Printer does not report it, and a client then shows no step of a change; it reads a reserved <code>main</code> the same way",
    "group": "Filament change progress",
    "section": "Status reporting and data model (04), Filament change progress",
    "anchor": "04-status-reporting.md#filament-change-progress",
@@ -1594,7 +1604,7 @@
      ],
      [
       "<code>0x06</code>",
-      "waiting for the user to confirm that the filament comes out",
+      "waiting for the user to confirm that the filament comes out, which a client answers with <a href=\"06-filament.md#box-control-and-maintenance-commands\"><code>print.ams_control</code></a> <code>\"done\"</code>",
       "—",
       "yes",
       "—"
@@ -1873,7 +1883,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "0 none, 1 on/off, 2 automatic; non-zero: <code>print.calibration</code> bit 1 levels the bed (<a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>)",
+   "html": "0 none, 1 on/off, 2 automatic; 1 or more: <code>print.calibration</code> bit 1 levels the bed, and a print start takes <code>auto_bed_leveling</code> (<a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>)",
    "group": "Storage and status-level capability flags",
    "section": "Status reporting and data model (04), Storage and status-level capability flags",
    "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
@@ -1884,7 +1894,7 @@
      "anchor": "04-status-reporting.md#capability-flags",
      "type": "integer",
      "reqHtml": "",
-     "html": "<code>0</code> none, <code>1</code> on/off, <code>2</code> automatic. Non-zero: <code>print.calibration</code> bit 1 levels the bed"
+     "html": "<code>0</code> none, <code>1</code> on/off, <code>2</code> automatic. <code>1</code> or more: <code>print.calibration</code> bit 1 levels the bed, and a print start takes <code>auto_bed_leveling</code> <code>0</code> and <code>1</code>, and <code>2</code> at <code>2</code> (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>)"
     }
    ],
    "groups": [
@@ -2123,15 +2133,14 @@
   {
    "name": "upgrade_state.force_upgrade",
    "names": [
-    "upgrade_state.force_upgrade",
-    "upgrade_state.consistency_request"
+    "upgrade_state.force_upgrade"
    ],
    "label": null,
    "alias": [],
    "type": "boolean",
    "req": "no",
    "reqHtml": "no",
-   "html": "<code>true</code>: the Printer needs an update (or a firmware-consistency repair) before it prints. A client sends no print meanwhile, and sends <code>upgrade.upgrade_confirm</code> (or <code>upgrade.consistency_confirm</code>) once its user agrees",
+   "html": "<code>true</code>: the Printer needs an update before it prints. A client sends no print meanwhile, and sends <code>upgrade.upgrade_confirm</code> once its user agrees",
    "group": "Firmware update state",
    "section": "Status reporting and data model (04), Firmware update state",
    "anchor": "04-status-reporting.md#firmware-update-state",
@@ -2247,7 +2256,7 @@
    "type": "object",
    "req": "no",
    "reqHtml": "no",
-   "html": "The setting in effect of each print option the Printer offers and can read back, as a boolean keyed by its <a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a> field: <code>auto_recovery</code>, <code>sound_enable</code>, <code>nozzle_blob_detect</code>, <code>filament_tangle_detect</code>, <code>auto_switch_filament</code> or <code>air_print_detect</code>",
+   "html": "The setting in effect of each print option the Printer offers and can read back, keyed by its <a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a> field: the booleans <code>auto_recovery</code>, <code>sound_enable</code>, <code>nozzle_blob_detect</code>, <code>filament_tangle_detect</code>, <code>auto_switch_filament</code> and <code>air_print_detect</code>, and <code>air_purification</code> as its integer <code>0</code> to <code>2</code>",
    "group": "Homed axes and print options",
    "section": "Status reporting and data model (04), Homed axes and print options",
    "anchor": "04-status-reporting.md#homed-axes-and-print-options",
@@ -2326,7 +2335,7 @@
    "type": "array of integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "The objects of the current job that the Printer skips, by the object ids <a href=\"05-commands.md#printskip_objects\"><code>print.skip_objects</code></a> takes, the whole list each time; <code>[]</code> when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped",
+   "html": "The objects of the current job that the Printer skips, by their <code>identify_id</code> in the job's project, which <a href=\"05-commands.md#printskip_objects\"><code>print.skip_objects</code></a> takes (<a href=\"07-files-and-print-jobs.md#objects-of-a-job\">Objects of a job</a>), the whole list each time; <code>[]</code> when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
@@ -2345,7 +2354,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "Version of the Printer's pressure-advance table, at the top level of the <code>print</code> object, changed whenever the table changes. <code>0</code> or more: the Printer keeps a table and accepts <code>print.extrusion_cali_get</code>, <code>print.extrusion_cali_set</code> and <code>print.extrusion_cali_del</code>; a client reads the table again on each change. Absent means no table (<a href=\"05-commands.md#calibration\">Calibration</a>)",
+   "html": "Version of the Printer's pressure-advance table, at the top level of the <code>print</code> object, changed whenever the table changes. <code>0</code> or more: the Printer keeps a table and accepts <code>print.extrusion_cali_get</code>, <code>print.extrusion_cali_set</code> and <code>print.extrusion_cali_del</code>; a client reads the whole table again on each change. Absent means no table (<a href=\"05-commands.md#calibration\">Calibration</a>)",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
@@ -2478,7 +2487,7 @@
    "type": "boolean, manifest",
    "req": "",
    "reqHtml": "",
-   "html": "Accepts <code>filament_mapping</code> on <code>print.gcode_file</code> (<a href=\"06-filament.md#per-print-filament-mapping\">Per-print filament mapping</a>)",
+   "html": "Accepts <code>filament_mapping</code> on <code>print.project_file</code> and <code>print.gcode_file</code> (<a href=\"06-filament.md#per-print-filament-mapping\">Per-print filament mapping</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2513,10 +2522,10 @@
    ],
    "label": null,
    "alias": [],
-   "type": "boolean, manifest",
+   "type": "integer, manifest",
    "req": "",
    "reqHtml": "",
-   "html": "Purifies the chamber air after a print, reporting <code>stg_cur</code> <code>66</code>, and stops it on <a href=\"05-commands.md#printclose_air_filt\"><code>print.close_air_filt</code></a>",
+   "html": "<code>0</code> none. <code>1</code>: purifies the chamber air after a print by filtering it inside the build space, reporting <code>stg_cur</code> <code>66</code>; stops it on <a href=\"05-commands.md#printclose_air_filt\"><code>print.close_air_filt</code></a>; accepts <a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a> <code>air_purification</code> <code>0</code> and <code>1</code>. <code>2</code>: as <code>1</code>, and can also exhaust the air out of the Printer, <code>air_purification</code> <code>2</code>",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2571,10 +2580,10 @@
    ],
    "label": null,
    "alias": [],
-   "type": "boolean",
+   "type": "boolean, manifest",
    "req": "",
    "reqHtml": "",
-   "html": "Has the auxiliary or the chamber fan, which <a href=\"05-commands.md#printset_fan\"><code>print.set_fan</code></a> sets as <code>fan_index</code> <code>2</code> or <code>3</code>. A client goes by the manifest's values, not by status (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>)",
+   "html": "Has the auxiliary or the chamber fan, which <a href=\"05-commands.md#printset_fan\"><code>print.set_fan</code></a> sets as <code>fan_index</code> <code>2</code> or <code>3</code>",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2593,7 +2602,7 @@
    "type": "boolean",
    "req": "",
    "reqHtml": "",
-   "html": "Records timelapses, reported in <code>ipcam.timelapse</code>, and answers the timelapse storage check (<a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
+   "html": "Records timelapses, reported in <code>ipcam.timelapse</code>; accepts <code>camera.ipcam_timelapse</code>, which turns recording on and off for jobs that do not say, and the <code>timelapse</code> job option (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>), and answers the timelapse storage check (<a href=\"08-camera.md#camera-control-commands\">Camera control commands</a>, <a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2634,6 +2643,26 @@
    "req": "",
    "reqHtml": "",
    "html": "With <code>support_ai_monitoring</code>: accepts <code>print.calibration</code> bit 0",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_nozzle_blob_detect",
+   "names": [
+    "support_nozzle_blob_detect",
+    "support_air_print_detect"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>print.print_option</code> <code>nozzle_blob_detect</code> and <code>air_print_detect</code> respectively",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2725,7 +2754,6 @@
    "name": "support_motor_noise_cali",
    "names": [
     "support_motor_noise_cali",
-    "support_nozzle_offset_calibration",
     "support_high_tempbed_calibration",
     "support_clump_position_calibration"
    ],
@@ -2734,7 +2762,26 @@
    "type": "boolean",
    "req": "",
    "reqHtml": "",
-   "html": "Accepts <code>print.calibration</code> bits 3, 4, 5 and 6 respectively",
+   "html": "Accepts <code>print.calibration</code> bits 3, 5 and 6 respectively",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_nozzle_offset_calibration",
+   "names": [
+    "support_nozzle_offset_calibration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "",
+   "reqHtml": "",
+   "html": "<code>0</code> none, <code>1</code> on/off, <code>2</code> automatic. <code>1</code> or more: accepts <code>print.calibration</code> bit 4, and a print start takes <code>nozzle_offset_cali</code> <code>0</code> and <code>1</code>, and <code>2</code> at <code>2</code> (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2801,6 +2848,82 @@
    ]
   },
   {
+   "name": "support_skip_objects",
+   "names": [
+    "support_skip_objects"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Skips objects of a running <code>print.project_file</code> job on <a href=\"05-commands.md#printskip_objects\"><code>print.skip_objects</code></a>, by their <code>identify_id</code>, and reports them in <code>s_obj</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_pa_calibration",
+   "names": [
+    "support_pa_calibration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "<code>0</code> none, <code>1</code> on/off, <code>2</code> automatic. <code>1</code> or more: runs pressure-advance calibration, accepting <a href=\"05-commands.md#printextrusion_cali\"><code>print.extrusion_cali</code></a> and <code>print.extrusion_cali_get_result</code>, and a print start takes <code>extrude_cali_flag</code> <code>0</code> and <code>1</code>, and <code>2</code> at <code>2</code> (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_flow_ratio_calibration",
+   "names": [
+    "support_flow_ratio_calibration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Runs flow-ratio calibration: accepts <a href=\"05-commands.md#printflowrate_cali\"><code>print.flowrate_cali</code></a> and <code>print.flowrate_get_result</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_door_check",
+   "names": [
+    "support_door_check"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Senses its door opening, and accepts <a href=\"05-commands.md#systemset_door_stat\"><code>system.set_door_stat</code></a>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
    "name": "support_tool_select",
    "names": [
     "support_tool_select"
@@ -2825,7 +2948,6 @@
     "support_print_all",
     "support_print_without_sd",
     "support_tunnel_mqtt",
-    "support_nozzle_blob_detect",
     "support_ams_humidity",
     "support_command_ams_switch",
     "support_flow_calibration",
@@ -2915,10 +3037,10 @@
    ],
    "label": null,
    "alias": [],
-   "type": "array",
+   "type": "array of integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "The steps of a filament change that the Printer runs, which a client lists; <code>ams_status</code> marks the one running (<a href=\"04-status-reporting.md#filament-change-progress\">Filament change progress</a>). A Printer without the corresponding hardware omits this and the two rows above.",
+   "html": "The steps of a filament change that the Printer runs, in the order it runs them, each as its <code>sub</code> code from <code>0x02</code> to <code>0x08</code>, which a client lists; <code>ams_status</code> marks the one running (<a href=\"04-status-reporting.md#filament-change-progress\">Filament change progress</a>). A Printer without the corresponding hardware omits this and the two rows above.",
    "group": "The ams object",
    "section": "Filament system (06), The ams object",
    "anchor": "06-filament.md#the-ams-object",

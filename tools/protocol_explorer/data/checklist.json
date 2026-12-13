@@ -136,7 +136,7 @@
    },
    {
     "id": "controllable-13",
-    "text": "If you report <code>support_air_purification</code> <code>true</code>, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on <code>print.close_air_filt</code>, and change nothing outside stage 66."
+    "text": "If you report <code>support_air_purification</code> <code>1</code> or more, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on <code>print.close_air_filt</code>, and change nothing outside stage 66."
    }
   ]
  },
@@ -163,7 +163,7 @@
    },
    {
     "id": "printable-5",
-    "text": "On <code>print.gcode_file</code>, confine <code>param</code> to <code>gcodes</code>, refuse while printing or paused, start the file, then reply."
+    "text": "On <code>print.project_file</code>, confine <code>file</code> to <code>gcodes</code>, refuse while printing or paused, start the plate <code>param</code> names, then reply; on <code>print.gcode_file</code>, the legacy form, do the same for a plain <code>.gcode</code> and refuse a <code>.gcode.3mf</code>."
    },
    {
     "id": "printable-6",
@@ -171,7 +171,7 @@
    },
    {
     "id": "printable-7",
-    "text": "Answer <code>files.list</code> (one level, the whole reply within 56 KiB), <code>files.metadata</code> and <code>files.delete</code>, which in the <code>timelapse</code> root deletes a video with its picture; answer <code>files.move</code>, <code>files.mkdir</code> and <code>files.rmdir</code>, or -19 to each you leave out."
+    "text": "Answer <code>files.list</code> (one level, filtered, sorted and from <code>offset</code> as asked, with <code>total</code>, the whole reply within 56 KiB), <code>files.metadata</code> and <code>files.delete</code>, which in the <code>timelapse</code> root deletes a video with its picture; answer <code>files.move</code>, <code>files.mkdir</code> and <code>files.rmdir</code>, or -19 to each you leave out."
    },
    {
     "id": "printable-8",
@@ -180,6 +180,10 @@
    {
     "id": "printable-9",
     "text": "Answer <code>info.get_print_history</code> from all the history you keep, newest first, at most <code>limit</code> jobs, within 48 KiB, also while the firmware is disconnected."
+   },
+   {
+    "id": "printable-10",
+    "text": "Carry out each job option on <code>print.project_file</code> and <code>print.gcode_file</code> whose flag you report (<code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code>, <code>nozzle_offset_cali</code>), report each step as its stage, and refuse one you do not offer with <code>-19</code>."
    }
   ]
  },
@@ -222,7 +226,7 @@
    },
    {
     "id": "multi-material-9",
-    "text": "With <code>support_filament_mapping</code>, apply the map atomically with the start of <code>print.gcode_file</code> and for that job only, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
+    "text": "With <code>support_filament_mapping</code>, apply the map atomically with the start, <code>print.project_file</code> or <code>print.gcode_file</code>, and for that job only, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
    },
    {
     "id": "multi-material-10",
@@ -257,7 +261,7 @@
    },
    {
     "id": "camera-5",
-    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code>, <code>ipcam_resolution_set</code> and <code>ipcam_cap_pic_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer -19 for the rest."
+    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_resolution_set</code> and <code>ipcam_cap_pic_set</code> for the settings your camera has, and <code>ipcam_timelapse</code> when you report <code>support_timelapse</code>, report the new values in <code>ipcam</code>, and answer -19 for the rest."
    },
    {
     "id": "camera-6",

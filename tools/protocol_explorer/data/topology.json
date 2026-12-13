@@ -124,7 +124,7 @@
    "id": "one-tool-spool",
    "title": "One tool, its spool loaded",
    "summary": [
-    "A single-tool Printer mid-print, with one external spool and an MJPEG camera. Its manifest, its topology included, is the example in <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>: the snapshot repeats each flag to which the manifest gives a value."
+    "A single-tool Printer mid-print, with one external spool and an MJPEG camera. Its manifest, its topology included, is the example in <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>: the snapshot repeats each flag to which the manifest gives a value, except those the <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a> table marks <em>manifest</em>."
    ],
    "states": [
     {

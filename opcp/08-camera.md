@@ -11,11 +11,11 @@ This part of the protocol lets the Slicer show a printer's live camera and chang
 3. MUST NOT advertise a URL that carries credentials, points at a loopback or unspecified host, or is relative ([`streams` entries](#streams-entries)).
 4. SHOULD probe a URL you only inferred before advertising it ([`streams` entries](#streams-entries)).
 5. MUST serve every advertised stream without authentication: MJPEG at least 320 px wide with no stall over 5 s, and snapshots as one fresh image per request ([LAN playback](#lan-playback)).
-6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set`, `camera.ipcam_cap_pic_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
+6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_resolution_set`, `camera.ipcam_cap_pic_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
 7. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
 8. SHOULD report the camera's orientation in `ipcam` beside its stream entries, and send the frames as the camera captures them ([Camera orientation](#camera-orientation)).
 9. MUST, with AI detection, implement `xcam.xcam_control_set` and report each module's state in `xcam` under its module name, and, with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
-10. MUST, when you report `support_timelapse` `true`, answer `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and report the room of your timelapse storage in `device.cam` ([Timelapse storage](#timelapse-storage)).
+10. MUST, when you report `support_timelapse` `true`, implement `camera.ipcam_timelapse` and the `timelapse` job option ([Job options](07-files-and-print-jobs.md#job-options)), answer `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and report the room of your timelapse storage in `device.cam` ([Timelapse storage](#timelapse-storage)).
 
 ## Advertising the camera in status
 
@@ -201,7 +201,7 @@ Camera settings use the `camera` namespace, wrapped in the standard request/ack 
 | Command | Request fields | Effect | Reflected in status |
 |---|---|---|---|
 | `ipcam_record_set` | `control`: string, `enable` \| `disable` | Record video while printing | `ipcam.ipcam_record` |
-| `ipcam_timelapse` | `control`: string, `enable` \| `disable` | Timelapse capture | `ipcam.timelapse` |
+| `ipcam_timelapse` | `control`: string, `enable` \| `disable` | Timelapse capture of the prints whose start carries no `timelapse` job option | `ipcam.timelapse` |
 | `ipcam_resolution_set` | `resolution`: string, `720p` \| `1080p` | Capture resolution | `ipcam.resolution` |
 | `ipcam_cap_pic_set` | `control`: string, `enable` \| `disable` | Print snapshots sent to a vendor's cloud service | `ipcam.cap_pic` |
 
@@ -212,9 +212,9 @@ Camera settings use the `camera` namespace, wrapped in the standard request/ack 
 | `control` | string | For `ipcam_record_set`, `ipcam_timelapse`, `ipcam_cap_pic_set` | `enable` or `disable` |
 | `resolution` | string | For `ipcam_resolution_set` | `720p` or `1080p` |
 
-On success the Printer replies with `result` `0` and publishes the new value in `ipcam`. An invalid value is answered with a negative `result` and a `reason`. The reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)); a client then takes the value from it.
+On success the Printer replies with `result` `0` and publishes the new value in `ipcam`. An invalid value is answered with a negative `result` and a `reason`. A success reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)), and a client then takes the value from it; a failure reply does not echo them, and a client takes no value from one.
 
-A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` `"unsupported command"` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent and `sdcard` is `true` ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)), so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
+A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` `"unsupported command"` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent and `sdcard` is `true` ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)), so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A Slicer sends `ipcam_timelapse` only while `support_timelapse` is `true` (manifest or status), and a Printer that reports it `true` MUST implement it ([Capability flags](04-status-reporting.md#capability-flags)). A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
 
 ```json
 {"camera":{"command":"ipcam_timelapse","sequence_id":"23001","control":"enable"}}
@@ -251,7 +251,7 @@ A Printer sends both in every full snapshot and in a diff when either changes. I
 
 A client that offers the check:
 
-1. Before it sends a print while status `ipcam.timelapse` is `"enable"`, sends `camera.ipcam_get_media_info` with the layer count of the plate.
+1. Before it sends a print that records a timelapse, one with the `timelapse` job option `true`, or without it while status `ipcam.timelapse` is `"enable"` ([Job options](07-files-and-print-jobs.md#job-options)), sends `camera.ipcam_get_media_info` with the layer count of the plate.
 2. With `is_enough` `true`, sends the print.
 3. With `is_enough` `false`, MAY ask its user whether to delete the oldest videos, which helps only while `file_count` is above `0`. On the user's yes, it sends `camera.ipcam_delete_oldest_timelapse` with the same `total_layer`, and sends the print after that reply.
 4. With no reply within a few seconds, or a negative `result`, sends the print.
@@ -267,7 +267,7 @@ sequenceDiagram
     Note over Printer: deletes the oldest videos until the video fits
     Printer-->>Client: result 0
     Printer-->>Client: push_status device.cam.tl_free_kb
-    Client->>Printer: print.gcode_file
+    Client->>Printer: print.project_file
 ```
 
 #### `camera.ipcam_get_media_info`
@@ -278,7 +278,7 @@ Slicer → Printer · Level 6, gated
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `sub_command` | string | Yes | `"is_timelapse_storage_enough"`, its only value. |
-| `total_layer` | integer | Yes | The layer count of the plate to print; `0` when the client does not know it, and the Printer then assumes a video of a length of its own choosing. |
+| `total_layer` | integer | Yes | The number of layers the plate's G-code prints, which the Printer reports as `total_layer_num` while it prints the plate; `0` when the client does not know it, and the Printer then assumes a video of a length of its own choosing. |
 
 | Reply field | Type | Required | Description |
 |---|---|---|---|
@@ -378,8 +378,8 @@ LAN endpoints are open. Anything that can reach a `streams` URL can watch the ca
 - [ ] Never advertise a URL with credentials or a loopback or unspecified host, and never a relative URL. Rewrite loopback hosts to the LAN address, and probe inferred URLs before advertising them.
 - [ ] Serve MJPEG as `multipart/x-mixed-replace` without authentication, at least 320 px wide, with the first frame within 5 s and no stall over 5 s.
 - [ ] Serve snapshots as one fresh image per request, tolerating an extra `_orca_frame` query parameter, at up to 5 requests per second.
-- [ ] Implement `camera.ipcam_record_set`, `camera.ipcam_timelapse`, `camera.ipcam_resolution_set` and `camera.ipcam_cap_pic_set` for the settings your camera has, with standard acks and errors, and reflect the values in `ipcam`. Publish `ipcam.resolution_supported` if resolution can change, and `ipcam.cap_pic` only if you take print snapshots.
-- [ ] If you record timelapses (`support_timelapse` `true`): answer the storage check from the storage as it is now with `is_enough` and `file_count`, delete the oldest videos only until the print's video fits, and report `device.cam.tl_free_kb` and `tl_total_kb`.
+- [ ] Implement `camera.ipcam_record_set`, `camera.ipcam_resolution_set` and `camera.ipcam_cap_pic_set` for the settings your camera has, with standard acks and errors, and reflect the values in `ipcam`. Publish `ipcam.resolution_supported` if resolution can change, and `ipcam.cap_pic` only if you take print snapshots.
+- [ ] If you record timelapses (`support_timelapse` `true`): implement `camera.ipcam_timelapse`, answer the storage check from the storage as it is now with `is_enough` and `file_count`, delete the oldest videos only until the print's video fits, and report `device.cam.tl_free_kb` and `tl_total_kb`.
 - [ ] Implement `xcam.xcam_control_set` for your detectors and report each one's state in `xcam` under its module name; with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam`, and leave out `cfg`.
 - [ ] Send every `ipcam` and `xcam` field with exactly the JSON type its table gives, for example `ipcam_dev` as the string `"1"`, never the number.
 - [ ] Report the camera's orientation as `ipcam.flip_h`, `ipcam.flip_v` and `ipcam.rotation`, defaults included, beside `streams` in every report that carries it and in a diff when it changes, and send the frames unturned.

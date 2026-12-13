@@ -104,7 +104,7 @@ The protocol is layered. Each level builds on the ones above it and lets a clien
 | 1. Visible | SSDP search response, identity page | Find the printer, or add it by address | [1](01-discovery.md) |
 | 2. Connected | The `/mqtt` WebSocket endpoint, MQTT 3.1.1 session, access-code check, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `print.push_status` | Show live state, temperatures and progress | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
 | 3. Controllable | Print control, temperature, motion, speed, light and error-dialog commands, G-code passthrough, and the optional controls that the Printer's flags and status enable | Pause, resume and stop a job, and use the manual controls | [5](05-commands.md) |
-| 4. Printable | The file commands for free space, listing, metadata and delete; the download and upload transfers; `print.gcode_file` | Print and send files, and browse and download the printer's files | [7](07-files-and-print-jobs.md) |
+| 4. Printable | The file commands for free space, listing, metadata and delete; the download and upload transfers; `print.project_file` and `print.gcode_file` | Print and send files, and browse and download the printer's files | [7](07-files-and-print-jobs.md) |
 | 5. Multi-material | Filament slots in status, slot editing, per-print filament mapping | Sync filament and map a print's filaments to slots | [6](06-filament.md) |
 | 6. Camera | Stream URLs in status, the `camera` and `xcam` commands | Show the camera on the LAN, and change camera and AI-detection settings | [8](08-camera.md) |
 

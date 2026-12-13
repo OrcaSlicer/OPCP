@@ -18,7 +18,7 @@ Filament state travels in the slot group of `print.push_status`: the `ams` and `
 8. MUST report `support_filament_slots`, `support_fms`, `support_filament_mapping` and `support_remote_dry` truthfully ([Capability advertisement](#capability-advertisement)).
 9. SHOULD report `support_filament_slots` `true` also without a box, so that the spool holder can be recorded ([A Printer without a multi-material unit](#a-printer-without-a-multi-material-unit)).
 10. MUST, when you report `support_filament_slots` `true`, accept slot edits through `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, persist the record, reply (SHOULD) with the complete slot as stored, then publish the new status ([Slot editing](#slot-editing)).
-11. MUST, if you advertise `filament_mapping`, apply the map atomically with the start and for that job only, on `print.gcode_file`, and refuse an entry whose slot cannot reach the tool it names, or that names no tool for a slot that reaches several ([Per-print filament mapping](#per-print-filament-mapping)).
+11. MUST, if you advertise `filament_mapping`, apply the map atomically with the start and for that job only, on `print.project_file` and `print.gcode_file`, and refuse an entry whose slot cannot reach the tool it names, or that names no tool for a slot that reaches several ([Per-print filament mapping](#per-print-filament-mapping)).
 12. MUST, if you load filament, accept `print.ams_change_filament` with the tool in `extruder_id`, refuse a slot that cannot reach that tool, never rely on its `curr_temp` and `tar_temp` for safety, and keep each tool's slot fields in `device.extruder` current ([Loading, unloading and box control](#loading-unloading-and-box-control), [Active slot](#active-slot)).
 13. MUST refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` while you do not report `support_filament_mapping` `true` ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
 14. MUST describe every unit in the manifest topology's `material_units[]`, a unit that dries with its drying temperature range, and publish the new manifest whenever the topology changes, before the first status report that reflects the change ([Units](#units), [Topology changes](#topology-changes)).
@@ -170,8 +170,8 @@ Its status, with other `push_status` fields trimmed:
 | Slot state | How the Printer reports it | Meaning to a Slicer |
 |---|---|---|
 | Configured, filament recorded | tray with non-empty `tray_type`, `tray_info_idx` and `tray_color` | known material; usable for sync and mapping |
-| Configured, nothing loaded | tray with `tray_type` `""`, `tray_info_idx` `""`, `tray_color` `"00000000"`, `tag_uid` all zeros | empty |
-| State not known | tray object with only `id`, or only `id` and `rfid_state` | unknown |
+| Configured, nothing loaded | tray with `tray_type` `""`, `tray_info_idx` `""`, `tray_color` `"00000000"`, `tag_uid` all zeros | empty: nothing to load or map |
+| State not known | tray object with only `id`, or only `id` and `rfid_state` | unknown: not mappable until reported |
 | Not configured | no tray entry | not selectable or mappable |
 
 A tray that lacks either `tray_type` or `tray_info_idx` is treated as "no material information". Send both in every tray object but an unknown one, empty when nothing is loaded. A slot counts as empty only when `tray_color` and `tag_uid` are all zeros as well; any other colour (for example the `"FFFFFF00"` of a clearing request) makes its contents unknown.
@@ -183,7 +183,7 @@ A tray that lacks either `tray_type` or `tray_info_idx` is treated as "no materi
 | `ams` | array of unit objects | yes | One entry per box present now, in any order. `[]` when the Printer has no box. The presence of `ams.ams` is what makes the Slicer parse the rest of this object. |
 | `insert_flag`, `power_on_flag`, `calibrate_remain_flag` | boolean | no | Box behaviour settings (see `print.ams_user_setting`). |
 | `version`, `cali_stat` | integer | no | Box firmware state. |
-| `cfs` | array | no | The steps of a filament change that the Printer runs, which a client lists; `ams_status` marks the one running ([Filament change progress](04-status-reporting.md#filament-change-progress)). A Printer without the corresponding hardware omits this and the two rows above. |
+| `cfs` | array of integer | no | The steps of a filament change that the Printer runs, in the order it runs them, each as its `sub` code from `0x02` to `0x08`, which a client lists; `ams_status` marks the one running ([Filament change progress](04-status-reporting.md#filament-change-progress)). A Printer without the corresponding hardware omits this and the two rows above. |
 
 ### Units
 
@@ -231,7 +231,7 @@ The Printer assigns the ids:
 - A configured unit without a serial reserves the id its configuration gives.
 - When all 240 ids are reserved, the Printer forgets the serial it saw least recently among the units not connected now, and reuses its id. It never takes the id of a connected unit.
 - A Printer reports at most 64 box slots in all, counting each configured unit whether it is connected or not. A unit that would take it past 64 is not reported, in the topology or in `ams`, and the Printer tells the user through its own interface. Every unit has a lane, so the units present or configured hold at most 64 ids, and at least 176 of the 240 are always free or held by an absent unit with a serial: the ids cannot run out.
-- When the units the topology describes change, for example a unit plugged in or moved, or an id reused, the Printer publishes the new manifest before status shows the change ([Topology changes](#topology-changes)). A client SHOULD compare `sn` before it keeps a record for a unit, because a reused id can name another unit.
+- When the units the topology describes change, for example a unit plugged in or moved, or an id reused, the Printer publishes the new manifest before status shows the change ([Topology changes](#topology-changes)). An id names the same unit for as long as its topology entry carries the same `sn`: an entry whose `sn` differs from the one the id had before describes another unit.
 
 The manifest topology of a four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at 45 to 65 °C, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3.
 
@@ -470,7 +470,7 @@ Four manifest flags in `capabilities.flags` of the `info.get_capabilities` reply
 |---|---|---|
 | `support_filament_slots` | boolean | The Printer stores slot records and accepts `print.ams_filament_setting`. |
 | `support_fms` | boolean | The Printer bridges physical filament commands (load/unload, box control, RFID refresh, drying stop). |
-| `support_filament_mapping` | boolean | The Printer accepts the `filament_mapping` field on `print.gcode_file`. |
+| `support_filament_mapping` | boolean | The Printer accepts the `filament_mapping` field on `print.project_file` and `print.gcode_file`. |
 | `support_remote_dry` | boolean | The Printer accepts `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true`. |
 
 The four are independent: a Printer with only external spools typically reports `support_filament_slots: true`, `support_fms: false`, `support_filament_mapping: false`. A Printer reports them in the manifest only. The Slicer reads only JSON booleans here, and treats each as `false` until the capabilities reply arrives.
@@ -634,7 +634,7 @@ sequenceDiagram
 
 ## Per-print filament mapping
 
-When a print starts, the Slicer can tell the Printer which slot to use for each filament of the job. The map rides on `print.gcode_file` as the optional array `filament_mapping` and is valid for that job only.
+When a print starts, the Slicer can tell the Printer which slot to use for each filament of the job. The map rides on the start, `print.project_file` or `print.gcode_file`, as the optional array `filament_mapping` and is valid for that job only.
 
 ### Request
 
@@ -649,9 +649,10 @@ When a print starts, the Slicer can tell the Printer which slot to use for each 
 ```json
 {
   "print": {
-    "command": "gcode_file",
+    "command": "project_file",
     "sequence_id": "20056",
-    "param": "plate_1.gcode",
+    "param": "Metadata/plate_1.gcode",
+    "file": "Mixed.gcode.3mf",
     "filament_mapping": [
       { "filament_index": 0, "ams_id": 0, "slot_id": 1, "extruder_id": 0 },
       { "filament_index": 2, "ams_id": 255, "slot_id": 0, "extruder_id": 0 }
@@ -692,11 +693,11 @@ What the Slicer sends:
 | The start was sent to the firmware but its outcome is unknown | `result` −4; the Printer resolves the outcome itself. Until it has, it refuses with `result` −4 every further mapped start, and every unmapped start while a map may still be in force |
 
 ```json
-{ "print": { "command": "gcode_file", "sequence_id": "20056", "result": 0 } }
+{ "print": { "command": "project_file", "sequence_id": "20056", "result": 0 } }
 ```
 
 ```json
-{ "print": { "command": "gcode_file", "sequence_id": "20057", "result": -19, "reason": "filament_mapping address does not resolve to a configured slot" } }
+{ "print": { "command": "project_file", "sequence_id": "20057", "result": -19, "reason": "filament_mapping address does not resolve to a configured slot" } }
 ```
 
 ```mermaid
@@ -707,7 +708,7 @@ sequenceDiagram
     participant Firmware
     User->>Slicer: Print (filaments matched to slots)
     Note over Slicer: leave out unused filaments,<br/>refuse if support_filament_mapping is not true<br/>or a used filament has no slot
-    Slicer->>Printer: print.gcode_file {param, filament_mapping[]}
+    Slicer->>Printer: print.project_file {param, file, filament_mapping[]}
     Printer->>Printer: validate every entry, address and tool, check idle
     alt valid
         Printer->>Firmware: install map atomically (replaces previous map)
@@ -737,13 +738,13 @@ Asks the Printer to physically load a slot into a tool, or to unload a tool. Gat
 | `ams_id` | integer | yes | Load: the box of the slot, or `255 − n` for tool *n*'s external slot. Unload: carries no meaning. |
 | `slot_id` | integer | yes | Load: the slot within the box, `0` for an external slot. `255` marks an unload. |
 | `extruder_id` | integer | yes | Load: the tool to load into. Unload: the tool to unload. |
-| `curr_temp` | integer | no | A hint, in °C, for the filament being removed. The Slicer always sends it (below). |
+| `curr_temp` | integer | no | A hint, in °C, from the slot loaded in the current tool. The Slicer always sends it (below). |
 | `tar_temp` | integer | no | A hint, in °C, for the filament being loaded. The Slicer always sends it (below). |
 | `target` | integer | no | Field with no meaning in this protocol. The Printer ignores it. |
 
 `curr_temp` and `tar_temp` are hints the Slicer derives from the slot records it holds, each the midpoint of a slot's `nozzle_temp_min` and `nozzle_temp_max` as status reports them:
 
-- Load from a box slot: `curr_temp` from the slot loaded in the current tool as the Slicer sees it, `tar_temp` from the target slot; both `-1` when it lacks the record of either slot.
+- Load from a box slot: `curr_temp` from the slot loaded in the current tool as the Slicer sees it, whichever tool the load names, `tar_temp` from the target slot; both `-1` when it lacks the record of either slot.
 - Load from a spool holder: both from that spool holder, `-1` when it reports no range.
 - Unload: both `210`.
 
@@ -824,9 +825,9 @@ All are gated by `support_fms`, and are acknowledged with the plain ack. A Print
 
 | Command | Fields the Slicer sends | Meaning |
 |---|---|---|
-| `print.ams_control` | `param`: `"resume"`, `"reset"`, `"pause"`, `"done"` or `"abort"` (string) | Continue, retry or abort a stalled filament change. |
+| `print.ams_control` | `param`: `"resume"`, `"reset"`, `"pause"`, `"done"` or `"abort"` (string) | Act on the filament change that runs. `"done"`: the user has seen the filament come out of the nozzle, and the change goes on from `ams_status` `sub` `0x06`. `"resume"`: continue a stalled change, or, at `0x06`, push the filament again and keep waiting. `"abort"`: end the change. A client offers `"done"` and `"resume"` while `sub` is `0x06`. |
 | `print.ams_user_setting` | `ams_id`: `-1` (integer, meaning all boxes); `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` (booleans) | Box behaviour settings: read RFID at power-on, read RFID on insertion, estimate remaining filament. The Printer reports the current values back as `ams.power_on_flag`, `ams.insert_flag` and `ams.calibrate_remain_flag`. |
-| `print.ams_get_rfid` | `ams_id`, `slot_id` (integers) | Re-read the RFID tag of a slot. The Printer ignores `tray_id`. The tray's `rfid_state` shows the read ([Trays](#trays-amsamstray-and-vir_slot)). |
+| `print.ams_get_rfid` | `ams_id`, `slot_id` (integers) | Re-read the RFID tag of a slot of a unit whose topology entry has `rfid` `true`; the Printer refuses any other slot, an external slot included, with `result` `-19`. The Printer ignores `tray_id`. The tray's `rfid_state` shows the read ([Trays](#trays-amsamstray-and-vir_slot)). |
 | `print.auto_stop_ams_dry` | none | Stop the drying of every unit; [`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit) stops one. |
 
 ```json

@@ -8,15 +8,17 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 
 1. MUST serve the byte transfers, the download and the upload, on the LAN session's scheme, host and port, and require the access code on each ([File commands and transfers](#file-commands-and-transfers)).
 2. MUST report `sdcard` in every full snapshot, without which the Slicer refuses to print or send, and `support_send_to_sd: true` ([Storage state](#storage-state-in-printpush_status)).
-3. MUST confine every client path to its root, write only in the `gcodes` root, and refuse names the firmware cannot quote safely ([The `gcodes` root](#the-gcodes-root)).
+3. MUST confine every client path to its root, write only in the `gcodes` root, and start every name the Slicer uploads ([The `gcodes` root](#the-gcodes-root)).
 4. MUST answer `files.space` with available bytes in `free_bytes` ([Free space](#free-space)).
 5. MUST store each upload atomically at its commit under the path it names, replacing an existing file, and answer `201` only once the file is in place, `verify_job.gcode` included ([Uploading a file](#uploading-a-file), [Connectivity check upload](#connectivity-check-upload)).
-6. MUST, on `print.gcode_file`, start the named stored file (plate 1 of a `.gcode.3mf`, with any `filament_mapping` applied), then reply ([Starting a print](#starting-a-print-printgcode_file)).
+6. MUST, on `print.project_file`, start the plate it names from the stored `.gcode.3mf`, and on `print.gcode_file`, the legacy form, the named stored `.gcode`, each with any `filament_mapping` applied, then reply ([Starting a print](#starting-a-print)).
 7. MUST reflect the started job in `print.push_status` promptly, through to `FINISH` or `FAILED`, and SHOULD give in `gcode_file` the path of the file the job started from ([Job status](#job-status-in-printpush_status)).
 8. MUST pause, resume and stop the job, and MUST change nothing when a command has nothing to act on ([Job control](#job-control-pause-resume-stop)).
 9. MUST answer `files.list`, `files.metadata` and `files.delete`, and serve the download with ranges and with `part=thumbnail` ([Listing a directory](#listing-a-directory), [File metadata](#file-metadata), [Deleting and moving files](#deleting-and-moving-files), [Downloading a file](#downloading-a-file)).
 10. MAY implement `files.move`, `files.mkdir` and `files.rmdir`, and MUST answer one it does not implement `-19` ([Deleting and moving files](#deleting-and-moving-files)).
 11. MAY record timelapse videos into the `timelapse` root, where a client lists, fetches and deletes them ([Timelapse](#timelapse)).
+12. MUST, when you report `support_skip_objects` `true`, serve the files of the current job's project at `GET /files/project_file` ([Files of the current project](#files-of-the-current-project)).
+13. MUST carry out each job option a print start carries whose flag you report, and refuse a start that carries one you do not offer ([Job options](#job-options)).
 
 ## Endpoints and ports
 
@@ -25,6 +27,7 @@ The byte transfers use the same host, port and transport security as the LAN ses
 | Endpoint | Port | Used for | Required |
 |---|---|---|---|
 | `GET /files/download` | LAN session port | A file's bytes, or its picture with `part=thumbnail` | MUST |
+| `GET /files/project_file` | LAN session port | A file of the current job's project | MUST with `support_skip_objects` |
 | `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | LAN session port | Upload | MUST |
 | MQTT `files.space`, `files.list`, `files.metadata`, `files.delete` | 8280 (the MQTT session) | Free-space check, file browser, delete a file | MUST |
 | MQTT `files.move`, `files.mkdir`, `files.rmdir` | 8280 (the MQTT session) | Rename, move, directories | MAY |
@@ -37,10 +40,10 @@ The Slicer prints or sends over the LAN only while the Printer reports usable st
 1. **Connectivity check.** An upload of `verify_job.gcode`: the same HTTP requests as step 3 ([Connectivity check upload](#connectivity-check-upload)).
 2. **Free-space check.** `files.space` on the MQTT session ([Free space](#free-space)).
 3. **Upload.** `POST /files/uploads`, a `PUT` of the bytes to its `upload_url`, and the commit, on the LAN session port ([Uploading a file](#uploading-a-file)).
-4. **Start.** MQTT `print.gcode_file` naming the uploaded file ([Starting a print](#starting-a-print-printgcode_file)).
+4. **Start.** MQTT `print.project_file` naming the uploaded `.gcode.3mf` and its plate, or `print.gcode_file` naming a legacy `.gcode` ([Starting a print](#starting-a-print)).
 5. **Report.** `print.push_status` shows the job until it ends ([Job status](#job-status-in-printpush_status)).
 
-Sending a job to storage without printing it is the same sequence without `print.gcode_file`: the connectivity check, the free-space check and the upload. Printing a stored file is the `print.gcode_file` half alone, with `param` set to the path from the file list.
+Sending a job to storage without printing it is the same sequence without the start: the connectivity check, the free-space check and the upload. Printing a stored file is the start alone, naming the path from the file list.
 
 ### LAN print sequence
 
@@ -57,22 +60,22 @@ sequenceDiagram
     Note over Slicer,Printer: Job upload
     Slicer->>Printer: MQTT files.space
     Printer-->>Slicer: files.space success, free_bytes ≥ file size
-    Slicer->>Printer: POST /files/uploads {root, path: Cube.gcode, size} (access code)
+    Slicer->>Printer: POST /files/uploads {root, path: Cube.gcode.3mf, size} (access code)
     Printer-->>Slicer: 200 {upload_id, upload_url, expires_at}
-    Slicer->>Printer: PUT upload_url (the G-code), then POST …/commit
+    Slicer->>Printer: PUT upload_url (the sliced project), then POST …/commit
     Printer-->>Slicer: 201 {path, size}
-    Slicer->>Printer: MQTT device/{device_id}/request print.gcode_file param=Cube.gcode
-    Printer->>Printer: resolve, refuse if busy, extract .gcode.3mf, apply mapping
+    Slicer->>Printer: MQTT device/{device_id}/request print.project_file file=Cube.gcode.3mf param=Metadata/plate_1.gcode
+    Printer->>Printer: resolve, refuse if busy, extract the plate's G-code, apply mapping
     Printer->>Firmware: start file
     Firmware-->>Printer: accepted
-    Printer-->>Slicer: MQTT report {"print":{"command":"gcode_file","result":0}}
+    Printer-->>Slicer: MQTT report {"print":{"command":"project_file","result":0}}
     Printer-->>Slicer: print.push_status gcode_state=RUNNING, subtask_name, print_percent…
     Printer-->>Slicer: print.push_status gcode_state=FINISH
 ```
 
 ### Upload name
 
-A Printer stores whatever path an upload names. The Slicer's upload paths are bare names ending in `.gcode`, with no whitespace, `;`, `#`, `*`, `/` or `\`, and `print.gcode_file` then names exactly that file.
+A Printer stores whatever path an upload names. The Slicer's upload paths are bare names ending in `.gcode.3mf`, or in `.gcode` for the legacy form, with no whitespace, `;`, `#`, `*`, `/` or `\`, and the start then names exactly that file.
 
 ### Connectivity check upload
 
@@ -82,7 +85,7 @@ Before a LAN print or store-only send, and when the user re-enters a Printer's a
 
 ### The `gcodes` root
 
-The Printer exposes one print storage area, the `gcodes` root. Every path in this chapter is relative to it: the `param` of `print.gcode_file`, and the `path` of every file command and transfer whose `root` is `gcodes`, the default. A Printer that records timelapse videos also exposes a `timelapse` root, which clients read with `files.list`, `files.metadata` and the download, and change only by deleting a video with `files.delete` ([Timelapse](#timelapse)). A leading `/` is ignored.
+The Printer exposes one print storage area, the `gcodes` root. Every path in this chapter is relative to it: the `file` of `print.project_file`, the `param` of `print.gcode_file`, and the `path` of every file command and transfer whose `root` is `gcodes`, the default. A Printer that records timelapse videos also exposes a `timelapse` root, which clients read with `files.list`, `files.metadata` and the download, and change only by deleting a video with `files.delete` ([Timelapse](#timelapse)). A leading `/` is ignored.
 
 A Printer MUST confine every client path to its root:
 
@@ -91,20 +94,41 @@ A Printer MUST confine every client path to its root:
 - reject a file whose base name starts with `.` when starting a print (dotfiles are the Printer's own temporary and staging files);
 - keep in-flight upload temporaries out of listings.
 
-Names reach the firmware's start command, so the Printer MUST also refuse names that its G-code parser cannot quote safely.
+Names reach the firmware's start command. A Printer MAY refuse to start a name that contains a control character, whitespace, `;`, `#`, `*` or `\`, which a G-code parser may not take even quoted; the Slicer's upload names contain none ([Upload name](#upload-name)). It MUST start every other name the confinement rules accept, quoting and escaping it, or staging the file under a name its firmware takes.
 
 ### File types
 
-| Type | Stored | Printable from the Slicer |
+| Type | Stored | A client offers to print it |
 |---|---|---|
-| `.gcode` | yes | yes |
-| `.gcode.3mf` (sliced project) | yes | yes |
+| `.gcode.3mf` (sliced project) | yes | yes, with [`print.project_file`](#printproject_file) |
+| `.gcode` (legacy) | yes | yes, with [`print.gcode_file`](#printgcode_file) |
 | `.3mf` (unsliced project) | yes | no |
 | anything else | yes (an upload stores what it is given) | no |
 
-When asked to print a `.gcode.3mf`, the Printer MUST open the archive and print the sliced G-code inside it, `Metadata/plate_<N>.gcode`. `print.gcode_file` carries no plate number, so the Printer MUST print `Metadata/plate_1.gcode`. What it does when that entry is missing (refuse with `result -19`, or fall back to another plate) is its own choice.
+A `.gcode.3mf` is the job a Slicer sends. It holds the G-code of each sliced plate as `Metadata/plate_<N>.gcode`, `N` counting the project's plates from 1, beside the plate's picture `Metadata/plate_<N>.png` and the project's `Metadata/slice_info.config`. A project sent for one plate keeps that plate's number, so a job sliced from plate 3 holds `Metadata/plate_3.gcode`. The Printer prints the plate that [`print.project_file`](#printproject_file) names. A plain `.gcode` is the legacy form, which [`print.gcode_file`](#printgcode_file) starts, for a file from another tool or an older client.
 
-The Slicer uploads plain G-code under a `.gcode` name. A `.gcode.3mf` reaches the Printer only from other tools, but a Slicer can start one that is stored.
+The Slicer uploads its jobs as `.gcode.3mf`. A client offers to print only a `.gcode.3mf` or a `.gcode` file. An unsliced `.3mf` holds no plate's G-code, and a Printer asked to start one answers `-19`.
+
+### Objects of a job
+
+A `.gcode.3mf` lists the objects of each plate in `Metadata/slice_info.config`. Each `plate` element names its plate in the `index` metadata entry, the `N` of `Metadata/plate_<N>.gcode`, and holds one `object` element for each object copy on the plate:
+
+```xml
+<plate>
+  <metadata key="index" value="2"/>
+  <metadata key="label_object_enabled" value="true"/>
+  <object identify_id="148" name="Cube_id_0_copy_0" skipped="false"/>
+  <object identify_id="151" name="Vase_id_1_copy_0" skipped="false"/>
+</plate>
+```
+
+- `identify_id` is the object's id on the wire: [`print.skip_objects`](05-commands.md#printskip_objects) names the objects to skip by it, and status `s_obj` reports the skipped ones by it ([Fields defined in other chapters](04-status-reporting.md#fields-defined-in-other-chapters)).
+- `label_object_enabled` `true` says that the plate's G-code labels each object, so that its moves can be skipped. A client offers to skip objects only on such a plate.
+- `name` is the label the plate's G-code gives the object; G-code written for Bambu printers labels it with its `identify_id` instead. A Printer finds an object's moves by that label. Some G-code names each object only once, where it defines the objects, and marks the moves with a number that the definition gives the name; a Printer then reads the definitions to find the number of the object a `name` gives.
+
+The project also holds `Metadata/pick_<N>.png`, a picture of plate `N` from above in which each object copy is one flat colour whose red, green and blue bytes are its `identify_id`, lowest byte in red. A client shows it so that its user can pick objects by clicking them.
+
+A client reads both files from the current job's project with [`GET /files/project_file`](#files-of-the-current-project), the project the job was started from. A plain `.gcode` lists no objects, so a job started with `print.gcode_file` has none to skip.
 
 ### Storage state in `print.push_status`
 
@@ -124,11 +148,12 @@ A client reads and changes the Printer's storage with commands in the `files` na
 | Operation | Wire | Answer | Level 4 |
 |---|---|---|---|
 | Free space | `files.space` | `free_bytes` ([Free space](#free-space)) | MUST |
-| List a directory | `files.list` | `root`, `path`, `entries[]`, `truncated` ([Listing a directory](#listing-a-directory)) | MUST |
+| List a directory, sorted, filtered and a page at a time | `files.list` | `root`, `path`, `entries[]`, `total`, `truncated` ([Listing a directory](#listing-a-directory)) | MUST |
 | A file's metadata | `files.metadata` | `path`, `size`, `modified`, `estimated_time`, `filament_total`, `filament_weight_total`, `bed_temp`, `nozzle_temp` ([File metadata](#file-metadata)) | MUST |
 | Delete a file | `files.delete` | `path` ([Deleting and moving files](#deleting-and-moving-files)) | MUST |
 | Rename or move a file, create or remove a directory | `files.move`, `files.mkdir`, `files.rmdir` | `path`, and `to` for `files.move` | MAY; a Printer without one answers `-19` |
 | Download a file or its picture | `GET /files/download?root&path`, optionally `&part=thumbnail` | The file's bytes, or its picture ([Downloading a file](#downloading-a-file)) | MUST |
+| Read a file of the current job's project | `GET /files/project_file?file_rel_path` | The file's bytes ([Files of the current project](#files-of-the-current-project)) | MUST with `support_skip_objects` |
 | Upload a file | `POST /files/uploads`, then a `PUT` to its `upload_url` and `POST /files/uploads/{upload_id}/commit` | `{upload_id, upload_url, expires_at}`, then `201 {path, size}` at the commit ([Uploading a file](#uploading-a-file)) | MUST |
 
 **File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list`, `files.metadata` and `files.delete` take the `gcodes` and the `timelapse` root; `files.move`, `files.mkdir` and `files.rmdir` take only `gcodes`. A success reply carries `result` `0` and the fields its section below gives. A failure is a negative `result` with a `reason` ([Error model](03-message-envelope.md#error-model)):
@@ -149,7 +174,7 @@ Like every `reason`, these MUST NOT contain absolute host paths ([Reply fields](
 
 **Byte transfers.** The download and the upload use the same host and port as the intended Printer's LAN session: `http` for `ws`, `https` for `wss`. Before a session exists, the Slicer uses the address being verified, not another Printer's active connection.
 
-Every transfer request MUST carry `X-Api-Key` containing the Printer's nonempty LAN access code, for a whole file and a picture alike. The Printer MUST reject a missing, empty or incorrect code, including from trusted networks. The Printer MUST NOT redirect a request; the client MUST NOT follow redirects with the credential. HTTP without TLS exposes the access code and the files to the network; use TLS or a trusted network.
+Every transfer request MUST carry `X-Api-Key` containing the Printer's nonempty LAN access code, for a whole file and a picture alike. The Printer MUST reject a missing, empty or incorrect code, including from trusted networks. The Printer MUST NOT redirect a request; the client MUST NOT follow redirects with the credential. HTTP without TLS exposes the access code and the files to the network; keep the Printer on a trusted network ([Residual risks on an untrusted LAN](11-security.md#residual-risks-on-an-untrusted-lan)).
 
 A transfer that fails answers an HTTP status with the JSON body `{"error":{"code","message"}}`:
 
@@ -205,6 +230,10 @@ The request carries no field but `command` and `sequence_id`.
 |---|---|---|---|
 | `root` | string | no | `gcodes` (default) or `timelapse` |
 | `path` | string | no | Directory relative to the root. Omitted or empty: the root itself. |
+| `sort` | string | no | The key the entries are sorted by: `name` (default), `modified` or `size` |
+| `order` | string | no | `asc` (default) or `desc` |
+| `filter` | string | no | A regular expression in [RE2 syntax](https://github.com/google/re2/wiki/Syntax), at most 256 characters, that a file's `name` must match to be listed. Omitted or empty: every file |
+| `offset` | integer | no | ≥ 0. How many entries, in the sorted order, come before the first one the reply carries. Default `0` |
 
 ```json
 {
@@ -219,6 +248,7 @@ The request carries no field but `command` and `sequence_id`.
       { "name": "Cube.gcode", "path": "Cube.gcode", "is_dir": false, "size": 1834512, "modified": 1763012345 },
       { "name": "Vase.gcode.3mf", "path": "Vase.gcode.3mf", "is_dir": false, "size": 2241907, "modified": 1762998000 }
     ],
+    "total": 3,
     "truncated": false
   }
 }
@@ -227,15 +257,30 @@ The request carries no field but `command` and `sequence_id`.
 | Reply field | Type | Required | Description |
 |---|---|---|---|
 | `root`, `path` | string | yes | Echo of the listed directory |
-| `entries` | array | yes | One directory level, never recursive. Directories first, then files, each sorted by name. |
+| `entries` | array | yes | One directory level, never recursive, in the order the request asks for (below) |
 | `entries[].name` | string | yes | Base name |
 | `entries[].path` | string | yes | Path relative to the root, used in later commands and transfers |
 | `entries[].is_dir` | boolean | yes | `true` for a directory |
 | `entries[].size` | integer | yes | Bytes |
 | `entries[].modified` | number | yes | Unix seconds; a fraction is allowed |
-| `truncated` | boolean | yes | `true` when entries were left out to fit the reply. |
+| `total` | integer | yes | How many entries the directory holds after the filter, directories included: the length of the whole sorted list that `offset` counts into |
+| `truncated` | boolean | yes | `true` when entries that follow the last one in `entries` were left out to fit the reply |
 
-The whole serialized reply MUST stay within 56 KiB, inside the 64 KiB that OPCP allows any reply ([Size limits](03-message-envelope.md#size-limits)). A Printer drops entries from the end of `entries`, and sets `truncated: true`, until the whole reply fits. Version 1.1 defines no paging. A `path` that names a file, not a directory, fails with `-19`.
+The Printer builds the list in three steps:
+
+1. **Filter.** It keeps every directory, so that a client can still open one, and each file whose `name` the `filter` matches. The pattern matches anywhere in the name unless it uses `^` or `$`, and is case-sensitive unless it begins with `(?i)`.
+2. **Sort.** Directories come first, then files, each group sorted by `sort` in `order`. `name` compares names character by character by Unicode code point, with the ASCII letters `A` to `Z` read as `a` to `z`, and orders two names that differ only in such letters by code point. `modified` and `size` compare those fields, and order entries with equal values by name, ascending.
+3. **Page.** It skips the first `offset` entries and returns the ones that follow, as many as fit.
+
+The whole serialized reply MUST stay within 56 KiB, inside the 64 KiB that OPCP allows any reply ([Size limits](03-message-envelope.md#size-limits)). A Printer ends `entries` where the next entry would take the reply past that limit, and sets `truncated: true`. A client reads the entries left out by sending the same request with `offset` raised by the number of entries it received. Each request reads the directory as it is at that moment, so when files are added or removed between two requests, the next page can repeat or miss an entry. An `offset` at or past `total` is no error: the reply carries no entries.
+
+```json
+{"files":{"command":"list","sequence_id":"20072","root":"gcodes","path":"","sort":"modified","order":"desc","filter":"(?i)benchy","offset":0}}
+```
+
+This request asks for the newest files first, of those whose names contain `benchy` in any case, and the directories.
+
+A `path` that names a file, not a directory, fails with `-19`. So does a `sort` or an `order` the table does not give, and a `filter` that is not valid RE2 syntax or is longer than 256 characters (`"invalid filter"`). A Printer matches the filter in time that grows linearly with the name ([Input validation and path confinement](11-security.md#input-validation-and-path-confinement)).
 
 ### File metadata
 
@@ -259,8 +304,9 @@ The whole serialized reply MUST stay within 56 KiB, inside the 64 KiB that OPCP 
 | `filament_total` | number | no | Millimetres of filament |
 | `filament_weight_total` | number | no | Grams |
 | `bed_temp`, `nozzle_temp` | integer | no | First-layer temperatures, °C |
+| `plates` | array of integer | for a `.gcode.3mf` | The plates the archive holds G-code for: the `N` of each `Metadata/plate_<N>.gcode`, in ascending order. A client names one of them in [`print.project_file`](#printproject_file) |
 
-The Printer derives these values from the file and leaves out a value the file does not give; a client reads a value left out as 0. The Slicer writes them into the G-code as comments: the estimated printing time, `filament used [mm]`, `filament used [g]` and the first-layer temperatures. A `path` that names a directory fails with `-19`.
+The Printer derives these values from the file, from a `.gcode.3mf` the G-code of the first plate in `plates`, and leaves out a value the file does not give; a client reads a value left out as 0. The Slicer writes them into the G-code as comments: the estimated printing time, `filament used [mm]`, `filament used [g]` and the first-layer temperatures. A `path` that names a directory fails with `-19`.
 
 ### Deleting and moving files
 
@@ -353,11 +399,34 @@ An error carries the body of [File commands and transfers](#file-commands-and-tr
 
 With `part=thumbnail` the answer is the file's picture, `image/png` or `image/jpeg`:
 
-- a `.3mf`'s image of plate 1, the plate `print.gcode_file` prints ([File types](#file-types));
+- a `.gcode.3mf`'s picture of the first plate it holds G-code for, `Metadata/plate_<N>.png`, and an unsliced `.3mf`'s picture of plate 1 ([File types](#file-types));
 - a G-code file's largest embedded image: the comment blocks that open with `; thumbnail begin WxH len` (PNG), `; thumbnail_JPG begin WxH len` (JPEG) or `; thumbnail_QOI begin WxH len` (QOI) and close with the matching `; thumbnail end`, `; thumbnail_JPG end` or `; thumbnail_QOI end`, with the base64 image on the comment lines between. PNG and JPEG are served as they are. The Slicer cannot decode QOI, so a QOI image MUST be converted to PNG;
 - a video's picture, stored beside it: `<name>.jpg` beside `<name>.mp4`.
 
 A Printer answers `204` when the file has none. A client fetches pictures only for the tiles on screen, and SHOULD fetch them again when it lists the directory again, since a file can change under the same path.
+
+### Files of the current project
+
+`GET /files/project_file` returns one file of the current job's project, the `.gcode.3mf` that [`print.project_file`](#printproject_file) started the job from, as Bambu's printers do. A job is current from its start until the next job starts or the job is cleared and `gcode_state` returns to `IDLE` ([Print state machine](04-status-reporting.md#print-state-machine)), so a client can still read the project of a job that has finished or failed. The request names only the file inside the archive. A client needs neither the project's path nor to follow which job runs, and it reads the project the job was actually started from, even when another file has since been stored under the same name or the stored one was deleted.
+
+```http
+GET /files/project_file?file_rel_path=Metadata/slice_info.config HTTP/1.1
+Host: 192.0.2.10:8280
+X-Api-Key: <access-code>
+```
+
+| Parameter | Required | Description |
+|---|---|---|
+| `file_rel_path` | yes | The file's path inside the archive, such as `Metadata/slice_info.config` or `Metadata/pick_1.png`. It names a file in the archive, never a path in the Printer's storage. |
+
+| Response | Meaning |
+|---|---|
+| `200` | The file's bytes, with the `Content-Type` its extension gives and an `ETag` that changes when another job starts |
+| `401` | The access code is missing or wrong |
+| `404` | The current project holds no such file |
+| `409` | No job started with `print.project_file` is current: the Printer is idle, or its job is a legacy `.gcode` |
+
+An error carries the body of [File commands and transfers](#file-commands-and-transfers). A Printer that reports `support_skip_objects` `true` MUST serve every file of the project this way. A client that offers to skip objects reads `Metadata/slice_info.config` and `Metadata/pick_<N>.png` of the running plate `N`, `plate_idx` in status ([Objects of a job](#objects-of-a-job)), and can keep them for as long as the `ETag` stays the same.
 
 ### Uploading a file
 
@@ -415,7 +484,7 @@ Content-Type: application/json
 - The `PUT` carries exactly `size` bytes. The Printer answers it with a `2xx` once it holds them all, `400` to another length, and `409` to a `PUT` to an upload already committed. A commit before the Printer holds all the bytes also answers `409`. It keeps the bytes in a temporary file, out of listings, until the commit.
 - At the commit the Printer atomically replaces the destination, then answers `201 {path, size}`. It MUST NOT answer `201` before the file is in place. An upload that fails before its commit MUST leave any existing destination intact.
 - The commit is idempotent. Repeated after a lost answer, it returns the upload's outcome: `201` once the file is in place, `410` when it failed or expired. A client that loses the answer repeats the commit to learn the outcome, and never resends the bytes for it.
-- An upload does not start a print. The Slicer starts it separately with `print.gcode_file`, and only after a `201`.
+- An upload does not start a print. The Slicer starts it separately with `print.project_file`, or `print.gcode_file` for a legacy `.gcode`, and only after a `201`.
 
 ### File sequence
 
@@ -433,25 +502,56 @@ sequenceDiagram
     Printer-->>Client: files.delete success {path}
 ```
 
-## Starting a print: `print.gcode_file`
+## Starting a print
 
-`print.gcode_file` starts a file that is already in the `gcodes` root. The Slicer sends it after a LAN upload, and to start a file already stored.
+Two commands start a file that is already in the `gcodes` root. `print.project_file` starts one plate of a sliced project, a `.gcode.3mf`, and is how the Slicer starts its jobs. `print.gcode_file` starts a plain `.gcode`, the legacy form ([File types](#file-types)). The Slicer sends one of them after a LAN upload, and to start a file already stored.
 
 ### What the Printer does
 
-1. Resolve `param` inside `gcodes` under the [confinement rules](#the-gcodes-root). If the file does not exist, answer an error. The Printer MUST NOT fall back to whatever file the firmware might find under that name.
+1. Resolve the file, the `file` of `print.project_file` or the `param` of `print.gcode_file`, inside `gcodes` under the [confinement rules](#the-gcodes-root). If the file does not exist, answer an error. The Printer MUST NOT fall back to whatever file the firmware might find under that name.
 2. Refuse the start while a job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)). The Slicer's print dialog counts these states as printing and starts no print in them, but other clients may.
-3. If the file is a `.gcode.3mf`, extract plate 1's G-code ([File types](#file-types)).
-4. Apply `filament_mapping`, if present, before the start ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)).
-5. Start the print, then answer.
+3. For `print.project_file`, open the archive and take the plate's G-code that `param` names, refusing a file that is not a `.gcode.3mf` and a plate the archive holds no G-code for. For `print.gcode_file`, refuse a `.gcode.3mf`, which starts only with `print.project_file`.
+4. Check the job options, if present: refuse an option the Printer does not offer, or a value above the level of its flag ([Job options](#job-options)).
+5. Apply `filament_mapping`, if present, before the start ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)).
+6. Start the print, carrying out the job options, then answer.
 
-### Request
+### `print.project_file`
+
+```json
+{
+  "print": {
+    "command": "project_file",
+    "sequence_id": "20051",
+    "param": "Metadata/plate_2.gcode",
+    "file": "Cube.gcode.3mf",
+    "filament_mapping": [
+      { "filament_index": 0, "ams_id": 0, "slot_id": 2, "extruder_id": 0 },
+      { "filament_index": 2, "ams_id": 255, "slot_id": 0, "extruder_id": 0 }
+    ]
+  }
+}
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `command` | string | yes | `"project_file"` |
+| `sequence_id` | string | yes | Decimal digits. |
+| `param` | string | yes | The plate to print, named by its G-code in the archive: `Metadata/plate_<N>.gcode`, `N` from 1. |
+| `file` | string | yes | Path of the `.gcode.3mf` relative to `gcodes`; subdirectories are allowed. The Slicer strips a leading `/`. |
+| `filament_mapping` | array of objects | no | Per-print filament-to-slot assignment, as on [`print.gcode_file`](#printgcode_file). |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | Job options, each sent only when its flag offers it ([Job options](#job-options)). |
+
+The command and its `param` are those of Bambu's printers. A Printer ignores Bambu's other fields, such as `url` and `ams_mapping`: the file is named by `file`, and the mapping is `filament_mapping`. While the job runs, the Printer reports the plate's `N` as `plate_idx` ([Job status](#job-status-in-printpush_status)).
+
+### `print.gcode_file`
+
+`print.gcode_file` starts a plain `.gcode`, the legacy form.
 
 ```json
 {
   "print": {
     "command": "gcode_file",
-    "sequence_id": "20051",
+    "sequence_id": "20052",
     "param": "Cube.gcode",
     "filament_mapping": [
       { "filament_index": 0, "ams_id": 0, "slot_id": 2, "extruder_id": 0 },
@@ -465,38 +565,60 @@ sequenceDiagram
 |---|---|---|---|
 | `command` | string | yes | `"gcode_file"` |
 | `sequence_id` | string | yes | Decimal digits. |
-| `param` | string | yes | Path of the file relative to `gcodes`; subdirectories are allowed. The Slicer strips a leading `/`. |
+| `param` | string | yes | Path of the `.gcode` relative to `gcodes`; subdirectories are allowed. The Slicer strips a leading `/`. |
 | `filament_mapping` | array of objects | no | Per-print filament-to-slot assignment ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)). Omitted when nothing is mapped. |
 | `filament_mapping[].filament_index` | integer | yes | Position of the filament in the job's filament list (the `T<n>` number). Unused filaments are left out, never re-numbered. |
 | `filament_mapping[].ams_id` | integer | yes | A unit id, 0–239, or tool n's spool holder, `255` − n, with `slot_id` `0` ([Slot identity](06-filament.md#slot-identity)). |
 | `filament_mapping[].slot_id` | integer | yes | 0–63 |
 | `filament_mapping[].extruder_id` | integer | when the slot reaches more than one tool | The tool that prints this filament, 0 to n − 1. Optional for a slot that reaches one tool, which then decides. Whenever it is present, the Printer refuses the start with `-19` if the slot cannot reach that tool. |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | Job options, as on `print.project_file` ([Job options](#job-options)). |
 
-`print.gcode_file` carries only these fields: version 1.1 defines no job options (bed levelling, flow calibration, timelapse recording, plate choice). A Printer that needs such behaviour takes it from the G-code.
+### Job options
+
+Both commands may carry job options: choices that apply to this print only, as a user makes them when sending it. Each is offered by a flag ([Capability flags](04-status-reporting.md#capability-flags)), and a client sends an option only when its flag offers it. A field left out means the Printer does as it would without the option: it records a timelapse or not by its standing setting, `ipcam.timelapse` ([Camera control commands](08-camera.md#camera-control-commands)), and runs its own start sequence for the rest.
+
+| Field | Type | Values | Offered by |
+|---|---|---|---|
+| `timelapse` | boolean | `true` records a timelapse of this print and `false` records none, whatever `ipcam.timelapse` says | `support_timelapse` `true` |
+| `auto_bed_leveling` | integer | `0` no bed leveling before this print, `1` level the bed, `2` the Printer decides, such as leveling only when a quick check finds the bed out of true | `support_bed_leveling` `1` or more; `2` only when it is `2` |
+| `extrude_cali_flag` | integer | `0` no flow dynamics (pressure-advance) calibration before this print, `1` calibrate, `2` the Printer decides, such as leaving out a filament it calibrated recently | `support_pa_calibration` `1` or more; `2` only when it is `2` |
+| `nozzle_offset_cali` | integer | `0` no nozzle offset calibration before this print, `1` calibrate, `2` the Printer decides | `support_nozzle_offset_calibration` `1` or more; `2` only when it is `2` |
+
+The fields and their values are those of Bambu's printers. How a Printer runs a step or leaves it out is its own; while a step runs, it reports it as a stage: `stg_cur` `1` for bed leveling, `8` for flow dynamics calibration and `39` for nozzle offset calibration ([Stage fields](04-status-reporting.md#stage-fields)). A Printer reports a flag at a level only when it can carry out every value that level offers on every job: one whose start sequence always levels the bed, and so cannot honour `auto_bed_leveling` `0`, does not report `support_bed_leveling`.
+
+The Printer refuses a start that carries an option its flags do not offer, or a value above the level its flag reports, with `-19` and a `reason` that names the option, and starts nothing ([Reply](#reply)). Bambu's other job fields, such as `bed_leveling`, `flow_cali`, `vibration_cali`, `layer_inspect`, `use_ams` and `bed_type`, are not OPCP job options, and a Printer ignores them.
+
+```json
+{"print":{"command":"project_file","sequence_id":"20131","param":"Metadata/plate_1.gcode","file":"Cube.gcode.3mf","timelapse":true,"auto_bed_leveling":2,"extrude_cali_flag":1}}
+```
 
 ### Reply
 
 The success reply means the firmware accepted the start:
 
 ```json
-{"print":{"command":"gcode_file","sequence_id":"20051","result":0}}
+{"print":{"command":"project_file","sequence_id":"20051","result":0}}
 ```
 
 ```json
-{"print":{"command":"gcode_file","sequence_id":"20051","result":-19,"reason":"cannot start a print while the printer is printing"}}
+{"print":{"command":"project_file","sequence_id":"20051","result":-19,"reason":"cannot start a print while the printer is printing"}}
 ```
 
 | Condition | `result` | Retry |
 |---|---|---|
-| `param` missing or empty | -19 | no |
-| Name escapes the root, is a dotfile, or contains control or reserved characters | -19 | no |
+| `file` or `param` missing or empty | -19 | no |
+| Name escapes the root, is a dotfile, or contains a character the Printer may refuse ([The `gcodes` root](#the-gcodes-root)) | -19 | no |
 | File not in the `gcodes` root, or staging/extraction failed | -19 | no |
+| `print.project_file` for a file that is not a `.gcode.3mf`, or a plate the archive holds no G-code for | -19 | no |
+| `print.gcode_file` for a `.gcode.3mf` | -19 | no |
 | A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` | -19 | no |
 | Mapping invalid, or not supported by the Printer | -19 | no |
-| Print state unknown, firmware refusal or error, or start outcome ambiguous | -4 | yes |
+| A job option the Printer does not offer, or a value above the level of its flag ([Job options](#job-options)) | -19 | no |
+| Print state unknown, or start outcome ambiguous | -4 | yes, once `print.push_status` shows whether the job started |
+| Firmware refusal or error | -4 | only when the cause is transient |
 | Command not supported | -19 (`reason: "unsupported command"`) | no |
 
-The Slicer does not wait for this reply. Progress after the start is visible only through `print.push_status` ([Job status](#job-status-in-printpush_status)), so a Printer MUST reflect a started print in its status promptly.
+The Slicer does not wait for this reply and never sends a start again on its own: the Retry column tells a client that reads the reply, or its user, whether a new start can succeed. Progress after the start is visible only through `print.push_status` ([Job status](#job-status-in-printpush_status)), so a Printer MUST reflect a started print in its status promptly.
 
 ## Job status in `print.push_status`
 
@@ -509,11 +631,12 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 | `print_remain_time` | integer (or numeric string) | Minutes |
 | `subtask_name` | string | Name of the printing file, shown verbatim as the task name |
 | `gcode_file` | string | Path of the printing file |
+| `plate_idx` | integer or numeric string | The plate of a `print.project_file` job |
 | `layer_num`, `total_layer_num` | integer | Current and total layer |
 | `print_error` | integer | The fault's positive code on a print fault, and the cancel code `0x0300400C` after a cancel ([Print state machine](04-status-reporting.md#print-state-machine)) |
 | `gcode_file_prepare_percent` | string | Optional progress while the Printer prepares the job. The Slicer reads it only as a string (`"42"`); a JSON number makes it throw while parsing the report, so it MUST NOT be sent as a number. Read while `gcode_state` is `PREPARE`. |
 
-`gcode_file` names the file the job runs. It SHOULD be the path, relative to the `gcodes` root, of the file the job was started from, not a private staging copy, so that a client finds that file in [the list](#listing-a-directory), in [`files.metadata`](#file-metadata) and in the [download](#downloading-a-file). `subtask_name` SHOULD be that file's name. A client fetches the job's picture from `thumbnail_url` ([Job and progress](04-status-reporting.md#job-and-progress)), not by `gcode_file`.
+`gcode_file` names the file the job runs. It SHOULD be the path, relative to the `gcodes` root, of the file the job was started from, not a private staging copy, so that a client finds that file in [the list](#listing-a-directory), in [`files.metadata`](#file-metadata) and in the [download](#downloading-a-file). `subtask_name` SHOULD be that file's name. For a `print.project_file` job, that file is the `.gcode.3mf`, and `plate_idx` is the plate it prints. A client fetches the job's picture from `thumbnail_url` ([Job and progress](04-status-reporting.md#job-and-progress)), not by `gcode_file`.
 
 | Event | `gcode_state` sequence |
 |---|---|
@@ -591,11 +714,11 @@ sequenceDiagram
 
 ## Timelapse
 
-Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse flag. A Printer keeps the videos it records in the `timelapse` root, which a client reads with `files.list`, `files.metadata` and the download, and from which it deletes a video with `files.delete` ([File commands and transfers](#file-commands-and-transfers)).
+Timelapse is a Printer-side feature. Neither start command carries a timelapse flag. A Printer keeps the videos it records in the `timelapse` root, which a client reads with `files.list`, `files.metadata` and the download, and from which it deletes a video with `files.delete` ([File commands and transfers](#file-commands-and-transfers)).
 
 | Interaction | Wire | Notes |
 |---|---|---|
-| Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`. The Printer replies with `result` `0` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
+| Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`; a client sends it only while `support_timelapse` is `true` (manifest or status). The Printer replies with `result` `0` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The success reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
 | List videos | `{"files":{"command":"list","sequence_id":"20022","root":"timelapse","path":""}}` | Videos are files in the `timelapse` root. A video there SHOULD be an MP4 file with H.264 video: clients play a fetched video as `video/mp4`. The list gives the videos only: a video's picture is not an entry of its own. |
 | Fetch a video | `GET /files/download?root=timelapse&path=…` | Served as `video/mp4`. With ranges, a player streams the video while it downloads ([Downloading a file](#downloading-a-file)). |
 | A video's picture | `GET /files/download?root=timelapse&path=…&part=thumbnail` | The `<name>.jpg` stored beside `<name>.mp4`; `204` when there is none. |
@@ -610,10 +733,11 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Answer `files.space` with `free_bytes` as a nonnegative integer.
 - [ ] Take an upload in three requests: create, a `PUT` of exactly `size` bytes, commit. Accept at least 1 GiB, store the file atomically at the commit, replacing an existing file, answer `201` only once it is in place, and answer a repeated commit with the upload's outcome.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
-- [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, no control or reserved characters), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
-- [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
+- [ ] Implement `print.project_file` and `print.gcode_file`: confine `file` and `param` to `gcodes` (no escape, no dotfile, refusing a name only for a control character, whitespace, `;`, `#`, `*` or `\`), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print the plate `print.project_file` names and refuse a `.gcode.3mf` on `print.gcode_file`, apply an optional `filament_mapping`, start, then reply.
+- [ ] Carry out each job option whose flag you report, report each step as its stage, and refuse a start that carries an option you do not offer with `-19`.
+- [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, as `subtask_name` that file's name, and for a `print.project_file` job the plate's `N` as `plate_idx`.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
-- [ ] Answer `files.list` with one directory level within 56 KiB for the whole reply, with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.
+- [ ] Answer `files.list` with one directory level, filtered, sorted and from `offset` as the request asks, within 56 KiB for the whole reply, with `total`, and with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.
 - [ ] Serve downloads from the `gcodes` and `timelapse` roots with `Range`, `ETag` and `If-Range`; with `part=thumbnail`, serve the file's picture (a QOI image converted to PNG), and `204` when it has none.
 - [ ] Keep every reply under 64 KiB, and keep the MQTT session serviced during long downloads and uploads.
-- [ ] Optional: `files.move`, `files.mkdir` and `files.rmdir` (`-19` without them), `camera.ipcam_timelapse` with videos in the `timelapse` root, listed without their pictures, and `gcode_file_prepare_percent` with `PREPARE` while the job is prepared.
+- [ ] Optional: `files.move`, `files.mkdir` and `files.rmdir` (`-19` without them), timelapses (`support_timelapse`), with `camera.ipcam_timelapse` and the videos in the `timelapse` root, listed without their pictures, and `gcode_file_prepare_percent` with `PREPARE` while the job is prepared.
