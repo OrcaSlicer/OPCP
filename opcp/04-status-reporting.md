@@ -618,7 +618,7 @@ A diff after homing, from a Printer whose prompt sound was just turned off:
 | `ams`, `vir_slot` | object, array | no | Level 5, the slot group ([The slot group](06-filament.md#the-slot-group)). `ams.ams[]` lists the units present with their trays, and `vir_slot[]` holds one spool holder per tool. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit |
 | `ipcam`, `xcam` | object | no | Defined in [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status) and [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
 | `device.cam.tl_free_kb`, `device.cam.tl_total_kb` | integer | no | The free and the total room, in KiB, of the storage the Printer saves timelapse videos to, from a Printer that offers the timelapse storage check ([Timelapse storage](08-camera.md#timelapse-storage)) |
-| `s_obj` | array of integer | no | The objects of the current job that the Printer skips, by the object ids [`print.skip_objects`](05-commands.md#printskip_objects) takes, the whole list each time; `[]` when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped |
+| `s_obj` | array of integer | no | The objects of the current job that the Printer skips, by their `identify_id` in the job's project, which [`print.skip_objects`](05-commands.md#printskip_objects) takes ([Objects of a job](07-files-and-print-jobs.md#objects-of-a-job)), the whole list each time; `[]` when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped |
 | `cali_version` | integer | no | Version of the Printer's pressure-advance table, at the top level of the `print` object, changed whenever the table changes. `0` or more: the Printer keeps a table and accepts `print.extrusion_cali_get`, `print.extrusion_cali_set` and `print.extrusion_cali_del`; a client reads the table again on each change. Absent means no table ([Calibration](05-commands.md#calibration)) |
 
 ### Additional job and motion fields (optional)
@@ -740,7 +740,7 @@ A client gates these commands on the manifest:
 | `print.ams_filament_drying` | `support_remote_dry` is `true`, for a unit whose `material_units[]` entry has `dryer` `true` |
 | `camera.ipcam_timelapse` | `support_timelapse` is `true` (manifest or status) |
 | `camera.ipcam_get_media_info`, `camera.ipcam_delete_oldest_timelapse` | `support_timelapse` is `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
-| `print.skip_objects` | `support_skip_objects` is `true` |
+| `print.skip_objects` | `support_skip_objects` is `true`, while a job started with `print.project_file` runs whose plate has `label_object_enabled` `true` |
 | `print.extrusion_cali`, `print.extrusion_cali_get_result` | `support_pa_calibration` is `true` |
 | `print.flowrate_cali`, `print.flowrate_get_result` | `support_flow_ratio_calibration` is `true` |
 | `system.set_door_stat` | `support_door_check` is `true` |
@@ -786,7 +786,7 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_user_preset` | boolean | Stores any `tray_info_idx`, user presets included |
 | `support_refresh_nozzle` | boolean | Accepts `print.refresh_nozzle` |
 | `support_save_remote_print_file_to_storage` | boolean | Accepts `system.print_cache_set` |
-| `support_skip_objects` | boolean, manifest | Skips objects of the running print on [`print.skip_objects`](05-commands.md#printskip_objects), and reports them in `s_obj` |
+| `support_skip_objects` | boolean, manifest | Skips objects of a running `print.project_file` job on [`print.skip_objects`](05-commands.md#printskip_objects), by their `identify_id`, and reports them in `s_obj` |
 | `support_pa_calibration` | boolean, manifest | Runs pressure-advance calibration: accepts [`print.extrusion_cali`](05-commands.md#printextrusion_cali) and `print.extrusion_cali_get_result` |
 | `support_flow_ratio_calibration` | boolean, manifest | Runs flow-ratio calibration: accepts [`print.flowrate_cali`](05-commands.md#printflowrate_cali) and `print.flowrate_get_result` |
 | `support_door_check` | boolean, manifest | Senses its door opening, and accepts [`system.set_door_stat`](05-commands.md#systemset_door_stat) |

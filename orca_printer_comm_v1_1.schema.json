@@ -484,7 +484,7 @@
               ]
             },
             "print_error": { "type": "integer" },
-            "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by the ids print.skip_objects takes, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
+            "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by their identify_id in the job's project, as print.skip_objects takes them, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
             "device": {
               "type": "object",
               "properties": {
@@ -916,7 +916,9 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "obj_list": {
               "type": "array",
-              "items": { "type": "integer", "minimum": 0 }
+              "minItems": 1,
+              "items": { "type": "integer", "minimum": 0 },
+              "description": "The objects to skip, by their identify_id in the running job's Metadata/slice_info.config."
             }
           },
           "additionalProperties": true

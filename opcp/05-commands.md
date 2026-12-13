@@ -90,7 +90,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`camera.ipcam_get_media_info`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
 | [`camera.ipcam_delete_oldest_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
 | [`xcam.xcam_control_set`](#camera-and-ai-detection) | 6 | S→P | Yes | per module (manifest or status): `printing_monitor` `support_ai_monitoring`, `first_layer_inspector` `support_first_layer_inspect`, `buildplate_marker_detector` `support_build_plate_marker_detect` or status `xcam.buildplate_marker_detector`; the other detectors have no OPCP signal |
-| [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | manifest flag `support_skip_objects` `true` |
+| [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | manifest flag `support_skip_objects` `true`, while a `print.project_file` job whose plate labels its objects runs |
 | [`print.back_to_center`](#printback_to_center) | — | S→P | Yes | — |
 | [`print.select_extruder`](#printselect_extruder) | — | S→P | Yes | manifest flag `support_tool_select` `true` |
 | [`print.project_prepare`](#printproject_prepare) | — | →P | Yes | — |
@@ -1109,16 +1109,16 @@ These commands belong to no level: the protocol defines them, but no level requi
 Skips objects of the running print.\
 Slicer → Printer · outside the levels
 
-The manifest flag `support_skip_objects` says whether the Printer accepts it ([Capability flags](04-status-reporting.md#capability-flags)).
+The manifest flag `support_skip_objects` says whether the Printer accepts it ([Capability flags](04-status-reporting.md#capability-flags)). A client sends it only while a job started with [`print.project_file`](#printproject_file) runs, and only when the job's plate has `label_object_enabled` `true` ([Objects of a job](07-files-and-print-jobs.md#objects-of-a-job)).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `obj_list` | array of integer | Yes | Non-empty list of object ids (≥ 0) from the print's object table. |
+| `obj_list` | array of integer | Yes | Non-empty list of the objects to skip, each by its `identify_id` in the running job's `Metadata/slice_info.config`. |
 
-**Reply:** plain ack.
+**Reply:** plain ack, then the skipped objects in status `s_obj`. **Errors:** `-19` while no job runs, for a job with no objects to skip (a legacy `.gcode`, or a plate whose G-code labels no objects), and for an id the job's plate does not list.
 
 ```json
-{"print":{"command":"skip_objects","sequence_id":"20031","obj_list":[3,7]}}
+{"print":{"command":"skip_objects","sequence_id":"20031","obj_list":[148,151]}}
 ```
 
 ```json

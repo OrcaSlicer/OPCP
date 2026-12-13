@@ -106,6 +106,25 @@ A `.gcode.3mf` is the job a Slicer sends. It holds the G-code of each sliced pla
 
 The Slicer uploads its jobs as `.gcode.3mf`. A client offers to print only a `.gcode.3mf` or a `.gcode` file. An unsliced `.3mf` holds no plate's G-code, and a Printer asked to start one answers `-19`.
 
+### Objects of a job
+
+A `.gcode.3mf` lists the objects of each plate in `Metadata/slice_info.config`. Each `plate` element names its plate in the `index` metadata entry, the `N` of `Metadata/plate_<N>.gcode`, and holds one `object` element for each object copy on the plate:
+
+```xml
+<plate>
+  <metadata key="index" value="2"/>
+  <metadata key="label_object_enabled" value="true"/>
+  <object identify_id="148" name="Cube_id_0_copy_0" skipped="false"/>
+  <object identify_id="151" name="Vase_id_1_copy_0" skipped="false"/>
+</plate>
+```
+
+- `identify_id` is the object's id on the wire: [`print.skip_objects`](05-commands.md#printskip_objects) names the objects to skip by it, and status `s_obj` reports the skipped ones by it ([Fields defined in other chapters](04-status-reporting.md#fields-defined-in-other-chapters)).
+- `label_object_enabled` `true` says that the plate's G-code labels each object, so that its moves can be skipped. A client offers to skip objects only on such a plate.
+- `name` is the label the plate's G-code gives the object; G-code written for Bambu printers labels it with its `identify_id` instead. A Printer finds an object's moves by that label.
+
+A client reads the plate's objects from the project: its own copy of a job it sent, or the stored `.gcode.3mf`, which it can download. A plain `.gcode` lists no objects, so a job started with `print.gcode_file` has none to skip.
+
 ### Storage state in `print.push_status`
 
 The Slicer refuses to print or send over the LAN unless the Printer reports usable storage. Two `push_status` fields gate it. **Required** uses the values of the [field registry](04-status-reporting.md#field-registry): *print* means the Slicer needs the field before it lets the user print or send.

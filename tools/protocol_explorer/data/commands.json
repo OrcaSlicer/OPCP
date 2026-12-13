@@ -1808,8 +1808,8 @@
      "command": "skip_objects",
      "sequence_id": "20031",
      "obj_list": [
-      3,
-      7
+      148,
+      151
      ]
     }
    },
@@ -1820,10 +1820,10 @@
      "result": 0
     }
    },
-   "notes": "<code>obj_list</code> holds object ids from the print's object table.",
+   "notes": "<code>obj_list</code> names each object by its <code>identify_id</code> in the running job's <code>Metadata/slice_info.config</code>. A client sends it only during a <code>print.project_file</code> job whose plate has <code>label_object_enabled</code> <code>true</code>; status <code>s_obj</code> then lists the skipped ids.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "manifest flag <code>support_skip_objects</code> <code>true</code>",
+   "gate": "manifest flag <code>support_skip_objects</code> <code>true</code>, while a <code>print.project_file</code> job whose plate labels its objects runs",
    "anchor": "05-commands.md#printskip_objects",
    "gateNote": ""
   },
