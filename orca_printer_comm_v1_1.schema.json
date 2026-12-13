@@ -50,14 +50,10 @@
     { "$ref": "#/$defs/PrintIgnore" },
     { "$ref": "#/$defs/PrintRefreshNozzle" },
     { "$ref": "#/$defs/PrintBuzzerCtrl" },
-    { "$ref": "#/$defs/PrintProjectPrepare" },
     { "$ref": "#/$defs/SystemLedCtrl" },
     { "$ref": "#/$defs/SystemSetDoorStat" },
     { "$ref": "#/$defs/SystemPrintCacheSet" },
     { "$ref": "#/$defs/SystemUiop" },
-    { "$ref": "#/$defs/SystemBind" },
-    { "$ref": "#/$defs/SystemConnect" },
-    { "$ref": "#/$defs/SystemDisconnect" },
     { "$ref": "#/$defs/CameraRecordSet" },
     { "$ref": "#/$defs/CameraTimelapse" },
     { "$ref": "#/$defs/CameraResolutionSet" },
@@ -1644,25 +1640,6 @@
       },
       "additionalProperties": true
     },
-    "PrintProjectPrepare": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["print"],
-      "properties": {
-        "print": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "project_prepare" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "job_id": { "type": ["string", "integer"] }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
     "SystemLedCtrl": {
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
@@ -1754,61 +1731,6 @@
             "source": { "type": "integer" },
             "type": { "type": "string" },
             "err": { "type": "string", "pattern": "^[0-9A-F]{8}$" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "SystemBind": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["system"],
-      "properties": {
-        "system": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "bind" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "access_code": { "type": "string" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "SystemConnect": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["system"],
-      "properties": {
-        "system": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "connect" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "SystemDisconnect": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["system"],
-      "properties": {
-        "system": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "disconnect" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
           "additionalProperties": true
         }

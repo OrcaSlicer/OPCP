@@ -1895,32 +1895,6 @@
    "gateNote": ""
   },
   {
-   "name": "print.project_prepare",
-   "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Prepares a job from a vendor's cloud service",
-   "req": {
-    "print": {
-     "command": "project_prepare",
-     "sequence_id": "20030",
-     "job_id": "1186"
-    }
-   },
-   "res": {
-    "print": {
-     "command": "project_prepare",
-     "sequence_id": "20030",
-     "result": 0
-    }
-   },
-   "notes": "Defined by the message schema; no OPCP client sends it.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#printproject_prepare",
-   "gateNote": ""
-  },
-  {
    "name": "print.extrusion_cali",
    "group": "Calibration",
    "dir": "Slicer → Printer",
@@ -2130,48 +2104,6 @@
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_door_check</code> <code>true</code>",
    "anchor": "05-commands.md#systemset_door_stat",
-   "gateNote": ""
-  },
-  {
-   "name": "system.bind",
-   "group": "Vendor cloud binding",
-   "dir": "→ Printer",
-   "purpose": "Schema entry for binding to a vendor's cloud service, with no implementation",
-   "req": null,
-   "res": null,
-   "notes": "Defined in the message schema only (<code>access_code</code> string): no client sends it, and a Printer answers it -19.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#vendor-cloud-binding",
-   "gateNote": ""
-  },
-  {
-   "name": "system.connect",
-   "group": "Vendor cloud binding",
-   "dir": "→ Printer",
-   "purpose": "Schema entry for binding to a vendor's cloud service, with no implementation",
-   "req": null,
-   "res": null,
-   "notes": "Defined in the message schema only: no client sends it, and a Printer answers it -19.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#vendor-cloud-binding",
-   "gateNote": ""
-  },
-  {
-   "name": "system.disconnect",
-   "group": "Vendor cloud binding",
-   "dir": "→ Printer",
-   "purpose": "Schema entry for binding to a vendor's cloud service, with no implementation",
-   "req": null,
-   "res": null,
-   "notes": "Defined in the message schema only: no client sends it, and a Printer answers it -19.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#vendor-cloud-binding",
    "gateNote": ""
   }
  ]

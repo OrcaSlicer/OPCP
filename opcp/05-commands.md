@@ -93,21 +93,17 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | manifest flag `support_skip_objects` `true`, while a `print.project_file` job whose plate labels its objects runs |
 | [`print.back_to_center`](#printback_to_center) | — | S→P | Yes | — |
 | [`print.select_extruder`](#printselect_extruder) | — | S→P | Yes | manifest flag `support_tool_select` `true` |
-| [`print.project_prepare`](#printproject_prepare) | — | →P | Yes | — |
 | [`print.extrusion_cali`](#printextrusion_cali) | — | S→P | Yes | manifest flag `support_pa_calibration` `1` or more |
 | [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) | — | S→P | Yes | manifest flag `support_pa_calibration` `1` or more |
 | [`print.extrusion_cali_sel`](#printextrusion_cali_sel) | — | S→P | Yes | status `cali_version` ≥ 0 |
 | [`print.flowrate_cali`](#printflowrate_cali) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`print.flowrate_get_result`](#printflowrate_get_result) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`system.set_door_stat`](#systemset_door_stat) | — | S→P | Yes | manifest flag `support_door_check` `true` |
-| [`system.bind`](#vendor-cloud-binding) | — | →P | Yes | — |
-| [`system.connect`](#vendor-cloud-binding) | — | →P | Yes | — |
-| [`system.disconnect`](#vendor-cloud-binding) | — | →P | Yes | — |
 
 The columns:
 
 - **Level**: the implementation level of the [overview](README.md#what-a-printer-has-to-implement) the command belongs to: 2 Connected, 3 Controllable, 4 Printable, 5 Multi-material, 6 Camera (level 1, Visible, has no commands). A Printer that implements a level answers that level's commands; a command for hardware the Printer does not have (a chamber heater, a light, a buzzer, a calibration routine) it answers with `result -19`. `—` marks the [commands outside the levels](#commands-outside-the-levels): commands the protocol defines that no level requires. This is the only level vocabulary of the specification. The [Implementation guide](implementation-guide.md) lists the same levels with everything else each one needs.
-- **Direction**: S = Slicer, P = Printer. `→P` marks a request to the Printer that the schema defines and no client sends.
+- **Direction**: S = Slicer, P = Printer.
 - **Gate**: the wire signal by which the Printer says it accepts the command, and where it is reported: "manifest" is `capabilities.flags` of the capability manifest and "status" is `push_status`. [Capability flags](04-status-reporting.md#capability-flags) defines each flag.
 - **Schema**: whether the message schema defines the command ([Conformance artifacts](13-conformance.md#conformance-artifacts)). `Yes`, it does, so a request can be validated against it. `—`, it does not, and this specification is the command's only definition. A command without a schema definition is checked by hand ([Limits of the artifacts](13-conformance.md#limits-of-the-artifacts)).
 
@@ -1118,7 +1114,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them, and `print.project_prepare` and the last three are schema entries that no client sends (Direction `→P` in the [summary](#summary)). Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). `print.back_to_center` alone has none, because a client homes with `print.home`. A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19` `"unsupported command"` ([What a Printer must do](#what-a-printer-must-do), items 7 and 17).
+These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). `print.back_to_center` alone has none, because a client homes with `print.home`. A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19` `"unsupported command"` ([What a Printer must do](#what-a-printer-must-do), items 7 and 17).
 
 ### `print.skip_objects`
 
@@ -1179,25 +1175,6 @@ A Printer MUST refuse the switch while a job is in progress (`PREPARE`, `SLICING
 
 ```json
 {"print":{"command":"select_extruder","sequence_id":"20042","result":0}}
-```
-
-### `print.project_prepare`
-
-Prepares a job from a vendor's cloud service. Defined by the message schema; no OPCP client sends it.\
-→ Printer · outside the levels
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `job_id` | string or integer | No | Job identifier. |
-
-**Reply:** plain ack.
-
-```json
-{"print":{"command":"project_prepare","sequence_id":"20030","job_id":"1186"}}
-```
-
-```json
-{"print":{"command":"project_prepare","sequence_id":"20030","result":0}}
 ```
 
 ### `print.extrusion_cali`
@@ -1361,10 +1338,6 @@ The manifest flag `support_door_check` says whether the Printer accepts it ([Cap
 ```json
 {"system":{"command":"set_door_stat","sequence_id":"20090","result":0}}
 ```
-
-### Vendor cloud binding
-
-`system.bind` (`access_code` string), `system.connect` and `system.disconnect` are defined in the message schema for binding to a vendor's cloud service but have no implementation: no client sends them, and a Printer answers them `result -19`.
 
 ## Commands outside the protocol
 
