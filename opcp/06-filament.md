@@ -6,6 +6,8 @@ The filament system tells the Slicer what material sits in every place the Print
 
 Filament state travels in the slot group of `print.push_status`: the `ams` and `vir_slot` keys. What each unit is, and which tools it can feed, is in the topology, which the capability manifest carries. This chapter defines those objects, the slot addressing rules, the capability gating of the filament commands, the per-print `filament_mapping` field and the topology.
 
+This version covers two topologies: one tool with any number of units, or several tools with no unit ([Supported topologies](#supported-topologies)).
+
 ## What a Printer must do
 
 1. MUST, once you implement this level, report the slot group in every full snapshot, with an `ams` object and one `vir_slot` entry per tool, also without a multi-material unit; a Printer with more than 15 tools reports tool 0's `vir_slot` entry alone ([A Printer without a multi-material unit](#a-printer-without-a-multi-material-unit), [Delivery rules](#delivery-rules), [Slot identity](#slot-identity)).
@@ -965,6 +967,15 @@ Pressure-advance and flow calibration commands (`print.extrusion_cali`, `print.e
 | `material_units[]` | array | no | The units ([Units](#units)). `[]` means the Printer has none. |
 
 Slot records come from `ams` and `vir_slot`; what each unit is, and which tools each slot reaches, come from the topology.
+
+### Supported topologies
+
+This version of OPCP covers two topologies:
+
+- **One tool, with units.** Tool 0 is fed by its external slot and by any number of units, each with `feeds` `["T0"]`. The job's filaments all print on tool 0, and a filament change swaps the slot that feeds it.
+- **Several tools, no unit.** Each tool is fed by its own external slot alone, and `material_units` is `[]`. Each of the job's filaments prints on the tool whose external slot it maps to.
+
+A Printer with several tools and one or more units is outside this version. The rules for a unit on such a Printer, and for a slot that reaches more than one tool, such as [Example: two tools, a box on each](#example-two-tools-a-box-on-each) and `extruder_id` naming the tool in [Per-print filament mapping](#per-print-filament-mapping), apply to that topology alone, and so to no Printer of this version.
 
 ### Topology changes
 
