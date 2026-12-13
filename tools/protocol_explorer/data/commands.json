@@ -1001,33 +1001,7 @@
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "status <code>upgrade_state.force_upgrade</code> <code>true</code>, or status <code>upgrade_state.new_version_state</code> <code>1</code> without <code>dis_state</code> and with a <code>status</code> neither in progress nor finished (Firmware and upgrade)",
-   "anchor": "05-commands.md#upgradeupgrade_confirm--upgradeconsistency_confirm",
-   "gateNote": ""
-  },
-  {
-   "name": "upgrade.consistency_confirm",
-   "group": "Firmware",
-   "dir": "Slicer → Printer",
-   "purpose": "Answers a firmware-consistency prompt",
-   "req": {
-    "upgrade": {
-     "command": "consistency_confirm",
-     "sequence_id": "20082",
-     "src_id": 1
-    }
-   },
-   "res": {
-    "upgrade": {
-     "command": "consistency_confirm",
-     "sequence_id": "20082",
-     "result": 0
-    }
-   },
-   "notes": "Sent after the user agrees to the repair that <code>upgrade_state.consistency_request</code> <code>true</code> asks for.",
-   "level": "3",
-   "levelName": "3 · Controllable",
-   "gate": "status <code>upgrade_state.consistency_request</code> <code>true</code>",
-   "anchor": "05-commands.md#upgradeupgrade_confirm--upgradeconsistency_confirm",
+   "anchor": "05-commands.md#upgradeupgrade_confirm",
    "gateNote": ""
   },
   {
@@ -1841,31 +1815,6 @@
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_skip_objects</code> <code>true</code>, while a <code>print.project_file</code> job whose plate labels its objects runs",
    "anchor": "05-commands.md#printskip_objects",
-   "gateNote": ""
-  },
-  {
-   "name": "print.back_to_center",
-   "group": "Motion and heat",
-   "dir": "Slicer → Printer",
-   "purpose": "Moves the toolhead to the centre",
-   "req": {
-    "print": {
-     "command": "back_to_center",
-     "sequence_id": "20038"
-    }
-   },
-   "res": {
-    "print": {
-     "command": "back_to_center",
-     "sequence_id": "20038",
-     "result": 0
-    }
-   },
-   "notes": "No request fields. It homes no axis; a client homes with <code>print.home</code>. Refused with -19 while printing.",
-   "level": "",
-   "levelName": "Outside the levels",
-   "gate": "",
-   "anchor": "05-commands.md#printback_to_center",
    "gateNote": ""
   },
   {

@@ -2133,15 +2133,14 @@
   {
    "name": "upgrade_state.force_upgrade",
    "names": [
-    "upgrade_state.force_upgrade",
-    "upgrade_state.consistency_request"
+    "upgrade_state.force_upgrade"
    ],
    "label": null,
    "alias": [],
    "type": "boolean",
    "req": "no",
    "reqHtml": "no",
-   "html": "<code>true</code>: the Printer needs an update (or a firmware-consistency repair) before it prints. A client sends no print meanwhile, and sends <code>upgrade.upgrade_confirm</code> (or <code>upgrade.consistency_confirm</code>) once its user agrees",
+   "html": "<code>true</code>: the Printer needs an update before it prints. A client sends no print meanwhile, and sends <code>upgrade.upgrade_confirm</code> once its user agrees",
    "group": "Firmware update state",
    "section": "Status reporting and data model (04), Firmware update state",
    "anchor": "04-status-reporting.md#firmware-update-state",

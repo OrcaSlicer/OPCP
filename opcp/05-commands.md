@@ -7,7 +7,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 ## What a Printer must do
 
 1. MUST, for level 2, answer `pushing.pushall` with a full status frame, answer `info.get_version` and `info.get_capabilities`, and publish `print.push_status` ([Session and synchronisation](#session-and-synchronisation)).
-2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), and every gated level-3 command, such as a [`print.print_option`](#printprint_option) field, a [`print.set_fan`](#printset_fan) fan or an [update confirm](#upgradeupgrade_confirm--upgradeconsistency_confirm), whose gate signal you report ([Summary](#summary)).
+2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), and every gated level-3 command, such as a [`print.print_option`](#printprint_option) field, a [`print.set_fan`](#printset_fan) fan or an [update confirm](#upgradeupgrade_confirm), whose gate signal you report ([Summary](#summary)).
 3. MUST, for level 4, implement [`print.project_file`](#printproject_file) and [`print.gcode_file`](#printgcode_file), the file commands `files.space`, `files.list`, `files.metadata` and `files.delete`, [`info.get_print_history`](#infoget_print_history), and the byte transfers: download, and uploads with their commit ([Files](#files)).
 4. MUST, for level 5, implement `print.ams_filament_setting` when you report `support_filament_slots`, the feeder commands when you report `support_fms`, `filament_mapping` on `print.project_file` and `print.gcode_file` when you report `support_filament_mapping`, and `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true` when you report `support_remote_dry` ([Filament](#filament)).
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
@@ -63,8 +63,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.extrusion_cali_del`](#printextrusion_cali_del) | 3 | S→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
 | [`print.extrusion_cali_get`](#printextrusion_cali_get) | 3 | S→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
 | [`print.refresh_nozzle`](#printrefresh_nozzle) | 3 | S→P | Yes | `support_refresh_nozzle` `true` (manifest or status) |
-| [`upgrade.upgrade_confirm`](#upgradeupgrade_confirm--upgradeconsistency_confirm) | 3 | S→P | Yes | status `upgrade_state.force_upgrade` `true`, or status `upgrade_state.new_version_state` `1` without `dis_state` and with a `status` neither in progress nor finished ([Firmware and upgrade](#firmware-and-upgrade)) |
-| [`upgrade.consistency_confirm`](#upgradeupgrade_confirm--upgradeconsistency_confirm) | 3 | S→P | Yes | status `upgrade_state.consistency_request` `true` |
+| [`upgrade.upgrade_confirm`](#upgradeupgrade_confirm) | 3 | S→P | Yes | status `upgrade_state.force_upgrade` `true`, or status `upgrade_state.new_version_state` `1` without `dis_state` and with a `status` neither in progress nor finished ([Firmware and upgrade](#firmware-and-upgrade)) |
 | [`system.print_cache_set`](#systemprint_cache_set) | 3 | S→P | Yes | `support_save_remote_print_file_to_storage` `true` (manifest or status) ([Capability flags](04-status-reporting.md#capability-flags)) |
 | [`print.project_file`](#printproject_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts; each job option by its flag ([Job options](07-files-and-print-jobs.md#job-options)) |
 | [`print.gcode_file`](#printgcode_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts; each job option by its flag ([Job options](07-files-and-print-jobs.md#job-options)) |
@@ -91,7 +90,6 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`camera.ipcam_delete_oldest_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), before a print that records a timelapse |
 | [`xcam.xcam_control_set`](#camera-and-ai-detection) | 6 | S→P | Yes | per module (manifest or status): `printing_monitor` `support_ai_monitoring`, `first_layer_inspector` `support_first_layer_inspect`, `buildplate_marker_detector` `support_build_plate_marker_detect` or status `xcam.buildplate_marker_detector`; the other detectors have no OPCP signal |
 | [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | manifest flag `support_skip_objects` `true`, while a `print.project_file` job whose plate labels its objects runs |
-| [`print.back_to_center`](#printback_to_center) | — | S→P | Yes | — |
 | [`print.select_extruder`](#printselect_extruder) | — | S→P | Yes | manifest flag `support_tool_select` `true` |
 | [`print.extrusion_cali`](#printextrusion_cali) | — | S→P | Yes | manifest flag `support_pa_calibration` `1` or more |
 | [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) | — | S→P | Yes | manifest flag `support_pa_calibration` `1` or more |
@@ -878,7 +876,7 @@ A Slicer sends no firmware image or URL. The Printer finds and fetches its own u
 4. It reports the outcome: `UPGRADE_SUCCESS`, or `UPGRADE_FAIL`, which it SHOULD use for every failure: a client may show any other finished value as a success. Once the new firmware runs, it clears `new_version_state` and `new_ver_list` and reports a `status` that is neither in progress nor finished.
 5. It reports the new `sw_ver` in `info.get_version`. The Slicer asks again at its next connection, when `online.version` changes and when `dis_state` becomes 3, so a Printer that keeps the LAN session through the update SHOULD change `online.version`.
 
-A mandatory update sets `force_upgrade` `true`, and a firmware-consistency repair sets `consistency_request` `true`. Either tells a client to send no print and to ask its user to update now; on the user's yes it sends `upgrade.upgrade_confirm` or `upgrade.consistency_confirm`, and the sequence then continues at step 3.
+A mandatory update sets `force_upgrade` `true`. It tells a client to send no print and to ask its user to update now; on the user's yes it sends `upgrade.upgrade_confirm`, and the sequence then continues at step 3.
 
 Version 1.1 leaves undefined how the Printer finds, fetches and verifies an update, how a single module or accessory is offered, and rollback.
 
@@ -897,16 +895,16 @@ sequenceDiagram
     Printer-->>Slicer: module list with the new sw_ver
 ```
 
-### `upgrade.upgrade_confirm` / `upgrade.consistency_confirm`
+### `upgrade.upgrade_confirm`
 
-Confirm an update the printer is waiting on; `consistency_confirm` answers a firmware-consistency prompt.\
+Confirms an update the printer is waiting on.\
 Slicer → Printer · Level 3, gated
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `src_id` | integer | Yes | `1` = Slicer. |
 
-A client sends `upgrade_confirm` after its user agrees to an update the Printer offers (status `upgrade_state.new_version_state` `1` without `dis_state` and with a `status` neither in progress nor finished, or `upgrade_state.force_upgrade` `true`), and `consistency_confirm` after its user agrees to the repair that `upgrade_state.consistency_request` `true` asks for ([Firmware and upgrade](#firmware-and-upgrade)).
+A client sends `upgrade_confirm` after its user agrees to an update the Printer offers (status `upgrade_state.new_version_state` `1` without `dis_state` and with a `status` neither in progress nor finished, or `upgrade_state.force_upgrade` `true`) ([Firmware and upgrade](#firmware-and-upgrade)).
 
 **Reply:** plain ack.
 
@@ -1114,7 +1112,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). `print.back_to_center` alone has none, because a client homes with `print.home`. A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19` `"unsupported command"` ([What a Printer must do](#what-a-printer-must-do), items 7 and 17).
+These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19` `"unsupported command"` ([What a Printer must do](#what-a-printer-must-do), items 7 and 17).
 
 ### `print.skip_objects`
 
@@ -1135,23 +1133,6 @@ The manifest flag `support_skip_objects` says whether the Printer accepts it ([C
 
 ```json
 {"print":{"command":"skip_objects","sequence_id":"20031","result":0}}
-```
-
-### `print.back_to_center`
-
-Homes the toolhead.\
-Slicer → Printer · outside the levels
-
-No request fields. The Printer homes the toolhead, as Bambu's printers do: Bambu Studio sends this command for its Home button. A Printer handles it as [`print.home`](#printhome) without `axes`, which homes every axis, with the same reply and errors and the same reports in `home_state` and `homed_axes`. A client that homes chosen axes sends `print.home`. The command has no flag: a client written for OPCP homes with `print.home`, which level 3 requires, and a Printer that does not implement `back_to_center` answers it `-19`.
-
-**Reply:** as for `print.home`. **Errors:** `-19` while a job is preparing, printing or paused (`gcode_state` `PREPARE`, `SLICING`, `RUNNING` or `PAUSE`), and while another homing runs.
-
-```json
-{"print":{"command":"back_to_center","sequence_id":"20038"}}
-```
-
-```json
-{"print":{"command":"back_to_center","sequence_id":"20038","result":0}}
 ```
 
 ### `print.select_extruder`

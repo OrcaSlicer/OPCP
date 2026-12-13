@@ -18,7 +18,6 @@
     { "$ref": "#/$defs/PrintXyzCtrl" },
     { "$ref": "#/$defs/PrintHome" },
     { "$ref": "#/$defs/PrintMotorsOff" },
-    { "$ref": "#/$defs/PrintBackToCenter" },
     { "$ref": "#/$defs/PrintSkipObjects" },
     { "$ref": "#/$defs/PrintSpeed" },
     { "$ref": "#/$defs/PrintOption" },
@@ -62,7 +61,6 @@
     { "$ref": "#/$defs/CameraDeleteOldestTimelapse" },
     { "$ref": "#/$defs/XcamControlSet" },
     { "$ref": "#/$defs/UpgradeConfirm" },
-    { "$ref": "#/$defs/UpgradeConsistencyConfirm" },
     { "$ref": "#/$defs/FilesSpace" },
     { "$ref": "#/$defs/FilesList" },
     { "$ref": "#/$defs/FilesMetadata" },
@@ -884,24 +882,6 @@
           "required": ["command", "sequence_id"],
           "properties": {
             "command": { "const": "motors_off" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "PrintBackToCenter": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["print"],
-      "properties": {
-        "print": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "back_to_center" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
           "additionalProperties": true
@@ -1905,25 +1885,6 @@
           "required": ["command", "sequence_id"],
           "properties": {
             "command": { "const": "upgrade_confirm" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "src_id": { "type": "integer" }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "UpgradeConsistencyConfirm": {
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["upgrade"],
-      "properties": {
-        "upgrade": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "properties": {
-            "command": { "const": "consistency_confirm" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "src_id": { "type": "integer" }
           },

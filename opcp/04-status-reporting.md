@@ -587,7 +587,7 @@ A client presents each change of `print_error` to a new positive value other tha
 | `upgrade_state.dis_state` | integer | no | 0 none, 1 available, 2 in progress (a client sends no print), 3 finished (a client requests `info.get_version` again). A client may ignore `1` on the LAN, so a Printer that offers an update over the LAN SHOULD omit `dis_state` and use `new_version_state` ([Firmware and upgrade](05-commands.md#firmware-and-upgrade)) |
 | `upgrade_state.progress` | string | no | Decimal percentage. MUST be a string |
 | `upgrade_state.new_version_state` | integer | no | `1` = the Printer offers a new version. With `dis_state` absent and `status` neither in progress nor finished, a client may then send `upgrade.upgrade_confirm` |
-| `upgrade_state.force_upgrade`, `upgrade_state.consistency_request` | boolean | no | `true`: the Printer needs an update (or a firmware-consistency repair) before it prints. A client sends no print meanwhile, and sends `upgrade.upgrade_confirm` (or `upgrade.consistency_confirm`) once its user agrees |
+| `upgrade_state.force_upgrade` | boolean | no | `true`: the Printer needs an update before it prints. A client sends no print meanwhile, and sends `upgrade.upgrade_confirm` once its user agrees |
 | `upgrade_state.err_code` | integer | no | Last update error |
 | `upgrade_state.module`, `upgrade_state.message`, `upgrade_state.ota_new_version_number` | string | no | Display data |
 | `upgrade_state.new_ver_list` | array | no | `{name, cur_ver, new_ver}` per module |
