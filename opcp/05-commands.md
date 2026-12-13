@@ -709,7 +709,7 @@ The light nodes:
 
 The printer's built-in calibration routines ([`print.calibration`](#printcalibration)), pressure-advance calibration (`extrusion_cali*`), flow-ratio calibration (`flowrate_*`), and the nozzle re-read after a nozzle change ([`print.refresh_nozzle`](#printrefresh_nozzle)). All are Slicer → Printer. `print.calibration`, `print.extrusion_cali_set`, `print.extrusion_cali_del`, `print.extrusion_cali_get` and `print.refresh_nozzle` are level 3; the other five are outside the levels and are specified, each with its gate, in [Commands outside the levels](#commands-outside-the-levels).
 
-The status field `cali_version`, an integer at the top level of `push_status` that a Printer changes whenever its pressure-advance table changes, says the Printer keeps a table. With `cali_version` ≥ 0 a client may read the table with `print.extrusion_cali_get`, edit it with `print.extrusion_cali_set` and `print.extrusion_cali_del`, store a manual result with `print.extrusion_cali_set`, and select an entry for a slot with [`print.extrusion_cali_sel`](#printextrusion_cali_sel), and it reads the table again (with `filament_id` `""`) whenever `cali_version` changes. A Printer that omits `cali_version` receives none of the four. `cali_idx` is the index of an entry in the Printer's table, which the Printer assigns (in an `extrusion_cali_set` entry, `-1` or no `cali_idx` asks for a new entry); `confidence` in a result is `0` for a usable result and any other value for a failed calibration; `nozzle_id` is an opaque nozzle label that a client sends back as it received it. Nozzle diameters and coefficients are strings ([value conventions](03-message-envelope.md#value-conventions)).
+The status field `cali_version`, an integer at the top level of `push_status` that a Printer changes whenever its pressure-advance table changes, says the Printer keeps a table. With `cali_version` ≥ 0 a client may read the table with `print.extrusion_cali_get`, edit it with `print.extrusion_cali_set` and `print.extrusion_cali_del`, store a manual result with `print.extrusion_cali_set`, and select an entry for a slot with [`print.extrusion_cali_sel`](#printextrusion_cali_sel), and it reads the whole table again whenever `cali_version` changes ([`print.extrusion_cali_get`](#printextrusion_cali_get)). A Printer that omits `cali_version` receives none of the four. `cali_idx` is the index of an entry in the Printer's table, which the Printer assigns (in an `extrusion_cali_set` entry, `-1` or no `cali_idx` asks for a new entry); `confidence` in a result is `0` for a usable result and any other value for a failed calibration; `nozzle_id` is an opaque nozzle label that a client sends back as it received it. Nozzle diameters and coefficients are strings ([value conventions](03-message-envelope.md#value-conventions)).
 
 A request or a reply that names a slot names it by `ams_id` and `slot_id`, in every entry ([Slot identity](06-filament.md#slot-identity)); a Printer ignores `tray_id` wherever a request carries it. Beside the pair, `extruder_id`, and `nozzle_id` where an entry carries it, say on which tool a calibration runs or for which tool and nozzle its result is stored: for a slot that reaches more than one tool, the entry's `extruder_id` decides. On a Printer with more than 15 tools, an `extruder_id` other than 0 is refused with `-19` ([Tool status](04-status-reporting.md#tool-status)).
 
@@ -809,8 +809,12 @@ Slicer → Printer · Level 3, gated
 
 ### `print.extrusion_cali_get`
 
-Lists stored entries for a filament.\
+Lists stored pressure-advance entries.\
 Slicer → Printer · Level 3, gated
+
+A read with `filament_id` `""` and no other field returns the whole table: every filament's, tool's and nozzle's entries, each with its own `nozzle_diameter`. A client reads the table this way whenever `cali_version` changes, and picks the entries for a tool and its nozzle itself. It then holds the entries of nozzles that are not mounted too, so a nozzle swap, which leaves the table and `cali_version` as they are, needs no new read. The fields `nozzle_diameter`, `extruder_id` and `nozzle_id` narrow a read to the entries that match them all.
+
+A Printer whose whole table does not fit in a reply answers `result` `-1` ([Size limits](03-message-envelope.md#size-limits)). The client then reads once for each diameter in `device.nozzle` ([Nozzle status](04-status-reporting.md#nozzle-status)), and again for a diameter that appears there later.
 
 <details>
 <summary>Request, reply and examples</summary>
@@ -818,20 +822,32 @@ Slicer → Printer · Level 3, gated
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `filament_id` | string | Yes | Filament id; `""` for every filament. |
-| `nozzle_diameter` | string | Yes | `"0.4"`. |
+| `nozzle_diameter` | string | No | Only the entries for that diameter, such as `"0.4"`; absent, every diameter's. |
 | `extruder_id` / `nozzle_id` | integer / string | No | Only the entries of that tool or nozzle; absent, every tool's. |
 
 | Reply field | Type | Required | Description |
 |---|---|---|---|
-| `nozzle_diameter` | string | Yes | Reply data with the request's value; the Slicer reads it for every entry. |
-| `filaments` | array of object | Yes | Entries: `filament_id`, `name`, `cali_idx`, `k_value`, `n_coef` (string or number), optional `setting_id`, `extruder_id`, `nozzle_id`. |
+| `nozzle_diameter` | string | When the request named one | The request's value. |
+| `filaments` | array of object | Yes | Entries: `filament_id`, `name`, `cali_idx`, `k_value`, `n_coef` (string or number), `nozzle_diameter` (string), optional `setting_id`, `extruder_id`, `nozzle_id`. |
+
+The whole table of a Printer with a 0.4 mm nozzle on tool 0 and a 0.6 mm nozzle on tool 1, which also keeps an entry from when tool 1 carried a 0.8 mm nozzle:
 
 ```json
-{"print":{"command":"extrusion_cali_get","sequence_id":"20063","filament_id":"OFDSrzZ8","nozzle_diameter":"0.4"}}
+{"print":{"command":"extrusion_cali_get","sequence_id":"20063","filament_id":""}}
 ```
 
 ```json
-{"print":{"command":"extrusion_cali_get","sequence_id":"20063","result":0,"nozzle_diameter":"0.4","filaments":[{"filament_id":"OFDSrzZ8","name":"PLA 0.4","cali_idx":3,"k_value":"0.040","n_coef":"0.000"}]}}
+{"print":{"command":"extrusion_cali_get","sequence_id":"20063","result":0,"filaments":[{"filament_id":"OFDSrzZ8","name":"PLA 0.4","cali_idx":3,"k_value":"0.040","n_coef":"0.000","extruder_id":0,"nozzle_id":"HS00-0.4","nozzle_diameter":"0.4"},{"filament_id":"OFDSrzZ8","name":"PLA 0.6","cali_idx":5,"k_value":"0.028","n_coef":"0.000","extruder_id":1,"nozzle_id":"HS00-0.6","nozzle_diameter":"0.6"},{"filament_id":"OFDSrzZ8","name":"PLA 0.8","cali_idx":6,"k_value":"0.020","n_coef":"0.000","extruder_id":1,"nozzle_id":"HS00-0.8","nozzle_diameter":"0.8"}]}}
+```
+
+A read narrowed to one filament and diameter:
+
+```json
+{"print":{"command":"extrusion_cali_get","sequence_id":"20069","filament_id":"OFDSrzZ8","nozzle_diameter":"0.4"}}
+```
+
+```json
+{"print":{"command":"extrusion_cali_get","sequence_id":"20069","result":0,"nozzle_diameter":"0.4","filaments":[{"filament_id":"OFDSrzZ8","name":"PLA 0.4","cali_idx":3,"k_value":"0.040","n_coef":"0.000","extruder_id":0,"nozzle_id":"HS00-0.4","nozzle_diameter":"0.4"}]}}
 ```
 
 </details>

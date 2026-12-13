@@ -2355,7 +2355,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "Version of the Printer's pressure-advance table, at the top level of the <code>print</code> object, changed whenever the table changes. <code>0</code> or more: the Printer keeps a table and accepts <code>print.extrusion_cali_get</code>, <code>print.extrusion_cali_set</code> and <code>print.extrusion_cali_del</code>; a client reads the table again on each change. Absent means no table (<a href=\"05-commands.md#calibration\">Calibration</a>)",
+   "html": "Version of the Printer's pressure-advance table, at the top level of the <code>print</code> object, changed whenever the table changes. <code>0</code> or more: the Printer keeps a table and accepts <code>print.extrusion_cali_get</code>, <code>print.extrusion_cali_set</code> and <code>print.extrusion_cali_del</code>; a client reads the whole table again on each change. Absent means no table (<a href=\"05-commands.md#calibration\">Calibration</a>)",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",

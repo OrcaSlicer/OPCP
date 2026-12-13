@@ -1393,10 +1393,17 @@
             "command": { "const": "extrusion_cali_get" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "filament_id": { "type": "string" },
-            "nozzle_diameter": { "type": ["string", "number"] },
+            "nozzle_diameter": { "type": ["string", "number"], "description": "In a request, only the entries for that diameter; absent, the whole table. In a reply, the request's value, when the request named one." },
             "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14 },
             "nozzle_id": { "type": "string" },
             "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
+          },
+          "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+          "then": {
+            "required": ["filaments"],
+            "properties": {
+              "filaments": { "items": { "required": ["nozzle_diameter"], "properties": { "nozzle_diameter": { "type": "string", "description": "The entry's nozzle diameter, which each entry carries because a read of the whole table holds every diameter's entries." } } } }
+            }
           },
           "additionalProperties": true
         }

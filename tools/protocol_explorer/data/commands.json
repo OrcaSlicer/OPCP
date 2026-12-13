@@ -909,13 +909,12 @@
    "name": "print.extrusion_cali_get",
    "group": "Calibration",
    "dir": "Slicer → Printer",
-   "purpose": "Lists stored pressure-advance entries for a filament",
+   "purpose": "Reads the Printer's pressure-advance table, whole or narrowed to a filament, a diameter, a tool or a nozzle",
    "req": {
     "print": {
      "command": "extrusion_cali_get",
      "sequence_id": "20063",
-     "filament_id": "OFDSrzZ8",
-     "nozzle_diameter": "0.4"
+     "filament_id": ""
     }
    },
    "res": {
@@ -923,19 +922,31 @@
      "command": "extrusion_cali_get",
      "sequence_id": "20063",
      "result": 0,
-     "nozzle_diameter": "0.4",
      "filaments": [
       {
        "filament_id": "OFDSrzZ8",
        "name": "PLA 0.4",
        "cali_idx": 3,
        "k_value": "0.040",
-       "n_coef": "0.000"
+       "n_coef": "0.000",
+       "extruder_id": 0,
+       "nozzle_id": "HS00-0.4",
+       "nozzle_diameter": "0.4"
+      },
+      {
+       "filament_id": "OFDSrzZ8",
+       "name": "PLA 0.6",
+       "cali_idx": 5,
+       "k_value": "0.028",
+       "n_coef": "0.000",
+       "extruder_id": 1,
+       "nozzle_id": "HS00-0.6",
+       "nozzle_diameter": "0.6"
       }
      ]
     }
    },
-   "notes": "A client reads the table again, with <code>filament_id</code> <code>\"\"</code>, whenever <code>cali_version</code> changes.",
+   "notes": "A read with <code>filament_id</code> <code>\"\"</code> and no other field returns the whole table, each entry with its own <code>nozzle_diameter</code>. A client reads it this way whenever <code>cali_version</code> changes and picks each tool's entries itself, so a nozzle swap needs no new read. <code>nozzle_diameter</code>, <code>extruder_id</code> and <code>nozzle_id</code> narrow a read. A Printer whose whole table does not fit in a reply answers <code>-1</code>, and the client then reads once per diameter in <code>device.nozzle</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "status <code>cali_version</code> ≥ 0 (Calibration)",
