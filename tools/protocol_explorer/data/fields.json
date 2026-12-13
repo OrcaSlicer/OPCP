@@ -728,13 +728,23 @@
    "type": "integer or numeric string",
    "req": "no",
    "reqHtml": "no",
-   "html": "Plate index of the job",
+   "html": "The plate of a job started with <a href=\"07-files-and-print-jobs.md#printproject_file\"><code>print.project_file</code></a>: the <code>N</code> of its <code>Metadata/plate_&lt;N&gt;.gcode</code>",
    "group": "Job and progress",
    "section": "Status reporting and data model (04), Job and progress",
    "anchor": "04-status-reporting.md#job-and-progress",
-   "also": [],
+   "also": [
+    {
+     "group": "Job status in print.push_status",
+     "section": "Files and print jobs (07), Job status in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
+     "type": "integer or numeric string",
+     "reqHtml": "",
+     "html": "The plate of a <code>print.project_file</code> job"
+    }
+   ],
    "groups": [
-    "Job and progress"
+    "Job and progress",
+    "Job status in print.push_status"
    ]
   },
   {
@@ -2478,7 +2488,7 @@
    "type": "boolean, manifest",
    "req": "",
    "reqHtml": "",
-   "html": "Accepts <code>filament_mapping</code> on <code>print.gcode_file</code> (<a href=\"06-filament.md#per-print-filament-mapping\">Per-print filament mapping</a>)",
+   "html": "Accepts <code>filament_mapping</code> on <code>print.project_file</code> and <code>print.gcode_file</code> (<a href=\"06-filament.md#per-print-filament-mapping\">Per-print filament mapping</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",

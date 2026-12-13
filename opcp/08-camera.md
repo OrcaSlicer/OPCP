@@ -267,7 +267,7 @@ sequenceDiagram
     Note over Printer: deletes the oldest videos until the video fits
     Printer-->>Client: result 0
     Printer-->>Client: push_status device.cam.tl_free_kb
-    Client->>Printer: print.gcode_file
+    Client->>Printer: print.project_file
 ```
 
 #### `camera.ipcam_get_media_info`

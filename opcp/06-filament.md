@@ -18,7 +18,7 @@ Filament state travels in the slot group of `print.push_status`: the `ams` and `
 8. MUST report `support_filament_slots`, `support_fms`, `support_filament_mapping` and `support_remote_dry` truthfully ([Capability advertisement](#capability-advertisement)).
 9. SHOULD report `support_filament_slots` `true` also without a box, so that the spool holder can be recorded ([A Printer without a multi-material unit](#a-printer-without-a-multi-material-unit)).
 10. MUST, when you report `support_filament_slots` `true`, accept slot edits through `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, persist the record, reply (SHOULD) with the complete slot as stored, then publish the new status ([Slot editing](#slot-editing)).
-11. MUST, if you advertise `filament_mapping`, apply the map atomically with the start and for that job only, on `print.gcode_file`, and refuse an entry whose slot cannot reach the tool it names, or that names no tool for a slot that reaches several ([Per-print filament mapping](#per-print-filament-mapping)).
+11. MUST, if you advertise `filament_mapping`, apply the map atomically with the start and for that job only, on `print.project_file` and `print.gcode_file`, and refuse an entry whose slot cannot reach the tool it names, or that names no tool for a slot that reaches several ([Per-print filament mapping](#per-print-filament-mapping)).
 12. MUST, if you load filament, accept `print.ams_change_filament` with the tool in `extruder_id`, refuse a slot that cannot reach that tool, never rely on its `curr_temp` and `tar_temp` for safety, and keep each tool's slot fields in `device.extruder` current ([Loading, unloading and box control](#loading-unloading-and-box-control), [Active slot](#active-slot)).
 13. MUST refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` while you do not report `support_filament_mapping` `true` ([Slot identity](#slot-identity), [Box control](#box-control-and-maintenance-commands), [Mapping rules](#mapping-rules)).
 14. MUST describe every unit in the manifest topology's `material_units[]`, a unit that dries with its drying temperature range, and publish the new manifest whenever the topology changes, before the first status report that reflects the change ([Units](#units), [Topology changes](#topology-changes)).
@@ -470,7 +470,7 @@ Four manifest flags in `capabilities.flags` of the `info.get_capabilities` reply
 |---|---|---|
 | `support_filament_slots` | boolean | The Printer stores slot records and accepts `print.ams_filament_setting`. |
 | `support_fms` | boolean | The Printer bridges physical filament commands (load/unload, box control, RFID refresh, drying stop). |
-| `support_filament_mapping` | boolean | The Printer accepts the `filament_mapping` field on `print.gcode_file`. |
+| `support_filament_mapping` | boolean | The Printer accepts the `filament_mapping` field on `print.project_file` and `print.gcode_file`. |
 | `support_remote_dry` | boolean | The Printer accepts `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true`. |
 
 The four are independent: a Printer with only external spools typically reports `support_filament_slots: true`, `support_fms: false`, `support_filament_mapping: false`. A Printer reports them in the manifest only. The Slicer reads only JSON booleans here, and treats each as `false` until the capabilities reply arrives.
@@ -634,7 +634,7 @@ sequenceDiagram
 
 ## Per-print filament mapping
 
-When a print starts, the Slicer can tell the Printer which slot to use for each filament of the job. The map rides on `print.gcode_file` as the optional array `filament_mapping` and is valid for that job only.
+When a print starts, the Slicer can tell the Printer which slot to use for each filament of the job. The map rides on the start, `print.project_file` or `print.gcode_file`, as the optional array `filament_mapping` and is valid for that job only.
 
 ### Request
 
@@ -649,9 +649,10 @@ When a print starts, the Slicer can tell the Printer which slot to use for each 
 ```json
 {
   "print": {
-    "command": "gcode_file",
+    "command": "project_file",
     "sequence_id": "20056",
-    "param": "plate_1.gcode",
+    "param": "Metadata/plate_1.gcode",
+    "file": "Mixed.gcode.3mf",
     "filament_mapping": [
       { "filament_index": 0, "ams_id": 0, "slot_id": 1, "extruder_id": 0 },
       { "filament_index": 2, "ams_id": 255, "slot_id": 0, "extruder_id": 0 }
@@ -692,11 +693,11 @@ What the Slicer sends:
 | The start was sent to the firmware but its outcome is unknown | `result` −4; the Printer resolves the outcome itself. Until it has, it refuses with `result` −4 every further mapped start, and every unmapped start while a map may still be in force |
 
 ```json
-{ "print": { "command": "gcode_file", "sequence_id": "20056", "result": 0 } }
+{ "print": { "command": "project_file", "sequence_id": "20056", "result": 0 } }
 ```
 
 ```json
-{ "print": { "command": "gcode_file", "sequence_id": "20057", "result": -19, "reason": "filament_mapping address does not resolve to a configured slot" } }
+{ "print": { "command": "project_file", "sequence_id": "20057", "result": -19, "reason": "filament_mapping address does not resolve to a configured slot" } }
 ```
 
 ```mermaid
@@ -707,7 +708,7 @@ sequenceDiagram
     participant Firmware
     User->>Slicer: Print (filaments matched to slots)
     Note over Slicer: leave out unused filaments,<br/>refuse if support_filament_mapping is not true<br/>or a used filament has no slot
-    Slicer->>Printer: print.gcode_file {param, filament_mapping[]}
+    Slicer->>Printer: print.project_file {param, file, filament_mapping[]}
     Printer->>Printer: validate every entry, address and tool, check idle
     alt valid
         Printer->>Firmware: install map atomically (replaces previous map)

@@ -105,7 +105,7 @@
    "purpose": "Stores the uploaded file under its path",
    "req": "POST /files/uploads/7f3a9c21/commit HTTP/1.1\r\nHost: 192.0.2.10:8280\r\nX-Api-Key: <access-code>\r\n\r\n",
    "res": "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\n\r\n{\"path\":\"Cube.gcode\",\"size\":1834512}",
-   "notes": "The Printer replaces the destination atomically and answers <code>201</code> only once the file is in place; it starts no print, which the Slicer sends next as <code>print.gcode_file</code>. The commit is idempotent: a client that loses the answer repeats it, never the bytes, and gets <code>201</code>, or <code>410</code> when the upload failed or expired.",
+   "notes": "The Printer replaces the destination atomically and answers <code>201</code> only once the file is in place; it starts no print, which the Slicer sends next as <code>print.project_file</code>, or <code>print.gcode_file</code> for a legacy <code>.gcode</code>. The commit is idempotent: a client that loses the answer repeats it, never the bytes, and gets <code>201</code>, or <code>410</code> when the upload failed or expired.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",

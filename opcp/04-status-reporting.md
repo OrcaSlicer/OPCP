@@ -225,14 +225,14 @@ A Printer MUST send only the values in the table below. A user cancel is `FAILED
 | `FAILED` | Job ended by a cancel (`print_error` `0x0300400C`) or by a fault (any other positive `print_error`) | no |
 | `SLICING` | Slicing in a vendor's cloud service; position in `queue_number` | yes |
 
-A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file)). A client tells a cancel from a fault by the code, and reports a fault for `FAILED` only when `print_error` is positive and not `0x0300400C`.
+A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print)). A client tells a cancel from a fault by the code, and reports a fault for `FAILED` only when `print_error` is positive and not `0x0300400C`.
 
-A Printer MAY stay in `FINISH` or `FAILED` until the next job starts, or return to `IDLE` when the job is cleared on the printer (for example when the user dismisses it on the touchscreen). A Printer accepts a print start in all three states ([Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file)).
+A Printer MAY stay in `FINISH` or `FAILED` until the next job starts, or return to `IDLE` when the job is cleared on the printer (for example when the user dismisses it on the touchscreen). A Printer accepts a print start in all three states ([Starting a print](07-files-and-print-jobs.md#starting-a-print)).
 
 ```mermaid
 stateDiagram-v2
     [*] --> IDLE
-    IDLE --> PREPARE: print.gcode_file accepted
+    IDLE --> PREPARE: print start accepted
     PREPARE --> RUNNING: first move
     IDLE --> RUNNING: job starts without PREPARE
     RUNNING --> PAUSE: print.pause, filament runout, fault pause
@@ -389,7 +389,7 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 | `queue_number` | integer | no | Position in the slicing queue of a vendor's cloud service |
 | `job_id` | string or integer | no | Job identity. OPCP 1.1 defines no job id for a Printer to report, and a Printer SHOULD omit it |
 | `task_id`, `subtask_id`, `project_id`, `profile_id` | string | no | Task identity in a vendor's cloud service. When `subtask_id`, `project_id` and `profile_id` are all present and none is empty or `"0"`, a client may treat the job as a task of a vendor's cloud service. A Printer SHOULD omit them, or send `"0"`, so the job is treated as a local file job |
-| `plate_idx` | integer or numeric string | no | Plate index of the job |
+| `plate_idx` | integer or numeric string | no | The plate of a job started with [`print.project_file`](07-files-and-print-jobs.md#printproject_file): the `N` of its `Metadata/plate_<N>.gcode` |
 | `job_attr` | integer | no | Job bitmask (bits 4–7 = job state) |
 
 ### Stage fields
@@ -735,7 +735,7 @@ A client gates these commands on the manifest:
 | `print.ams_filament_setting` | `support_filament_slots` is `true` |
 | `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.auto_stop_ams_dry` | `support_fms` is `true` |
 | `print.ams_get_rfid` | `support_fms` is `true`, for a slot of a unit whose `material_units[]` entry has `rfid` `true` |
-| `filament_mapping` on `print.gcode_file` | `support_filament_mapping` is `true` |
+| `filament_mapping` on `print.project_file` and `print.gcode_file` | `support_filament_mapping` is `true` |
 | `print.close_air_filt` | `support_air_purification` is `true`, while status `stg_cur` is `66` |
 | `print.ams_filament_drying` | `support_remote_dry` is `true`, for a unit whose `material_units[]` entry has `dryer` `true` |
 | `camera.ipcam_timelapse` | `support_timelapse` is `true` (manifest or status) |
@@ -767,7 +767,7 @@ Each flag says the Printer has a feature, and for most of them which command or 
 |---|---|---|
 | `support_filament_slots` | boolean, manifest | Stores slot records and accepts [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) ([Capability advertisement](06-filament.md#capability-advertisement)) |
 | `support_fms` | boolean, manifest | Bridges the physical filament commands: `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.ams_get_rfid` and `print.auto_stop_ams_dry` ([Loading, unloading and box control](06-filament.md#loading-unloading-and-box-control)) |
-| `support_filament_mapping` | boolean, manifest | Accepts `filament_mapping` on `print.gcode_file` ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)) |
+| `support_filament_mapping` | boolean, manifest | Accepts `filament_mapping` on `print.project_file` and `print.gcode_file` ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)) |
 | `support_remote_dry` | boolean, manifest | Accepts [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) for every unit whose `material_units[]` entry has `dryer` `true` |
 | `support_air_purification` | boolean, manifest | Purifies the chamber air after a print, reporting `stg_cur` `66`, and stops it on [`print.close_air_filt`](05-commands.md#printclose_air_filt) |
 | `support_send_to_sd` | boolean | Accepts files sent to its storage ([Files and print jobs](07-files-and-print-jobs.md)) |

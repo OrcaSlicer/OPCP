@@ -236,7 +236,7 @@ The file commands arrive on the LAN session, like every command.
 | `files.space` | `free_bytes`, the bytes available in the `gcodes` root | MUST | [Free space](07-files-and-print-jobs.md#free-space) |
 | `POST /files/uploads` `{root, path, size}`, a `PUT` of the bytes to its `upload_url`, then `POST /files/uploads/{upload_id}/commit` | `{upload_id, upload_url, expires_at}`; the file stored atomically, replacing an existing one, and `201 {path, size}` at the commit, never before the file is in place; an upload that fails before its commit leaves any existing file intact | MUST | [Uploading a file](07-files-and-print-jobs.md#uploading-a-file) |
 | The upload of `verify_job.gcode` before a print or send, and when the user re-enters the address after a failed send | Accepted like any upload | MUST | [Connectivity check upload](07-files-and-print-jobs.md#connectivity-check-upload) |
-| `print.gcode_file` `{param}` | The named file in `gcodes` started (plate 1 of a `.gcode.3mf`), then the reply; refused with `-19` while `PREPARE`, `RUNNING`, `PAUSE` or `SLICING`, or for a missing file, a dotfile, or a name with a control character, whitespace, `;`, `#`, `*` or `\`; `-4` when the outcome is ambiguous | MUST | [Starting a print](07-files-and-print-jobs.md#starting-a-print-printgcode_file) |
+| `print.project_file` `{param, file}`, and the legacy `print.gcode_file` `{param}` | The named plate of the `.gcode.3mf`, or the named `.gcode`, started, then the reply; refused with `-19` while `PREPARE`, `RUNNING`, `PAUSE` or `SLICING`, for a missing file, a dotfile, or a name with a control character, whitespace, `;`, `#`, `*` or `\`, for a plate the archive holds no G-code for, and for a `.gcode.3mf` on `print.gcode_file`; `-4` when the outcome is ambiguous | MUST | [Starting a print](07-files-and-print-jobs.md#starting-a-print) |
 | Every client path, in a file command or a byte transfer | Confined to its root, every write to the `gcodes` root | MUST | [The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root) |
 | A `sequence_id` of any number of digits | Read and echoed like any other | MUST | [`sequence_id`](03-message-envelope.md#sequence_id) |
 | `files.list` `{root, path, sort, order, filter, offset}`, from `gcodes` or `timelapse` | `root`, `path`, one level of `entries`, filtered, sorted and from `offset` as asked, `total` and `truncated`, the whole reply within 56 KiB serialized; in `timelapse`, the videos without their pictures; `-19` for an unknown `sort` or `order` and an invalid `filter` | MUST | [Listing a directory](07-files-and-print-jobs.md#listing-a-directory) |
@@ -256,7 +256,7 @@ The file commands arrive on the LAN session, like every command.
 | `sdcard`, in every full snapshot and in a diff when it changes | boolean | MUST | [Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status) |
 | `support_send_to_sd` `true`, in status or in the manifest flags | boolean | MUST | [Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status) |
 | The started job, promptly, through to `FINISH` or `FAILED`: `gcode_state`, `subtask_name`, `print_percent`, `print_remain_time` | string, integer | MUST | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
-| `gcode_file` as the path, relative to the `gcodes` root, of the file the job started from, not a staging copy; `subtask_name` as that file's name | string | SHOULD | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
+| `gcode_file` as the path, relative to the `gcodes` root, of the file the job started from, not a staging copy; `subtask_name` as that file's name; `plate_idx` as the plate of a `print.project_file` job | string, integer | SHOULD | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
 | `layer_num`, `total_layer_num` | integer | optional | [Job and progress](04-status-reporting.md#job-and-progress) |
 | `gcode_file_prepare_percent`, with `PREPARE` | string, never a number (MUST NOT) | optional | [Job status](07-files-and-print-jobs.md#job-status-in-printpush_status) |
 | `thumbnail_url`, without credentials (MUST NOT carry them) | string | optional | [Job and progress](04-status-reporting.md#job-and-progress) |
@@ -279,7 +279,7 @@ The file commands arrive on the LAN session, like every command.
 
 1. Publish `{"files":{"command":"space","sequence_id":"20110"}}`: the reply carries `free_bytes`. Then browse with `files.list`, `files.metadata` and `files.delete` and compare the replies with `golden/11_file_commands` ([What each trace covers](13-conformance.md#what-each-trace-covers)).
 2. `curl -i -H 'X-Api-Key: <access-code>' 'http://192.0.2.10:8280/files/download?root=gcodes&path=Cube.gcode&part=thumbnail'` returns `200` with `image/png`, and `204` for a file without a picture. Without `part` it returns the file, with `-H 'Range: bytes=0-99'` a `206` with the first 100 bytes, and without the `X-Api-Key` header `401`.
-3. Publish `print.gcode_file` for a missing file, and again while a print runs: both replies are `-19` and nothing starts.
+3. Publish `print.project_file` for a missing file, and again while a print runs: both replies are `-19` and nothing starts.
 4. Capture a print with pause, resume and stop and compare it with `golden/02_print_lifecycle_pause_resume_cancel` ([step 2](13-conformance.md#step-2-capture-real-traffic)).
 
 ## Level 5: Multi-material
@@ -295,7 +295,7 @@ Nothing beyond levels 2 and 4.
 | Message | What the Printer sends back | Keyword | Specified in |
 |---|---|---|---|
 | `print.ams_filament_setting` `{ams_id, slot_id, tray_type, tray_info_idx, tray_color, nozzle_temp_min, nozzle_temp_max, setting_id}`, with `support_filament_slots` `true` | The slot addressed by `ams_id`/`slot_id` (`tray_id` ignored), the record persisted, a reply (SHOULD) carrying the complete slot as stored, then the new status; a failure reply without slot fields | MUST | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) |
-| `print.gcode_file` with `filament_mapping` `[{filament_index, ams_id, slot_id, extruder_id}]`, with `support_filament_mapping` `true` | Every entry validated, each slot checked against its `extruder_id` whenever one is given, the map applied atomically with the start, for that job only, never written to slot records or status | MUST | [Mapping rules](06-filament.md#mapping-rules) |
+| `print.project_file` or `print.gcode_file` with `filament_mapping` `[{filament_index, ams_id, slot_id, extruder_id}]`, with `support_filament_mapping` `true` | Every entry validated, each slot checked against its `extruder_id` whenever one is given, the map applied atomically with the start, for that job only, never written to slot records or status | MUST | [Mapping rules](06-filament.md#mapping-rules) |
 | A non-empty `filament_mapping` while `support_filament_mapping` is not `true`; an address that names no configured slot; an entry whose slot cannot reach its `extruder_id`, or that names no tool for a slot that reaches several; above 15 tools, an entry whose slot cannot reach tool 0 | `-19`, no start | MUST | [Mapping rules](06-filament.md#mapping-rules), [Slot identity](06-filament.md#slot-identity) |
 | `print.ams_change_filament` `{ams_id, slot_id, extruder_id, curr_temp, tar_temp}` for a load, with `slot_id` `255` for an unload of the tool `extruder_id`, with `support_fms` `true` | Ack on acceptance, then the tool's `star` and `snow` in `device.extruder`; `-19` for a slot that cannot reach the tool; `target` ignored; `curr_temp` and `tar_temp` hints only, never relied on for safety (MUST NOT) | MUST, if the Printer loads filament | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) |
 | `print.ams_control` `{param}`, `print.ams_user_setting` `{ams_id: -1, …}`, `print.ams_get_rfid` `{ams_id, slot_id}`, `print.auto_stop_ams_dry`, with `support_fms` `true` | Plain ack; `-19`, never `0`, for one the Printer does not support, and for a tag read of a slot of a unit without `rfid` | MUST | [Box control](06-filament.md#box-control-and-maintenance-commands) |
@@ -338,14 +338,14 @@ Nothing beyond levels 2 and 4.
 | Re-read a spool tag | `support_fms` `true` (manifest), for a unit with `rfid` `true` (topology) | `print.ams_get_rfid` | The slot's tray fields and `rfid_state` |
 | Stop drying | `support_fms` `true` (manifest) | `print.auto_stop_ams_dry` | — |
 | Dry a unit | `support_remote_dry` `true` (manifest) and the unit's `dryer` `true` (manifest `topology`); a start while `dry_status` is `0` or `3` and `dry_sf_reason` holds no reason but `6` (status) | `print.ams_filament_drying` | `dry_status`, `dry_sub_status`, `dry_setting`, `dry_time`, `dry_sf_reason` |
-| Slot mapping for a print | `support_filament_mapping` `true` (manifest) and at least one box in `ams.ams[]` (status) | `print.gcode_file` with `filament_mapping` | — (the map is never reported) |
+| Slot mapping for a print | `support_filament_mapping` `true` (manifest) and at least one box in `ams.ams[]` (status) | `print.project_file` with `filament_mapping` | — (the map is never reported) |
 
 **Check it**
 
 1. Write a slot with `print.ams_filament_setting`: the ack, then a status report with the new record; the record survives a restart of the Printer.
 2. Load and unload with `print.ams_change_filament`: the tool's `star` in `device.extruder` names the slot being loaded, then its `snow` equals it, and after the unload `snow` names no slot.
-3. Start a print with `print.gcode_file` and a two-entry `filament_mapping`: the job feeds from the mapped slots, and no status report carries the map.
-4. Publish a mapped `print.gcode_file` naming an unconfigured slot: `-19`, and nothing starts.
+3. Start a print with `print.project_file` and a two-entry `filament_mapping`: the job feeds from the mapped slots, and no status report carries the map.
+4. Publish a mapped `print.project_file` naming an unconfigured slot: `-19`, and nothing starts.
 5. Compare captured traffic with `golden/03_filament_change`, `golden/06_filament_slots`, `golden/07_filament_mapping`, `golden/12_chamber_drying_camera` and `negative/06_filament_mapping_errors` ([What each trace covers](13-conformance.md#what-each-trace-covers)).
 
 ## Level 6: Camera

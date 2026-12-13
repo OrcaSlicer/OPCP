@@ -163,7 +163,7 @@
    },
    {
     "id": "printable-5",
-    "text": "On <code>print.gcode_file</code>, confine <code>param</code> to <code>gcodes</code>, refuse while printing or paused, start the file, then reply."
+    "text": "On <code>print.project_file</code>, confine <code>file</code> to <code>gcodes</code>, refuse while printing or paused, start the plate <code>param</code> names, then reply; on <code>print.gcode_file</code>, the legacy form, do the same for a plain <code>.gcode</code> and refuse a <code>.gcode.3mf</code>."
    },
    {
     "id": "printable-6",
@@ -222,7 +222,7 @@
    },
    {
     "id": "multi-material-9",
-    "text": "With <code>support_filament_mapping</code>, apply the map atomically with the start of <code>print.gcode_file</code> and for that job only, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
+    "text": "With <code>support_filament_mapping</code>, apply the map atomically with the start, <code>print.project_file</code> or <code>print.gcode_file</code>, and for that job only, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
    },
    {
     "id": "multi-material-10",

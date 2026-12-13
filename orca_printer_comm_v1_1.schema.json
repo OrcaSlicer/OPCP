@@ -25,6 +25,7 @@
     { "$ref": "#/$defs/PrintSetFan" },
     { "$ref": "#/$defs/PrintCloseAirFilt" },
     { "$ref": "#/$defs/PrintGcodeLine" },
+    { "$ref": "#/$defs/PrintProjectFile" },
     { "$ref": "#/$defs/PrintGcodeFile" },
     { "$ref": "#/$defs/PrintSetExtrusionLength" },
     { "$ref": "#/$defs/PrintSelectExtruder" },
@@ -1035,7 +1036,32 @@
       },
       "additionalProperties": true
     },
+    "PrintProjectFile": {
+      "description": "print.project_file: start one plate of a sliced project, a .gcode.3mf in the gcodes root (OPCP, Files and print jobs: Starting a print).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["param", "file"] },
+          "properties": {
+            "command": { "const": "project_file" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "param": { "type": "string", "pattern": "^Metadata/plate_[1-9][0-9]*\\.gcode$", "description": "The plate, named by its G-code in the archive." },
+            "file": { "type": "string", "minLength": 1, "description": "Path of the .gcode.3mf relative to the gcodes root." },
+            "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
     "PrintGcodeFile": {
+      "description": "print.gcode_file: start a plain .gcode in the gcodes root, the legacy form (OPCP, Files and print jobs: Starting a print).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["print"],
@@ -2059,7 +2085,8 @@
             "filament_total": { "type": "number", "description": "Reply: millimetres of filament." },
             "filament_weight_total": { "type": "number", "description": "Reply: grams." },
             "bed_temp": { "type": "integer", "description": "Reply: first-layer bed temperature, degrees Celsius." },
-            "nozzle_temp": { "type": "integer", "description": "Reply: first-layer nozzle temperature, degrees Celsius." }
+            "nozzle_temp": { "type": "integer", "description": "Reply: first-layer nozzle temperature, degrees Celsius." },
+            "plates": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Reply, for a .gcode.3mf: the plates the archive holds G-code for, ascending." }
           },
           "additionalProperties": true
         }

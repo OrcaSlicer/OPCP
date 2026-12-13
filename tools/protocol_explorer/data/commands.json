@@ -1046,10 +1046,45 @@
    "gateNote": ""
   },
   {
+   "name": "print.project_file",
+   "group": "Print control",
+   "dir": "Slicer → Printer",
+   "purpose": "Starts one plate of a sliced project, a .gcode.3mf already in the gcodes root",
+   "req": {
+    "print": {
+     "command": "project_file",
+     "sequence_id": "20054",
+     "param": "Metadata/plate_2.gcode",
+     "file": "Cube.gcode.3mf",
+     "filament_mapping": [
+      {
+       "filament_index": 0,
+       "ams_id": 0,
+       "slot_id": 2,
+       "extruder_id": 0
+      }
+     ]
+    }
+   },
+   "res": {
+    "print": {
+     "command": "project_file",
+     "sequence_id": "20054",
+     "result": 0
+    }
+   },
+   "notes": "How the Slicer starts its jobs. <code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>; a project sent for one plate keeps that plate's number. <code>file</code> is the archive's path relative to the <code>gcodes</code> root. The Printer refuses a file that is not a <code>.gcode.3mf</code> and a plate the archive holds no G-code for, and reports the plate's N as <code>plate_idx</code> while the job runs. <code>filament_mapping</code> works as on <code>print.gcode_file</code>.",
+   "level": "4",
+   "levelName": "4 · Printable",
+   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts",
+   "anchor": "05-commands.md#printproject_file",
+   "gateNote": ""
+  },
+  {
    "name": "print.gcode_file",
    "group": "Print control",
    "dir": "Slicer → Printer",
-   "purpose": "Starts printing a file already in the gcodes root",
+   "purpose": "Starts printing a plain .gcode already in the gcodes root, the legacy form",
    "req": {
     "print": {
      "command": "gcode_file",
@@ -1072,7 +1107,7 @@
      "result": 0
     }
    },
-   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools.",
+   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and <code>print.gcode_file</code> refuses one with -19. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts",
