@@ -1067,6 +1067,9 @@
      "sequence_id": "20054",
      "param": "Metadata/plate_2.gcode",
      "file": "Cube.gcode.3mf",
+     "timelapse": true,
+     "auto_bed_leveling": 2,
+     "extrude_cali_flag": 1,
      "filament_mapping": [
       {
        "filament_index": 0,
@@ -1101,6 +1104,8 @@
      "command": "gcode_file",
      "sequence_id": "20055",
      "param": "benchy.gcode",
+     "timelapse": false,
+     "auto_bed_leveling": 1,
      "filament_mapping": [
       {
        "filament_index": 0,
