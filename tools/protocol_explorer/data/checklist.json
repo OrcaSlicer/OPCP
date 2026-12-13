@@ -136,7 +136,7 @@
    },
    {
     "id": "controllable-13",
-    "text": "If you report <code>support_air_purification</code> <code>true</code>, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on <code>print.close_air_filt</code>, and change nothing outside stage 66."
+    "text": "If you report <code>support_air_purification</code> <code>1</code> or more, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on <code>print.close_air_filt</code>, and change nothing outside stage 66."
    }
   ]
  },

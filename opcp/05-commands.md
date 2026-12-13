@@ -15,7 +15,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 7. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the commands OPCP does not define, with `result -19` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
 8. SHOULD treat `print.emergency_stop`, and a `print.gcode_line` script that contains `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running ([`print.emergency_stop`](#printemergency_stop), [`print.gcode_line`](#printgcode_line)).
 9. SHOULD report which fans `print.set_fan` sets: the printer-wide ones, `fan_index` `2` and `3`, with the manifest flags `support_aux_fan` and `support_chamber_fan`, and whether each tool has a part-cooling fan, `fan_index` `1`, in its topology entry's `part_fan` ([`print.set_fan`](#printset_fan)).
-10. MUST, when you report `support_air_purification` `true`, implement [`print.close_air_filt`](#printclose_air_filt): report `stg_cur` `66` while you purify the chamber air after a print and stop the purification on that command, and change nothing when it arrives outside stage `66`.
+10. MUST, when you report `support_air_purification` `1` or more, implement [`print.close_air_filt`](#printclose_air_filt): report `stg_cur` `66` while you purify the chamber air after a print and stop the purification on that command, and change nothing when it arrives outside stage `66`.
 11. SHOULD use `result -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 12. MUST, when you implement `print.select_extruder`, refuse it while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
 13. MUST refuse [`print.home`](#printhome), [`print.xyz_ctrl`](#printxyz_ctrl), [`print.set_extrusion_length`](#printset_extrusion_length) and [`print.motors_off`](#printmotors_off) with `result -19` in the job states their entries name, and report how a homing ends in `home_state`.
@@ -54,9 +54,9 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.motors_off`](#printmotors_off) | 3 | S→P | Yes | — |
 | [`print.gcode_line`](#printgcode_line) | 3 | S→P | Yes | — |
 | [`print.print_speed`](#printprint_speed) | 3 | S→P | Yes | — |
-| [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field (manifest or status): `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup`; a client sends no other field ([`print.print_option`](#printprint_option)) |
+| [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field: `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup` (manifest or status); `nozzle_blob_detect` `support_nozzle_blob_detect`, `air_print_detect` `support_air_print_detect`, `air_purification` `support_air_purification` `1` or more (manifest) ([`print.print_option`](#printprint_option)) |
 | [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `topology.tools[]` is `false`; `2` and `3` with the manifest flags `support_aux_fan` and `support_chamber_fan` ([`print.set_fan`](#printset_fan)) |
-| [`print.close_air_filt`](#printclose_air_filt) | 3 | S→P | Yes | manifest flag `support_air_purification` `true`, while status `stg_cur` is `66` ([`print.close_air_filt`](#printclose_air_filt)) |
+| [`print.close_air_filt`](#printclose_air_filt) | 3 | S→P | Yes | manifest flag `support_air_purification` `1` or more, while status `stg_cur` is `66` ([`print.close_air_filt`](#printclose_air_filt)) |
 | [`system.ledctrl`](#systemledctrl) | 3 | S→P | Yes | — |
 | [`print.calibration`](#printcalibration) | 3 | S→P | Yes | — (each `option` bit has its own flag, [`print.calibration`](#printcalibration)) |
 | [`print.extrusion_cali_set`](#printextrusion_cali_set) | 3 | S→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
@@ -577,27 +577,23 @@ The speed factor each level selects is the Printer's choice, for example 50, 100
 
 ### `print.print_option`
 
-Sets printer options.\
+Turns the Printer's standing options on and off.\
 Slicer → Printer · Level 3, gated
 
-Each request carries one or more of the fields below; at least one is required. The Slicer sends one option per request.
+Each field is a setting the Printer keeps for every job until it is changed again, such as its prompt sounds or its tangle detection. A job carries no options of its own. Each request carries one or more of the fields below; at least one is required. The Slicer sends one option per request.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `option` | integer | No | Bit field; bit 0 is auto-recovery and accompanies `auto_recovery`. |
 | `auto_recovery` | boolean | No | Recover from step loss. |
 | `sound_enable` | boolean | No | Prompt sounds. |
-| `nozzle_blob_detect` | boolean | No | Nozzle blob detection. |
+| `nozzle_blob_detect` | boolean | No | Nozzle blob detection: the Printer watches for filament clumped on the nozzle. |
 | `filament_tangle_detect` | boolean | No | Tangle detection. |
 | `auto_switch_filament` | boolean | No | Feeder auto-refill. |
-| `air_print_detect` | boolean | No | Air-printing detection. |
-| `air_purification` | integer | No | Air purification at print end: `0` off, `1` inside, `2` outside. |
-| `nozzle_blob_detect_v2` | integer | No | Smart blob detection: `0` off, `1` on, `2` auto. |
-| `fan_speed` | integer | No | Part fan, 0–255. |
-| `aux_fan_speed` | integer | No | Auxiliary fan, 0–255. |
-| `chamber_fan_speed` | integer | No | Chamber fan, 0–255. |
+| `air_print_detect` | boolean | No | Air-printing detection: the Printer watches for a nozzle that extrudes nothing. |
+| `air_purification` | integer | No | Chamber-air purification at the end of a print: `0` off, `1` filtered inside the build space, `2` exhausted out of the Printer. |
 
-**Reply:** plain ack. **Errors:** `-19` no known option, wrong type, out-of-range fan value, or the fan cannot be controlled.
+**Reply:** plain ack. **Errors:** `-19` for a request with no known option, a value of the wrong type or out of range, or an option the Printer does not offer.
 
 The signal by which a Printer says it accepts each field:
 
@@ -607,9 +603,11 @@ The signal by which a Printer says it accepts each field:
 | `sound_enable` | `support_prompt_sound` `true` (manifest or status) |
 | `filament_tangle_detect` | `support_filament_tangle_detect` `true` (manifest or status) |
 | `auto_switch_filament` | `support_filament_backup` `true` (manifest or status) |
-| the other fields | none: no OPCP signal offers them, and a client does not send them |
+| `nozzle_blob_detect` | `support_nozzle_blob_detect` `true` (manifest) |
+| `air_print_detect` | `support_air_print_detect` `true` (manifest) |
+| `air_purification` | `support_air_purification` `1` or more (manifest); `2` only when it is `2` |
 
-A Printer reports the setting in effect of the six boolean options in `print_options` ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)). No status field reports `air_purification` or `nozzle_blob_detect_v2`.
+A client sends a field only when its signal offers it. A Printer reports the setting in effect of each option it offers in `print_options` ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
 
 ```json
 {"print":{"command":"print_option","sequence_id":"20045","sound_enable":false}}
@@ -648,7 +646,7 @@ Two kinds of field say which fans a Printer has. The manifest flags `support_aux
 Stops the chamber-air purification a Printer runs after a print.\
 Slicer → Printer · Level 3, gated
 
-Some Printers clean the air of the build space when a print ends, such as the purification that [`print.print_option`](#printprint_option) `air_purification` turns on. While it runs, the Printer reports `stg_cur` `66`, "Purifying the chamber air", with `66` in `stg` ([Stage fields](04-status-reporting.md#stage-fields)). A client offers to skip the purification while `stg_cur` is `66` and the manifest flag `support_air_purification` is `true`.
+Some Printers clean the air of the build space when a print ends, such as the purification that [`print.print_option`](#printprint_option) `air_purification` turns on. While it runs, the Printer reports `stg_cur` `66`, "Purifying the chamber air", with `66` in `stg` ([Stage fields](04-status-reporting.md#stage-fields)). A client offers to skip the purification while `stg_cur` is `66` and the manifest flag `support_air_purification` is `1` or more.
 
 No request fields.
 
@@ -1385,7 +1383,7 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `re
 - [ ] Treat `print.emergency_stop`, and any `gcode_line` containing `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running.
 - [ ] Pass every other `gcode_line` script to the firmware unchanged.
 - [ ] Implement `print.set_fan` for `fan_index` `1`, the active tool's part-cooling fan, `2` auxiliary and `3` chamber, rounding `speed`, a percentage, to your fan's steps; report `support_aux_fan` and `support_chamber_fan` in the manifest, set each tool's `part_fan`, and answer `-19` for a fan you do not have.
-- [ ] If you purify the chamber air after a print and report `support_air_purification` `true`: report `stg_cur` `66` while you purify, stop on the command, and change nothing when it arrives outside stage `66`.
+- [ ] If you purify the chamber air after a print and report `support_air_purification` `1` or more: report `stg_cur` `66` while you purify, stop on the command, and change nothing when it arrives outside stage `66`.
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
 - [ ] Use `set_ctt` / `ams_change_filament` `result -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
 - [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `result -19`.

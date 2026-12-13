@@ -705,7 +705,7 @@
    "name": "print.print_option",
    "group": "Fans and lights",
    "dir": "Slicer → Printer",
-   "purpose": "Sets printer options such as prompt sounds and detection switches",
+   "purpose": "Turns the Printer's standing options on and off, such as prompt sounds and detection switches",
    "req": {
     "print": {
      "command": "print_option",
@@ -720,10 +720,10 @@
      "result": 0
     }
    },
-   "notes": "The Slicer sends one option per request.",
+   "notes": "Each field is a setting the Printer keeps for every job until it is changed again, offered by its own flag. The Slicer sends one option per request; a Printer reports each setting back in <code>print_options</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "one flag per field (manifest or status): <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code>; a client sends no other field (<code>print.print_option</code>)",
+   "gate": "one flag per field: <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code> (manifest or status); <code>nozzle_blob_detect</code> <code>support_nozzle_blob_detect</code>, <code>air_print_detect</code> <code>support_air_print_detect</code>, <code>air_purification</code> <code>support_air_purification</code> <code>1</code> or more (manifest) (<code>print.print_option</code>)",
    "anchor": "05-commands.md#printprint_option",
    "gateNote": ""
   },
@@ -775,7 +775,7 @@
    "notes": "No request fields. Offered while <code>stg_cur</code> is <code>66</code>, Purifying the chamber air. Outside stage 66 it changes nothing and is answered -19.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "manifest flag <code>support_air_purification</code> <code>true</code>, while status <code>stg_cur</code> is <code>66</code> (<code>print.close_air_filt</code>)",
+   "gate": "manifest flag <code>support_air_purification</code> <code>1</code> or more, while status <code>stg_cur</code> is <code>66</code> (<code>print.close_air_filt</code>)",
    "gateNote": "",
    "anchor": "05-commands.md#printclose_air_filt"
   },

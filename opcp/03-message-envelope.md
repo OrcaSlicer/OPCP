@@ -255,7 +255,6 @@ The command classes:
 |---|---|
 | Temperatures | Degrees Celsius, JSON number (the Slicer sends integers). |
 | Lengths and distances | Millimetres, JSON number. |
-| Fan speeds in `print.print_option` | Integer `0`–`255`. |
 | Speed level (`print.print_speed`) | **String** `"1"`–`"4"`. |
 | Nozzle diameter in calibration commands | **String** of a decimal number of millimetres, such as `"0.4"`; `"0"` when the sender has no diameter to give. |
 | Calibration coefficients inside `filaments[]` (`k_value`, `n_coef`, `max_volumetric_speed`, `def_flow_ratio`) | **Strings** of decimal numbers. |

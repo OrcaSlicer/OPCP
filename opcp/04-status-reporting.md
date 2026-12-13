@@ -598,7 +598,7 @@ A client presents each change of `print_error` to a new positive value other tha
 |---|---|---|---|
 | `homed_axes` | string | no | The axes that are homed, as the lowercase letters `x`, `y` and `z` in that order; `""` when none is. Homing an axis adds its letter. Turning the motors off ([`print.motors_off`](05-commands.md#printmotors_off), or the firmware's own command) and a firmware restart remove them |
 | `home_state` | string | no | The outcome of [`print.home`](05-commands.md#printhome): `"homing"` from the moment the Printer accepts it until homing ends, then `"idle"`, or `"failed"` until the next `print.home`; `"idle"` before any homing. A Printer that accepts `print.home` MUST send it. It reports `"failed"` also when the firmware disconnects or restarts during homing |
-| `print_options` | object | no | The setting in effect of each print option the Printer offers and can read back, as a boolean keyed by its [`print.print_option`](05-commands.md#printprint_option) field: `auto_recovery`, `sound_enable`, `nozzle_blob_detect`, `filament_tangle_detect`, `auto_switch_filament` or `air_print_detect` |
+| `print_options` | object | no | The setting in effect of each print option the Printer offers and can read back, keyed by its [`print.print_option`](05-commands.md#printprint_option) field: the booleans `auto_recovery`, `sound_enable`, `nozzle_blob_detect`, `filament_tangle_detect`, `auto_switch_filament` and `air_print_detect`, and `air_purification` as its integer `0` to `2` |
 
 - A Printer that sends any of these fields MUST send it in every full snapshot, and in a diff whenever it changes. A diff carries only the `print_options` keys that changed ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 - When homing ends, `homed_axes` reports the homed axes.
@@ -736,7 +736,7 @@ A client gates these commands on the manifest:
 | `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.auto_stop_ams_dry` | `support_fms` is `true` |
 | `print.ams_get_rfid` | `support_fms` is `true`, for a slot of a unit whose `material_units[]` entry has `rfid` `true` |
 | `filament_mapping` on `print.project_file` and `print.gcode_file` | `support_filament_mapping` is `true` |
-| `print.close_air_filt` | `support_air_purification` is `true`, while status `stg_cur` is `66` |
+| `print.close_air_filt` | `support_air_purification` is `1` or more, while status `stg_cur` is `66` |
 | `print.ams_filament_drying` | `support_remote_dry` is `true`, for a unit whose `material_units[]` entry has `dryer` `true` |
 | `camera.ipcam_timelapse` | `support_timelapse` is `true` (manifest or status) |
 | `camera.ipcam_get_media_info`, `camera.ipcam_delete_oldest_timelapse` | `support_timelapse` is `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
@@ -769,7 +769,7 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_fms` | boolean, manifest | Bridges the physical filament commands: `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.ams_get_rfid` and `print.auto_stop_ams_dry` ([Loading, unloading and box control](06-filament.md#loading-unloading-and-box-control)) |
 | `support_filament_mapping` | boolean, manifest | Accepts `filament_mapping` on `print.project_file` and `print.gcode_file` ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)) |
 | `support_remote_dry` | boolean, manifest | Accepts [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) for every unit whose `material_units[]` entry has `dryer` `true` |
-| `support_air_purification` | boolean, manifest | Purifies the chamber air after a print, reporting `stg_cur` `66`, and stops it on [`print.close_air_filt`](05-commands.md#printclose_air_filt) |
+| `support_air_purification` | integer, manifest | `0` none. `1`: purifies the chamber air after a print by filtering it inside the build space, reporting `stg_cur` `66`; stops it on [`print.close_air_filt`](05-commands.md#printclose_air_filt); accepts [`print.print_option`](05-commands.md#printprint_option) `air_purification` `0` and `1`. `2`: as `1`, and can also exhaust the air out of the Printer, `air_purification` `2` |
 | `support_send_to_sd` | boolean | Accepts files sent to its storage ([Files and print jobs](07-files-and-print-jobs.md)) |
 | `support_bed_leveling` | integer | `0` none, `1` on/off, `2` automatic. Non-zero: `print.calibration` bit 1 levels the bed |
 | `support_chamber` | boolean | The build space is enclosed |
@@ -778,6 +778,7 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse`; accepts `camera.ipcam_timelapse`, which turns recording on and off, and answers the timelapse storage check ([Camera control commands](08-camera.md#camera-control-commands), [Timelapse storage](08-camera.md#timelapse-storage)) |
 | `support_first_layer_inspect`, `support_ai_monitoring`, `support_build_plate_marker_detect` | boolean | Accepts `xcam.xcam_control_set` for `first_layer_inspector`, `printing_monitor` and `buildplate_marker_detector` respectively |
 | `support_lidar_calibration` | boolean | With `support_ai_monitoring`: accepts `print.calibration` bit 0 |
+| `support_nozzle_blob_detect`, `support_air_print_detect` | boolean, manifest | Accepts `print.print_option` `nozzle_blob_detect` and `air_print_detect` respectively |
 | `support_auto_recovery_step_loss`, `support_prompt_sound`, `support_filament_tangle_detect`, `support_filament_backup` | boolean | Accepts `print.print_option` `auto_recovery`, `sound_enable`, `filament_tangle_detect` and `auto_switch_filament` respectively |
 | `support_update_remain` | boolean | Accepts `print.ams_user_setting` `calibrate_remain_flag` |
 | `support_1080dpi` | boolean | Accepts `camera.ipcam_resolution_set` `"1080p"` |
@@ -791,7 +792,7 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_flow_ratio_calibration` | boolean, manifest | Runs flow-ratio calibration: accepts [`print.flowrate_cali`](05-commands.md#printflowrate_cali) and `print.flowrate_get_result` |
 | `support_door_check` | boolean, manifest | Senses its door opening, and accepts [`system.set_door_stat`](05-commands.md#systemset_door_stat) |
 | `support_tool_select` | boolean, manifest | Has two to fifteen tools, each reachable with [`print.select_extruder`](05-commands.md#printselect_extruder) (below) |
-| `support_print_all`, `support_print_without_sd`, `support_tunnel_mqtt`, `support_nozzle_blob_detect`, `support_ams_humidity`, `support_command_ams_switch`, `support_flow_calibration`, `support_auto_flow_calibration`, `support_chamber_temp_display`, `support_chamber_temp_switch_heating`, `support_build_plate_marker_detect_type` | — | Reserved, with no meaning in OPCP 1.1. A Printer leaves them out |
+| `support_print_all`, `support_print_without_sd`, `support_tunnel_mqtt`, `support_ams_humidity`, `support_command_ams_switch`, `support_flow_calibration`, `support_auto_flow_calibration`, `support_chamber_temp_display`, `support_chamber_temp_switch_heating`, `support_build_plate_marker_detect_type` | — | Reserved, with no meaning in OPCP 1.1. A Printer leaves them out |
 
 A Printer sends `support_tool_select: true` only when it has two to fifteen tools and can switch to each of them with `print.select_extruder`, and `false` when it knows that this does not hold: one tool, more than fifteen, or a tool it cannot switch to. Until it knows, for example before it has read its firmware's configuration, it leaves the flag out. The flag says nothing about the moment: a Printer that sends `true` still refuses a switch while a job is printing or paused ([`print.select_extruder`](05-commands.md#printselect_extruder)).
 

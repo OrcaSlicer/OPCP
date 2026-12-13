@@ -255,9 +255,13 @@
                   "description": "Accepts print.ams_filament_drying for every unit whose material_units entry has dryer true."
                 },
                 "support_air_purification": {
-                  "type": ["boolean", "null"],
-                  "description": "Purifies the chamber air after a print, reporting stg_cur 66, and stops it on print.close_air_filt."
+                  "type": ["integer", "null"],
+                  "minimum": 0,
+                  "maximum": 2,
+                  "description": "0 none. 1: purifies the chamber air after a print by filtering it inside, reporting stg_cur 66; stops it on print.close_air_filt; accepts print.print_option air_purification 0 and 1. 2: as 1, and can also exhaust it outside, air_purification 2."
                 },
+                "support_nozzle_blob_detect": { "type": ["boolean", "null"], "description": "Accepts print.print_option nozzle_blob_detect." },
+                "support_air_print_detect": { "type": ["boolean", "null"], "description": "Accepts print.print_option air_print_detect." },
                 "support_tool_select": { "type": ["boolean", "null"], "description": "Has two to fifteen tools, each reachable with print.select_extruder." },
                 "support_skip_objects": { "type": ["boolean", "null"], "description": "Skips objects of the running print on print.skip_objects, and reports them in s_obj." },
                 "support_pa_calibration": { "type": ["boolean", "null"], "description": "Runs pressure-advance calibration: accepts print.extrusion_cali and print.extrusion_cali_get_result." },
@@ -504,7 +508,11 @@
             },
             "homed_axes": { "type": "string", "pattern": "^x?y?z?$", "description": "The homed axes, lower case, in the order x, y, z. OPCP, Status reporting: Homed axes and print options." },
             "home_state": { "type": "string", "enum": ["idle", "homing", "failed"], "description": "The outcome of print.home. OPCP, Status reporting: Homed axes and print options." },
-            "print_options": { "type": "object", "additionalProperties": { "type": "boolean" } },
+            "print_options": {
+              "type": "object",
+              "properties": { "air_purification": { "type": "integer", "enum": [0, 1, 2] } },
+              "additionalProperties": { "type": "boolean" }
+            },
             "ams_status": { "type": "integer", "minimum": 0, "maximum": 511, "description": "main << 8 | sub: main 1 while a load or an unload runs, sub its step. OPCP, Status reporting: Filament change progress." },
             "ams": {
               "type": "object",
@@ -961,16 +969,12 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "option": { "type": "integer" },
             "auto_recovery": { "type": "boolean" },
-            "fan_speed": { "type": "integer", "minimum": 0, "maximum": 255 },
-            "aux_fan_speed": { "type": "integer", "minimum": 0, "maximum": 255 },
-            "chamber_fan_speed": { "type": "integer", "minimum": 0, "maximum": 255 },
             "auto_switch_filament": { "type": "boolean" },
             "air_print_detect": { "type": "boolean" },
             "nozzle_blob_detect": { "type": "boolean" },
             "sound_enable": { "type": "boolean" },
             "filament_tangle_detect": { "type": "boolean" },
-            "air_purification": { "type": "integer", "enum": [0, 1, 2] },
-            "nozzle_blob_detect_v2": { "type": "integer", "enum": [0, 1, 2] }
+            "air_purification": { "type": "integer", "enum": [0, 1, 2] }
           },
           "additionalProperties": true
         }
