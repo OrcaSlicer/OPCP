@@ -738,7 +738,12 @@ A client gates these commands on the manifest:
 | `filament_mapping` on `print.gcode_file` | `support_filament_mapping` is `true` |
 | `print.close_air_filt` | `support_air_purification` is `true`, while status `stg_cur` is `66` |
 | `print.ams_filament_drying` | `support_remote_dry` is `true`, for a unit whose `material_units[]` entry has `dryer` `true` |
+| `camera.ipcam_timelapse` | `support_timelapse` is `true` (manifest or status) |
 | `camera.ipcam_get_media_info`, `camera.ipcam_delete_oldest_timelapse` | `support_timelapse` is `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
+| `print.skip_objects` | `support_skip_objects` is `true` |
+| `print.extrusion_cali`, `print.extrusion_cali_get_result` | `support_pa_calibration` is `true` |
+| `print.flowrate_cali`, `print.flowrate_get_result` | `support_flow_ratio_calibration` is `true` |
+| `system.set_door_stat` | `support_door_check` is `true` |
 
 Other flags gate other commands, as the [Capability flags](#capability-flags) table and the [command summary](05-commands.md#summary) give them. A client may send every other command without a gate, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 7).
 
@@ -770,7 +775,7 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_chamber` | boolean | The build space is enclosed |
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest; in `push_status` with `support_chamber_temp_edit_range` `[min, max]` | Accepts `print.set_ctt` within the range |
 | `support_aux_fan`, `support_chamber_fan` | boolean, manifest | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3` |
-| `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse`, and answers the timelapse storage check ([Timelapse storage](08-camera.md#timelapse-storage)) |
+| `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse`; accepts `camera.ipcam_timelapse`, which turns recording on and off, and answers the timelapse storage check ([Camera control commands](08-camera.md#camera-control-commands), [Timelapse storage](08-camera.md#timelapse-storage)) |
 | `support_first_layer_inspect`, `support_ai_monitoring`, `support_build_plate_marker_detect` | boolean | Accepts `xcam.xcam_control_set` for `first_layer_inspector`, `printing_monitor` and `buildplate_marker_detector` respectively |
 | `support_lidar_calibration` | boolean | With `support_ai_monitoring`: accepts `print.calibration` bit 0 |
 | `support_auto_recovery_step_loss`, `support_prompt_sound`, `support_filament_tangle_detect`, `support_filament_backup` | boolean | Accepts `print.print_option` `auto_recovery`, `sound_enable`, `filament_tangle_detect` and `auto_switch_filament` respectively |
@@ -781,6 +786,10 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_user_preset` | boolean | Stores any `tray_info_idx`, user presets included |
 | `support_refresh_nozzle` | boolean | Accepts `print.refresh_nozzle` |
 | `support_save_remote_print_file_to_storage` | boolean | Accepts `system.print_cache_set` |
+| `support_skip_objects` | boolean, manifest | Skips objects of the running print on [`print.skip_objects`](05-commands.md#printskip_objects), and reports them in `s_obj` |
+| `support_pa_calibration` | boolean, manifest | Runs pressure-advance calibration: accepts [`print.extrusion_cali`](05-commands.md#printextrusion_cali) and `print.extrusion_cali_get_result` |
+| `support_flow_ratio_calibration` | boolean, manifest | Runs flow-ratio calibration: accepts [`print.flowrate_cali`](05-commands.md#printflowrate_cali) and `print.flowrate_get_result` |
+| `support_door_check` | boolean, manifest | Senses its door opening, and accepts [`system.set_door_stat`](05-commands.md#systemset_door_stat) |
 | `support_tool_select` | boolean, manifest | Has two to fifteen tools, each reachable with [`print.select_extruder`](05-commands.md#printselect_extruder) (below) |
 | `support_print_all`, `support_print_without_sd`, `support_tunnel_mqtt`, `support_nozzle_blob_detect`, `support_ams_humidity`, `support_command_ams_switch`, `support_flow_calibration`, `support_auto_flow_calibration`, `support_chamber_temp_display`, `support_chamber_temp_switch_heating`, `support_build_plate_marker_detect_type` | — | Reserved, with no meaning in OPCP 1.1. A Printer leaves them out |
 

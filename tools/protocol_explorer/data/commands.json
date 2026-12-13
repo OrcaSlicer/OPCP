@@ -1109,7 +1109,7 @@
    "name": "files.list",
    "group": "Files",
    "dir": "Slicer → Printer",
-   "purpose": "Lists one directory level of the gcodes or timelapse root",
+   "purpose": "Lists one directory level of the gcodes or timelapse root, filtered, sorted and a page at a time",
    "req": {
     "files": {
      "command": "list",
@@ -1148,10 +1148,11 @@
        "modified": 1762998000
       }
      ],
+     "total": 3,
      "truncated": false
     }
    },
-   "notes": "<code>root</code> is <code>gcodes</code> (default) or <code>timelapse</code>; an omitted or empty <code>path</code> names the root. Directories first, then files, each sorted by name, never recursive. The whole reply stays within 56 KiB: the Printer drops entries from the end and sets <code>truncated</code>. A <code>path</code> that names a file fails with -19.",
+   "notes": "<code>root</code> is <code>gcodes</code> (default) or <code>timelapse</code>; an omitted or empty <code>path</code> names the root. Never recursive. <code>filter</code>, an RE2 regular expression, keeps the files whose names match it and every directory; <code>sort</code> (<code>name</code>, <code>modified</code> or <code>size</code>) and <code>order</code> (<code>asc</code> or <code>desc</code>) order directories first, then files; <code>offset</code> skips that many entries. <code>total</code> counts the entries after the filter. The whole reply stays within 56 KiB: the Printer ends <code>entries</code> early and sets <code>truncated</code>, and the client reads on with a larger <code>offset</code>. A <code>path</code> that names a file, an unknown <code>sort</code> or <code>order</code>, and an invalid <code>filter</code> fail with -19.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",
@@ -1620,7 +1621,7 @@
    "notes": "Report the value in <code>ipcam.timelapse</code>.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status)",
    "anchor": "05-commands.md#camera-and-ai-detection",
    "gateNote": ""
   },
@@ -1787,7 +1788,7 @@
    "notes": "<code>obj_list</code> holds object ids from the print's object table.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_skip_objects</code> <code>true</code>",
    "anchor": "05-commands.md#printskip_objects",
    "gateNote": ""
   },
@@ -1904,7 +1905,7 @@
    "notes": "<code>nozzle_diameter</code> is a string. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; for a slot that reaches several tools, its <code>extruder_id</code> decides.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_pa_calibration</code> <code>true</code>",
    "anchor": "05-commands.md#printextrusion_cali",
    "gateNote": ""
   },
@@ -1942,7 +1943,7 @@
    "notes": "",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_pa_calibration</code> <code>true</code>",
    "anchor": "05-commands.md#printextrusion_cali_get_result",
    "gateNote": ""
   },
@@ -1972,7 +1973,7 @@
    "notes": "Apply it or answer -19.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "status <code>cali_version</code> ≥ 0",
    "anchor": "05-commands.md#printextrusion_cali_sel",
    "gateNote": ""
   },
@@ -2013,7 +2014,7 @@
    "notes": "",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_flow_ratio_calibration</code> <code>true</code>",
    "anchor": "05-commands.md#printflowrate_cali",
    "gateNote": ""
   },
@@ -2050,7 +2051,7 @@
    "notes": "",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_flow_ratio_calibration</code> <code>true</code>",
    "anchor": "05-commands.md#printflowrate_get_result",
    "gateNote": ""
   },
@@ -2076,7 +2077,7 @@
    "notes": "<code>config</code>: 0 ignore, 1 warn, 2 pause the print.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "",
+   "gate": "manifest flag <code>support_door_check</code> <code>true</code>",
    "anchor": "05-commands.md#systemset_door_stat",
    "gateNote": ""
   },

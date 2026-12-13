@@ -2593,7 +2593,7 @@
    "type": "boolean",
    "req": "",
    "reqHtml": "",
-   "html": "Records timelapses, reported in <code>ipcam.timelapse</code>, and answers the timelapse storage check (<a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
+   "html": "Records timelapses, reported in <code>ipcam.timelapse</code>; accepts <code>camera.ipcam_timelapse</code>, which turns recording on and off, and answers the timelapse storage check (<a href=\"08-camera.md#camera-control-commands\">Camera control commands</a>, <a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2792,6 +2792,82 @@
    "req": "",
    "reqHtml": "",
    "html": "Accepts <code>system.print_cache_set</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_skip_objects",
+   "names": [
+    "support_skip_objects"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Skips objects of the running print on <a href=\"05-commands.md#printskip_objects\"><code>print.skip_objects</code></a>, and reports them in <code>s_obj</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_pa_calibration",
+   "names": [
+    "support_pa_calibration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Runs pressure-advance calibration: accepts <a href=\"05-commands.md#printextrusion_cali\"><code>print.extrusion_cali</code></a> and <code>print.extrusion_cali_get_result</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_flow_ratio_calibration",
+   "names": [
+    "support_flow_ratio_calibration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Runs flow-ratio calibration: accepts <a href=\"05-commands.md#printflowrate_cali\"><code>print.flowrate_cali</code></a> and <code>print.flowrate_get_result</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_door_check",
+   "names": [
+    "support_door_check"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Senses its door opening, and accepts <a href=\"05-commands.md#systemset_door_stat\"><code>system.set_door_stat</code></a>",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",

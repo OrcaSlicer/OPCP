@@ -171,7 +171,7 @@
    },
    {
     "id": "printable-7",
-    "text": "Answer <code>files.list</code> (one level, the whole reply within 56 KiB), <code>files.metadata</code> and <code>files.delete</code>, which in the <code>timelapse</code> root deletes a video with its picture; answer <code>files.move</code>, <code>files.mkdir</code> and <code>files.rmdir</code>, or -19 to each you leave out."
+    "text": "Answer <code>files.list</code> (one level, filtered, sorted and from <code>offset</code> as asked, with <code>total</code>, the whole reply within 56 KiB), <code>files.metadata</code> and <code>files.delete</code>, which in the <code>timelapse</code> root deletes a video with its picture; answer <code>files.move</code>, <code>files.mkdir</code> and <code>files.rmdir</code>, or -19 to each you leave out."
    },
    {
     "id": "printable-8",
@@ -257,7 +257,7 @@
    },
    {
     "id": "camera-5",
-    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_timelapse</code>, <code>ipcam_resolution_set</code> and <code>ipcam_cap_pic_set</code> for the settings your camera has, report the new values in <code>ipcam</code>, and answer -19 for the rest."
+    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_resolution_set</code> and <code>ipcam_cap_pic_set</code> for the settings your camera has, and <code>ipcam_timelapse</code> when you report <code>support_timelapse</code>, report the new values in <code>ipcam</code>, and answer -19 for the rest."
    },
    {
     "id": "camera-6",

@@ -126,7 +126,7 @@ A client reads and changes the Printer's storage with commands in the `files` na
 | Operation | Wire | Answer | Level 4 |
 |---|---|---|---|
 | Free space | `files.space` | `free_bytes` ([Free space](#free-space)) | MUST |
-| List a directory | `files.list` | `root`, `path`, `entries[]`, `truncated` ([Listing a directory](#listing-a-directory)) | MUST |
+| List a directory, sorted, filtered and a page at a time | `files.list` | `root`, `path`, `entries[]`, `total`, `truncated` ([Listing a directory](#listing-a-directory)) | MUST |
 | A file's metadata | `files.metadata` | `path`, `size`, `modified`, `estimated_time`, `filament_total`, `filament_weight_total`, `bed_temp`, `nozzle_temp` ([File metadata](#file-metadata)) | MUST |
 | Delete a file | `files.delete` | `path` ([Deleting and moving files](#deleting-and-moving-files)) | MUST |
 | Rename or move a file, create or remove a directory | `files.move`, `files.mkdir`, `files.rmdir` | `path`, and `to` for `files.move` | MAY; a Printer without one answers `-19` |
@@ -207,6 +207,10 @@ The request carries no field but `command` and `sequence_id`.
 |---|---|---|---|
 | `root` | string | no | `gcodes` (default) or `timelapse` |
 | `path` | string | no | Directory relative to the root. Omitted or empty: the root itself. |
+| `sort` | string | no | The key the entries are sorted by: `name` (default), `modified` or `size` |
+| `order` | string | no | `asc` (default) or `desc` |
+| `filter` | string | no | A regular expression in [RE2 syntax](https://github.com/google/re2/wiki/Syntax), at most 256 characters, that a file's `name` must match to be listed. Omitted or empty: every file |
+| `offset` | integer | no | ≥ 0. How many entries, in the sorted order, come before the first one the reply carries. Default `0` |
 
 ```json
 {
@@ -221,6 +225,7 @@ The request carries no field but `command` and `sequence_id`.
       { "name": "Cube.gcode", "path": "Cube.gcode", "is_dir": false, "size": 1834512, "modified": 1763012345 },
       { "name": "Vase.gcode.3mf", "path": "Vase.gcode.3mf", "is_dir": false, "size": 2241907, "modified": 1762998000 }
     ],
+    "total": 3,
     "truncated": false
   }
 }
@@ -229,15 +234,30 @@ The request carries no field but `command` and `sequence_id`.
 | Reply field | Type | Required | Description |
 |---|---|---|---|
 | `root`, `path` | string | yes | Echo of the listed directory |
-| `entries` | array | yes | One directory level, never recursive. Directories first, then files, each sorted by name. |
+| `entries` | array | yes | One directory level, never recursive, in the order the request asks for (below) |
 | `entries[].name` | string | yes | Base name |
 | `entries[].path` | string | yes | Path relative to the root, used in later commands and transfers |
 | `entries[].is_dir` | boolean | yes | `true` for a directory |
 | `entries[].size` | integer | yes | Bytes |
 | `entries[].modified` | number | yes | Unix seconds; a fraction is allowed |
-| `truncated` | boolean | yes | `true` when entries were left out to fit the reply. |
+| `total` | integer | yes | How many entries the directory holds after the filter, directories included: the length of the whole sorted list that `offset` counts into |
+| `truncated` | boolean | yes | `true` when entries that follow the last one in `entries` were left out to fit the reply |
 
-The whole serialized reply MUST stay within 56 KiB, inside the 64 KiB that OPCP allows any reply ([Size limits](03-message-envelope.md#size-limits)). A Printer drops entries from the end of `entries`, and sets `truncated: true`, until the whole reply fits. Version 1.1 defines no paging. A `path` that names a file, not a directory, fails with `-19`.
+The Printer builds the list in three steps:
+
+1. **Filter.** It keeps every directory, so that a client can still open one, and each file whose `name` the `filter` matches. The pattern matches anywhere in the name unless it uses `^` or `$`, and is case-sensitive unless it begins with `(?i)`.
+2. **Sort.** Directories come first, then files, each group sorted by `sort` in `order`. `name` compares names character by character by Unicode code point, with the ASCII letters `A` to `Z` read as `a` to `z`, and orders two names that differ only in such letters by code point. `modified` and `size` compare those fields, and order entries with equal values by name, ascending.
+3. **Page.** It skips the first `offset` entries and returns the ones that follow, as many as fit.
+
+The whole serialized reply MUST stay within 56 KiB, inside the 64 KiB that OPCP allows any reply ([Size limits](03-message-envelope.md#size-limits)). A Printer ends `entries` where the next entry would take the reply past that limit, and sets `truncated: true`. A client reads the entries left out by sending the same request with `offset` raised by the number of entries it received. Each request reads the directory as it is at that moment, so when files are added or removed between two requests, the next page can repeat or miss an entry. An `offset` at or past `total` is no error: the reply carries no entries.
+
+```json
+{"files":{"command":"list","sequence_id":"20072","root":"gcodes","path":"","sort":"modified","order":"desc","filter":"(?i)benchy","offset":0}}
+```
+
+This request asks for the newest files first, of those whose names contain `benchy` in any case, and the directories.
+
+A `path` that names a file, not a directory, fails with `-19`. So does a `sort` or an `order` the table does not give, and a `filter` that is not valid RE2 syntax or is longer than 256 characters (`"invalid filter"`). A Printer matches the filter in time that grows linearly with the name ([Input validation and path confinement](11-security.md#input-validation-and-path-confinement)).
 
 ### File metadata
 
@@ -598,7 +618,7 @@ Timelapse is a Printer-side feature. `print.gcode_file` carries no timelapse fla
 
 | Interaction | Wire | Notes |
 |---|---|---|
-| Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`. The Printer replies with `result` `0` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The success reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
+| Enable or disable recording | `{"camera":{"command":"ipcam_timelapse","sequence_id":"20021","control":"enable"}}` | `control` is `enable` or `disable`; a client sends it only while `support_timelapse` is `true` (manifest or status). The Printer replies with `result` `0` and reports the setting as `ipcam.timelapse` (`"enable"`/`"disable"`) in `push_status`. The success reply MAY echo `control` ([Reply fields](03-message-envelope.md#reply-fields)). |
 | List videos | `{"files":{"command":"list","sequence_id":"20022","root":"timelapse","path":""}}` | Videos are files in the `timelapse` root. A video there SHOULD be an MP4 file with H.264 video: clients play a fetched video as `video/mp4`. The list gives the videos only: a video's picture is not an entry of its own. |
 | Fetch a video | `GET /files/download?root=timelapse&path=…` | Served as `video/mp4`. With ranges, a player streams the video while it downloads ([Downloading a file](#downloading-a-file)). |
 | A video's picture | `GET /files/download?root=timelapse&path=…&part=thumbnail` | The `<name>.jpg` stored beside `<name>.mp4`; `204` when there is none. |
@@ -616,7 +636,7 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Implement `print.gcode_file`: confine `param` to `gcodes` (no escape, no dotfile, refusing a name only for a control character, whitespace, `;`, `#`, `*` or `\`), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print plate 1 of a `.gcode.3mf`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, and as `subtask_name` that file's name.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
-- [ ] Answer `files.list` with one directory level within 56 KiB for the whole reply, with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.
+- [ ] Answer `files.list` with one directory level, filtered, sorted and from `offset` as the request asks, within 56 KiB for the whole reply, with `total`, and with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.
 - [ ] Serve downloads from the `gcodes` and `timelapse` roots with `Range`, `ETag` and `If-Range`; with `part=thumbnail`, serve the file's picture (a QOI image converted to PNG), and `204` when it has none.
 - [ ] Keep every reply under 64 KiB, and keep the MQTT session serviced during long downloads and uploads.
-- [ ] Optional: `files.move`, `files.mkdir` and `files.rmdir` (`-19` without them), `camera.ipcam_timelapse` with videos in the `timelapse` root, listed without their pictures, and `gcode_file_prepare_percent` with `PREPARE` while the job is prepared.
+- [ ] Optional: `files.move`, `files.mkdir` and `files.rmdir` (`-19` without them), timelapses (`support_timelapse`), with `camera.ipcam_timelapse` and the videos in the `timelapse` root, listed without their pictures, and `gcode_file_prepare_percent` with `PREPARE` while the job is prepared.

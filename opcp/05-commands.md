@@ -22,6 +22,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 14. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
 15. MUST, with more than 15 tools, report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `result -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
 16. MUST answer `info.get_print_history` from all the history you keep, never from a cached copy, within 48 KiB ([`info.get_print_history`](#infoget_print_history)).
+17. MUST implement each command outside the levels whose gate you report: `print.skip_objects`, the pressure-advance and flow-ratio calibration commands and `system.set_door_stat` when you report their manifest flags `true`, and `print.extrusion_cali_sel` when you report `cali_version` ([Commands outside the levels](#commands-outside-the-levels)).
 
 ## Summary
 
@@ -82,22 +83,22 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.auto_stop_ams_dry`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_filament_drying`](#filament) | 5 | S→P | Yes | manifest flag `support_remote_dry` `true`, for a unit whose topology entry has `dryer` `true` |
 | [`camera.ipcam_record_set`](#camera-and-ai-detection) | 6 | S→P | Yes | status `ipcam.ipcam_dev` `"1"` or absent, and status `sdcard` `true` |
-| [`camera.ipcam_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | — |
+| [`camera.ipcam_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status) |
 | [`camera.ipcam_resolution_set`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_1080dpi` `true` (manifest or status) and more than one status `ipcam.resolution_supported` value |
 | [`camera.ipcam_cap_pic_set`](#camera-and-ai-detection) | 6 | S→P | Yes | status `ipcam.cap_pic` present |
 | [`camera.ipcam_get_media_info`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
 | [`camera.ipcam_delete_oldest_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), while status `ipcam.timelapse` is `"enable"` |
 | [`xcam.xcam_control_set`](#camera-and-ai-detection) | 6 | S→P | Yes | per module (manifest or status): `printing_monitor` `support_ai_monitoring`, `first_layer_inspector` `support_first_layer_inspect`, `buildplate_marker_detector` `support_build_plate_marker_detect` or status `xcam.buildplate_marker_detector`; the other detectors have no OPCP signal |
-| [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | — |
+| [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | manifest flag `support_skip_objects` `true` |
 | [`print.back_to_center`](#printback_to_center) | — | S→P | Yes | — |
 | [`print.select_extruder`](#printselect_extruder) | — | S→P | Yes | manifest flag `support_tool_select` `true` |
 | [`print.project_prepare`](#printproject_prepare) | — | →P | Yes | — |
-| [`print.extrusion_cali`](#printextrusion_cali) | — | S→P | Yes | — |
-| [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) | — | S→P | Yes | — |
-| [`print.extrusion_cali_sel`](#printextrusion_cali_sel) | — | S→P | Yes | — |
-| [`print.flowrate_cali`](#printflowrate_cali) | — | S→P | Yes | — |
-| [`print.flowrate_get_result`](#printflowrate_get_result) | — | S→P | Yes | — |
-| [`system.set_door_stat`](#systemset_door_stat) | — | S→P | Yes | — |
+| [`print.extrusion_cali`](#printextrusion_cali) | — | S→P | Yes | manifest flag `support_pa_calibration` `true` |
+| [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) | — | S→P | Yes | manifest flag `support_pa_calibration` `true` |
+| [`print.extrusion_cali_sel`](#printextrusion_cali_sel) | — | S→P | Yes | status `cali_version` ≥ 0 |
+| [`print.flowrate_cali`](#printflowrate_cali) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
+| [`print.flowrate_get_result`](#printflowrate_get_result) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
+| [`system.set_door_stat`](#systemset_door_stat) | — | S→P | Yes | manifest flag `support_door_check` `true` |
 | [`system.bind`](#vendor-cloud-binding) | — | →P | Yes | — |
 | [`system.connect`](#vendor-cloud-binding) | — | →P | Yes | — |
 | [`system.disconnect`](#vendor-cloud-binding) | — | →P | Yes | — |
@@ -705,9 +706,9 @@ The light nodes:
 
 ## Calibration
 
-The printer's built-in calibration routines ([`print.calibration`](#printcalibration)), pressure-advance calibration (`extrusion_cali*`), flow-ratio calibration (`flowrate_*`), and the nozzle re-read after a nozzle change ([`print.refresh_nozzle`](#printrefresh_nozzle)). All are Slicer → Printer. `print.calibration`, `print.extrusion_cali_set`, `print.extrusion_cali_del`, `print.extrusion_cali_get` and `print.refresh_nozzle` are level 3; the other five are outside the levels and are specified in [Commands outside the levels](#commands-outside-the-levels).
+The printer's built-in calibration routines ([`print.calibration`](#printcalibration)), pressure-advance calibration (`extrusion_cali*`), flow-ratio calibration (`flowrate_*`), and the nozzle re-read after a nozzle change ([`print.refresh_nozzle`](#printrefresh_nozzle)). All are Slicer → Printer. `print.calibration`, `print.extrusion_cali_set`, `print.extrusion_cali_del`, `print.extrusion_cali_get` and `print.refresh_nozzle` are level 3; the other five are outside the levels and are specified, each with its gate, in [Commands outside the levels](#commands-outside-the-levels).
 
-The status field `cali_version`, an integer at the top level of `push_status` that a Printer changes whenever its pressure-advance table changes, says the Printer keeps a table. With `cali_version` ≥ 0 a client may read the table with `print.extrusion_cali_get`, edit it with `print.extrusion_cali_set` and `print.extrusion_cali_del`, and store a manual result with `print.extrusion_cali_set`, and it reads the table again (with `filament_id` `""`) whenever `cali_version` changes. A Printer that omits `cali_version` receives none of the three. `cali_idx` is the index of an entry in the Printer's table, which the Printer assigns (in an `extrusion_cali_set` entry, `-1` or no `cali_idx` asks for a new entry); `confidence` in a result is `0` for a usable result and any other value for a failed calibration; `nozzle_id` is an opaque nozzle label that a client sends back as it received it. Nozzle diameters and coefficients are strings ([value conventions](03-message-envelope.md#value-conventions)).
+The status field `cali_version`, an integer at the top level of `push_status` that a Printer changes whenever its pressure-advance table changes, says the Printer keeps a table. With `cali_version` ≥ 0 a client may read the table with `print.extrusion_cali_get`, edit it with `print.extrusion_cali_set` and `print.extrusion_cali_del`, store a manual result with `print.extrusion_cali_set`, and select an entry for a slot with [`print.extrusion_cali_sel`](#printextrusion_cali_sel), and it reads the table again (with `filament_id` `""`) whenever `cali_version` changes. A Printer that omits `cali_version` receives none of the four. `cali_idx` is the index of an entry in the Printer's table, which the Printer assigns (in an `extrusion_cali_set` entry, `-1` or no `cali_idx` asks for a new entry); `confidence` in a result is `0` for a usable result and any other value for a failed calibration; `nozzle_id` is an opaque nozzle label that a client sends back as it received it. Nozzle diameters and coefficients are strings ([value conventions](03-message-envelope.md#value-conventions)).
 
 A request or a reply that names a slot names it by `ams_id` and `slot_id`, in every entry ([Slot identity](06-filament.md#slot-identity)); a Printer ignores `tray_id` wherever a request carries it. Beside the pair, `extruder_id`, and `nozzle_id` where an entry carries it, say on which tool a calibration runs or for which tool and nozzle its result is stored: for a slot that reaches more than one tool, the entry's `extruder_id` decides. On a Printer with more than 15 tools, an `extruder_id` other than 0 is refused with `-19` ([Tool status](04-status-reporting.md#tool-status)).
 
@@ -960,7 +961,7 @@ Slicer → Printer · Level 4
 | Command | Key fields | Purpose |
 |---|---|---|
 | [`files.space`](07-files-and-print-jobs.md#free-space) | — | Free space in the `gcodes` root, as `free_bytes`. |
-| [`files.list`](07-files-and-print-jobs.md#listing-a-directory) | `root`, `path` | One directory level, as `entries[]` and `truncated`. |
+| [`files.list`](07-files-and-print-jobs.md#listing-a-directory) | `root`, `path`, `sort`, `order`, `filter`, `offset` | One directory level, filtered, sorted and a page at a time, as `entries[]`, `total` and `truncated`. |
 | [`files.metadata`](07-files-and-print-jobs.md#file-metadata) | `root`, `path` (required) | Print time, filament and temperatures of a file. |
 | [`files.delete`](07-files-and-print-jobs.md#deleting-and-moving-files) | `path` | Delete a file. |
 | [`files.move`](07-files-and-print-jobs.md#deleting-and-moving-files) | `path`, `to` | Rename or move a file. |
@@ -974,7 +975,7 @@ The byte transfers, [downloading a file](07-files-and-print-jobs.md#downloading-
 ```
 
 ```json
-{"files":{"command":"list","sequence_id":"20050","result":0,"root":"gcodes","path":"","entries":[{"name":"benchy.gcode","path":"benchy.gcode","is_dir":false,"size":1843200,"modified":1794815000.5}],"truncated":false}}
+{"files":{"command":"list","sequence_id":"20050","result":0,"root":"gcodes","path":"","entries":[{"name":"benchy.gcode","path":"benchy.gcode","is_dir":false,"size":1843200,"modified":1794815000.5}],"total":1,"truncated":false}}
 ```
 
 ## Print history
@@ -1060,7 +1061,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 | Command | Key fields | Purpose |
 |---|---|---|
 | `camera.ipcam_record_set` | `control`: `"enable"` / `"disable"` | Record during prints. Gate: status `ipcam.ipcam_dev` `"1"` or absent, and status `sdcard` `true`. |
-| `camera.ipcam_timelapse` | `control`: `"enable"` / `"disable"` | Timelapse during prints. |
+| `camera.ipcam_timelapse` | `control`: `"enable"` / `"disable"` | Timelapse during prints. Gate: `support_timelapse`. |
 | `camera.ipcam_resolution_set` | `resolution`: `"720p"` / `"1080p"` | Camera resolution. Gate: `support_1080dpi` `true` and more than one status `ipcam.resolution_supported` value. |
 | [`camera.ipcam_cap_pic_set`](08-camera.md#camera-control-commands) | `control`: `"enable"` / `"disable"` | Print snapshots sent to a vendor's cloud service. Gate: status `ipcam.cap_pic` present. |
 | [`camera.ipcam_get_media_info`](08-camera.md#cameraipcam_get_media_info) | `sub_command`: `"is_timelapse_storage_enough"`, `total_layer` | Whether the timelapse storage has room for a print's video. Gate: `support_timelapse`, while recording is on. |
@@ -1077,12 +1078,14 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them, and `print.project_prepare` and the last three are schema entries that no client sends (Direction `→P` in the [summary](#summary)). A Printer that implements one follows its entry below; a Printer that does not answers it `result -19` `"unsupported command"` ([What a Printer must do](#what-a-printer-must-do), item 7).
+These commands belong to no level: the protocol defines them, but no level requires them, and `print.project_prepare` and the last three are schema entries that no client sends (Direction `→P` in the [summary](#summary)). Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). `print.back_to_center` alone has none, because a client homes with `print.home`. A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19` `"unsupported command"` ([What a Printer must do](#what-a-printer-must-do), items 7 and 17).
 
 ### `print.skip_objects`
 
 Skips objects of the running print.\
 Slicer → Printer · outside the levels
+
+The manifest flag `support_skip_objects` says whether the Printer accepts it ([Capability flags](04-status-reporting.md#capability-flags)).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1103,7 +1106,7 @@ Slicer → Printer · outside the levels
 Homes the toolhead.\
 Slicer → Printer · outside the levels
 
-No request fields. The Printer homes the toolhead, as Bambu's printers do: Bambu Studio sends this command for its Home button. A Printer handles it as [`print.home`](#printhome) without `axes`, which homes every axis, with the same reply and errors and the same reports in `home_state` and `homed_axes`. A client that homes chosen axes sends `print.home`.
+No request fields. The Printer homes the toolhead, as Bambu's printers do: Bambu Studio sends this command for its Home button. A Printer handles it as [`print.home`](#printhome) without `axes`, which homes every axis, with the same reply and errors and the same reports in `home_state` and `homed_axes`. A client that homes chosen axes sends `print.home`. The command has no flag: a client written for OPCP homes with `print.home`, which level 3 requires, and a Printer that does not implement `back_to_center` answers it `-19`.
 
 **Reply:** as for `print.home`. **Errors:** `-19` while a job is preparing, printing or paused (`gcode_state` `PREPARE`, `SLICING`, `RUNNING` or `PAUSE`), and while another homing runs.
 
@@ -1162,6 +1165,8 @@ Prepares a job from a vendor's cloud service. Defined by the message schema; no 
 Starts pressure-advance calibration.\
 Slicer → Printer · outside the levels
 
+The manifest flag `support_pa_calibration` says whether the Printer accepts it and [`print.extrusion_cali_get_result`](#printextrusion_cali_get_result) ([Capability flags](04-status-reporting.md#capability-flags)).
+
 While it runs, the Printer reports it in `gcode_file` under a name that contains `auto_filament_cali` ([Job and progress](04-status-reporting.md#job-and-progress)).
 
 <details>
@@ -1190,6 +1195,8 @@ While it runs, the Printer reports it in `gcode_file` under a name that contains
 Fetches the result of the last pressure-advance run.\
 Slicer → Printer · outside the levels
 
+Gated, like [`print.extrusion_cali`](#printextrusion_cali), on the manifest flag `support_pa_calibration`.
+
 <details>
 <summary>Request, reply and examples</summary>
 
@@ -1213,6 +1220,8 @@ Slicer → Printer · outside the levels
 
 Selects a stored entry for a slot.\
 Slicer → Printer · outside the levels
+
+A client sends it while status `cali_version` is ≥ 0, as it sends the other commands of the pressure-advance table ([Calibration](#calibration)).
 
 <details>
 <summary>Request, reply and examples</summary>
@@ -1240,6 +1249,8 @@ Slicer → Printer · outside the levels
 
 Starts flow-ratio calibration.\
 Slicer → Printer · outside the levels
+
+The manifest flag `support_flow_ratio_calibration` says whether the Printer accepts it and [`print.flowrate_get_result`](#printflowrate_get_result) ([Capability flags](04-status-reporting.md#capability-flags)).
 
 While it runs, the Printer reports it in `gcode_file` under a name that contains `abs_flowcalib_cali` ([Job and progress](04-status-reporting.md#job-and-progress)).
 
@@ -1269,6 +1280,8 @@ While it runs, the Printer reports it in `gcode_file` under a name that contains
 Fetches flow-ratio results.\
 Slicer → Printer · outside the levels
 
+Gated, like [`print.flowrate_cali`](#printflowrate_cali), on the manifest flag `support_flow_ratio_calibration`.
+
 <details>
 <summary>Request, reply and examples</summary>
 
@@ -1292,6 +1305,8 @@ Slicer → Printer · outside the levels
 
 Sets the door-open behaviour.\
 Slicer → Printer · outside the levels
+
+The manifest flag `support_door_check` says whether the Printer accepts it ([Capability flags](04-status-reporting.md#capability-flags)).
 
 | Field | Type | Required | Description |
 |---|---|---|---|

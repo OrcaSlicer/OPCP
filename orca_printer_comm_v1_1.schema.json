@@ -258,6 +258,10 @@
                   "description": "Purifies the chamber air after a print, reporting stg_cur 66, and stops it on print.close_air_filt."
                 },
                 "support_tool_select": { "type": ["boolean", "null"], "description": "Has two to fifteen tools, each reachable with print.select_extruder." },
+                "support_skip_objects": { "type": ["boolean", "null"], "description": "Skips objects of the running print on print.skip_objects, and reports them in s_obj." },
+                "support_pa_calibration": { "type": ["boolean", "null"], "description": "Runs pressure-advance calibration: accepts print.extrusion_cali and print.extrusion_cali_get_result." },
+                "support_flow_ratio_calibration": { "type": ["boolean", "null"], "description": "Runs flow-ratio calibration: accepts print.flowrate_cali and print.flowrate_get_result." },
+                "support_door_check": { "type": ["boolean", "null"], "description": "Senses its door opening, and accepts system.set_door_stat." },
                 "support_aux_fan": {
                   "type": ["boolean", "null"],
                   "description": "Has the auxiliary fan, fan_index 2 of print.set_fan. A client goes by the manifest's value, not by status."
@@ -2003,7 +2007,7 @@
       "additionalProperties": true
     },
     "FilesList": {
-      "description": "files.list: one directory level (OPCP, Files and print jobs: Listing a directory). root, path, entries and truncated are fields of the success reply too, which stays within 56 KiB serialized; that limit is not expressible here.",
+      "description": "files.list: one directory level, filtered, sorted and a page at a time (OPCP, Files and print jobs: Listing a directory). A success reply carries root, path, entries, total and truncated, and stays within 56 KiB serialized; that limit, the sort order and the filter are not expressible here.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2012,13 +2016,20 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
+          "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+          "then": { "required": ["root", "path", "entries", "total", "truncated"] },
           "properties": {
             "command": { "const": "list" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesRoot" },
             "path": { "type": "string", "description": "A directory relative to the root; omitted or empty, the root itself." },
-            "entries": { "type": "array", "items": { "$ref": "#/$defs/FilesEntry" }, "description": "Reply: one directory level, never recursive; directories first, then files, each sorted by name." },
-            "truncated": { "type": "boolean", "description": "Reply: true when entries were left out to fit the reply." }
+            "sort": { "enum": ["name", "modified", "size"], "description": "Request: the sort key; name when absent." },
+            "order": { "enum": ["asc", "desc"], "description": "Request: asc when absent." },
+            "filter": { "type": "string", "maxLength": 256, "description": "Request: an RE2 regular expression a file's name must match; directories are always listed." },
+            "offset": { "type": "integer", "minimum": 0, "description": "Request: how many entries of the sorted list come before the first one the reply carries; 0 when absent." },
+            "entries": { "type": "array", "items": { "$ref": "#/$defs/FilesEntry" }, "description": "Reply: one directory level, never recursive; directories first, then files, each group in the order asked." },
+            "total": { "type": "integer", "minimum": 0, "description": "Reply: how many entries the directory holds after the filter, directories included." },
+            "truncated": { "type": "boolean", "description": "Reply: true when entries that follow the last one in entries were left out to fit the reply." }
           },
           "additionalProperties": true
         }
