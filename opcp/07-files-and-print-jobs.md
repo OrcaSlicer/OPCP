@@ -121,7 +121,7 @@ A `.gcode.3mf` lists the objects of each plate in `Metadata/slice_info.config`. 
 
 - `identify_id` is the object's id on the wire: [`print.skip_objects`](05-commands.md#printskip_objects) names the objects to skip by it, and status `s_obj` reports the skipped ones by it ([Fields defined in other chapters](04-status-reporting.md#fields-defined-in-other-chapters)).
 - `label_object_enabled` `true` says that the plate's G-code labels each object, so that its moves can be skipped. A client offers to skip objects only on such a plate.
-- `name` is the label the plate's G-code gives the object; G-code written for Bambu printers labels it with its `identify_id` instead. A Printer finds an object's moves by that label.
+- `name` is the label the plate's G-code gives the object; G-code written for Bambu printers labels it with its `identify_id` instead. A Printer finds an object's moves by that label. Some G-code names each object only once, where it defines the objects, and marks the moves with a number that the definition gives the name; a Printer then reads the definitions to find the number of the object a `name` gives.
 
 A client reads the plate's objects from the project: its own copy of a job it sent, or the stored `.gcode.3mf`, which it can download. A plain `.gcode` lists no objects, so a job started with `print.gcode_file` has none to skip.
 
