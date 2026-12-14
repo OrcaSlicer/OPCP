@@ -266,7 +266,7 @@ The command classes:
 
 A Printer SHOULD accept a numeric string where an integer is expected and `0`/`1` where a boolean is expected, because clients mix both forms.
 
-A field that has no value is left out. Neither side sends `null` for a field unless that field's definition allows it, as the capability flags and the topology field `unit_name` do ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), [Units](06-filament.md#units)): a client may ignore the rest of a report in which a field it reads carries an unexpected `null`.
+A field that has no value is left out. Neither side sends `null` for a field unless that field's definition allows it, as the capability flags, the topology field `unit_name` and the nozzle fields `material` and `flow_class` do ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), [Units](06-filament.md#units), [Nozzle status](04-status-reporting.md#nozzle-status)): a client may ignore the rest of a report in which a field it reads carries an unexpected `null`.
 
 ## Timestamps
 

@@ -637,7 +637,9 @@
             "properties": {
               "id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The nozzle's number, an index unique in the block, kept for as long as the Printer knows the nozzle." },
               "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "Millimetres. A client ignores a block with a diameter of 0 or less." },
-              "type": { "type": "string" }
+              "type": { "type": "string" },
+              "material": { "type": ["string", "null"], "minLength": 1, "description": "Nozzle material; null means unknown." },
+              "flow_class": { "type": ["string", "null"], "minLength": 1, "description": "Nozzle flow class; null means unknown." }
             },
             "additionalProperties": true
           }
