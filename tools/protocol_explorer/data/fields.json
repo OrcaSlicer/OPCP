@@ -1309,7 +1309,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows its tools and has a diameter for every mounted nozzle (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
     }
    ],
    "groups": [
@@ -1338,7 +1338,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows its tools and has a diameter for every mounted nozzle (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
     }
    ],
    "groups": [
@@ -1483,7 +1483,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows its tools and has a diameter for every mounted nozzle (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
     }
    ],
    "groups": [
