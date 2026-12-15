@@ -154,10 +154,8 @@ def traces():
                     if not isinstance(body, dict) or "command" not in body:
                         continue
                     status = namespace == "print" and body["command"] == "push_status" and "msg" in body
-                    pushed_manifest = (namespace == "info" and body["command"] == "get_capabilities"
-                                       and "sequence_id" not in body and body.get("result") == 0)
-                    if not status and not pushed_manifest and "errno" not in body:
-                        problems.append(f"{name}:{n}: ordinary reply lacks errno")
+                    if not status and "result" not in body:
+                        problems.append(f"{name}:{n}: reply lacks result")
             p = rec["message"].get("print", {})
             if rec.get("direction") == "printer_to_client" and isinstance(p, dict) and p.get("command") == "push_status":
                 if p.get("msg") == 0:

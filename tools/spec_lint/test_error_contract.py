@@ -24,9 +24,9 @@ class ErrorContractTests(unittest.TestCase):
         cases = [(outcome, code) for code in (0x0300D001, 0x0300D002, 0x0300D003, 0x0700D001)
                  for outcome in (0, -19)]
         cases.extend([(0, -2147467263), (-4, None), (1, None)])
-        for errno, code in cases:
-            with self.subTest(errno=errno, code=code):
-                reply = {"command": "set_ctt", "sequence_id": "1", "errno": errno}
+        for result, code in cases:
+            with self.subTest(result=result, code=code):
+                reply = {"command": "set_ctt", "sequence_id": "1", "result": result}
                 if code is not None:
                     reply["err_code"] = code
                 self.assert_valid({"print": reply})
@@ -45,7 +45,7 @@ class ErrorContractTests(unittest.TestCase):
                 self.assert_invalid({"print": {"command": "push_status", "msg": 1,
                                               "hms": [{"attr": 1, "code": value}]}})
                 self.assert_invalid({"print": {"command": "set_ctt", "sequence_id": "1",
-                                              "errno": 0, "err_code": value}})
+                                              "result": 0, "err_code": value}})
 
     def test_cancellation_and_hms_shapes(self):
         for condition in (0, 50348044, -2147467263):
@@ -56,25 +56,24 @@ class ErrorContractTests(unittest.TestCase):
     def test_camera_success_and_failure(self):
         def reply(**fields):
             return {"camera": {"command": "ipcam_get_media_info", "sequence_id": "1", **fields}}
-        self.assert_valid(reply(errno=0, is_enough=True, file_count=1))
-        self.assert_invalid(reply(errno=0))
-        self.assert_valid(reply(errno=-4))
+        self.assert_valid(reply(result=0, is_enough=True, file_count=1))
+        self.assert_invalid(reply(result=0))
+        self.assert_valid(reply(result=-4))
 
     def test_running_ack_is_successful(self):
-        self.assert_valid({"print": {"command": "pause", "sequence_id": "1", "errno": 0, "running": True}})
-        self.assert_invalid({"print": {"command": "pause", "sequence_id": "1", "errno": -4, "running": True}})
+        self.assert_valid({"print": {"command": "pause", "sequence_id": "1", "result": 0, "running": True}})
+        self.assert_invalid({"print": {"command": "pause", "sequence_id": "1", "result": -4, "running": True}})
 
     def test_status_and_outbound_only_reply_are_distinct(self):
         self.assert_valid({"print": {"command": "push_status", "msg": 1}})
-        self.assert_valid({"print": {"command": "push_status", "sequence_id": "1", "errno": -19}})
-        self.assert_invalid({"print": {"command": "push_status", "msg": 1, "errno": 0}})
+        self.assert_valid({"print": {"command": "push_status", "sequence_id": "1", "result": -19}})
+        self.assert_invalid({"print": {"command": "push_status", "msg": 1, "result": 0}})
 
     def test_requested_and_unsolicited_capabilities(self):
         manifest = {"command": "get_capabilities", "protocol_version": "1.1.0", "schema_version": "1.1.0"}
         self.assert_valid({"info": {**manifest, "result": 0}})
-        self.assert_valid({"info": {**manifest, "sequence_id": "1", "errno": 0}})
-        self.assert_valid({"info": {"command": "get_capabilities", "sequence_id": "1", "errno": -1}})
-        self.assert_invalid({"info": {**manifest, "errno": 0}})
+        self.assert_valid({"info": {**manifest, "sequence_id": "1", "result": 0}})
+        self.assert_valid({"info": {"command": "get_capabilities", "sequence_id": "1", "result": -1}})
 
     def test_catalogue_exact_keys_and_layout(self):
         self.assertEqual(CATALOGUE["catalogue"], "OPCP")

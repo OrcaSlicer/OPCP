@@ -247,7 +247,7 @@
    "keys": [
     "reply"
    ],
-   "html": "The Printer's one answer to a request, on the report topic, with the request's namespace, <code>command</code> and <code>sequence_id</code> plus <code>errno</code> (<a href=\"03-message-envelope.md#reply-fields\">Reply fields</a>)."
+   "html": "The Printer's one answer to a request, on the report topic, with the request's namespace, <code>command</code> and <code>sequence_id</code> plus <code>result</code> (<a href=\"03-message-envelope.md#reply-fields\">Reply fields</a>)."
   },
   {
    "term": "Report topic",

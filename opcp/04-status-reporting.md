@@ -6,7 +6,7 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 
 ## What a Printer must do
 
-1. MUST publish status as `print.push_status` on the report topic, with `msg` the integer `0` (full snapshot) or `1` (diff) and no `errno` field ([`print.push_status`](#printpush_status)).
+1. MUST publish status as `print.push_status` on the report topic, with `msg` the integer `0` (full snapshot) or `1` (diff) and no `result` field ([`print.push_status`](#printpush_status)).
 2. SHOULD give every report of state a numeric-string `sequence_id` from one counter of your own, normally its next value, leave it off the idle keep-alive, and SHOULD deliver reports to the Slicer at QoS 0 ([`print.push_status`](#printpush_status), [`sequence_id`](03-message-envelope.md#sequence_id), [Topics and QoS](02-lan-connection.md#topics-and-qos)).
 3. MUST answer every `pushing.pushall` with a full snapshot of the current state, never from a duplicate-request cache ([`pushing.pushall`](#pushingpushall)).
 4. MUST send a full snapshot as your first report after startup, after a reset of your state source, and after losing a diff ([Full snapshots and diffs](#full-snapshots-and-diffs)).
@@ -50,7 +50,7 @@ The Slicer treats the Printer as ready once it has received a full snapshot (a `
 
 `print.push_status` is the Printer's unsolicited status report. Its envelope fields are below; the status fields it carries are in the [field registry](#field-registry).
 
-A `push_status` MUST NOT carry an `errno` field, which belongs to replies ([Message classes](03-message-envelope.md#message-classes)). A report MUST stay under 64 KiB serialized ([Size limits](03-message-envelope.md#size-limits)).
+A `push_status` MUST NOT carry a `result` field, which belongs to replies ([Message classes](03-message-envelope.md#message-classes)). A report MUST stay under 64 KiB serialized ([Size limits](03-message-envelope.md#size-limits)).
 
 ```json
 { "print": { "command": "push_status", "msg": 1, "sequence_id": "31002", "print_percent": 26 } }
@@ -312,7 +312,7 @@ While a job is loaded the Printer adds `subtask_name`, and `layer_num`/`total_la
 The `info.get_version` reply. A single `ota` module needs no `sn`, so the Slicer sends no re-requests:
 
 ```json
-{"info":{"command":"get_version","sequence_id":"20003","errno":0,"module":[{"name":"ota","sw_ver":"1.0.0","product_name":"Example Printer","visible":true}]}}
+{"info":{"command":"get_version","sequence_id":"20003","result":0,"module":[{"name":"ota","sw_ver":"1.0.0","product_name":"Example Printer","visible":true}]}}
 ```
 
 The `info.get_capabilities` reply:
@@ -322,7 +322,7 @@ The `info.get_capabilities` reply:
   "info": {
     "command": "get_capabilities",
     "sequence_id": "20004",
-    "errno": 0,
+    "result": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
     "agent_id": "example-firmware",
@@ -659,7 +659,7 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
   "info": {
     "command": "get_version",
     "sequence_id": "20003",
-    "errno": 0,
+    "result": 0,
     "module": [
       { "name": "ota", "sw_ver": "1.4.2", "product_name": "Example Printer", "visible": true },
       { "name": "mcu", "sw_ver": "v0.12.0-155-g4cfa266e", "hw_ver": "", "sn": "<mcu-serial>", "product_name": "stm32h723xx", "visible": true }
@@ -672,7 +672,7 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
 |---|---|---|---|
 | `command` | string | yes | `"get_version"` |
 | `sequence_id` | string | yes | Echo of the request |
-| `errno` | integer | yes | `0` on success, as on every reply ([Reply fields](03-message-envelope.md#reply-fields)) |
+| `result` | integer | yes | `0` on success, as on every reply ([Reply fields](03-message-envelope.md#reply-fields)) |
 | `module` | array of object | yes | At least one entry. Each successful reply replaces the previous list; a failed one leaves it as it was |
 | `module[].name` | string | yes | Module id, unique within the list. `ota` is the main firmware: its `sw_ver` is the Printer's firmware version |
 | `module[].sw_ver` | string | yes | Version string. An empty value can make a client request the version again (below) |
@@ -684,13 +684,13 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
 
 A module field of another type than the table gives (for example a numeric `sw_ver` or a string `flag`) can leave a client without a module list, so it never treats the Printer as ready.
 
-If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an empty `sn`, a client may request `info.get_version` again, a bounded number of times. A reply with a negative `errno` ends the requests. A Printer that reports a single `ota` module needs no `sn` and never triggers them.
+If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an empty `sn`, a client may request `info.get_version` again, a bounded number of times. A reply with a negative `result` ends the requests. A Printer that reports a single `ota` module needs no `sn` and never triggers them.
 
 ## Capability reporting (`info.get_capabilities`)
 
 The capability manifest tells the Slicer which optional features the Printer has, each as a flag, and describes its hardware in `capabilities.topology` ([Topology](06-filament.md#topology)). It lists no commands: a Printer answers a command it does not implement with `-19`, and a client sends a gated command only when the flag its gate names is `true` ([Command gating](#command-gating)). The Slicer requests it at every connect, as the fourth message of the connect sequence, and the Printer publishes it again, unasked, whenever it changes ([Manifest lifetime](#manifest-lifetime)). The reply is the manifest merged into a success ack.
 
-Fields marked **yes** in the table below MUST be in every manifest. The `info.get_capabilities` reply SHOULD validate against the message schema `orca_printer_comm_v1_1.schema.json`, which is published with this specification and checks a reply with `errno` `0` as a manifest ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed and ignored.
+Fields marked **yes** in the table below MUST be in every manifest. The `info.get_capabilities` reply SHOULD validate against the message schema `orca_printer_comm_v1_1.schema.json`, which is published with this specification and checks a reply with `result` `0` as a manifest ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed and ignored.
 
 ```json
 { "info": { "command": "get_capabilities", "sequence_id": "20004" } }
@@ -701,7 +701,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
   "info": {
     "command": "get_capabilities",
     "sequence_id": "20004",
-    "errno": 0,
+    "result": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
     "agent_id": "example-firmware",
@@ -731,7 +731,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `command`, `sequence_id`, `errno` | | yes | Standard ack fields, with `sequence_id` echoed |
+| `command`, `sequence_id`, `result` | | yes | Standard ack fields, with `sequence_id` echoed |
 | `protocol_version`, `schema_version` | string | yes | `"1.1.0"`, three dotted numbers. Informational |
 | `agent_id` | string | no | Implementation id |
 | `capabilities.flags` | object | no | Feature flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag, and [Command gating](#command-gating) gives the commands they gate |
@@ -766,7 +766,7 @@ A Printer SHOULD report identical values in the manifest and in `push_status`: w
 
 ### Manifest lifetime
 
-A client requests the manifest at every connect, and again until it has a usable reply, one with `errno` `0`. Until then it sends no gated command, because a reply with a negative `errno` advertises nothing. The manifest holds until the Printer sends another. Whenever anything in it changes, a flag, the model or the topology ([Topology changes](06-filament.md#topology-changes)), the Printer MUST publish the whole new manifest on the report topic without being asked: `command` `get_capabilities` and `result` `0`, without `sequence_id` or `errno`, because no request asked for it. It MUST publish it before the first status report that reflects the change. The report topic delivers messages in the order the Printer publishes them, so a client holds the new manifest before it reads status that depends on it.
+A client requests the manifest at every connect, and again until it has a usable reply, one with `result` `0`. Until then it sends no gated command, because a reply with a negative `result` advertises nothing. The manifest holds until the Printer sends another. Whenever anything in it changes, a flag, the model or the topology ([Topology changes](06-filament.md#topology-changes)), the Printer MUST publish the whole new manifest on the report topic without being asked: the `info` message of a usable reply, `command` `get_capabilities` and `result` `0`, without a `sequence_id`, because no request asked for it. It MUST publish it before the first status report that reflects the change. The report topic delivers messages in the order the Printer publishes them, so a client holds the new manifest before it reads status that depends on it.
 
 ```json
 {"info":{"command":"get_capabilities","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","capabilities":{"flags":{"support_filament_slots":true,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true},"topology":{"tools":[{"id":"T0","part_fan":true}],"material_units":[{"ams_id":0,"model":"Box 4","lane_count":4,"feeds":["T0"],"dryer":false,"rfid":false}]}}}}
@@ -818,7 +818,7 @@ Printer health items may be reported in `hms` as defined above. An HTTP, socket 
 
 ## Implementation checklist
 
-- [ ] Publish `{"print":{"command":"push_status",...}}` on `device/{device_id}/report`, with `msg` as the integer `0` or `1` and `sequence_id` as a numeric string from one counter of your own, `30000`–`999999999`, left off the idle keep-alive. Never put a `errno` field in it. Publish reports and replies preferably at QoS 0.
+- [ ] Publish `{"print":{"command":"push_status",...}}` on `device/{device_id}/report`, with `msg` as the integer `0` or `1` and `sequence_id` as a numeric string from one counter of your own, `30000`–`999999999`, left off the idle keep-alive. Never put a `result` field in it. Publish reports and replies preferably at QoS 0.
 - [ ] Answer every `pushing.pushall` with a full snapshot (`msg: 0`), and compute later diffs against that snapshot. Never answer `pushall`, `info.get_version` or `info.get_capabilities` from a duplicate-request cache.
 - [ ] Send a full snapshot first after startup, after any reset of your state source and after losing a diff.
 - [ ] Send each changed field with its absolute value. Send arrays complete. Clear a value by sending an empty value, never by omitting the field.

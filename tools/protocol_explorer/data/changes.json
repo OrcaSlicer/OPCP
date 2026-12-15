@@ -519,7 +519,7 @@
       "print": {
        "command": "ams_filament_setting",
        "sequence_id": "20044",
-       "errno": 0,
+       "result": 0,
        "ams_id": 0,
        "slot_id": 2,
        "tray_info_idx": "OFYPdQJh",
@@ -1309,7 +1309,7 @@
       "print": {
        "command": "ams_change_filament",
        "sequence_id": "20050",
-       "errno": 0
+       "result": 0
       }
      }
     },
@@ -1543,7 +1543,7 @@
       "print": {
        "command": "ams_change_filament",
        "sequence_id": "20051",
-       "errno": 0
+       "result": 0
       }
      }
     },
@@ -1679,13 +1679,13 @@
     {
      "from": "printer",
      "kind": "reply",
-     "label": "The reply, errno −19",
+     "label": "The reply, result −19",
      "detail": "Refused: nothing moves, and no report follows.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
        "sequence_id": "20057",
-       "errno": -19,
+       "result": -19,
        "reason": "slot cannot reach the named tool"
       }
      }
@@ -1736,7 +1736,7 @@
       "print": {
        "command": "ams_change_filament",
        "sequence_id": "20058",
-       "errno": 0
+       "result": 0
       }
      }
     },
@@ -2063,7 +2063,7 @@
       "print": {
        "command": "ams_filament_drying",
        "sequence_id": "20096",
-       "errno": 0
+       "result": 0
       }
      }
     },
@@ -2684,7 +2684,7 @@
       "print": {
        "command": "ams_user_setting",
        "sequence_id": "20053",
-       "errno": 0
+       "result": 0
       }
      }
     },

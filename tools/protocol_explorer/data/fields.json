@@ -41,7 +41,7 @@
    "anchor": "04-status-reporting.md#printpush_status",
    "intro": [
     "<code>print.push_status</code> is the Printer's unsolicited status report. Its envelope fields are below; the status fields it carries are in the <a href=\"04-status-reporting.md#field-registry\">field registry</a>.",
-    "A <code>push_status</code> MUST NOT carry an <code>errno</code> field, which belongs to replies (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>). A report MUST stay under 64 KiB serialized (<a href=\"03-message-envelope.md#size-limits\">Size limits</a>)."
+    "A <code>push_status</code> MUST NOT carry a <code>result</code> field, which belongs to replies (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>). A report MUST stay under 64 KiB serialized (<a href=\"03-message-envelope.md#size-limits\">Size limits</a>)."
    ]
   },
   {

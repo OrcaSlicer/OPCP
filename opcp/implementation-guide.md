@@ -75,8 +75,8 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `info.get_version` | `module[]` with at least one entry, the main firmware as `ota`, a non-empty `sw_ver` on every entry | MUST | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | The same | An `sn` on every module other than `ota` and `xm` | SHOULD | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
 | `info.get_capabilities` | The capability manifest (**Declare** below), never from a cache | MUST | [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities) |
-| Every accepted request | Exactly one reply on the report topic with the namespace, `command` and `sequence_id` unchanged and `errno`; optional `reason` has no absolute host path. Request parameters are not echoed (SHOULD NOT), except fields a command's reply defines | MUST | [Reply fields](03-message-envelope.md#reply-fields) |
-| A failure | `errno` `-19`, `-4`, `-1` or `-6020` | MUST | [Error model](03-message-envelope.md#error-model) |
+| Every accepted request | Exactly one reply on the report topic with the namespace, `command` and `sequence_id` unchanged and `result`; optional `reason` has no absolute host path. Request parameters are not echoed (SHOULD NOT), except fields a command's reply defines | MUST | [Reply fields](03-message-envelope.md#reply-fields) |
+| A failure | `result` `-19`, `-4`, `-1` or `-6020` | MUST | [Error model](03-message-envelope.md#error-model) |
 | An unknown command in a known namespace; an inbound `print.push_status` | `-19`; a `reason` such as `"unsupported command"` or `"push_status is outbound-only"` is optional | MUST | [Malformed requests](03-message-envelope.md#malformed-requests) |
 | A malformed request: no one known namespace, no `command`, no `sequence_id`, or a `sequence_id` that is not a digit string | Never executed (MUST); dropped, except that a `sequence_id` sent as a whole number is answered `-19` `"sequence_id must be numeric string"` with its digits | SHOULD | [Malformed requests](03-message-envelope.md#malformed-requests) |
 | A repeated `sequence_id` | Executed again; an exact repeat of an Action or Job-start command MAY be replayed on the same LAN session within a few seconds, never more than 10 s after the first | MUST | [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency) |
@@ -88,7 +88,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 |---|---|---|---|
 | `print.push_status` full snapshot, `msg` `0`: the first report after start-up, after a reset of the state source and after a lost diff | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
 | Diffs, `msg` `1`: absolute values, arrays complete, a value cleared by sending it empty | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
-| `errno` in a report | — | MUST NOT | [`print.push_status`](04-status-reporting.md#printpush_status) |
+| `result` in a report | — | MUST NOT | [`print.push_status`](04-status-reporting.md#printpush_status) |
 | `sequence_id` of a report of state: Printer band `30000`–`999999999`, normally one value per report from one counter. Of the idle keep-alive: none | string of digits | SHOULD | [`sequence_id`](03-message-envelope.md#sequence_id) |
 | Every reply and every status report under 64 KiB serialized | — | MUST | [Size limits](03-message-envelope.md#size-limits) |
 | Reports and replies delivered to the Slicer at QoS 0; at QoS 1, delivery that continues when PUBACKs come late or never (MUST) | — | SHOULD | [Topics and QoS](02-lan-connection.md#topics-and-qos) |
@@ -139,7 +139,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Message | What the Printer sends back | Keyword | Specified in |
 |---|---|---|---|
 | `print.pause`, `print.resume`, `print.stop` | Plain ack once the firmware acted, then the status (`PAUSE`, `RUNNING`, or source-specific cancellation); `-4` if firmware fails | MUST | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
-| The same with nothing to act on | No change to the job or the state (MUST); `errno` `-19` with a `reason` | SHOULD | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
+| The same with nothing to act on | No change to the job or the state (MUST); `result` `-19` with a `reason` | SHOULD | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
 | `print.set_bed_temp` `{temp}`, `print.set_nozzle_temp` `{target_temp, extruder_index}`, an absent `extruder_index` meaning the current tool | Plain ack | MUST | [`print.set_bed_temp`](05-commands.md#printset_bed_temp), [`print.set_nozzle_temp`](05-commands.md#printset_nozzle_temp) |
 | `print.xyz_ctrl` `{axis, dir, distance}` or `{axis, position}`, for X, Y or Z | Plain ack; `-19` for an invalid value, an axis that is not homed, a move the Printer can tell is out of range, or while a job is preparing or printing (`PREPARE`, `SLICING`, `RUNNING`); `-4` when the firmware refuses the move | MUST | [`print.xyz_ctrl`](05-commands.md#printxyz_ctrl) |
 | `print.home` `{axes}` | A reply once the axes are homed; `-19` while a job is preparing or printing, for `z` while it is paused, and while another homing runs | MUST | [`print.home`](05-commands.md#printhome) |
@@ -158,7 +158,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | A gated command whose gate signal the Printer reports (**Optional** below) | Implemented as its entry defines | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do) |
 | A level-3 command for hardware the Printer does not have (chamber heater, light, buzzer, calibration routine) | `-19` | MUST | [Summary](05-commands.md#summary) |
 | A command outside the levels that the Printer does not implement, or another command OPCP does not define | `-19`, optionally with `reason` | MUST | [Commands outside the levels](05-commands.md#commands-outside-the-levels) |
-| `print.set_ctt` failing | Outcome in `errno`, independently of any related condition; firmware or storage failure uses `-4` | MUST | [Error model](03-message-envelope.md#error-model) |
+| `print.set_ctt` failing | Outcome in `result`, independently of any related condition; firmware or storage failure uses `-4` | MUST | [Error model](03-message-envelope.md#error-model) |
 
 **Report**
 
@@ -213,8 +213,8 @@ Nothing beyond level 2: every command arrives on the LAN session.
 **Check it**
 
 1. Pause, resume and stop a print (from a Slicer, or by publishing the commands): each reply precedes its status report. Check the cancellation state against the source's definition. `FAILED` with `print_error` `0x0300400C` (50348044) is one non-fault representation, not a universal requirement.
-2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `errno` `-19`, and the first pause of the next print still works.
-3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `errno` `0`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
+2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `result` `-19`, and the first pause of the next print still works.
+3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `result` `0`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
 4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `-19`, and `lights_report` follows.
 5. Publish a command OPCP does not define, such as the `print.teleport_head` of `negative/02_unsupported_command`: the reply is `-19` `"unsupported command"`. A command outside the levels is no test, because a Printer may implement it.
 6. If you purify the chamber air after a print, skip a purification with `print.close_air_filt`: compare the reply and `stg_cur` with `golden/12_chamber_drying_camera`.
@@ -251,7 +251,7 @@ The file commands arrive on the LAN session, like every command.
 | `files.delete` `{root, path}` | One regular file in `gcodes` deleted; the reply echoes `path` | MUST | [Deleting and moving files](07-files-and-print-jobs.md#deleting-and-moving-files) |
 | `files.delete` `{root: "timelapse", path}`, from a Printer with timelapse videos | The video and its picture deleted; `-19` for a picture's path and for the video being recorded | MUST | [Timelapse](07-files-and-print-jobs.md#timelapse) |
 | `files.move` `{root, path, to}`, `files.mkdir` and `files.rmdir` `{root, path}` | The reply echoes `path`, and `to` for a move; `-19` `"unsupported command"` from a Printer without the command | MAY | [Deleting and moving files](07-files-and-print-jobs.md#deleting-and-moving-files) |
-| A file command that fails | A negative `errno`; optional `reason` must not contain an absolute host path | MUST | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
+| A file command that fails | A negative `result`; optional `reason` must not contain an absolute host path | MUST | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
 | `info.get_print_history` `{limit}` | `stats`, the newest jobs first and `truncated`, from all the history the Printer keeps, within 48 KiB | MUST | [`info.get_print_history`](05-commands.md#infoget_print_history) |
 
 **Report**
