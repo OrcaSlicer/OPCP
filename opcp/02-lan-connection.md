@@ -153,15 +153,15 @@ The Printer answers on the report topic:
 Example replies:
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","print_percent":0,"print_remain_time":0,"print_error":0,"nozzle_temper":24.3,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"HS01"}]}},"sdcard":true,"support_send_to_sd":true}}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","print_percent":0,"print_remain_time":0,"print_error":0,"hms":[],"nozzle_temper":24.3,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"HS01"}]}},"sdcard":true,"support_send_to_sd":true}}
 ```
 
 ```json
-{"info":{"command":"get_version","sequence_id":"20003","module":[{"name":"ota","sw_ver":"1.4.2","product_name":"printer-host","visible":true},{"name":"mcu","sw_ver":"1.4.2","sn":"MCU0001","product_name":"stm32f446xx","visible":true}],"result":0}}
+{"info":{"command":"get_version","sequence_id":"20003","module":[{"name":"ota","sw_ver":"1.4.2","product_name":"printer-host","visible":true},{"name":"mcu","sw_ver":"1.4.2","sn":"MCU0001","product_name":"stm32f446xx","visible":true}],"errno":0}}
 ```
 
 ```json
-{"info":{"command":"get_capabilities","sequence_id":"20004","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","capabilities":{"flags":{"support_filament_slots":false,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true}}}}
+{"info":{"command":"get_capabilities","sequence_id":"20004","errno":0,"protocol_version":"1.1.0","schema_version":"1.1.0","capabilities":{"flags":{"support_filament_slots":false,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true}}}}
 ```
 
 The three answers come from an idle single-tool Printer that takes prints but lists no axis commands, such as `print.home` and `print.xyz_ctrl`. The snapshot carries every field the [field registry](04-status-reporting.md#field-registry) requires of such a Printer: while idle it may leave out `subtask_name`, and as it implements no `print.home`, it sends no `home_state`; its manifest carries no topology. The trace `golden/01_connect_initial_sync` records this exchange ([What each trace covers](13-conformance.md#what-each-trace-covers)), and [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives the three answers of a Printer that also lists the axis commands.

@@ -8,7 +8,7 @@ This chapter explains how OPCP evolves without breaking deployed Slicers and Pri
 
 - Messages carry no version: the capability manifest's `protocol_version` `"1.1.0"` marks the protocol level, and clients do not require an exact match on it ([Version identifiers](#version-identifiers), [Compatibility within 1.x](#compatibility-within-1x)).
 - From the first public release, the protocol only grows within 1.x: never rename, retype or remove a command or field, and ignore every field you do not know ([Compatibility within 1.x](#compatibility-within-1x)).
-- Answer a command you do not implement, in a namespace you know, with `-19` `"unsupported command"` ([Compatibility within 1.x](#compatibility-within-1x)).
+- Answer a command you do not implement, in a namespace you know, with `-19`; `reason` is optional ([Compatibility within 1.x](#compatibility-within-1x)).
 - Send capability flags as a tristate, with `null` or an absent key for unknown, never `false` ([Compatibility within 1.x](#compatibility-within-1x)).
 - Advertise your optional features as flags in the capability manifest ([Feature negotiation](#feature-negotiation)).
 - Keep a replaced field, command or route accepted for at least two minor protocol versions ([Deprecation](#deprecation)).
@@ -39,10 +39,10 @@ The rules below hold from the first public release of the protocol. Until that r
 - New commands, fields, namespaces and manifest keys MAY be added, and they share `protocol_version` `"1.1.0"` with the base set: the value marks the major and minor level, not a revision. Clients MUST NOT require an exact match on it.
 - Existing command names, field names, field types and meanings MUST NOT change or disappear. The Slicer reads most known fields without type checks: a known field with an unexpected JSON type can stop it from processing the rest of that message.
 - A receiver MUST ignore fields it does not know, in every namespace object and in the manifest.
-- A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `result` `-19` and `reason` `"unsupported command"`, rather than staying silent:
+- A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `errno` `-19`, rather than staying silent. It MAY include a `reason`:
 
   ```json
-  {"print":{"command":"buzzer_ctrl","sequence_id":"20044","result":-19,"reason":"unsupported command"}}
+  {"print":{"command":"buzzer_ctrl","sequence_id":"20044","errno":-19,"reason":"unsupported command"}}
   ```
 
 - A request in a namespace the Printer does not know is dropped without a reply ([Malformed requests](03-message-envelope.md#malformed-requests)), so a client cannot tell it from a lost message.
@@ -63,12 +63,12 @@ sequenceDiagram
     Note over Slicer: client keeps the manifest until it receives another usable manifest
     alt support_fms true
         Slicer->>Printer: print.ams_change_filament
-        Printer-->>Slicer: reply with result 0
+        Printer-->>Slicer: reply with errno 0
     else support_fms not true
         Note over Slicer: the client sends no load or unload
     end
     Slicer->>Printer: command the Printer does not implement
-    Printer-->>Slicer: result -19, unsupported command
+    Printer-->>Slicer: errno -19, unsupported command
 ```
 
 ## Deprecation
@@ -85,7 +85,7 @@ Pick a **vendor id**: a short lowercase name of letters only, such as `acme`. Le
 
 - Put vendor fields inside the namespace object of a message, in one object named `ext` that holds one object per vendor id. Never add them at the top level of a message.
 - Never change the meaning or type of a canonical field. Put a variant of a canonical value under `ext` instead.
-- Never add a `result` field to a report.
+- Never add a `errno` field to a report.
 
 ```json
 {"print":{"command":"push_status","sequence_id":"31002","msg":1,"print_percent":42,"ext":{"acme":{"enclosure_door":"closed","filter_hours":118}}}}
@@ -97,7 +97,7 @@ The Slicer ignores `ext`, and the message schema accepts it. A `print` object's 
 
 - Name a vendor command `{namespace}.{vendor}_{name}` in an existing namespace, using `a`–`z` and `_` only, for example `print.acme_purge_nozzle`.
 - Report a vendor flag for it, such as `support_acme_purge_nozzle`, so clients can discover it ([Vendor capability flags](#vendor-capability-flags)).
-- Answer it like any command: echo `command` and `sequence_id`, and include `result`.
+- Answer it like any command: echo `command` and `sequence_id`, and include `errno`.
 - The canonical message schema enumerates the commands it knows, so a vendor command does not validate against it. Validate vendor commands with a schema of your own.
 
 ```json
@@ -105,7 +105,7 @@ The Slicer ignores `ext`, and the message schema accepts it. A `print` object's 
 ```
 
 ```json
-{"print":{"command":"acme_purge_nozzle","sequence_id":"20031","result":0,"reason":""}}
+{"print":{"command":"acme_purge_nozzle","sequence_id":"20031","errno":0,"reason":""}}
 ```
 
 ### Vendor capability flags

@@ -86,7 +86,7 @@ A request and its reply look like this. The Slicer publishes to `device/{device_
 The Printer publishes the reply to `device/{device_id}/report`, echoing the command and the `sequence_id`:
 
 ```json
-{"print": {"command": "pause", "sequence_id": "20017", "result": 0}}
+{"print": {"command": "pause", "sequence_id": "20017", "errno": 0}}
 ```
 
 Status travels on the same report topic. A full snapshot carries `"msg": 0` and every field; a diff carries `"msg": 1` and only the fields that changed:
@@ -130,6 +130,7 @@ A printer engineer keeps the [Implementation guide](implementation-guide.md) ope
 | 11 | [Security](11-security.md) | Trust model, credentials, transport security, what an implementation must protect |
 | 12 | [Versioning and extensions](12-versioning.md) | Version numbers, compatibility rules, vendor extensions |
 | 13 | [Conformance and testing](13-conformance.md) | Conformance levels, schemas, reference traces, how to validate an implementation |
+| 14 | [Error identifiers](14-error-identifiers.md) | Device conditions, HMS health items, representations and catalogue lookup |
 | | [Glossary](glossary.md) | Every term the specification uses, with a link to the section that defines it |
 
 ## Conventions

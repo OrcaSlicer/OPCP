@@ -6,13 +6,13 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 
 ## What a Printer must do
 
-1. MUST publish status as `print.push_status` on the report topic, with `msg` the integer `0` (full snapshot) or `1` (diff) and no `result` field ([`print.push_status`](#printpush_status)).
+1. MUST publish status as `print.push_status` on the report topic, with `msg` the integer `0` (full snapshot) or `1` (diff) and no `errno` field ([`print.push_status`](#printpush_status)).
 2. SHOULD give every report of state a numeric-string `sequence_id` from one counter of your own, normally its next value, leave it off the idle keep-alive, and SHOULD deliver reports to the Slicer at QoS 0 ([`print.push_status`](#printpush_status), [`sequence_id`](03-message-envelope.md#sequence_id), [Topics and QoS](02-lan-connection.md#topics-and-qos)).
 3. MUST answer every `pushing.pushall` with a full snapshot of the current state, never from a duplicate-request cache ([`pushing.pushall`](#pushingpushall)).
 4. MUST send a full snapshot as your first report after startup, after a reset of your state source, and after losing a diff ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 5. MUST, between full snapshots, send diffs that carry each changed field with its absolute value and every array complete, and clear a value by sending it empty, never by omitting it ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 6. SHOULD report a `gcode_state` change at once and other changes within a few seconds, and MUST publish on the LAN report topic at least every 10 s ([Cadence and liveness](#cadence-and-liveness)).
-7. MUST use only the seven `gcode_state` values, and report a cancel as `FAILED` with `print_error` `0x0300400C` (50348044) and a fault as `FAILED` with the fault's own positive `print_error` ([Print state machine](#print-state-machine)).
+7. MUST use only the seven `gcode_state` values. Cancellation representation can differ by vendor or firmware ([Print state machine](#print-state-machine)).
 8. MUST always send the required fields, in exactly the JSON types of the field registry ([Required fields](#required-fields)).
 9. SHOULD leave out the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`) ([Field registry](#field-registry)).
 10. MUST answer `info.get_version` with at least one module, the main firmware as `ota`, and a non-empty `sw_ver` on every module ([Version reporting](#version-reporting-infoget_version)).
@@ -50,7 +50,7 @@ The Slicer treats the Printer as ready once it has received a full snapshot (a `
 
 `print.push_status` is the Printer's unsolicited status report. Its envelope fields are below; the status fields it carries are in the [field registry](#field-registry).
 
-A `push_status` MUST NOT carry a `result` field, which belongs to replies ([Message classes](03-message-envelope.md#message-classes)). A report MUST stay under 64 KiB serialized ([Size limits](03-message-envelope.md#size-limits)).
+A `push_status` MUST NOT carry an `errno` field, which belongs to replies ([Message classes](03-message-envelope.md#message-classes)). A report MUST stay under 64 KiB serialized ([Size limits](03-message-envelope.md#size-limits)).
 
 ```json
 { "print": { "command": "push_status", "msg": 1, "sequence_id": "31002", "print_percent": 26 } }
@@ -66,9 +66,9 @@ A report MAY carry `t_utc` at the top level of the message, beside `print` and n
 
 ### Full snapshots and diffs
 
-A receiver keeps one copy of each Printer's state. A full snapshot establishes a new base for later diffs. A diff is merged into the base: objects merge key by key at every depth, scalars and arrays replace the stored value whole, and keys absent from the diff keep their stored value. The slot group is the one exception ([The slot group](06-filament.md#the-slot-group)): a receiver replaces each of its keys, `ams` and `vir_slot`, whole, never merging inside them, so a key that the new value leaves out, such as `ams.cfs` after a feeder is removed, is gone. A receiver may retain previously parsed values for fields a full snapshot leaves out, subject to each field's own rules, such as those of `device.extruder` and `device.nozzle` ([Tool status](#tool-status), [Nozzle status](#nozzle-status)), `ipcam.streams` ([How the Slicer reads it](08-camera.md#how-the-slicer-reads-it)) and `cali_version` ([Fields defined in other chapters](#fields-defined-in-other-chapters)). A diff that arrives before any full snapshot has no base: the receiver discards it and asks for a full snapshot with `pushing.pushall`. Every report is read from the merged copy, so a field a diff leaves out keeps the value it had before that diff. Consequences for a Printer:
+A receiver keeps one copy of each Printer's state. A full snapshot establishes a new base for later diffs. A diff is merged into the base: objects merge key by key at every depth, scalars and arrays replace the stored value whole, and keys absent from the diff keep their stored value, except for the rules below. The slot group ([The slot group](06-filament.md#the-slot-group)) replaces each of its keys, `ams` and `vir_slot`, whole, never merging inside them, so a key that the new value leaves out, such as `ams.cfs` after a feeder is removed, is gone. The error `message` also has explicit clearing rules when `print_error` changes ([Errors](#errors)). A receiver may retain previously parsed values for fields a full snapshot leaves out, subject to each field's own rules, such as those of `device.extruder` and `device.nozzle` ([Tool status](#tool-status), [Nozzle status](#nozzle-status)), `ipcam.streams` ([How the Slicer reads it](08-camera.md#how-the-slicer-reads-it)) and `cali_version` ([Fields defined in other chapters](#fields-defined-in-other-chapters)). A diff that arrives before any full snapshot has no base: the receiver discards it and asks for a full snapshot with `pushing.pushall`. Every report is read from the merged copy. Consequences for a Printer:
 
-- A diff cannot remove a field, except inside the slot group, whose keys a receiver replaces whole. To clear a value, send it explicitly (`""`, `0`, `false`, `[]`).
+- A diff cannot remove a field except inside the slot group or under the error `message` clearing rules. To clear other values, send them explicitly (`""`, `0`, `false`, `[]`).
 - A diff MAY carry nested objects partially (`"upgrade_state": {"progress": "40"}`) or whole. Both merge the same way. Arrays (`lights_report`, `hms`, `vir_slot`, `ams.ams`) MUST always be sent complete, and an array that has become empty is sent as `[]`. Once a session has reported a light, a Printer that has no light left MUST send `lights_report: []` and never leave the field out, so that a diff clears the last light.
 - A Printer at level 5 sends `ams` and `vir_slot` as one group: a report that carries either carries both, each whole.
 - The Slicer cannot detect a lost diff. Diffs carry absolute values, so a field missed in one diff stays stale until it changes again or a full snapshot arrives.
@@ -213,7 +213,7 @@ The Printer MUST answer every `pushall`, at any time, with a full `print.push_st
 
 `gcode_state` is the single source of job state. The Slicer acts on the current value only. Neither side enforces transitions, but a Printer SHOULD follow the flow below.
 
-A Printer MUST send only the values in the table below. A user cancel is `FAILED` with `print_error` `0x0300400C` (50348044), the cancel code. A fault is `FAILED` with the fault's own positive `print_error`.
+A Printer MUST send only the values in the table below. Cancellation representation depends on the vendor or firmware. One existing representation is `FAILED` with `print_error` `0x0300400C` (50348044); when used for cancellation it is not a fault. It is not a universal cancellation code.
 
 | `gcode_state` | Meaning | Job in progress |
 |---|---|---|
@@ -222,10 +222,10 @@ A Printer MUST send only the values in the table below. A user cancel is `FAILED
 | `RUNNING` | Printing | yes |
 | `PAUSE` | Paused | yes |
 | `FINISH` | Job completed | no |
-| `FAILED` | Job ended by a cancel (`print_error` `0x0300400C`) or by a fault (any other positive `print_error`) | no |
+| `FAILED` | Job ended unsuccessfully or was cancelled, according to the source's state and condition definitions | no |
 | `SLICING` | Slicing in a vendor's cloud service; position in `queue_number` | yes |
 
-A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print)). A client tells a cancel from a fault by the code, and reports a fault for `FAILED` only when `print_error` is positive and not `0x0300400C`.
+A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print)). A client interprets cancellation and faults using the source's definitions, not the sign or nonzero value of `print_error` alone.
 
 A Printer MAY stay in `FINISH` or `FAILED` until the next job starts, or return to `IDLE` when the job is cleared on the printer (for example when the user dismisses it on the touchscreen). A Printer accepts a print start in all three states ([Starting a print](07-files-and-print-jobs.md#starting-a-print)).
 
@@ -267,6 +267,7 @@ The full snapshot that answers `pushing.pushall` while idle:
     "print_percent": 0,
     "print_remain_time": 0,
     "print_error": 0,
+    "hms": [],
     "nozzle_temper": 24.2,
     "nozzle_target_temper": 0,
     "bed_temper": 23.8,
@@ -295,7 +296,7 @@ The full snapshot that answers `pushing.pushall` while idle:
 | `sequence_id` | The Printer's own counter, outside the other producer bands of [`sequence_id`](03-message-envelope.md#sequence_id) |
 | `gcode_state` | The job state |
 | `print_percent`, `print_remain_time` | Progress and minutes left; integers, `0` when idle |
-| `print_error` | `0`: no fault |
+| `print_error`, `hms` | No current condition or health items |
 | `nozzle_temper`, `nozzle_target_temper` | The single tool's temperature and target |
 | `bed_temper`, `bed_target_temper` | The bed's temperature and target |
 | `device.extruder` | The one tool: count 1 and current tool 0 (`state` `1`), its temperatures in whole degrees, a nozzle mounted, no filament reading (`info` `8`) and no slot loaded ([Tool status](#tool-status)) |
@@ -311,7 +312,7 @@ While a job is loaded the Printer adds `subtask_name`, and `layer_num`/`total_la
 The `info.get_version` reply. A single `ota` module needs no `sn`, so the Slicer sends no re-requests:
 
 ```json
-{"info":{"command":"get_version","sequence_id":"20003","result":0,"module":[{"name":"ota","sw_ver":"1.0.0","product_name":"Example Printer","visible":true}]}}
+{"info":{"command":"get_version","sequence_id":"20003","errno":0,"module":[{"name":"ota","sw_ver":"1.0.0","product_name":"Example Printer","visible":true}]}}
 ```
 
 The `info.get_capabilities` reply:
@@ -321,7 +322,7 @@ The `info.get_capabilities` reply:
   "info": {
     "command": "get_capabilities",
     "sequence_id": "20004",
-    "result": 0,
+    "errno": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
     "agent_id": "example-firmware",
@@ -564,12 +565,15 @@ A Printer leaves out the string field of a fan it does not have or does not show
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `print_error` | integer | **yes** | Active job error code, `0` (or any value ≤ 0) = none. Each change to a new positive value reports a new fault, except the cancel code `0x0300400C` ([Print state machine](#print-state-machine)). Bits 12–15 give the level: `0x4` error, `0x8` warning, `0xC` info |
-| `hms` | array of object | no | Health items `{"attr": uint32, "code": uint32}`. `attr` bits 24–31 = module, 16–23 = module number, 8–15 = part. `code` bits 16–31 = level, 0–15 = message code. Other keys are ignored. The list replaces the stored one; send `[]` to clear |
+| `print_error` | integer | **yes** | Current 32-bit device-condition pattern; `0` means no condition. Signed negative values can represent high-bit conditions, not absence. |
+| `message` | string | no | Supplemental text for `print_error`; an empty string clears it. |
+| `hms` | array of object | **yes** | Complete HMS health items, each with 32-bit `attr`, 32-bit `code`, and optional `message`. The array replaces the stored list; `[]` clears it. |
 
-OPCP 1.1 defines no field that carries the text of a Printer's error, defines no `print_error` code but the cancel code, and allocates no `print_error` or `hms` codes to vendors. A client may look up the text and follow-up actions of a code by the first three characters of the device id, which on other vendors' printers are a serial-number prefix, so a Printer whose device id begins with such a prefix gets that vendor's texts and actions for its codes. Until 1.1 defines them, a Printer SHOULD keep `print_error` codes in the bit layout above, SHOULD use a device id that does not begin with another vendor's serial-number prefix, for example one that begins with a letter as `printer-0a1b2c3d4e` does ([Device identity](01-discovery.md#device-identity)), and MAY carry its own text under `ext` ([Vendor fields](12-versioning.md#vendor-fields)).
+The layouts, numeric encodings and catalogue selection are defined in [Error identifiers](14-error-identifiers.md). A full snapshot MUST include `print_error` and the complete `hms` array, including `[]` when empty. A diff omitting `hms` leaves it unchanged; one containing it replaces the entire array. Duplicate HMS `attr`/`code` pairs are allowed.
 
-A client presents each change of `print_error` to a new positive value other than the cancel code once: the same value sent again is not a new fault, and `0` or below means no fault. When its user dismisses the error, the client sends `system.uiop` with `action` `"close"`. It sends the other error-handling commands (`print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.resume` and `print.stop` with `err`, `print.buzzer_ctrl`) only for a code whose meaning and actions it knows ([Error dialog](05-commands.md#error-dialog)), so a Printer whose codes no client knows receives only `system.uiop`. A Printer SHOULD keep `print_error` at its code while the condition lasts, SHOULD return it to `0` when the condition clears, when the next job starts or on `print.clean_print_error`, and SHOULD report `0` before it raises the same code again. A client may read `print_error` only about once a second, and only while it shows the Printer, so a `0` between two faults can go unseen. A Printer SHOULD therefore raise a new fault with a different `print_error` than the fault before it, for example by alternating between two codes of the same meaning. A `system.uiop` close tells it the user has seen the error; it MAY close its own dialog then.
+A full snapshot that omits `message` clears previous text even if `print_error` is unchanged. In a diff, changing `print_error` without `message` clears previous text; omitting both leaves both unchanged. A diff changing only the text MUST include `print_error`; an empty `message` clears text. Status is current state, not occurrence history.
+
+The [error-dialog commands](05-commands.md#error-dialog) address the status condition, not a command reply's `err_code` or an HMS item. A client uses actions it knows for the selected catalogue; unknown conditions must not be discarded.
 
 ### Connectivity
 
@@ -645,7 +649,7 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
   "info": {
     "command": "get_version",
     "sequence_id": "20003",
-    "result": 0,
+    "errno": 0,
     "module": [
       { "name": "ota", "sw_ver": "1.4.2", "product_name": "Example Printer", "visible": true },
       { "name": "mcu", "sw_ver": "v0.12.0-155-g4cfa266e", "hw_ver": "", "sn": "<mcu-serial>", "product_name": "stm32h723xx", "visible": true }
@@ -658,7 +662,7 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
 |---|---|---|---|
 | `command` | string | yes | `"get_version"` |
 | `sequence_id` | string | yes | Echo of the request |
-| `result` | integer | yes | `0` on success, as on every reply ([Reply fields](03-message-envelope.md#reply-fields)) |
+| `errno` | integer | yes | `0` on success, as on every reply ([Reply fields](03-message-envelope.md#reply-fields)) |
 | `module` | array of object | yes | At least one entry. Each successful reply replaces the previous list; a failed one leaves it as it was |
 | `module[].name` | string | yes | Module id, unique within the list. `ota` is the main firmware: its `sw_ver` is the Printer's firmware version |
 | `module[].sw_ver` | string | yes | Version string. An empty value can make a client request the version again (below) |
@@ -670,13 +674,13 @@ The reply lists the Printer's firmware modules. The Slicer treats the device as 
 
 A module field of another type than the table gives (for example a numeric `sw_ver` or a string `flag`) can leave a client without a module list, so it never treats the Printer as ready.
 
-If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an empty `sn`, a client may request `info.get_version` again, a bounded number of times. A reply with a negative `result` ends the requests. A Printer that reports a single `ota` module needs no `sn` and never triggers them.
+If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an empty `sn`, a client may request `info.get_version` again, a bounded number of times. A reply with a negative `errno` ends the requests. A Printer that reports a single `ota` module needs no `sn` and never triggers them.
 
 ## Capability reporting (`info.get_capabilities`)
 
 The capability manifest tells the Slicer which optional features the Printer has, each as a flag, and describes its hardware in `capabilities.topology` ([Topology](06-filament.md#topology)). It lists no commands: a Printer answers a command it does not implement with `-19`, and a client sends a gated command only when the flag its gate names is `true` ([Command gating](#command-gating)). The Slicer requests it at every connect, as the fourth message of the connect sequence, and the Printer publishes it again, unasked, whenever it changes ([Manifest lifetime](#manifest-lifetime)). The reply is the manifest merged into a success ack.
 
-Fields marked **yes** in the table below MUST be in every manifest. The `info.get_capabilities` reply SHOULD validate against the message schema `orca_printer_comm_v1_1.schema.json`, which is published with this specification and checks a reply with `result` `0` as a manifest ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed and ignored.
+Fields marked **yes** in the table below MUST be in every manifest. The `info.get_capabilities` reply SHOULD validate against the message schema `orca_printer_comm_v1_1.schema.json`, which is published with this specification and checks a reply with `errno` `0` as a manifest ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed and ignored.
 
 ```json
 { "info": { "command": "get_capabilities", "sequence_id": "20004" } }
@@ -687,7 +691,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
   "info": {
     "command": "get_capabilities",
     "sequence_id": "20004",
-    "result": 0,
+    "errno": 0,
     "protocol_version": "1.1.0",
     "schema_version": "1.1.0",
     "agent_id": "example-firmware",
@@ -717,7 +721,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `command`, `sequence_id`, `result` | | yes | Standard ack fields, with `sequence_id` echoed |
+| `command`, `sequence_id`, `errno` | | yes | Standard ack fields, with `sequence_id` echoed |
 | `protocol_version`, `schema_version` | string | yes | `"1.1.0"`, three dotted numbers. Informational |
 | `agent_id` | string | no | Implementation id |
 | `capabilities.flags` | object | no | Feature flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag, and [Command gating](#command-gating) gives the commands they gate |
@@ -752,7 +756,7 @@ A Printer SHOULD report identical values in the manifest and in `push_status`: w
 
 ### Manifest lifetime
 
-A client requests the manifest at every connect, and again until it has a usable reply, one with `result` `0`. Until then it sends no gated command, because a reply with a negative `result` advertises nothing. The manifest holds until the Printer sends another. Whenever anything in it changes, a flag, the model or the topology ([Topology changes](06-filament.md#topology-changes)), the Printer MUST publish the whole new manifest on the report topic without being asked: the `info` message of a usable reply, `command` `get_capabilities` and `result` `0`, without a `sequence_id`, because no request asked for it. It MUST publish it before the first status report that reflects the change. The report topic delivers messages in the order the Printer publishes them, so a client holds the new manifest before it reads status that depends on it.
+A client requests the manifest at every connect, and again until it has a usable reply, one with `errno` `0`. Until then it sends no gated command, because a reply with a negative `errno` advertises nothing. The manifest holds until the Printer sends another. Whenever anything in it changes, a flag, the model or the topology ([Topology changes](06-filament.md#topology-changes)), the Printer MUST publish the whole new manifest on the report topic without being asked: `command` `get_capabilities` and `result` `0`, without `sequence_id` or `errno`, because no request asked for it. It MUST publish it before the first status report that reflects the change. The report topic delivers messages in the order the Printer publishes them, so a client holds the new manifest before it reads status that depends on it.
 
 ```json
 {"info":{"command":"get_capabilities","result":0,"protocol_version":"1.1.0","schema_version":"1.1.0","capabilities":{"flags":{"support_filament_slots":true,"support_fms":false,"support_filament_mapping":false,"support_send_to_sd":true},"topology":{"tools":[{"id":"T0","part_fan":true}],"material_units":[{"ams_id":0,"model":"Box 4","lane_count":4,"feeds":["T0"],"dryer":false,"rfid":false}]}}}}
@@ -800,16 +804,16 @@ A Printer sends `support_tool_select: true` only when it has two to fifteen tool
 
 ## Health and self-diagnosis
 
-Printer health diagnostics (socket, authentication and camera faults) are not part of the LAN protocol, and the Slicer reads no health diagnostics. A Printer reports a job-affecting fault through `gcode_state: "FAILED"` and `print_error`. A Printer MAY expose richer diagnostics elsewhere.
+Printer health items may be reported in `hms` as defined above. An HTTP, socket or authentication request failure is not automatically a device condition or HMS item.
 
 ## Implementation checklist
 
-- [ ] Publish `{"print":{"command":"push_status",...}}` on `device/{device_id}/report`, with `msg` as the integer `0` or `1` and `sequence_id` as a numeric string from one counter of your own, `30000`–`999999999`, left off the idle keep-alive. Never put a `result` field in it. Publish reports and replies preferably at QoS 0.
+- [ ] Publish `{"print":{"command":"push_status",...}}` on `device/{device_id}/report`, with `msg` as the integer `0` or `1` and `sequence_id` as a numeric string from one counter of your own, `30000`–`999999999`, left off the idle keep-alive. Never put a `errno` field in it. Publish reports and replies preferably at QoS 0.
 - [ ] Answer every `pushing.pushall` with a full snapshot (`msg: 0`), and compute later diffs against that snapshot. Never answer `pushall`, `info.get_version` or `info.get_capabilities` from a duplicate-request cache.
 - [ ] Send a full snapshot first after startup, after any reset of your state source and after losing a diff.
 - [ ] Send each changed field with its absolute value. Send arrays complete. Clear a value by sending an empty value, never by omitting the field.
 - [ ] Send at least one report every 10 s, whether or not anything changed. A client treats the Printer as disconnected after 30 s of silence. A minimal diff works as a keep-alive.
-- [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Report a cancel as `FAILED` with `print_error` `0x0300400C`.
+- [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Interpret cancellation using the source's definition, not a universal code.
 - [ ] Always include `gcode_state`, `print_percent`, `print_remain_time` (minutes), `print_error`, `subtask_name` while a job is loaded, the bed temperatures and the nozzle temperatures (a multi-tool Printer reports tool 0 there), and `sdcard: true` if the Printer accepts prints. Compare your answers with the [minimal conforming Printer](#minimal-conforming-printer).
 - [ ] Report every tool, numbered 0 to n − 1, in `device.extruder`, and every nozzle you know in `device.nozzle`, each tool's `hnow` naming the nozzle mounted on it, both blocks whole in every full snapshot, or neither, and each in every diff that changes it; with more than 15 tools, report tool 0 and its nozzle, if any, alone.
 - [ ] At level 5, send `ams` and `vir_slot` together, each whole. Describe your hardware in the manifest's `capabilities.topology`, and whenever the manifest changes, publish it whole, without a `sequence_id`, before the first status report that reflects the change.

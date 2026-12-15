@@ -301,25 +301,29 @@
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
    "width": 32,
+   "code32": true,
    "parts": [
+    { "lo": 24, "hi": 31, "name": "Module" },
+    { "lo": 16, "hi": 23, "name": "Unit" },
     {
      "lo": 12,
      "hi": 15,
-     "name": "Level",
+     "name": "Reaction",
      "values": {
       "4": "error",
       "8": "warning",
-      "12": "info"
+      "12": "informational",
+      "13": "notification"
      },
      "hex": true
-    }
+    },
+    { "lo": 0, "hi": 11, "name": "Condition" }
    ],
    "specials": {
-    "50348044": "0x0300400C, the cancel code: the job ended by a user cancel, not by a fault"
+    "50348044": "0x0300400C is a non-fault cancellation representation when the source uses it; it is not universal."
    },
-   "nonPositive": "0 or any value ≤ 0: no error",
-   "note": "OPCP 1.1 defines no print_error code but the cancel code; a Printer SHOULD keep its codes in this bit layout.",
-   "rest": "not defined by OPCP",
+   "note": "Zero means no condition. Negative signed values preserve high-bit conditions. Select the source's catalogue before lookup.",
+   "rest": "not defined by the selected catalogue",
    "examples": [
     {
      "value": "0x0300400C",
@@ -338,6 +342,7 @@
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
    "width": 32,
+   "code32": true,
    "parts": [
     {
      "lo": 24,
@@ -363,6 +368,7 @@
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
    "width": 32,
+   "code32": true,
    "parts": [
     {
      "lo": 16,
@@ -375,7 +381,7 @@
      "name": "Message code"
     }
    ],
-   "note": "OPCP 1.1 allocates no hms codes to vendors.",
+   "note": "HMS levels and messages are separate from device-condition reactions and codes.",
    "rest": "not defined by OPCP",
    "examples": []
   }

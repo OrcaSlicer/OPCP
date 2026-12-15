@@ -157,7 +157,7 @@
         { id: 'RUNNING', x: 520, y: 96, note: 'Printing. Progress, remaining time and layers follow in status.' },
         { id: 'FINISH', x: 760, y: 96, note: 'The job completed. The printer accepts a new job.' },
         { id: 'PAUSE', x: 520, y: 252, note: 'Paused by the user or by the printer, for example on filament runout. print.resume continues the job.' },
-        { id: 'FAILED', x: 300, y: 252, note: 'The job ended early. A user cancel reports print_error 0x0300400C, the cancel code; a fault its own positive print_error.' },
+        { id: 'FAILED', x: 300, y: 252, note: 'The job ended early. Cancellation and condition meanings depend on the source; a nonzero condition is not necessarily a fault.' },
         { id: 'SLICING', x: 760, y: 270, note: 'Slicing in a vendor’s cloud service, with the position in its queue in queue_number. A job is in progress, so the Printer refuses another start.' },
       ],
       edges: [
@@ -171,7 +171,7 @@
           how: 'The Printer reports the change in its next status diff.',
           payload: { print: { command: 'push_status', msg: 1, sequence_id: '31004', gcode_state: 'RUNNING', print_percent: 0 } } },
         { from: 'PREPARE', to: 'FAILED', label: 'start failed', at: 0.3, action: 'The start fails',
-          how: 'The file could not be prepared, or the firmware refused the start or hit a fault. print_error carries the fault’s own positive code, here 0x03004006 (the nozzle is clogged), whose bits 12–15 hold 0x4, the error level.',
+          how: 'The file could not be prepared, or the firmware refused the start or hit a fault. The example condition is 0x03004006; reaction value 4 is an error category, not a job-state assertion.',
           payload: { print: { command: 'push_status', msg: 1, sequence_id: '31004', gcode_state: 'FAILED', print_error: 0x03004006 } } },
         { from: 'RUNNING', to: 'PAUSE', label: 'pause', bend: -16, action: 'Pause',
           how: 'The Slicer sent print.pause, or the printer paused itself.',

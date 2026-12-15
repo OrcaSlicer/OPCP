@@ -676,7 +676,8 @@
     const kids = [];
     if (v == null) return [h('p', { class: 'note', text: 'Type a decimal number, or a hex number that starts with 0x.' })];
     if (def.specials && def.specials[String(v)]) kids.push(h('p', { class: 'dec-say', text: def.specials[String(v)] }));
-    if (v <= 0 && def.nonPositive) return kids.concat(h('p', { class: 'dec-say', text: def.nonPositive }));
+    if (def.code32 && v < 0 && v >= -2147483648) v += 4294967296;
+    if (def.code32 && v > 4294967295) return kids.concat(h('p', { class: 'dec-say', text: 'Outside the 32-bit range.' }));
     if (v < 0) return kids.concat(h('p', { class: 'dec-say', text: 'A negative value is not defined by OPCP for this field.' }));
     const width = Math.max(def.width, Math.ceil(bitLength(v) / 4) * 4);
     const owner = new Array(width).fill(-1);

@@ -92,11 +92,11 @@
   "items": [
    {
     "id": "controllable-1",
-    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>: reply, then report <code>PAUSE</code>, <code>RUNNING</code> or <code>FAILED</code>, a cancel with <code>print_error</code> <code>0x0300400C</code>."
+    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>; report cancellation according to the source's definition."
    },
    {
     "id": "controllable-2",
-    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>result</code> -19 (SHOULD)."
+    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>errno</code> -19 (SHOULD)."
    },
    {
     "id": "controllable-3",
@@ -124,7 +124,7 @@
    },
    {
     "id": "controllable-9",
-    "text": "Answer <code>result</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
+    "text": "Answer <code>errno</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
    },
    {
     "id": "controllable-10",

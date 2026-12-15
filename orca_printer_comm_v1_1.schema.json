@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://orcaslicer.org/schemas/orca_printer_comm_v1_1.schema.json",
   "title": "Orca Printing Communication Protocol v1.1 - Canonical Message Schema",
-  "$comment": "A command's definition serves its request and its reply. Its request fields are required only in a message without result, because every reply carries result (Message envelope: Reply fields). A message carries exactly one namespace key (Message envelope): in dependentSchemas each known namespace forbids the others, while metadata and unknown top-level keys stay allowed.",
+  "$comment": "A command's definition serves its request and its reply. Its request fields are required only in a message without errno, because every ordinary reply carries errno (Message envelope: Reply fields); an unsolicited info.get_capabilities manifest carries result 0 and no sequence_id instead. A message carries exactly one namespace key (Message envelope): in dependentSchemas each known namespace forbids the others, while metadata and unknown top-level keys stay allowed.",
   "type": "object",
   "oneOf": [
     { "$ref": "#/$defs/PushingPushall" },
@@ -86,10 +86,15 @@
       "type": "string",
       "pattern": "^[0-9]+$"
     },
-    "Result": {
+    "Errno": {
       "type": "integer",
-      "maximum": 0,
-      "description": "The command's outcome: 0 on success, a negative code from the error table on failure (OPCP, Message envelope: Reply fields, Error model)."
+      "description": "The command's outcome: errno 0 on success. Known failure outcomes are negative; receivers treat any unknown nonzero value as failure (OPCP, Message envelope: Reply fields, Error model)."
+    },
+    "Code32": {
+      "type": "integer",
+      "minimum": -2147483648,
+      "maximum": 4294967295,
+      "description": "A 32-bit numeric code, signed or unsigned: -2147483648 through 4294967295. A negative value is the two's-complement bit pattern of its unsigned 32-bit value."
     },
     "EnvelopeMetadata": {
       "type": "object",
@@ -169,11 +174,14 @@
     "AckErrorFields": {
       "type": "object",
       "properties": {
-        "result": { "$ref": "#/$defs/Result" },
+        "errno": { "$ref": "#/$defs/Errno" },
         "reason": { "type": "string" },
-        "err_code": { "type": "integer" },
+        "err_code": { "$ref": "#/$defs/Code32" },
+        "running": { "type": "boolean" },
         "is_from_mqtt": { "type": "boolean" }
       },
+      "if": { "required": ["running"], "properties": { "running": { "const": true } } },
+      "then": { "required": ["errno"], "properties": { "errno": { "const": 0 } } },
       "additionalProperties": true
     },
     "PushingPushall": {
@@ -196,7 +204,7 @@
       "additionalProperties": true
     },
     "InfoGetCapabilities": {
-      "description": "info.get_capabilities: the request; the reply, the capability manifest merged into the ack; and the manifest a Printer pushes unasked, which carries result 0 and no sequence_id. A message with result 0 carries the manifest; a reply with a negative result advertises nothing (OPCP, Status reporting: Capability reporting, Manifest lifetime).",
+      "description": "info.get_capabilities: the request; the reply, the capability manifest merged into the ack; and the manifest a Printer pushes unasked, which carries result 0 and no sequence_id. A requested message with errno 0 carries the manifest; a reply with a negative errno advertises nothing; an unprompted manifest carries result 0 and no sequence_id (OPCP, Status reporting: Capability reporting, Manifest lifetime).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["info"],
@@ -207,13 +215,18 @@
           "required": ["command"],
           "anyOf": [
             { "required": ["sequence_id"] },
-            { "description": "A pushed manifest: no request asked for it, so it carries no sequence_id, and it is always usable.", "required": ["result"], "properties": { "result": { "const": 0 } } }
+            { "description": "A pushed manifest: no request asked for it, so it carries no sequence_id or errno and result 0, and it is always usable.", "required": ["result"], "not": { "anyOf": [{ "required": ["sequence_id"] }, { "required": ["errno"] }] }, "properties": { "result": { "const": 0 } } }
           ],
           "properties": {
             "command": { "const": "get_capabilities" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
-          "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+          "if": {
+            "anyOf": [
+              { "required": ["errno"], "properties": { "errno": { "const": 0 } } },
+              { "required": ["result"], "properties": { "result": { "const": 0 } } }
+            ]
+          },
           "then": { "$ref": "#/$defs/CapabilityManifest" },
           "additionalProperties": true
         }
@@ -460,14 +473,17 @@
       "required": ["print"],
       "properties": {
         "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
+          "then": { "required": ["sequence_id"], "not": { "required": ["msg"] } },
           "else": { "required": ["msg"] },
           "properties": {
             "command": { "const": "push_status" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "msg": { "type": "integer", "enum": [0, 1] },
+            "message": { "type": "string" },
             "gcode_state": {
               "type": "string",
               "enum": ["IDLE", "PREPARE", "RUNNING", "PAUSE", "FINISH", "FAILED", "SLICING"]
@@ -486,7 +502,7 @@
                 { "type": "string", "pattern": "^[0-9]+$" }
               ]
             },
-            "print_error": { "type": "integer" },
+            "print_error": { "$ref": "#/$defs/Code32" },
             "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by their identify_id in the job's project, as print.skip_objects takes them, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
             "device": {
               "type": "object",
@@ -575,7 +591,19 @@
               }
             },
             "xcam": { "type": "object", "additionalProperties": true },
-            "hms": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+            "hms": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["attr", "code"],
+                "properties": {
+                  "attr": { "$ref": "#/$defs/Code32" },
+                  "code": { "$ref": "#/$defs/Code32" },
+                  "message": { "type": "string" }
+                },
+                "additionalProperties": true
+              }
+            },
             "lights_report": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
           },
           "dependentRequired": {
@@ -822,7 +850,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": {
             "required": ["axis"],
             "oneOf": [
@@ -898,7 +926,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["obj_list"] },
           "properties": {
             "command": { "const": "skip_objects" },
@@ -924,7 +952,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["param"] },
           "properties": {
             "command": { "const": "print_speed" },
@@ -971,7 +999,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["fan_index", "speed"] },
           "properties": {
             "command": { "const": "set_fan" },
@@ -1033,7 +1061,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["param", "file"] },
           "properties": {
             "command": { "const": "project_file" },
@@ -1061,7 +1089,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["param"] },
           "properties": {
             "command": { "const": "gcode_file" },
@@ -1087,7 +1115,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["extruder_index", "length"] },
           "properties": {
             "command": { "const": "set_extrusion_length" },
@@ -1110,7 +1138,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["extruder_index"] },
           "properties": {
             "command": { "const": "select_extruder" },
@@ -1136,7 +1164,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["ams_id", "slot_id", "extruder_id"] },
           "properties": {
             "command": { "const": "ams_change_filament" },
@@ -1151,7 +1179,7 @@
             "target": { "type": "integer", "description": "No meaning in this protocol; the Printer ignores it." },
             "curr_temp": { "type": "integer" },
             "tar_temp": { "type": "integer" },
-            "soft_temp": { "type": "integer", "description": "Reply only, in a -2 or -4 failure: the °C below which the chamber (-2) or the box (-4) has to cool before the load." }
+            "soft_temp": { "type": "integer", "description": "Optional reply context: the filament softening temperature in °C. This value and a related condition do not determine errno." }
           },
           "additionalProperties": true
         }
@@ -1190,7 +1218,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["ams_id", "slot_id"] },
           "properties": {
             "command": { "const": "ams_filament_setting" },
@@ -1221,7 +1249,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["ams_id", "slot_id"] },
           "properties": {
             "command": { "const": "ams_get_rfid" },
@@ -1282,7 +1310,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": {
             "required": ["ams_id", "mode"],
             "if": { "properties": { "mode": { "const": 1 } } },
@@ -1391,7 +1419,7 @@
             "nozzle_id": { "type": "string" },
             "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
           },
-          "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+          "if": { "required": ["errno"], "properties": { "errno": { "const": 0 } } },
           "then": {
             "required": ["filaments"],
             "properties": {
@@ -1412,7 +1440,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["nozzle_diameter"] },
           "properties": {
             "command": { "const": "extrusion_cali_get_result" },
@@ -1434,7 +1462,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["cali_idx"] },
           "properties": {
             "command": { "const": "extrusion_cali_sel" },
@@ -1459,7 +1487,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["nozzle_diameter"] },
           "properties": {
             "command": { "const": "flowrate_cali" },
@@ -1483,7 +1511,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["nozzle_diameter"] },
           "properties": {
             "command": { "const": "flowrate_get_result" },
@@ -1505,7 +1533,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["option"] },
           "properties": {
             "command": { "const": "calibration" },
@@ -1530,7 +1558,7 @@
             "command": { "const": "clean_print_error" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "subtask_id": { "type": ["string", "integer"] },
-            "print_error": { "type": "integer" }
+            "print_error": { "$ref": "#/$defs/Code32" }
           },
           "additionalProperties": true
         }
@@ -1546,7 +1574,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["err", "type"] },
           "properties": {
             "command": { "const": "idle_ignore" },
@@ -1568,7 +1596,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["err"] },
           "properties": {
             "command": { "const": "ignore" },
@@ -1649,7 +1677,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["config"] },
           "properties": {
             "command": { "const": "set_door_stat" },
@@ -1675,7 +1703,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["config"] },
           "properties": {
             "command": { "const": "print_cache_set" },
@@ -1701,7 +1729,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["name", "action", "source", "type", "err"] },
           "properties": {
             "command": { "const": "uiop" },
@@ -1726,7 +1754,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["control"] },
           "properties": {
             "command": { "const": "ipcam_record_set" },
@@ -1747,7 +1775,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["control"] },
           "properties": {
             "command": { "const": "ipcam_timelapse" },
@@ -1768,7 +1796,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["resolution"] },
           "properties": {
             "command": { "const": "ipcam_resolution_set" },
@@ -1790,7 +1818,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["control"] },
           "properties": {
             "command": { "const": "ipcam_cap_pic_set" },
@@ -1803,7 +1831,7 @@
       "additionalProperties": true
     },
     "CameraGetMediaInfo": {
-      "description": "camera.ipcam_get_media_info: whether the timelapse storage has room for a print's video. is_enough and file_count are fields of the success reply, which does not echo sub_command (OPCP, Camera: Timelapse storage).",
+      "description": "camera.ipcam_get_media_info: whether the timelapse storage has room for a print's video. is_enough and file_count are required in a success reply, which does not echo sub_command; a failure reply may omit them (OPCP, Camera: Timelapse storage).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["camera"],
@@ -1812,7 +1840,11 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
+          "then": {
+            "if": { "required": ["errno"], "properties": { "errno": { "const": 0 } } },
+            "then": { "required": ["is_enough", "file_count"] }
+          },
           "else": { "required": ["sub_command", "total_layer"] },
           "properties": {
             "command": { "const": "ipcam_get_media_info" },
@@ -1837,7 +1869,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["total_layer"] },
           "properties": {
             "command": { "const": "ipcam_delete_oldest_timelapse" },
@@ -1858,7 +1890,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["module_name"] },
           "properties": {
             "command": { "const": "xcam_control_set" },
@@ -1951,7 +1983,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+          "if": { "required": ["errno"], "properties": { "errno": { "const": 0 } } },
           "then": { "required": ["root", "path", "entries", "total", "truncated"] },
           "properties": {
             "command": { "const": "list" },
@@ -1981,7 +2013,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["path"] },
           "properties": {
             "command": { "const": "metadata" },
@@ -2012,7 +2044,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["path"] },
           "properties": {
             "command": { "const": "delete" },
@@ -2035,7 +2067,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["path", "to"] },
           "properties": {
             "command": { "const": "move" },
@@ -2059,7 +2091,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["path"] },
           "properties": {
             "command": { "const": "mkdir" },
@@ -2082,7 +2114,7 @@
           "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
+          "if": { "required": ["errno"] },
           "else": { "required": ["path"] },
           "properties": {
             "command": { "const": "rmdir" },

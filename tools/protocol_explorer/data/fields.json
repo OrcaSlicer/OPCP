@@ -41,7 +41,7 @@
    "anchor": "04-status-reporting.md#printpush_status",
    "intro": [
     "<code>print.push_status</code> is the Printer's unsolicited status report. Its envelope fields are below; the status fields it carries are in the <a href=\"04-status-reporting.md#field-registry\">field registry</a>.",
-    "A <code>push_status</code> MUST NOT carry a <code>result</code> field, which belongs to replies (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>). A report MUST stay under 64 KiB serialized (<a href=\"03-message-envelope.md#size-limits\">Size limits</a>)."
+    "A <code>push_status</code> MUST NOT carry an <code>errno</code> field, which belongs to replies (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>). A report MUST stay under 64 KiB serialized (<a href=\"03-message-envelope.md#size-limits\">Size limits</a>)."
    ]
   },
   {
@@ -374,7 +374,7 @@
      ],
      [
       "<code>FAILED</code>",
-      "Job ended by a cancel (<code>print_error</code> <code>0x0300400C</code>) or by a fault (any other positive <code>print_error</code>)",
+      "Job ended unsuccessfully or was cancelled, according to the source's state and condition definitions",
       "no"
      ],
      [
@@ -1950,7 +1950,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "Active job error code, <code>0</code> (or any value ≤ 0) = none. Each change to a new positive value reports a new fault, except the cancel code <code>0x0300400C</code> (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>). Bits 12–15 give the level: <code>0x4</code> error, <code>0x8</code> warning, <code>0xC</code> info",
+   "html": "Current 32-bit device-condition pattern; <code>0</code> means no condition. Signed negative values can represent high-bit conditions, not absence.",
    "group": "Errors",
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
@@ -1969,13 +1969,32 @@
      "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
      "type": "integer",
      "reqHtml": "",
-     "html": "The fault's positive code on a print fault, and the cancel code <code>0x0300400C</code> after a cancel (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)"
+     "html": "Current 32-bit condition, or zero for none. Cancellation is source-specific (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)."
     }
    ],
    "groups": [
     "Errors",
     "Required fields",
     "Job status in print.push_status"
+   ]
+  },
+  {
+   "name": "message",
+   "names": [
+    "message"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Supplemental text for <code>print_error</code>; an empty string clears it.",
+   "group": "Errors",
+   "section": "Status reporting and data model (04), Errors",
+   "anchor": "04-status-reporting.md#errors",
+   "also": [],
+   "groups": [
+    "Errors"
    ]
   },
   {
@@ -1986,9 +2005,9 @@
    "label": null,
    "alias": [],
    "type": "array of object",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Health items <code>{\"attr\": uint32, \"code\": uint32}</code>. <code>attr</code> bits 24–31 = module, 16–23 = module number, 8–15 = part. <code>code</code> bits 16–31 = level, 0–15 = message code. Other keys are ignored. The list replaces the stored one; send <code>[]</code> to clear",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Complete HMS health items, each with 32-bit <code>attr</code>, 32-bit <code>code</code>, and optional <code>message</code>. The array replaces the stored list; <code>[]</code> clears it.",
    "group": "Errors",
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
