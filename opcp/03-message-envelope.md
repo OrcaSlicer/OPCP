@@ -121,7 +121,13 @@ Success reply:
 Error reply:
 
 ```json
-{"print":{"command":"xyz_ctrl","sequence_id":"20013","errno":-19,"reason":"xyz_ctrl is not allowed while printing"}}
+{"print":{"command":"xyz_ctrl","sequence_id":"20013","errno":-19}}
+```
+
+A rejected chamber request with an applicable OPCP condition, without explanatory text:
+
+```json
+{"print":{"command":"set_ctt","sequence_id":"20014","errno":-19,"err_code":50384898}}
 ```
 
 Rules:
@@ -132,6 +138,8 @@ Rules:
 ## Error model
 
 A sender reports failure with a reviewed negative `errno`. A receiver MUST treat any unrecognized nonzero `errno` as failure, not success. Optional `reason` may explain it.
+
+Use codes rather than explanatory text for machine decisions; an applicable related condition SHOULD be reported when known. Text is optional and a request-only failure does not require a device condition ([Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text)).
 
 | `errno` | Meaning | Retry |
 |---|---|---|

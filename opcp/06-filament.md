@@ -803,7 +803,7 @@ A Printer MAY report a related chamber or feeder condition in `err_code`, indepe
 A reply refusing a load of PLA because the feeder unit is too warm:
 
 ```json
-{ "print": { "command": "ams_change_filament", "sequence_id": "20059", "errno": -19, "err_code": 117493761, "reason": "feeder unit above the filament's softening temperature", "soft_temp": 45 } }
+{ "print": { "command": "ams_change_filament", "sequence_id": "20059", "errno": -19, "err_code": 117493761, "soft_temp": 45 } }
 ```
 
 ```mermaid

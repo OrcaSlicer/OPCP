@@ -4,6 +4,12 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 
 An ordinary command reply has an `errno` outcome and may have a related device-condition `err_code`. Status `print_error` is the current device condition; HMS is a separate list of health items. None of these surfaces automatically sets, clears, or converts into another. A nonzero condition does not by itself mean a fault. HTTP status is the outcome of an HTTP request, not a command `errno`.
 
+## Codes and explanatory text
+
+Senders SHOULD communicate an applicable defined code when one exists, rather than relying only on `reason` or `message`. Those strings are optional human-readable context, not machine-readable identifiers, and their wording may change. A sender MUST NOT invent a device condition merely to supply a code: a request-only failure can be represented by its command `errno` or HTTP status without a device-condition code.
+
+Receivers SHOULD use the applicable outcome or condition code, rather than parsing explanatory text, for machine decisions. They may display text from the explicitly selected catalogue when the code is known, with any supplied text as additional context. If the code or its catalogue is unknown, receivers may use supplied text as a fallback while preserving the original code. A related device condition does not determine command success or failure, and a reply's `err_code` does not establish or clear status or HMS.
+
 ## Representation and catalogue selection
 
 Each device-condition code, HMS `attr`, and HMS `code` is a complete 32-bit pattern. On JSON numeric fields, send an integer in the signed two's-complement range -2147483648 through -1 or the unsigned range 0 through 4294967295. Receivers MUST preserve all 32 bits and compare the patterns, not the sign: `-2147467263` and `2147500033` both represent `80004001`. JSON has no hexadecimal number literal; hexadecimal notation in this chapter denotes a bit pattern, not JSON syntax.

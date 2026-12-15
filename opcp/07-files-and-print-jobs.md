@@ -182,12 +182,12 @@ A transfer that fails answers an HTTP status with a JSON object containing an `e
 HTTP/1.1 404 Not Found
 Content-Type: application/json
 
-{"error":{"message":"no such file"}}
+{"error":{}}
 ```
 
 HTTP status is the request outcome. If an actual related device condition exists, `error.code` MAY contain its numeric 32-bit pattern, encoded as in [Error identifiers](14-error-identifiers.md); it is not an HTTP outcome or command `errno`. Omit it for a request-only failure instead of inventing a condition. Optional `message` explains the failure to a person and MUST NOT contain an absolute path on the Printer's host. The labels in the table are descriptions, not wire codes.
 
-For example, a `503` caused by an actual OPCP storage condition can carry `{"error":{"code":2214608908,"message":"storage unavailable"}}`; the same status caused only by another transfer being active need not carry a condition.
+For example, a `503` caused by an actual OPCP storage condition can carry `{"error":{"code":2214608908}}`; the same status caused only by another transfer being active need not carry a condition. Optional text may add context or help when the selected catalogue is unavailable ([Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text)).
 
 | Status | Case | Meaning |
 |---|---|---|

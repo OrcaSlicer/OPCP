@@ -571,6 +571,16 @@ A Printer leaves out the string field of a fan it does not have or does not show
 
 The layouts, numeric encodings and catalogue selection are defined in [Error identifiers](14-error-identifiers.md). A full snapshot MUST include `print_error` and the complete `hms` array, including `[]` when empty. A diff omitting `hms` leaves it unchanged; one containing it replaces the entire array. Duplicate HMS `attr`/`code` pairs are allowed.
 
+These diffs show an OPCP device condition and an independent HMS item without explanatory text:
+
+```json
+{"print":{"command":"push_status","msg":1,"print_error":2147500033}}
+```
+
+```json
+{"print":{"command":"push_status","msg":1,"hms":[{"attr":2147483648,"code":196609}]}}
+```
+
 A full snapshot that omits `message` clears previous text even if `print_error` is unchanged. In a diff, changing `print_error` without `message` clears previous text; omitting both leaves both unchanged. A diff changing only the text MUST include `print_error`; an empty `message` clears text. Status is current state, not occurrence history.
 
 The [error-dialog commands](05-commands.md#error-dialog) address the status condition, not a command reply's `err_code` or an HMS item. A client uses actions it knows for the selected catalogue; unknown conditions must not be discarded.
