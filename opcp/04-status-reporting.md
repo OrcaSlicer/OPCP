@@ -12,7 +12,7 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 4. MUST send a full snapshot as your first report after startup, after a reset of your state source, and after losing a diff ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 5. MUST, between full snapshots, send diffs that carry each changed field with its absolute value and every array complete, and clear a value by sending it empty, never by omitting it ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 6. SHOULD report a `gcode_state` change at once and other changes within a few seconds, and MUST publish on the LAN report topic at least every 10 s ([Cadence and liveness](#cadence-and-liveness)).
-7. MUST use only the seven `gcode_state` values. Cancellation representation can differ by vendor or firmware ([Print state machine](#print-state-machine)).
+7. MUST use only the seven `gcode_state` values, and report a cancel as `FAILED` with `print_error` `0x0300400C` (50348044) and a fault as `FAILED` with the fault's own positive `print_error` ([Print state machine](#print-state-machine)).
 8. MUST always send the required fields, in exactly the JSON types of the field registry ([Required fields](#required-fields)).
 9. SHOULD leave out the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`) ([Field registry](#field-registry)).
 10. MUST answer `info.get_version` with at least one module, the main firmware as `ota`, and a non-empty `sw_ver` on every module ([Version reporting](#version-reporting-infoget_version)).
@@ -213,7 +213,7 @@ The Printer MUST answer every `pushall`, at any time, with a full `print.push_st
 
 `gcode_state` is the single source of job state. The Slicer acts on the current value only. Neither side enforces transitions, but a Printer SHOULD follow the flow below.
 
-A Printer MUST send only the values in the table below. Cancellation representation depends on the vendor or firmware. One existing representation is `FAILED` with `print_error` `0x0300400C` (50348044); when used for cancellation it is not a fault. It is not a universal cancellation code.
+A Printer MUST send only the values in the table below. A user cancel is `FAILED` with `print_error` `0x0300400C` (50348044), the cancel code. A fault is `FAILED` with the fault's own positive `print_error`.
 
 | `gcode_state` | Meaning | Job in progress |
 |---|---|---|
@@ -222,10 +222,10 @@ A Printer MUST send only the values in the table below. Cancellation representat
 | `RUNNING` | Printing | yes |
 | `PAUSE` | Paused | yes |
 | `FINISH` | Job completed | no |
-| `FAILED` | Job ended unsuccessfully or was cancelled, according to the source's state and condition definitions | no |
+| `FAILED` | Job ended by a cancel (`print_error` `0x0300400C`) or by a fault (any other positive `print_error`) | no |
 | `SLICING` | Slicing in a vendor's cloud service; position in `queue_number` | yes |
 
-A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print)). A client interprets cancellation and faults using the source's definitions, not the sign or nonzero value of `print_error` alone.
+A Printer refuses a print start while a job is in progress ([Starting a print](07-files-and-print-jobs.md#starting-a-print)). A client tells a cancel from a fault by the code, and reports a fault for `FAILED` only when `print_error` is positive and not `0x0300400C`.
 
 A Printer MAY stay in `FINISH` or `FAILED` until the next job starts, or return to `IDLE` when the job is cleared on the printer (for example when the user dismisses it on the touchscreen). A Printer accepts a print start in all three states ([Starting a print](07-files-and-print-jobs.md#starting-a-print)).
 
@@ -366,7 +366,8 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 | `print_percent` | integer (or string of digits) | **yes** | Progress, 0–100 ([Job and progress](#job-and-progress)) |
 | `print_remain_time` | integer (or numeric string) | **yes** | Remaining time in **minutes**, `0` while unknown ([Job and progress](#job-and-progress)) |
 | `subtask_name` | string | **yes** | Job display name. Needed while a job is loaded; it may be absent while `IDLE` ([Job and progress](#job-and-progress)) |
-| `print_error` | integer | **yes** | Active job error code, `0` = none ([Errors](#errors)) |
+| `print_error` | integer | **yes** | Current device condition, `0` = none ([Errors](#errors)) |
+| `hms` | array of object | **yes** | Current health items, `[]` = none ([Errors](#errors)) |
 | `nozzle_temper`, `nozzle_target_temper` | number | **yes** | Tool 0's nozzle °C and target °C ([Temperatures](#temperatures)) |
 | `device.extruder`, `device.nozzle` | object | **yes** | Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too ([Tool status](#tool-status), [Nozzle status](#nozzle-status)): a full snapshot carries both or neither, and a diff may carry either |
 | `bed_temper`, `bed_target_temper` | number | **yes** | Bed °C and target °C ([Temperatures](#temperatures)) |
@@ -565,25 +566,27 @@ A Printer leaves out the string field of a fan it does not have or does not show
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `print_error` | integer | **yes** | Current 32-bit device-condition pattern; `0` means no condition. Signed negative values can represent high-bit conditions, not absence. |
-| `message` | string | no | Supplemental text for `print_error`; an empty string clears it. |
-| `hms` | array of object | **yes** | Complete HMS health items, each with 32-bit `attr`, 32-bit `code`, and optional `message`. The array replaces the stored list; `[]` clears it. |
+| `print_error` | integer | **yes** | Current device condition, `0` = none: a code from `0` to `2147483647` in the layout of [Device conditions](14-error-identifiers.md#device-conditions). Each change to a new positive value reports a new condition, except the cancel code `0x0300400C` ([Print state machine](#print-state-machine)) |
+| `message` | string | no | The Printer's own text for `print_error`; an empty string clears it |
+| `hms` | array of object | **yes** | Current health items, each with `attr` and `code` in the layout of [HMS health items](14-error-identifiers.md#hms-health-items) and an optional `message`. The array replaces the stored list; `[]` clears it |
 
-The layouts, numeric encodings and catalogue selection are defined in [Error identifiers](14-error-identifiers.md). A full snapshot MUST include `print_error` and the complete `hms` array, including `[]` when empty. A diff omitting `hms` leaves it unchanged; one containing it replaces the entire array. Duplicate HMS `attr`/`code` pairs are allowed.
+[Error identifiers](14-error-identifiers.md) defines the codes. A full snapshot MUST include `print_error` and the complete `hms` array, including `[]` when empty. A diff omitting `hms` leaves it unchanged; one containing it replaces the entire array. Duplicate HMS `attr`/`code` pairs are allowed.
 
-These diffs show an OPCP device condition and an independent HMS item without explanatory text:
+These diffs show a device condition with the Printer's own text, and a health item that names box 1's slot 5 ([Boxes and slots](14-error-identifiers.md#boxes-and-slots)):
 
 ```json
-{"print":{"command":"push_status","msg":1,"print_error":2147500033}}
+{"print":{"command":"push_status","msg":1,"print_error":50350083,"message":"MCU 'mcu' shutdown: Timer too close"}}
 ```
 
 ```json
-{"print":{"command":"push_status","msg":1,"hms":[{"attr":2147483648,"code":196609}]}}
+{"print":{"command":"push_status","msg":1,"hms":[{"attr":117514245,"code":131073}]}}
 ```
 
 A full snapshot that omits `message` clears previous text even if `print_error` is unchanged. In a diff, changing `print_error` without `message` clears previous text; omitting both leaves both unchanged. A diff changing only the text MUST include `print_error`; an empty `message` clears text. Status is current state, not occurrence history.
 
-The [error-dialog commands](05-commands.md#error-dialog) address the status condition, not a command reply's `err_code` or an HMS item. A client uses actions it knows for the selected catalogue; unknown conditions must not be discarded.
+A client presents each change of `print_error` to a new positive value other than the cancel code once: the same value sent again is not a new fault, and `0` means no fault. When its user dismisses the error, the client sends `system.uiop` with `action` `"close"`. It sends the other error-handling commands (`print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.resume` and `print.stop` with `err`, `print.buzzer_ctrl`) only for a code whose meaning and actions it knows ([Error dialog](05-commands.md#error-dialog)), so a Printer whose codes no client knows receives only `system.uiop`. A Printer SHOULD keep `print_error` at its code while the condition lasts, SHOULD return it to `0` when the condition clears, when the next job starts or on `print.clean_print_error`, and SHOULD report `0` before it raises the same code again. A client may read `print_error` only about once a second, and only while it shows the Printer, so a `0` between two faults can go unseen. A Printer SHOULD therefore raise a new fault with a different `print_error` than the fault before it, for example by alternating between two codes of the same meaning. A `system.uiop` close tells it the user has seen the error; it MAY close its own dialog then.
+
+The [error-dialog commands](05-commands.md#error-dialog) answer the status condition, never a reply's `err_code` or an HMS item.
 
 ### Connectivity
 
@@ -823,8 +826,8 @@ Printer health items may be reported in `hms` as defined above. An HTTP, socket 
 - [ ] Send a full snapshot first after startup, after any reset of your state source and after losing a diff.
 - [ ] Send each changed field with its absolute value. Send arrays complete. Clear a value by sending an empty value, never by omitting the field.
 - [ ] Send at least one report every 10 s, whether or not anything changed. A client treats the Printer as disconnected after 30 s of silence. A minimal diff works as a keep-alive.
-- [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Interpret cancellation using the source's definition, not a universal code.
-- [ ] Always include `gcode_state`, `print_percent`, `print_remain_time` (minutes), `print_error`, `subtask_name` while a job is loaded, the bed temperatures and the nozzle temperatures (a multi-tool Printer reports tool 0 there), and `sdcard: true` if the Printer accepts prints. Compare your answers with the [minimal conforming Printer](#minimal-conforming-printer).
+- [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Report a cancel as `FAILED` with `print_error` `0x0300400C`.
+- [ ] Always include `gcode_state`, `print_percent`, `print_remain_time` (minutes), `print_error`, `hms`, `subtask_name` while a job is loaded, the bed temperatures and the nozzle temperatures (a multi-tool Printer reports tool 0 there), and `sdcard: true` if the Printer accepts prints. Compare your answers with the [minimal conforming Printer](#minimal-conforming-printer).
 - [ ] Report every tool, numbered 0 to n − 1, in `device.extruder`, and every nozzle you know in `device.nozzle`, each tool's `hnow` naming the nozzle mounted on it, both blocks whole in every full snapshot, or neither, and each in every diff that changes it; with more than 15 tools, report tool 0 and its nozzle, if any, alone.
 - [ ] At level 5, send `ams` and `vir_slot` together, each whole. Describe your hardware in the manifest's `capabilities.topology`, and whenever the manifest changes, publish it whole, without a `sequence_id`, before the first status report that reflects the change.
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.

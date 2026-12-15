@@ -346,7 +346,7 @@
    "notes": "Sent to handle a device error, together with <code>system.uiop</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status condition whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printclean_print_error",
    "gateNote": ""
   },
@@ -373,7 +373,7 @@
    "notes": "Sent to handle a device error. <code>err</code> is the error code as a decimal string; <code>type</code> is always 0.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status condition whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printidle_ignore--printignore",
    "gateNote": ""
   },
@@ -400,7 +400,7 @@
    "notes": "Sent to handle a device error, with <code>param</code> <code>\"reserve\"</code> and the decimal error code in <code>err</code>. Ignore <code>job_id</code> when present.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status condition whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printidle_ignore--printignore",
    "gateNote": ""
   },
@@ -430,7 +430,7 @@
    "notes": "Sent with <code>print.clean_print_error</code>. Here <code>err</code> is 8 hex digits, not decimal.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status condition: sent when the user dismisses the dialog",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>: sent when the user dismisses the error",
    "anchor": "05-commands.md#systemuiop",
    "gateNote": ""
   },
@@ -456,7 +456,7 @@
    "notes": "The Slicer sends only the silence form, <code>mode</code> 0, from an error dialog. A Printer without a buzzer answers -19.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status condition whose actions the client knows (Error dialog)",
+   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
    "anchor": "05-commands.md#printbuzzer_ctrl",
    "gateNote": ""
   },

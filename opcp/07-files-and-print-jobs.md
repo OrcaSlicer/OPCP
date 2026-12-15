@@ -12,7 +12,7 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 4. MUST answer `files.space` with available bytes in `free_bytes` ([Free space](#free-space)).
 5. MUST store each upload atomically at its commit under the path it names, replacing an existing file, and answer `201` only once the file is in place, `verify_job.gcode` included ([Uploading a file](#uploading-a-file), [Connectivity check upload](#connectivity-check-upload)).
 6. MUST, on `print.project_file`, start the plate it names from the stored `.gcode.3mf`, and on `print.gcode_file`, the legacy form, the named stored `.gcode`, each with any `filament_mapping` applied, then reply ([Starting a print](#starting-a-print)).
-7. MUST reflect the started job in `print.push_status` promptly through its end, and SHOULD give in `gcode_file` the path of the file the job started from ([Job status](#job-status-in-printpush_status)).
+7. MUST reflect the started job in `print.push_status` promptly, through to `FINISH` or `FAILED`, and SHOULD give in `gcode_file` the path of the file the job started from ([Job status](#job-status-in-printpush_status)).
 8. MUST pause, resume and stop the job, and MUST change nothing when a command has nothing to act on ([Job control](#job-control-pause-resume-stop)).
 9. MUST answer `files.list`, `files.metadata` and `files.delete`, and serve the download with ranges and with `part=thumbnail` ([Listing a directory](#listing-a-directory), [File metadata](#file-metadata), [Deleting and moving files](#deleting-and-moving-files), [Downloading a file](#downloading-a-file)).
 10. MAY implement `files.move`, `files.mkdir` and `files.rmdir`, and MUST answer one it does not implement `-19` ([Deleting and moving files](#deleting-and-moving-files)).
@@ -185,9 +185,9 @@ Content-Type: application/json
 {"error":{}}
 ```
 
-HTTP status is the request outcome. If an actual related device condition exists, `error.code` MAY contain its numeric 32-bit pattern, encoded as in [Error identifiers](14-error-identifiers.md); it is not an HTTP outcome or command `result`. Omit it for a request-only failure instead of inventing a condition. Optional `message` explains the failure to a person and MUST NOT contain an absolute path on the Printer's host. The labels in the table are descriptions, not wire codes.
+The HTTP status is the request's outcome. When a device condition caused the failure, `error.code` MAY carry it, as a number in the layout of [Device conditions](14-error-identifiers.md#device-conditions); it is neither an HTTP outcome nor a command `result`. Omit it for a request-only failure instead of inventing a condition. Optional `message` explains the failure to a person and MUST NOT contain an absolute path on the Printer's host. The labels in the table are descriptions, not wire codes.
 
-For example, a `503` caused by an actual OPCP storage condition can carry `{"error":{"code":2214608908}}`; the same status caused only by another transfer being active need not carry a condition. Optional text may add context or help when the selected catalogue is unavailable ([Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text)).
+For example, a `503` caused by unusable storage can carry `{"error":{"code":83904516}}`, the condition `0x05004804`; the same status caused only by another transfer in progress carries no condition. Optional text adds to the code's words, or stands in for them ([Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text)).
 
 | Status | Case | Meaning |
 |---|---|---|
@@ -635,7 +635,7 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 | `gcode_file` | string | Path of the printing file |
 | `plate_idx` | integer or numeric string | The plate of a `print.project_file` job |
 | `layer_num`, `total_layer_num` | integer | Current and total layer |
-| `print_error` | integer | Current 32-bit condition, or zero for none. Cancellation is source-specific ([Print state machine](04-status-reporting.md#print-state-machine)). |
+| `print_error` | integer | The fault's positive code on a print fault, and the cancel code `0x0300400C` after a cancel ([Print state machine](04-status-reporting.md#print-state-machine)) |
 | `gcode_file_prepare_percent` | string | Optional progress while the Printer prepares the job. The Slicer reads it only as a string (`"42"`); a JSON number makes it throw while parsing the report, so it MUST NOT be sent as a number. Read while `gcode_state` is `PREPARE`. |
 
 `gcode_file` names the file the job runs. It SHOULD be the path, relative to the `gcodes` root, of the file the job was started from, not a private staging copy, so that a client finds that file in [the list](#listing-a-directory), in [`files.metadata`](#file-metadata) and in the [download](#downloading-a-file). `subtask_name` SHOULD be that file's name. For a `print.project_file` job, that file is the `.gcode.3mf`, and `plate_idx` is the plate it prints. A client fetches the job's picture from `thumbnail_url` ([Job and progress](04-status-reporting.md#job-and-progress)), not by `gcode_file`.
@@ -645,8 +645,7 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 | Print accepted | `IDLE`, `FINISH` or `FAILED` → (`PREPARE`) → `RUNNING` |
 | Completed | `RUNNING` → `FINISH` |
 | Paused / resumed | `RUNNING` → `PAUSE` → `RUNNING` |
-| Failed | `RUNNING`/`PAUSE` → `FAILED` |
-| Cancelled | Source-specific cancellation state ([Print state machine](04-status-reporting.md#print-state-machine)) |
+| Stopped or failed | `RUNNING`/`PAUSE` → `FAILED` |
 
 ## Job control: pause, resume, stop
 
@@ -656,14 +655,14 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 |---|---|---|---|
 | `pause` | Pause the running job | Success once the firmware paused | `gcode_state` → `PAUSE` |
 | `resume` | Resume a paused job | Success once resumed | `gcode_state` → `RUNNING` |
-| `stop` | Cancel the running or paused job | Success once cancelled | Cancellation state is source-specific ([Print state machine](04-status-reporting.md#print-state-machine)) |
+| `stop` | Cancel the running or paused job | Success once cancelled | `gcode_state` → `FAILED` |
 
 Which command acts in which `gcode_state`, and what the Printer replies:
 
 | `gcode_state` | `pause` | `resume` | `stop` |
 |---|---|---|---|
-| `RUNNING` | Pauses: success, then `PAUSE` | Nothing to act on | Cancels: success, then the source's cancellation status |
-| `PAUSE` | Nothing to act on | Resumes: success, then `RUNNING` | Cancels: success, then the source's cancellation status |
+| `RUNNING` | Pauses: success, then `PAUSE` | Nothing to act on | Cancels: success, then `FAILED` |
+| `PAUSE` | Nothing to act on | Resumes: success, then `RUNNING` | Cancels: success, then `FAILED` |
 | `IDLE`, `FINISH`, `FAILED` | Nothing to act on | Nothing to act on | Nothing to act on |
 
 The reply comes before the status change: send the reply, then the status report with the new `gcode_state`. When the firmware has not finished the action within the reply time, the reply is an ack with `"running": true`, and the status change follows when the firmware finishes ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). Where the command acts and the firmware refuses it, the reply is `result` `-4` and MAY include the firmware's reason. These are action commands: the Printer MUST NOT repeat them on its own, and the Slicer does not retry them. The rule for repeated requests is in [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency).
@@ -738,8 +737,8 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
 - [ ] Implement `print.project_file` and `print.gcode_file`: confine `file` and `param` to `gcodes` (no escape, no dotfile, refusing a name only for a control character, whitespace, `;`, `#`, `*` or `\`), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print the plate `print.project_file` names and refuse a `.gcode.3mf` on `print.gcode_file`, apply an optional `filament_mapping`, start, then reply.
 - [ ] Carry out each job option whose flag you report, report each step as its stage, and refuse a start that carries an option you do not offer with `-19`.
-- [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) through its end, with cancellation represented according to the source. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, as `subtask_name` that file's name, and for a `print.project_file` job the plate's `N` as `plate_idx`.
-- [ ] Implement `print.pause`, `print.resume` and `print.stop` with their documented status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
+- [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, as `subtask_name` that file's name, and for a `print.project_file` job the plate's `N` as `plate_idx`.
+- [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Answer `files.list` with one directory level, filtered, sorted and from `offset` as the request asks, within 56 KiB for the whole reply, with `total`, and with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.
 - [ ] Serve downloads from the `gcodes` and `timelapse` roots with `Range`, `ETag` and `If-Range`; with `part=thumbnail`, serve the file's picture (a QOI image converted to PNG), and `204` when it has none.
 - [ ] Keep every reply under 64 KiB, and keep the MQTT session serviced during long downloads and uploads.

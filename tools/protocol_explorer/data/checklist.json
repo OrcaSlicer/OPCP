@@ -92,7 +92,7 @@
   "items": [
    {
     "id": "controllable-1",
-    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>; report cancellation according to the source's definition."
+    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>: reply, then report <code>PAUSE</code>, <code>RUNNING</code> or <code>FAILED</code>, a cancel with <code>print_error</code> <code>0x0300400C</code>."
    },
    {
     "id": "controllable-2",

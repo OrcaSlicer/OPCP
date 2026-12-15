@@ -58,7 +58,7 @@ The schema, traces and checklist are published in this specification's repositor
 | Artifact | Path | Kind | Content |
 |---|---|---|---|
 | Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`, and the capability manifest, its `topology` included, in a successful `info.get_capabilities` reply or push; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
-| Golden traces (14 files) | `golden/` | JSON Lines | Expected-valid flows |
+| Golden traces (15 files) | `golden/` | JSON Lines | Expected-valid flows |
 | Negative traces (7 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
 | Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 4](#step-4-fill-in-the-conformance-checklist)) |
 
@@ -67,8 +67,7 @@ The schema, traces and checklist are published in this specification's repositor
 | Trace | Flow | Key expectation |
 |---|---|---|
 | `golden/01_connect_initial_sync` | The handshake: `pushall`, `get_version` and `get_capabilities`, sequence ids `20002` to `20004` | The first report is a full snapshot (`msg` `0`) with every field the registry requires of an idle single-tool Printer; the `get_version` and `get_capabilities` replies echo their requests' ids |
-| `golden/02_print_lifecycle_pause_resume_cancel` | `project_file`, pause, resume, stop | Each request is acknowledged; the example ends with `FAILED` and `print_error` `0x0300400C`, one non-fault cancellation representation |
-| `golden/16_error_contract` | Replies, status, HMS | Independent outcomes and notifications, high-bit values, HMS preservation and source-specific cancellation |
+| `golden/02_print_lifecycle_pause_resume_cancel` | `project_file`, pause, resume, stop | Each request is acknowledged; `gcode_state` walks `PREPARE`, `RUNNING`, `PAUSE`, `RUNNING` again, then `FAILED` with `print_error` `0x0300400C` for the cancel |
 | `golden/03_filament_change` | `ams_change_filament` into tool 1 of a two-tool Printer | `ams_status` and the loading bits of `device.extruder.state` while the change runs; the tool's `star`, then its `snow`, name the slot |
 | `golden/04_camera_control` | `ipcam_timelapse`, `xcam_control_set` | Status reflects the settings and lists stream URLs |
 | `golden/05_upgrade_flow` | An offered firmware update, `upgrade.upgrade_confirm` | `upgrade_state` from the offer through `DOWNLOADING` and `FLASHING` to `UPGRADE_SUCCESS`, then the new `sw_ver` in `info.get_version` |
@@ -81,6 +80,7 @@ The schema, traces and checklist are published in this specification's repositor
 | `golden/13_skip_objects` | A project's plate started with `project_file`, then `skip_objects` | The client takes the ids from the plate's `slice_info.config`; the reply is acknowledged, and `s_obj` reports the skipped `identify_id` |
 | `golden/14_pa_table` | The pressure-advance table of a Printer whose tools carry 0.4 mm and 0.6 mm nozzles, read whole, then a nozzle swap | One `extrusion_cali_get` with `filament_id` `""` returns every entry, each with its `nozzle_diameter`; the swap changes `device.nozzle` but not `cali_version`, and the client sends no new read |
 | `golden/15_job_options` | A print start with job options, to a Printer whose flags offer timelapse, leveling with an automatic mode and flow calibration without one | The client sends only the options the flags offer; the Printer reports each step as its stage, `1` then `8`, before `RUNNING` |
+| `golden/16_error_contract` | Temperature notices in replies, then a condition and health items in status | Each notice rides in `err_code` beside its own `result`; the box sits in the unit byte, and a health item names its box and slot; the Printer's text clears with its `print_error`; a cancel is `FAILED` with `0x0300400C`; `0` and `[]` clear |
 | `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `result` `-19` |
 | `negative/02_unsupported_command` | Unknown command; an inbound `print.push_status` | Reply `result` `-19`, `"unsupported command"`, not retried; `-19` `"push_status is outbound-only"` |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |
@@ -114,7 +114,7 @@ Reading the example: step 5 is the Slicer's request as published on `device/{dev
 ### Limits of the artifacts
 
 - The traces are examples of correct and incorrect exchanges. They are not scripts that drive a Printer: no published tool replays them against an implementation and checks the answers.
-- The error-contract schema and trace checks verify shapes and example bit patterns, not an implementation's state merge. Test message clearing, HMS array replacement, duplicate preservation and signed/unsigned equivalence against the implementation separately.
+- The schema and the trace checks verify the shape of codes and their range, not an implementation's state merge. Test the clearing of `message` and the replacement of `hms` against the implementation.
 - The message schema uses the presence of `result` to distinguish a reply from a request. Because a fieldless request can have the same shape as an incomplete reply, validate message direction separately; the schema alone cannot require `result` on every reply. It checks only some command-specific reply data; the [Command reference](05-commands.md) gives the rest.
 - The message schema requires `msg` for a status report, but not all fields a full snapshot carries, and it does not type `nozzle_temper`, `nozzle_target_temper`, `bed_temper` and `bed_target_temper`. [Status reporting](04-status-reporting.md#required-fields) gives both which fields a report carries and their types.
 - The message schema defines the file commands; the byte transfers are HTTP, not messages, and no schema covers them ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)).

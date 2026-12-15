@@ -200,7 +200,7 @@
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "resume ack, then push_status RUNNING", "detail": "A firmware refusal is result -4, with the firmware's reason.", "payload": {"print":{"command":"resume","sequence_id":"20018","result":0}}},
         {"from": "user", "to": "slicer", "channel": "UI", "label": "Stop", "detail": "The user stops the job."},
         {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.stop", "detail": "A job_id may come with it; the Printer ignores it.", "payload": {"print":{"command":"stop","param":"","sequence_id":"20019"}}},
-        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "stop ack, then push_status FAILED", "detail": "This source uses FAILED with print_error 0x0300400C for non-fault cancellation; other sources may differ.", "payload": {"print":{"command":"stop","sequence_id":"20019","result":0}}}
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "stop ack, then push_status FAILED", "detail": "A cancel is FAILED with print_error 0x0300400C, the cancel code; a fault carries its own positive print_error.", "payload": {"print":{"command":"stop","sequence_id":"20019","result":0}}}
       ]
     },
     "mapped-print-start": {

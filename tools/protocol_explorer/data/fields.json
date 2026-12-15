@@ -374,7 +374,7 @@
      ],
      [
       "<code>FAILED</code>",
-      "Job ended unsuccessfully or was cancelled, according to the source's state and condition definitions",
+      "Job ended by a cancel (<code>print_error</code> <code>0x0300400C</code>) or by a fault (any other positive <code>print_error</code>)",
       "no"
      ],
      [
@@ -1950,7 +1950,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "Current 32-bit device-condition pattern; <code>0</code> means no condition. Signed negative values can represent high-bit conditions, not absence.",
+   "html": "Current device condition, <code>0</code> = none: a code from <code>0</code> to <code>2147483647</code> in the layout of <a href=\"14-error-identifiers.md#device-conditions\">Device conditions</a>. Each change to a new positive value reports a new condition, except the cancel code <code>0x0300400C</code> (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)",
    "group": "Errors",
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
@@ -1961,7 +1961,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "integer",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Active job error code, <code>0</code> = none (<a href=\"04-status-reporting.md#errors\">Errors</a>)"
+     "html": "Current device condition, <code>0</code> = none (<a href=\"04-status-reporting.md#errors\">Errors</a>)"
     },
     {
      "group": "Job status in print.push_status",
@@ -1969,7 +1969,7 @@
      "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
      "type": "integer",
      "reqHtml": "",
-     "html": "Current 32-bit condition, or zero for none. Cancellation is source-specific (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)."
+     "html": "The fault's positive code on a print fault, and the cancel code <code>0x0300400C</code> after a cancel (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)"
     }
    ],
    "groups": [
@@ -1988,7 +1988,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "no",
-   "html": "Supplemental text for <code>print_error</code>; an empty string clears it.",
+   "html": "The Printer's own text for <code>print_error</code>; an empty string clears it",
    "group": "Errors",
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
@@ -2007,13 +2007,23 @@
    "type": "array of object",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "Complete HMS health items, each with 32-bit <code>attr</code>, 32-bit <code>code</code>, and optional <code>message</code>. The array replaces the stored list; <code>[]</code> clears it.",
+   "html": "Current health items, each with <code>attr</code> and <code>code</code> in the layout of <a href=\"14-error-identifiers.md#hms-health-items\">HMS health items</a> and an optional <code>message</code>. The array replaces the stored list; <code>[]</code> clears it",
    "group": "Errors",
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
-   "also": [],
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "array of object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Current health items, <code>[]</code> = none (<a href=\"04-status-reporting.md#errors\">Errors</a>)"
+    }
+   ],
    "groups": [
-    "Errors"
+    "Errors",
+    "Required fields"
    ]
   },
   {

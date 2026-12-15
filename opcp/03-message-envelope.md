@@ -12,7 +12,7 @@ Every OPCP command, reply, status report and event is one JSON object carried as
 4. MUST answer each accepted request with exactly one reply on the report topic (a `pushing.pushall` with a full snapshot instead), carrying `command`, `sequence_id` and `result` ([Reply fields](#reply-fields)).
 5. SHOULD NOT echo request parameters in a reply beyond the reply fields the command defines ([Reply fields](#reply-fields)).
 6. MUST report a failure as a negative `result`: `-19` (rejected), `-4` (firmware failure), `-1` (subsystem unavailable) or `-6020` (firmware disconnected) ([Error model](#error-model)).
-7. MUST keep command outcomes separate from device conditions and HMS health items ([Error model](#error-model)).
+7. MUST NOT set or clear status `print_error` or `hms` by a reply's outcome, nor choose a reply's `result` by a related device condition ([Error model](#error-model)).
 8. MUST NOT execute a malformed request, and SHOULD drop it or answer it as the table in [Malformed requests](#malformed-requests) says; item 9 makes the answer to a command you do not implement a MUST.
 9. MUST answer every command you do not implement with `-19`, never with silence, and MUST ignore request fields you do not know ([Unknown fields and forward compatibility](#unknown-fields-and-forward-compatibility)).
 10. SHOULD execute one client's commands in arrival order, SHOULD let an emergency stop bypass any queue and any command rate limit, and SHOULD reply within 10 s ([Ordering and timeouts](#ordering-and-timeouts)).
@@ -108,8 +108,8 @@ A Printer MUST send exactly one reply per accepted request, on the report topic.
 | `sequence_id` | string | Yes | The request's `sequence_id`, unchanged. |
 | `result` | integer | Yes | The command's outcome: `0` on success, a negative code from the [error table](#error-model) on failure. Receivers treat any unrecognized nonzero value as failure. |
 | `reason` | string | No | Supplemental human-readable text, on success or failure. MUST NOT contain an absolute path on the Printer's host: every subscriber reads it. |
-| `running` | boolean | No | `true` in an ack with `result: 0` for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished unless the command defines an acceptance-only reply. |
-| `err_code` | integer | No | Related 32-bit device condition, on success or failure. It does not determine `result`, establish or clear status `print_error` or HMS, or open an error dialog. Decode and select a catalogue as in [Error identifiers](14-error-identifiers.md). |
+| `running` | boolean | No | `true` in an ack with `result: 0` for a command the Printer accepted that is still running ([Ordering and timeouts](#ordering-and-timeouts)). An ack without it means the command has finished. |
+| `err_code` | integer | No | A device condition related to this request, on success or failure, in the layout of [Device conditions](14-error-identifiers.md#device-conditions). It does not decide `result`, and it does not set or clear status `print_error` or `hms`. It opens none of the [error-dialog commands](05-commands.md#error-dialog), which answer status `print_error` alone. |
 | command data | any | Per command | Result data (`module`, `free_bytes`, `entries`, …) as listed in the [Command reference](05-commands.md). |
 
 Success reply:
@@ -137,9 +137,9 @@ Rules:
 
 ## Error model
 
-A sender reports failure with a reviewed negative `result`. A receiver MUST treat any unrecognized nonzero `result` as failure, not success. Optional `reason` may explain it.
+A negative `result` reports a failure. A receiver MUST treat any nonzero `result` it does not know as a failure, not a success. An optional `reason` explains the failure in words.
 
-Use codes rather than explanatory text for machine decisions; an applicable related condition SHOULD be reported when known. Text is optional and a request-only failure does not require a device condition ([Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text)).
+Decisions are made from codes, not from text. A Printer SHOULD report a related device condition in `err_code` when one applies, and a failure of the request alone needs none ([Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text)).
 
 | `result` | Meaning | Retry |
 |---|---|---|
@@ -151,7 +151,7 @@ Use codes rather than explanatory text for machine decisions; an applicable rela
 
 The reply has no machine-readable retry flag; retry policy is the client's decision.
 
-`-4` has the general firmware or storage failure meaning for every command. Chamber and feeder notifications have separate condition codes; their presence does not select a `result` ([Error identifiers](14-error-identifiers.md#temperature-notifications)).
+`-4` means a firmware or storage failure on every command. A notice that a chamber or a box is too warm, or that a chamber target turned control off, is a device condition in `err_code`, and it does not choose the `result` ([Temperature notifications](14-error-identifiers.md#temperature-notifications)).
 
 ### Malformed requests
 
@@ -257,7 +257,7 @@ The command classes:
 | Speed level (`print.print_speed`) | **String** `"1"`–`"4"`. |
 | Nozzle diameter in calibration commands | **String** of a decimal number of millimetres, such as `"0.4"`; `"0"` when the sender has no diameter to give. |
 | Calibration coefficients inside `filaments[]` (`k_value`, `n_coef`, `max_volumetric_speed`, `def_flow_ratio`) | **Strings** of decimal numbers. |
-| Device error codes (`err`) | **String**. `system.uiop` carries 8 upper-case hex digits (`"0300400C"`); the error-dialog commands `print.resume`, `print.stop`, `print.ignore` and `print.idle_ignore` carry the same 32-bit pattern as a signed or unsigned decimal string (`"50348044"`). |
+| Device error codes (`err`) | **String**. `system.uiop` carries 8 upper-case hex digits (`"0300400C"`); the error-dialog commands `print.resume`, `print.stop`, `print.ignore` and `print.idle_ignore` carry the same code in decimal (`"50348044"`). |
 | Colours (`tray_color`) | **String** `RRGGBBAA`, 8 hex digits. |
 | Booleans | JSON `true` / `false`. |
 | Enumerations | Lower-case strings as listed per command (`"enable"`, `"on"`, `"720p"`). |
@@ -291,7 +291,7 @@ On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger 
 - [ ] Number every status report of state you originate from one counter in `30000`–`999999999`, normally one value per report, and leave `sequence_id` off the idle keep-alive.
 - [ ] Reply once per request on the report topic with `command`, echoed `sequence_id`, `result` (`0`, or a negative code on failure); `reason` is optional.
 - [ ] Do not echo request parameters in replies, except the stored slot in a `print.ams_filament_setting` success reply (SHOULD) and `control` or `resolution` in a `camera.*` reply (MAY).
-- [ ] Use `-19` for rejected requests, `-4` for firmware or storage failures, `-1` for unavailable subsystems, and `-6020` when the firmware is disconnected. Keep related condition codes separate.
+- [ ] Use `-19` for rejected requests, `-4` for firmware or storage failures, `-1` for unavailable subsystems, and `-6020` when the firmware is disconnected. Send a related device condition in `err_code`, and never let it choose the `result`.
 - [ ] Answer unknown commands and inbound `push_status` with `result -19`.
 - [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans.
 - [ ] Execute one client's commands in arrival order, let `print.emergency_stop` and `M112` bypass any queue and any command rate limit, and reply within 10 s.

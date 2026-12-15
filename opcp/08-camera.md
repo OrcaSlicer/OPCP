@@ -285,7 +285,7 @@ Slicer → Printer · Level 6, gated
 | `is_enough` | boolean | On success | `true` when the free room holds a video of `total_layer` layers. |
 | `file_count` | integer | On success | The timelapse videos stored. With `0`, deleting cannot make room. |
 
-The Printer estimates the video's size from `total_layer` and its own recording settings, and answers from its storage as it is now. The reply uses the shared envelope; a failure MAY omit `is_enough` and `file_count`. It need not echo `sub_command`: a client matches it by `command` and `sequence_id`. **Errors:** `-19` for another `sub_command`; `-4` when storage fails.
+The Printer estimates the video's size from `total_layer` and its own recording settings, and answers from its storage as it is now. The reply uses the shared envelope; a failure MAY omit `is_enough` and `file_count`. It need not echo `sub_command`: a client matches it by `command` and `sequence_id`. **Errors:** `-19` for another `sub_command`; `-1` when the Printer cannot read its storage.
 
 ```json
 {"camera":{"command":"ipcam_get_media_info","sequence_id":"23005","sub_command":"is_timelapse_storage_enough","total_layer":250}}

@@ -94,8 +94,9 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | Reports and replies delivered to the Slicer at QoS 0; at QoS 1, delivery that continues when PUBACKs come late or never (MUST) | — | SHOULD | [Topics and QoS](02-lan-connection.md#topics-and-qos) |
 | A message on the report topic at least every 10 s, whether or not anything changed; a diff whose `print` object carries only `command` and `msg`, with no `sequence_id`, will do (a `t_utc`, if sent, sits beside `print`); a `files.*` reply does not count | — | MUST | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 | A `gcode_state` change at once, other changes within a few seconds | — | SHOULD | [Cadence and liveness](04-status-reporting.md#cadence-and-liveness) |
-| `gcode_state`, in every full snapshot: `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED`, `SLICING`; cancellation representation is source-specific | string | MUST | [Print state machine](04-status-reporting.md#print-state-machine) |
+| `gcode_state`, in every full snapshot: `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED`, `SLICING`; a cancel `FAILED` with `print_error` `0x0300400C`, a fault `FAILED` with its own positive code | string | MUST | [Print state machine](04-status-reporting.md#print-state-machine) |
 | `print_percent`, `print_remain_time` (minutes), `print_error`, in every full snapshot | integer | MUST | [Required fields](04-status-reporting.md#required-fields) |
+| `hms`, in every full snapshot, `[]` when there is no health item | array | MUST | [Errors](04-status-reporting.md#errors) |
 | `subtask_name`, while a job is loaded | string | MUST | [Required fields](04-status-reporting.md#required-fields) |
 | `nozzle_temper`, `nozzle_target_temper` (tool 0), `bed_temper`, `bed_target_temper`, in every full snapshot | number | MUST | [Temperatures](04-status-reporting.md#temperatures) |
 | `device.extruder` with every tool, numbered 0 to n − 1, and `device.nozzle` with every nozzle the Printer knows, each tool's `hnow` naming the one mounted on it, a diameter above 0 and `type` `"N/A"` for a nozzle the Printer does not know, a single tool included; both blocks whole in every full snapshot, or neither, through a firmware restart too, and each in every diff that changes it; tool 0 and its nozzle, if any, alone above 15 tools | object | MUST | [Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status) |
@@ -138,7 +139,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 
 | Message | What the Printer sends back | Keyword | Specified in |
 |---|---|---|---|
-| `print.pause`, `print.resume`, `print.stop` | Plain ack once the firmware acted, then the status (`PAUSE`, `RUNNING`, or source-specific cancellation); `-4` if firmware fails | MUST | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
+| `print.pause`, `print.resume`, `print.stop` | Plain ack once the firmware acted, then the status (`PAUSE`, `RUNNING`, `FAILED`); `-4` when the firmware refuses, optionally with its reason | MUST | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
 | The same with nothing to act on | No change to the job or the state (MUST); `result` `-19` with a `reason` | SHOULD | [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) |
 | `print.set_bed_temp` `{temp}`, `print.set_nozzle_temp` `{target_temp, extruder_index}`, an absent `extruder_index` meaning the current tool | Plain ack | MUST | [`print.set_bed_temp`](05-commands.md#printset_bed_temp), [`print.set_nozzle_temp`](05-commands.md#printset_nozzle_temp) |
 | `print.xyz_ctrl` `{axis, dir, distance}` or `{axis, position}`, for X, Y or Z | Plain ack; `-19` for an invalid value, an axis that is not homed, a move the Printer can tell is out of range, or while a job is preparing or printing (`PREPARE`, `SLICING`, `RUNNING`); `-4` when the firmware refuses the move | MUST | [`print.xyz_ctrl`](05-commands.md#printxyz_ctrl) |
@@ -158,7 +159,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | A gated command whose gate signal the Printer reports (**Optional** below) | Implemented as its entry defines | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do) |
 | A level-3 command for hardware the Printer does not have (chamber heater, light, buzzer, calibration routine) | `-19` | MUST | [Summary](05-commands.md#summary) |
 | A command outside the levels that the Printer does not implement, or another command OPCP does not define | `-19`, optionally with `reason` | MUST | [Commands outside the levels](05-commands.md#commands-outside-the-levels) |
-| `print.set_ctt` failing | Outcome in `result`, independently of any related condition; firmware or storage failure uses `-4` | MUST | [Error model](03-message-envelope.md#error-model) |
+| `print.set_ctt` | The outcome in `result`; a temperature notice (`0300D002`, `0300D003`) in `err_code` never chooses it; `-4` for a firmware or storage failure | MUST | [Error model](03-message-envelope.md#error-model) |
 
 **Report**
 
@@ -168,7 +169,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `spd_lvl`, `1` to `4` | integer | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
 | `fan_gear`, or `cooling_fan_speed`, `big_fan1_speed`, `big_fan2_speed` on the 0–15 scale | integer; strings | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
 | `lights_report`, with the nodes `chamber_light`, `chamber_light2`, `toolhead_light` and `work_light` in that order, and `[]` once a reported light is gone | array of `{node, mode}` | optional | [Fans, speed and lights](04-status-reporting.md#fans-speed-and-lights) |
-| `print_error` kept while the condition lasts, back to `0` when it clears, `0` before the same code is raised again; a new fault under a different code than the fault before it; codes that keep the level in bits 12–15 | integer | SHOULD | [Errors](04-status-reporting.md#errors) |
+| `print_error` kept while the condition lasts, back to `0` when it clears, `0` before the same code is raised again; a new fault under a different code than the fault before it; codes in the layout of [Error identifiers](14-error-identifiers.md), the box's `ams_id` in the unit byte | integer | SHOULD | [Errors](04-status-reporting.md#errors) |
 | `home_state`, by a Printer that accepts `print.home`, in every full snapshot and in a diff when it changes | string | MUST | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
 | `ctt`, `chamber_temper` | number | optional | [Temperatures](04-status-reporting.md#temperatures) |
 | `stg_cur` `66`, with `66` in `stg`, while the Printer purifies the chamber air after a print, from a Printer that lists `print.close_air_filt` | integer | MUST | [Stage fields](04-status-reporting.md#stage-fields) |
@@ -212,7 +213,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 
 **Check it**
 
-1. Pause, resume and stop a print (from a Slicer, or by publishing the commands): each reply precedes its status report. Check the cancellation state against the source's definition. `FAILED` with `print_error` `0x0300400C` (50348044) is one non-fault representation, not a universal requirement.
+1. Pause, resume and stop a print (from a Slicer, or by publishing the commands): each reply precedes its status report, and `gcode_state` goes `PAUSE`, `RUNNING`, then `FAILED` with `print_error` `0x0300400C` (50348044), the cancel code.
 2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `result` `-19`, and the first pause of the next print still works.
 3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `result` `0`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
 4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `-19`, and `lights_report` follows.
@@ -305,7 +306,7 @@ Nothing beyond levels 2 and 4.
 | `print.ams_change_filament` `{ams_id, slot_id, extruder_id, curr_temp, tar_temp}` for a load, with `slot_id` `255` for an unload of the tool `extruder_id`, with `support_fms` `true` | Ack on acceptance, then the tool's `star` and `snow` in `device.extruder`; `-19` for a slot that cannot reach the tool; `target` ignored; `curr_temp` and `tar_temp` hints only, never relied on for safety (MUST NOT) | MUST, if the Printer loads filament | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) |
 | `print.ams_control` `{param}`, `print.ams_user_setting` `{ams_id: -1, …}`, `print.ams_get_rfid` `{ams_id, slot_id}`, `print.auto_stop_ams_dry`, with `support_fms` `true` | Plain ack; `-19`, never `0`, for one the Printer does not support, and for a tag read of a slot of a unit without `rfid` | MUST | [Box control](06-filament.md#box-control-and-maintenance-commands) |
 | `print.ams_filament_drying` `{ams_id, mode, filament, temp, duration, rotate_tray, cooling_temp}`, for a unit with `dryer` `true`, with `support_remote_dry` `true` | Plain ack once the unit started or stopped; `-19` for a unit without a dryer, a `temp` outside its `dry_temp_min` to `dry_temp_max`, a `duration` outside 1 to 24, or a start the unit cannot make; `humidity` and `close_power_conflict` ignored | MUST | [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) |
-| `print.ams_change_filament` | Report the outcome independently of any related condition; `soft_temp` may provide additional context | MUST | [Error model](03-message-envelope.md#error-model), [print.ams_change_filament](06-filament.md#printams_change_filament--load-or-unload) |
+| `print.ams_change_filament` refused because the filament would soften | `-19` with `0300D001` (the chamber) or `0700D001` (the box, its `ams_id` in the unit byte) in `err_code`, and `soft_temp` | SHOULD | [Error model](03-message-envelope.md#error-model), [print.ams_change_filament](06-filament.md#printams_change_filament--load-or-unload) |
 
 **Report**
 

@@ -40,11 +40,11 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.resume`](#printpause--printresume--printstop) | 3 | S→P | Yes | — |
 | [`print.stop`](#printpause--printresume--printstop) | 3 | S→P | Yes | — |
 | [`print.emergency_stop`](#printemergency_stop) | 3 | S→P | Yes | — |
-| [`print.clean_print_error`](#printclean_print_error) | 3 | S→P | Yes | status condition whose actions the client knows ([Error dialog](#error-dialog)) |
-| [`print.idle_ignore`](#printidle_ignore--printignore) | 3 | S→P | Yes | status condition whose actions the client knows ([Error dialog](#error-dialog)) |
-| [`print.ignore`](#printidle_ignore--printignore) | 3 | S→P | Yes | status condition whose actions the client knows ([Error dialog](#error-dialog)) |
-| [`system.uiop`](#systemuiop) | 3 | S→P | Yes | status condition: sent when the user dismisses the dialog |
-| [`print.buzzer_ctrl`](#printbuzzer_ctrl) | 3 | S→P | Yes | status condition whose actions the client knows ([Error dialog](#error-dialog)) |
+| [`print.clean_print_error`](#printclean_print_error) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
+| [`print.idle_ignore`](#printidle_ignore--printignore) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
+| [`print.ignore`](#printidle_ignore--printignore) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
+| [`system.uiop`](#systemuiop) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`: sent when the user dismisses the error |
+| [`print.buzzer_ctrl`](#printbuzzer_ctrl) | 3 | S→P | Yes | status `print_error` > 0 and not the cancel code `0x0300400C`, for a code whose actions the client knows ([Error dialog](#error-dialog)) |
 | [`print.set_bed_temp`](#printset_bed_temp) | 3 | S→P | Yes | — |
 | [`print.set_nozzle_temp`](#printset_nozzle_temp) | 3 | S→P | Yes | — |
 | [`print.set_ctt`](#printset_ctt) | 3 | S→P | Yes | `support_chamber_temp_edit` `true` or `{min, max}` (manifest or status) |
@@ -257,7 +257,7 @@ sequenceDiagram
 
 ## Error dialog
 
-The commands a client sends to handle a condition the Printer reports in `print_error`, not a reply's `err_code` or an HMS item. A client sends `system.uiop` when its user dismisses the dialog, and the others only for a code whose meaning and actions it knows ([Errors](04-status-reporting.md#errors)). When `0x0300400C` represents cancellation it is not a fault and does not call for these error-dialog commands ([Print state machine](04-status-reporting.md#print-state-machine)). The examples use `0x03004006` (50348038), whose reaction value is `4`.
+The commands a client sends to handle a fault the Printer reports in `print_error`, never a reply's `err_code` or an HMS item. A client sends `system.uiop` when its user dismisses the error, and the others only for a code whose meaning and actions it knows ([Errors](04-status-reporting.md#errors)), so a Printer that uses codes of its own typically receives only `system.uiop`. A client sends none of them for the cancel code `0x0300400C`, which reports a cancel, not a fault ([Print state machine](04-status-reporting.md#print-state-machine)). The examples handle the fault code `0x03004006` (50348038), whose bits 12–15 give the level `0x4`, an error ([Device conditions](14-error-identifiers.md#device-conditions)).
 
 ### `print.clean_print_error`
 

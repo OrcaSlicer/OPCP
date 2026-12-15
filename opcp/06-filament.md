@@ -798,9 +798,9 @@ Load box 0's slot 2 into tool 0, unload tool 0, and load tool 1's external spool
 }
 ```
 
-A Printer MAY report a related chamber or feeder condition in `err_code`, independently of the command outcome. It MAY include `soft_temp`, an integer in °C, where relevant. `result` describes whether the requested operation succeeded or failed; the notification alone does not choose it. See [Temperature notifications](14-error-identifiers.md#temperature-notifications).
+A Printer that refuses a load because the filament would soften answers `-19` and says why in `err_code`: `0300D001` when the chamber, or `0700D001` with the box's `ams_id` in its unit byte when the box, is above the filament's softening temperature. It gives that temperature as `soft_temp`, an integer in °C, so that the Slicer can show a notice that names it. The notice does not choose the `result` ([Temperature notifications](14-error-identifiers.md#temperature-notifications)).
 
-A reply refusing a load of PLA because the feeder unit is too warm:
+A reply refusing a load of PLA because box 0 is too warm:
 
 ```json
 { "print": { "command": "ams_change_filament", "sequence_id": "20059", "result": -19, "err_code": 117493761, "soft_temp": 45 } }

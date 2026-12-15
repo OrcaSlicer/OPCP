@@ -130,7 +130,7 @@ A printer engineer keeps the [Implementation guide](implementation-guide.md) ope
 | 11 | [Security](11-security.md) | Trust model, credentials, transport security, what an implementation must protect |
 | 12 | [Versioning and extensions](12-versioning.md) | Version numbers, compatibility rules, vendor extensions |
 | 13 | [Conformance and testing](13-conformance.md) | Conformance levels, schemas, reference traces, how to validate an implementation |
-| 14 | [Error identifiers](14-error-identifiers.md) | Device conditions, HMS health items, representations and catalogue lookup |
+| 14 | [Error identifiers](14-error-identifiers.md) | Device conditions and HMS health items: Bambu's code layouts, boxes and slots in a code, and the OPCP catalogue |
 | | [Glossary](glossary.md) | Every term the specification uses, with a link to the section that defines it |
 
 ## Conventions
