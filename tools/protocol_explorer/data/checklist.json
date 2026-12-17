@@ -175,7 +175,7 @@
    },
    {
     "id": "printable-11",
-    "text": "If you report <code>support_files_batch</code>, accept <code>paths</code> in place of <code>path</code>: on <code>files.delete</code> 1 to 50, deleted in order, a missing file counted as deleted and every entry not known to be deleted listed in <code>failed</code>, replying within the 10 s reply time with -4, or the result of an earlier entry that failed, when you stop, and starting no entry after you reply; on <code>files.metadata</code> 1 to 20, answered with <code>result</code> 0 and each entry's own result in <code>results</code>, in the order of <code>paths</code>, with the entries you did not reach in <code>deferred</code>. Refuse <code>paths</code> over 48 KiB with -19, <code>\"paths too long\"</code>, before you touch a file."
+    "text": "If you report <code>support_files_batch</code>, accept <code>paths</code> in place of <code>path</code>: on <code>files.delete</code> 1 to 50, deleted in order, a missing file counted as deleted and every entry not known to be deleted listed in <code>failed</code>, replying within the 10 s reply time with -4, or the result of an earlier entry that failed, when you stop, and starting no entry after you reply; on <code>files.metadata</code> 1 to 20, answered per entry in <code>results</code>, in the order of <code>paths</code>, with the entries you did not reach in <code>deferred</code>. Refuse <code>paths</code> over 48 KiB with -19, <code>\"paths too long\"</code>, before you touch a file."
    },
    {
     "id": "printable-8",

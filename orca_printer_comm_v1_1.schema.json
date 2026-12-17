@@ -2061,7 +2061,7 @@
       "additionalProperties": true
     },
     "FilesMetadata": {
-      "description": "files.metadata: a file's print time, filament and temperatures, or with paths those of several files (OPCP, Files and print jobs: File metadata; Metadata of several files). A request carries exactly one of path and paths. The success reply to path carries path and the fields after it; the reply to paths carries results, one entry for each entry of paths handled, in the order of paths, a repeated entry each time it appears, and deferred, the entries not reached. The 10 s reply time and the 64 KiB reply limit that decide deferred are not expressible here, nor is the refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together. A reply to paths that the Printer handled has result 0, each file's outcome in its own entry of results; a negative result refuses the whole request and carries neither results nor deferred. A result 0 reply carries path or results, a reply with results has result 0, and deferred never appears without results; the schema cannot otherwise tell a path reply from a paths reply.",
+      "description": "files.metadata: a file's print time, filament and temperatures, or with paths those of several files (OPCP, Files and print jobs: File metadata; Metadata of several files). A request carries exactly one of path and paths. The success reply to path carries path and the fields after it; the reply to paths carries results, one entry for each entry of paths handled, in the order of paths, a repeated entry each time it appears, and deferred, the entries not reached. The 10 s reply time and the 64 KiB reply limit that decide deferred are not expressible here, nor is the refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together. A result 0 reply carries path or results, and deferred never appears without results; the schema cannot otherwise tell a path reply from a paths reply.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2076,10 +2076,6 @@
             {
               "if": { "required": ["deferred"] },
               "then": { "required": ["results"] }
-            },
-            {
-              "if": { "required": ["results"] },
-              "then": { "required": ["result"], "properties": { "result": { "const": 0 } } }
             }
           ],
           "type": "object",
@@ -2100,7 +2096,7 @@
             "bed_temp": { "type": "integer", "description": "Reply: first-layer bed temperature, degrees Celsius." },
             "nozzle_temp": { "type": "integer", "description": "Reply: first-layer nozzle temperature, degrees Celsius." },
             "plates": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Reply, for a .gcode.3mf: the plates the archive holds G-code for, ascending." },
-            "results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/FilesMetadataResult" }, "description": "Reply to paths: one entry for each entry of paths the Printer handled, in the order of paths, a repeated entry each time it appears, so results then deferred give back every entry of paths. The reply's result is 0 whenever the Printer handled the request; each entry carries its own result, and a refusal of the whole request carries no results." },
+            "results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/FilesMetadataResult" }, "description": "Reply to paths: one entry for each entry of paths the Printer handled, in the order of paths, a repeated entry each time it appears, so results then deferred give back every entry of paths. The reply's result is 0 when every entry's result is 0, and otherwise the result of the first entry that failed; such a reply still carries results and deferred, and only a refusal of the whole request carries no results." },
             "deferred": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to paths: the files the Printer did not reach, exactly as sent, in request order, always the tail of the request; left out when empty. A client asks for them again; a deferred file is no failure." }
           },
           "additionalProperties": true
