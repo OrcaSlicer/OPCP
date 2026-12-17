@@ -175,7 +175,7 @@
    },
    {
     "id": "printable-11",
-    "text": "If you report <code>support_files_batch</code>, accept <code>paths</code> in place of <code>path</code>: on <code>files.delete</code> 1 to 50, deleted in order, a missing file counted as deleted and every entry not deleted listed in <code>failed</code>, stopping with -4, or the result of an earlier entry that failed, before you pass the 10 s reply time; on <code>files.metadata</code> 1 to 20, answered per entry in <code>results</code>, in the order of <code>paths</code>, with the entries you did not reach in <code>deferred</code>. Refuse <code>paths</code> over 48 KiB with -19, <code>\"paths too long\"</code>, before you touch a file."
+    "text": "If you report <code>support_files_batch</code>, accept <code>paths</code> in place of <code>path</code>: on <code>files.delete</code> 1 to 50, deleted in order, a missing file counted as deleted and every entry not known to be deleted listed in <code>failed</code>, replying within the 10 s reply time with -4, or the result of an earlier entry that failed, when you stop, and starting no entry after you reply; on <code>files.metadata</code> 1 to 20, answered with <code>result</code> 0 and each entry's own result in <code>results</code>, in the order of <code>paths</code>, with the entries you did not reach in <code>deferred</code>. Refuse <code>paths</code> over 48 KiB with -19, <code>\"paths too long\"</code>, before you touch a file."
    },
    {
     "id": "printable-8",
@@ -187,7 +187,7 @@
    },
    {
     "id": "printable-12",
-    "text": "If you report <code>support_print_history_delete</code>, implement <code>info.delete_print_history</code> by <code>ids</code>, by a <code>since</code> and <code>until</code> range or with <code>all</code>: never delete a job that is printing or paused, count an id you do not hold as deleted, list in <code>failed</code> the ids not deleted, give <code>deleted</code> for a range or <code>all</code>, stop with -4, or the result of an earlier id that failed, before you pass the 10 s reply time and delete nothing after you reply, and leave deleted jobs out of <code>stats</code>."
+    "text": "If you report <code>support_print_history_delete</code>, implement <code>info.delete_print_history</code> by <code>ids</code>, by a <code>since</code> and <code>until</code> range or with <code>all</code>: never delete a job that is printing or paused, count an id you do not hold as deleted, list in <code>failed</code> the ids not known to be deleted, give <code>deleted</code>, the jobs you know you deleted, for a range or <code>all</code>, reply within the 10 s reply time with -4, or the result of an earlier id that failed, when you stop, and start no deletion after you reply, and keep counting the finished jobs you delete in <code>stats</code>."
    },
    {
     "id": "printable-10",
