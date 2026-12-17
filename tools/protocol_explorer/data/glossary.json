@@ -226,7 +226,7 @@
    "keys": [
     "print history"
    ],
-   "html": "The jobs a Printer has printed, which it keeps itself and returns with <code>info.get_print_history</code> (<a href=\"05-commands.md#infoget_print_history\"><code>info.get_print_history</code></a>)."
+   "html": "The jobs a Printer has printed, which it keeps itself, returns with <code>info.get_print_history</code>, searched and a page at a time, and deletes with <code>info.delete_print_history</code> when it reports <code>support_print_history_delete</code> (<a href=\"05-commands.md#infoget_print_history\"><code>info.get_print_history</code></a>, <a href=\"05-commands.md#infodelete_print_history\"><code>info.delete_print_history</code></a>)."
   },
   {
    "term": "Printer band",

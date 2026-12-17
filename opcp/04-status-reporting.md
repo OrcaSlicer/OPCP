@@ -754,6 +754,8 @@ A client gates these commands on the manifest:
 | `print.ams_get_rfid` | `support_fms` is `true`, for a slot of a unit whose `material_units[]` entry has `rfid` `true` |
 | `filament_mapping` on `print.project_file` and `print.gcode_file` | `support_filament_mapping` is `true` |
 | Each job option on `print.project_file` and `print.gcode_file` | its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)) |
+| `paths` on `files.delete` and `files.metadata` | `support_files_batch` is `true` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)) |
+| `info.delete_print_history` | `support_print_history_delete` is `true` ([`info.delete_print_history`](05-commands.md#infodelete_print_history)) |
 | `print.close_air_filt` | `support_air_purification` is `1` or more, while status `stg_cur` is `66` |
 | `print.ams_filament_drying` | `support_remote_dry` is `true`, for a unit whose `material_units[]` entry has `dryer` `true` |
 | `camera.ipcam_timelapse` | `support_timelapse` is `true` (manifest or status) |
@@ -789,6 +791,8 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_remote_dry` | boolean, manifest | Accepts [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) for every unit whose `material_units[]` entry has `dryer` `true` |
 | `support_air_purification` | integer, manifest | `0` none. `1`: purifies the chamber air after a print by filtering it inside the build space, reporting `stg_cur` `66`; stops it on [`print.close_air_filt`](05-commands.md#printclose_air_filt); accepts [`print.print_option`](05-commands.md#printprint_option) `air_purification` `0` and `1`. `2`: as `1`, and can also exhaust the air out of the Printer, `air_purification` `2` |
 | `support_send_to_sd` | boolean | Accepts files sent to its storage ([Files and print jobs](07-files-and-print-jobs.md)) |
+| `support_files_batch` | boolean, manifest | Accepts `paths`, several files in one request, on `files.delete` and `files.metadata` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)) |
+| `support_print_history_delete` | boolean, manifest | Deletes jobs from its print history on [`info.delete_print_history`](05-commands.md#infodelete_print_history) |
 | `support_bed_leveling` | integer | `0` none, `1` on/off, `2` automatic. `1` or more: `print.calibration` bit 1 levels the bed, and a print start takes `auto_bed_leveling` `0` and `1`, and `2` at `2` ([Job options](07-files-and-print-jobs.md#job-options)) |
 | `support_chamber` | boolean | The build space is enclosed |
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest; in `push_status` with `support_chamber_temp_edit_range` `[min, max]` | Accepts `print.set_ctt` within the range |
