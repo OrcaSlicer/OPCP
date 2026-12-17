@@ -337,7 +337,7 @@
       "additionalProperties": true
     },
     "InfoGetPrintHistory": {
-      "description": "info.get_print_history: the print jobs the Printer keeps, newest first, with totals; a request may narrow them with filter, status, since and until, and page through them with offset and limit (OPCP, Command reference: info.get_print_history). stats, total, jobs and truncated are fields of the success reply, whose info object stays within 48 KiB serialized; that limit and the filter's syntax are not expressible here. A Printer that does not know the query fields ignores them and leaves out total, so total is not required here.",
+      "description": "info.get_print_history: the print jobs the Printer keeps, newest first, with totals; a request may narrow them with filter, status, since and until, and page through them with offset and limit (OPCP, Command reference: info.get_print_history). stats, total, jobs and truncated are fields of the success reply, whose info object stays within 48 KiB serialized; that limit and the filter's syntax are not expressible here. A Printer that does not know the query fields ignores them, applies only limit and answers with its newest jobs and no total, so total is not required here; the fallback is partial, honors no offset and is not a page.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["info"],
@@ -350,13 +350,13 @@
             "command": { "const": "get_print_history" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "filter": { "type": "string", "maxLength": 256, "description": "Request: an RE2 regular expression a job's file_name must match, under the rules of files.list's filter; a job whose file_name is null matches only an absent or empty filter." },
-            "status": { "type": "array", "items": { "$ref": "#/$defs/PrintHistoryStatus" }, "description": "Request: only jobs with one of these statuses; every job when absent or empty." },
+            "status": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/PrintHistoryStatus" }, "description": "Request: only jobs with one of these statuses, at most 6 entries; every job when absent or empty." },
             "since": { "type": "integer", "description": "Request: Unix seconds; only jobs whose started_time is at or after it." },
             "until": { "type": "integer", "description": "Request: Unix seconds; only jobs whose started_time is at or before it. A since after until is no error: no job matches." },
             "offset": { "type": "integer", "minimum": 0, "description": "Request: how many matching jobs, newest first, come before the first one the reply carries; 0 when absent. An offset at or past total is no error: jobs is []." },
             "limit": { "description": "Request: the most jobs to return, 1 to 50, default 50. A Printer clamps a value outside that range and uses 50 for one that is absent or not an integer, so any value is valid here." },
             "stats": { "$ref": "#/$defs/PrintHistoryStats" },
-            "total": { "type": "integer", "minimum": 0, "description": "Reply: how many jobs match the query, the length of the newest-first list that offset counts into. A success reply without total tells the client its query was not applied, and it filters the jobs it received itself." },
+            "total": { "type": "integer", "minimum": 0, "description": "Reply: how many jobs match the query, the length of the newest-first list that offset counts into. A success reply without total tells the client its query was not applied; it filters the jobs it received itself, only for the newest page (no offset), and does not treat the reply as a page or a complete search." },
             "jobs": { "type": "array", "items": { "$ref": "#/$defs/PrintHistoryJob" }, "description": "Reply: the jobs that match the query, newest first by started_time, after skipping offset, at most limit; [] when there are none." },
             "truncated": { "type": "boolean", "description": "Reply: true when matching jobs that follow the last one in jobs were left out to keep within 48 KiB; a client reads them with offset raised by the number of jobs received." }
           },
@@ -366,13 +366,23 @@
       "additionalProperties": true
     },
     "InfoDeletePrintHistory": {
-      "description": "info.delete_print_history, optional: delete jobs from the print history the Printer keeps, for good; a job printing or paused is never deleted (OPCP, Command reference: info.delete_print_history). A request carries exactly one form: ids; a range, of since, until or both; or all. A failure reply to ids lists in failed the ids not deleted, and a failure reply to ids without failed deleted nothing. A reply to a range or all with result 0 or -4 carries deleted, how many jobs were deleted; with -4, how many before the failure.",
+      "description": "info.delete_print_history, optional: delete jobs from the print history the Printer keeps, for good; a job printing or paused is never deleted (OPCP, Command reference: info.delete_print_history). A request carries exactly one form: ids; a range, of since, until or both; or all. A failure reply to ids lists in failed the ids not deleted, and a failure reply to ids without failed deleted nothing. A reply to a range or all with result 0 or -4 carries deleted, how many jobs were deleted; with -4, how many before the failure. A reply does not echo the request form, so the schema cannot require deleted on a result 0 reply to a range or all or failed on a failure reply to ids; it requires failed or deleted on result -4 and forbids failed on result 0.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["info"],
       "properties": {
         "info": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "allOf": [
+            { "$ref": "#/$defs/AckErrorFields" },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": -4 } } },
+              "then": { "anyOf": [{ "required": ["failed"] }, { "required": ["deleted"] }] }
+            },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+              "then": { "not": { "required": ["failed"] } }
+            }
+          ],
           "type": "object",
           "required": ["command", "sequence_id"],
           "if": { "required": ["result"] },
@@ -2051,13 +2061,23 @@
       "additionalProperties": true
     },
     "FilesMetadata": {
-      "description": "files.metadata: a file's print time, filament and temperatures, or with paths those of several files (OPCP, Files and print jobs: File metadata; Metadata of several files). A request carries exactly one of path and paths. The success reply to path carries path and the fields after it; the reply to paths carries results, one entry for each entry of paths handled, in the order of paths, a repeated entry each time it appears, and deferred, the entries not reached. The 10 s reply time and the 64 KiB reply limit that decide deferred are not expressible here, nor is the refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together.",
+      "description": "files.metadata: a file's print time, filament and temperatures, or with paths those of several files (OPCP, Files and print jobs: File metadata; Metadata of several files). A request carries exactly one of path and paths. The success reply to path carries path and the fields after it; the reply to paths carries results, one entry for each entry of paths handled, in the order of paths, a repeated entry each time it appears, and deferred, the entries not reached. The 10 s reply time and the 64 KiB reply limit that decide deferred are not expressible here, nor is the refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together. A result 0 reply carries path or results, and deferred never appears without results; the schema cannot otherwise tell a path reply from a paths reply.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
       "properties": {
         "files": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "allOf": [
+            { "$ref": "#/$defs/AckErrorFields" },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+              "then": { "anyOf": [{ "required": ["path"] }, { "required": ["results"] }] }
+            },
+            {
+              "if": { "required": ["deferred"] },
+              "then": { "required": ["results"] }
+            }
+          ],
           "type": "object",
           "required": ["command", "sequence_id"],
           "if": { "required": ["result"] },
@@ -2106,13 +2126,19 @@
       "additionalProperties": true
     },
     "FilesDelete": {
-      "description": "files.delete: delete one regular file, or with paths several; in the timelapse root a video, with its picture (OPCP, Files and print jobs: Deleting and moving files; Deleting several files; Timelapse). A request carries exactly one of path and paths. The success reply to path echoes path; the success reply to paths carries no field but the standard ones. A failure reply to paths lists in failed every entry not deleted; a failure reply without failed deleted nothing. The refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together is not expressible here.",
+      "description": "files.delete: delete one regular file, or with paths several; in the timelapse root a video, with its picture (OPCP, Files and print jobs: Deleting and moving files; Deleting several files; Timelapse). A request carries exactly one of path and paths. The success reply to path echoes path; the success reply to paths carries no field but the standard ones. A failure reply to paths lists in failed every entry not deleted; a failure reply without failed deleted nothing. The refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together is not expressible here. A result 0 reply carries no failed; the schema cannot tell a path reply from a paths reply, so it cannot require path on a single-file success reply or failed on a multi-file failure reply.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
       "properties": {
         "files": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "allOf": [
+            { "$ref": "#/$defs/AckErrorFields" },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+              "then": { "not": { "required": ["failed"] } }
+            }
+          ],
           "type": "object",
           "required": ["command", "sequence_id"],
           "if": { "required": ["result"] },

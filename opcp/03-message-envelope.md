@@ -263,7 +263,7 @@ The command classes:
 | Enumerations | Lower-case strings as listed per command (`"enable"`, `"on"`, `"720p"`). |
 | Feeder addresses | `ams_id` and `slot_id` integers, always as a pair; `ams_id` 255 − n addresses tool n's external spool, 255 down to 241 ([Slot identity](06-filament.md#slot-identity)). |
 
-A Printer SHOULD accept a numeric string where an integer is expected and `0`/`1` where a boolean is expected, because clients mix both forms.
+A Printer SHOULD accept a numeric string where an integer is expected and `0`/`1` where a boolean is expected, because clients mix both forms, except where a field's definition says otherwise: `since`, `until` and `offset` of `info.get_print_history`, and `since` and `until` of `info.delete_print_history`, take only JSON integers, and `all` takes only `true` ([`info.get_print_history`](05-commands.md#infoget_print_history), [`info.delete_print_history`](05-commands.md#infodelete_print_history)).
 
 A field that has no value is left out. Neither side sends `null` for a field unless that field's definition allows it, as the capability flags and the topology field `unit_name` do ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), [Units](06-filament.md#units)): a client may ignore the rest of a report in which a field it reads carries an unexpected `null`.
 
@@ -278,7 +278,7 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 | Limit | Value | Where enforced |
 |---|---|---|
 | Any MQTT packet or WebSocket message on the LAN | at most 16 MiB | Slicer drops the connection on a larger one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)) |
-| Any reply or status report | under 64 KiB serialized | Printer: a reply that would not fit is answered with `result` `-1`, and a status report that would not fit is dropped (below) |
+| Any reply or status report | under 64 KiB serialized | Printer: a reply that would not fit is answered with `result` `-1`, except the replies with limits of their own below; a status report that would not fit is dropped (below) |
 | `files.list` reply | within 56 KiB serialized, entries dropped from the end and `truncated` set | Printer ([Listing a directory](07-files-and-print-jobs.md#listing-a-directory)) |
 | `info.get_print_history` reply | `info` object within 48 KiB serialized, `jobs` ended early and `truncated` set | Printer ([`info.get_print_history`](05-commands.md#infoget_print_history)) |
 | `paths` of a `files.delete` or `files.metadata` request | entries at most 48 KiB together, written as JSON strings the way the Printer's replies write them | Printer: a request over it is refused whole with `-19` ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)) |
@@ -296,9 +296,9 @@ On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger 
 - [ ] Do not echo request parameters in replies, except the stored slot in a `print.ams_filament_setting` success reply (SHOULD) and `control` or `resolution` in a `camera.*` reply (MAY).
 - [ ] Use `-19` for rejected requests, `-4` for firmware or storage failures, `-1` for unavailable subsystems, and `-6020` when the firmware is disconnected. Send a related device condition in `err_code`, and never let it choose the `result`.
 - [ ] Answer unknown commands and inbound `push_status` with `result -19`.
-- [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans.
+- [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans except where a field takes only JSON integers or another value.
 - [ ] Execute one client's commands in arrival order, let `print.emergency_stop` and `M112` bypass any queue and any command rate limit, and reply within 10 s.
 - [ ] Acknowledge a `pause`, `resume`, `stop`, `home` or `gcode_line` that the firmware has not finished within 10 s with `"running": true`, never with a failure.
 - [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` or `info.get_print_history` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s).
 - [ ] If you send `t_utc` (milliseconds, an integer), put it at the top level of a status report, beside `print`.
-- [ ] Never send an MQTT packet or a WebSocket message over 16 MiB on the LAN. Keep every reply and status report under 64 KiB serialized, and a `files.list` reply within 56 KiB. Send a reply that would not fit as a reply with `result` `-1` instead, and drop a status report that would not fit.
+- [ ] Never send an MQTT packet or a WebSocket message over 16 MiB on the LAN. Keep every reply and status report under 64 KiB serialized: `files.list` within 56 KiB, `info.get_print_history` within 48 KiB with `jobs` ended early and `truncated` set, a `files.metadata` reply with `paths` by deferring files, and a `files.delete` reply with `paths` by shortening `reason`, never `failed`. Send any other reply that would not fit as a reply with `result` `-1` instead, and drop a status report that would not fit.
