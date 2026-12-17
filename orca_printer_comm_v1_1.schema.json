@@ -337,13 +337,19 @@
       "additionalProperties": true
     },
     "InfoGetPrintHistory": {
-      "description": "info.get_print_history: the print jobs the Printer keeps, newest first, with totals; a request may narrow them with filter, status, since and until, and page through them with offset and limit (OPCP, Command reference: info.get_print_history). stats, total, jobs and truncated are fields of the success reply, whose info object stays within 48 KiB serialized; that limit and the filter's syntax are not expressible here. A Printer that does not know the query fields ignores them, applies only limit and answers with its newest jobs and no total, so total is not required here; the fallback is partial, honors no offset and is not a page.",
+      "description": "info.get_print_history: the print jobs the Printer keeps, newest first, with totals; a request may narrow them with filter, status, since and until, and page through them with offset and limit (OPCP, Command reference: info.get_print_history). stats, total, jobs and truncated are fields of the success reply, whose info object stays within 48 KiB serialized; that limit and the filter's syntax are not expressible here. A success reply carries all four.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["info"],
       "properties": {
         "info": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "allOf": [
+            { "$ref": "#/$defs/AckErrorFields" },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+              "then": { "required": ["stats", "total", "jobs", "truncated"] }
+            }
+          ],
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
@@ -356,7 +362,7 @@
             "offset": { "type": "integer", "minimum": 0, "description": "Request: how many matching jobs, newest first, come before the first one the reply carries; 0 when absent. An offset at or past total is no error: jobs is []." },
             "limit": { "description": "Request: the most jobs to return, 1 to 50, default 50. A Printer clamps a value outside that range and uses 50 for one that is absent or not an integer, so any value is valid here." },
             "stats": { "$ref": "#/$defs/PrintHistoryStats" },
-            "total": { "type": "integer", "minimum": 0, "description": "Reply: how many jobs match the query, the length of the newest-first list that offset counts into. A success reply without total tells the client its query was not applied; it filters the jobs it received itself, only for the newest page (no offset), and does not treat the reply as a page or a complete search." },
+            "total": { "type": "integer", "minimum": 0, "description": "Reply: how many jobs match the query, the length of the newest-first list that offset counts into." },
             "jobs": { "type": "array", "items": { "$ref": "#/$defs/PrintHistoryJob" }, "description": "Reply: the jobs that match the query, newest first by started_time, after skipping offset, at most limit; [] when there are none." },
             "truncated": { "type": "boolean", "description": "Reply: true when matching jobs that follow the last one in jobs were left out to keep within 48 KiB; a client reads them with offset raised by the number of jobs received." }
           },
