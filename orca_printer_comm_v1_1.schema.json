@@ -88,8 +88,13 @@
     },
     "Result": {
       "type": "integer",
-      "maximum": 0,
-      "description": "The command's outcome: 0 on success, a negative code from the error table on failure (OPCP, Message envelope: Reply fields, Error model)."
+      "description": "The command's outcome: 0 on success. Known failure outcomes are negative; receivers treat any unknown nonzero value as failure (OPCP, Message envelope: Reply fields, Error model)."
+    },
+    "Code32": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647,
+      "description": "A device condition, or an HMS item's attr or code, in Bambu's 32-bit layout. Every module is below 0x80, so the top bit is clear: 0 through 2147483647 (OPCP, Error identifiers: Code layout)."
     },
     "EnvelopeMetadata": {
       "type": "object",
@@ -171,9 +176,12 @@
       "properties": {
         "result": { "$ref": "#/$defs/Result" },
         "reason": { "type": "string" },
-        "err_code": { "type": "integer" },
+        "err_code": { "$ref": "#/$defs/Code32" },
+        "running": { "type": "boolean" },
         "is_from_mqtt": { "type": "boolean" }
       },
+      "if": { "required": ["running"], "properties": { "running": { "const": true } } },
+      "then": { "required": ["result"], "properties": { "result": { "const": 0 } } },
       "additionalProperties": true
     },
     "PushingPushall": {
@@ -460,14 +468,17 @@
       "required": ["print"],
       "properties": {
         "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command"],
           "if": { "required": ["result"] },
+          "then": { "required": ["sequence_id"], "not": { "required": ["msg"] } },
           "else": { "required": ["msg"] },
           "properties": {
             "command": { "const": "push_status" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "msg": { "type": "integer", "enum": [0, 1] },
+            "message": { "type": "string" },
             "gcode_state": {
               "type": "string",
               "enum": ["IDLE", "PREPARE", "RUNNING", "PAUSE", "FINISH", "FAILED", "SLICING"]
@@ -486,7 +497,7 @@
                 { "type": "string", "pattern": "^[0-9]+$" }
               ]
             },
-            "print_error": { "type": "integer" },
+            "print_error": { "$ref": "#/$defs/Code32" },
             "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by their identify_id in the job's project, as print.skip_objects takes them, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
             "device": {
               "type": "object",
@@ -575,7 +586,19 @@
               }
             },
             "xcam": { "type": "object", "additionalProperties": true },
-            "hms": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+            "hms": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["attr", "code"],
+                "properties": {
+                  "attr": { "$ref": "#/$defs/Code32" },
+                  "code": { "$ref": "#/$defs/Code32" },
+                  "message": { "type": "string" }
+                },
+                "additionalProperties": true
+              }
+            },
             "lights_report": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
           },
           "dependentRequired": {
@@ -1151,7 +1174,7 @@
             "target": { "type": "integer", "description": "No meaning in this protocol; the Printer ignores it." },
             "curr_temp": { "type": "integer" },
             "tar_temp": { "type": "integer" },
-            "soft_temp": { "type": "integer", "description": "Reply only, in a -2 or -4 failure: the °C below which the chamber (-2) or the box (-4) has to cool before the load." }
+            "soft_temp": { "type": "integer", "description": "Reply only, with a temperature notice in err_code (0300D001 or 0700D001): the filament's softening temperature in °C, below which the chamber or the box has to cool before the load." }
           },
           "additionalProperties": true
         }
@@ -1530,7 +1553,7 @@
             "command": { "const": "clean_print_error" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "subtask_id": { "type": ["string", "integer"] },
-            "print_error": { "type": "integer" }
+            "print_error": { "$ref": "#/$defs/Code32" }
           },
           "additionalProperties": true
         }
@@ -1803,7 +1826,7 @@
       "additionalProperties": true
     },
     "CameraGetMediaInfo": {
-      "description": "camera.ipcam_get_media_info: whether the timelapse storage has room for a print's video. is_enough and file_count are fields of the success reply, which does not echo sub_command (OPCP, Camera: Timelapse storage).",
+      "description": "camera.ipcam_get_media_info: whether the timelapse storage has room for a print's video. is_enough and file_count are required in a success reply, which does not echo sub_command; a failure reply may omit them (OPCP, Camera: Timelapse storage).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["camera"],
@@ -1813,6 +1836,10 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "if": { "required": ["result"] },
+          "then": {
+            "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+            "then": { "required": ["is_enough", "file_count"] }
+          },
           "else": { "required": ["sub_command", "total_layer"] },
           "properties": {
             "command": { "const": "ipcam_get_media_info" },

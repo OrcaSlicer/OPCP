@@ -291,7 +291,7 @@
      "result": 0
     }
    },
-   "notes": "Reply, then report <code>FAILED</code> with <code>print_error</code> <code>0x0300400C</code>, the cancel code. Ignore <code>job_id</code>.",
+   "notes": "Reply, then report cancellation using the source's representation. Ignore <code>job_id</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -532,7 +532,7 @@
      "result": 0
     }
    },
-   "notes": "Use -2 and -4 only with the meanings the error model gives them; a firmware failure is -1.",
+   "notes": "The command outcome is independent of related temperature notifications; firmware or storage failure uses -4.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "<code>support_chamber_temp_edit</code> <code>true</code> or <code>{min, max}</code> (manifest or status)",
@@ -1725,7 +1725,7 @@
      "file_count": 6
     }
    },
-   "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. The reply carries <code>is_enough</code> and <code>file_count</code> and does not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
+   "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. A success reply carries <code>is_enough</code> and <code>file_count</code>; a failure may omit them. A reply need not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
    "level": "6",
    "levelName": "6 · Camera",
    "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), before a print that records a timelapse",

@@ -16,7 +16,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 8. SHOULD treat `print.emergency_stop`, and a `print.gcode_line` script that contains `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running ([`print.emergency_stop`](#printemergency_stop), [`print.gcode_line`](#printgcode_line)).
 9. SHOULD report which fans `print.set_fan` sets: the printer-wide ones, `fan_index` `2` and `3`, with the manifest flags `support_aux_fan` and `support_chamber_fan`, and whether each tool has a part-cooling fan, `fan_index` `1`, in its topology entry's `part_fan` ([`print.set_fan`](#printset_fan)).
 10. MUST, when you report `support_air_purification` `1` or more, implement [`print.close_air_filt`](#printclose_air_filt): report `stg_cur` `66` while you purify the chamber air after a print and stop the purification on that command, and change nothing when it arrives outside stage `66`.
-11. SHOULD use `result -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
+11. MUST use `result` for the command outcome independently of any related device condition ([Error model](03-message-envelope.md#error-model)).
 12. MUST, when you implement `print.select_extruder`, refuse it while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
 13. MUST refuse [`print.home`](#printhome), [`print.xyz_ctrl`](#printxyz_ctrl), [`print.set_extrusion_length`](#printset_extrusion_length) and [`print.motors_off`](#printmotors_off) with `result -19` in the job states their entries name, and report how a homing ends in `home_state`.
 14. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
@@ -130,7 +130,7 @@ Slicer → Printer · Level 2
 The full snapshot of an idle single-tool Printer whose manifest is the [`info.get_capabilities`](#infoget_capabilities) example below, with its spool holder empty. It carries every field a Printer that accepts prints always sends, and the slot group, because the Printer advertises `filament_slots` ([Required fields](04-status-reporting.md#required-fields), [The slot group](06-filament.md#the-slot-group)):
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","print_percent":0,"print_remain_time":0,"print_error":0,"nozzle_temper":24.2,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"N/A"}]}},"sdcard":true,"support_send_to_sd":true,"ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"","tray_info_idx":"","tray_color":"00000000","tag_uid":"0000000000000000"}]},"t_utc":1794816000000}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","print_percent":0,"print_remain_time":0,"print_error":0,"hms":[],"nozzle_temper":24.2,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"N/A"}]}},"sdcard":true,"support_send_to_sd":true,"ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"","tray_info_idx":"","tray_color":"00000000","tag_uid":"0000000000000000"}]},"t_utc":1794816000000}
 ```
 
 ### `info.get_version`
@@ -210,7 +210,7 @@ Slicer → Printer · Level 3
 | `err` | string | No | Device error code as a decimal string (`"50348038"` for `03004006`) when sent to handle a device error (`resume`, `stop`). |
 | `job_id` | string | No | Status `job_id`, or `""` when status carried none ([Job and progress](04-status-reporting.md#job-and-progress)); sent with `resume` and `stop` to handle a device error. Ignored. |
 
-**Reply:** plain ack once the firmware accepted the action, or an ack with `"running": true` when the firmware has not finished it within the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the status effects and the rule for a command with nothing to act on.
+**Reply:** plain ack once the action has finished, or an ack with `"running": true` when the firmware has not finished it within the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the status effects and the rule for a command with nothing to act on.
 
 ```json
 {"print":{"command":"stop","sequence_id":"20021","param":"","job_id":"1186"}}
@@ -257,7 +257,7 @@ sequenceDiagram
 
 ## Error dialog
 
-The commands a client sends to handle a fault the Printer reports in `print_error`. A client sends `system.uiop` when its user dismisses the error, and the others only for a code whose meaning and actions it knows ([Errors](04-status-reporting.md#errors)), so a Printer that uses codes of its own typically receives only `system.uiop`. A client sends none of them for the cancel code `0x0300400C`, which reports a cancel, not a fault ([Print state machine](04-status-reporting.md#print-state-machine)). The examples handle the fault code `0x03004006` (50348038), whose bits 12–15 give the level `0x4`, an error.
+The commands a client sends to handle a fault the Printer reports in `print_error`, never a reply's `err_code` or an HMS item. A client sends `system.uiop` when its user dismisses the error, and the others only for a code whose meaning and actions it knows ([Errors](04-status-reporting.md#errors)), so a Printer that uses codes of its own typically receives only `system.uiop`. A client sends none of them for the cancel code `0x0300400C`, which reports a cancel, not a fault ([Print state machine](04-status-reporting.md#print-state-machine)). The examples handle the fault code `0x03004006` (50348038), whose bits 12–15 give the level `0x4`, an error ([Device conditions](14-error-identifiers.md#device-conditions)).
 
 ### `print.clean_print_error`
 
@@ -400,7 +400,7 @@ Sent to a Printer that reports `support_chamber_temp_edit`.
 |---|---|---|---|
 | `ctt_val` | number | Yes | Chamber target in °C (aliases `ctt`, `temp`). |
 
-**Reply:** plain ack. **Errors:** `-2` and `-4` carry the meanings the [error model](03-message-envelope.md#error-model) gives them; a firmware failure is `-1`.
+**Reply:** plain ack. A related chamber condition MAY be included in `err_code`; `result` independently reports the command outcome. Firmware or storage failure uses `-4` ([Error model](03-message-envelope.md#error-model)).
 
 ```json
 {"print":{"command":"set_ctt","sequence_id":"20040","ctt_val":45}}
@@ -533,7 +533,7 @@ A script that contains an `M112` line (optionally `N`-numbered, `;` comments str
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `output` | array of strings | No | In a success reply (also a `running` ack): the console lines the firmware printed while the script ran, oldest first, such as `M105`'s temperatures or Klipper's `// Unknown command:"FOO"`. `[]` when it printed nothing; absent when the Printer does not report output. Lines another client's script printed in the same window MAY be included. A failure keeps the firmware's error in `reason` and need not carry `output`. Like `reason`, a line MUST NOT contain an absolute path on the Printer's host. |
+| `output` | array of strings | No | In a success reply (also a `running` ack): the console lines the firmware printed while the script ran, oldest first, such as `M105`'s temperatures or Klipper's `// Unknown command:"FOO"`. `[]` when it printed nothing; absent when the Printer does not report output. Lines another client's script printed in the same window MAY be included. A failure MAY include the firmware's error in `reason` and need not carry `output`. Like `reason`, a line MUST NOT contain an absolute path on the Printer's host. |
 | `output_truncated` | boolean | No | `true` when the Printer dropped lines to keep the reply small. |
 
 ```json
@@ -990,7 +990,7 @@ Slicer → Printer · Level 4
 
 ## Files
 
-[File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) in [Files and print jobs](07-files-and-print-jobs.md) specifies these commands; this table summarises them. All are Slicer → Printer and belong to level 4; `files.move`, `files.mkdir` and `files.rmdir` are optional, and a Printer without one answers it `-19` `"unsupported command"`. A command that names a file or a directory takes a `root`, `gcodes` (the default) or `timelapse`, and a `path` relative to it; writes stay in the `gcodes` root.
+[File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) in [Files and print jobs](07-files-and-print-jobs.md) specifies these commands; this table summarises them. All are Slicer → Printer and belong to level 4; `files.move`, `files.mkdir` and `files.rmdir` are optional, and a Printer without one answers it `-19`, optionally with `reason`. A command that names a file or a directory takes a `root`, `gcodes` (the default) or `timelapse`, and a `path` relative to it; writes stay in the `gcodes` root.
 
 | Command | Key fields | Purpose |
 |---|---|---|
@@ -1072,7 +1072,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 
 | Command | Key fields | Purpose |
 |---|---|---|
-| [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | `ams_id`, `slot_id`, `extruder_id`, `curr_temp`, `tar_temp` | Load the slot `(ams_id, slot_id)` into the tool `extruder_id`, refused with `-19` when the slot cannot reach that tool; or unload the tool `extruder_id`, with `slot_id` `255`, where `ams_id` carries no meaning. `target` is ignored. A `-2` or `-4` failure reply may carry `soft_temp`, the °C below which the chamber (`-2`) or the box (`-4`) has to cool before the load ([Error model](03-message-envelope.md#error-model)). |
+| [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | `ams_id`, `slot_id`, `extruder_id`, `curr_temp`, `tar_temp` | Load the slot `(ams_id, slot_id)` into the tool `extruder_id`, refused with `-19` when the slot cannot reach that tool; or unload the tool `extruder_id`, with `slot_id` `255`, where `ams_id` carries no meaning. `target` is ignored. A related chamber or feeder condition MAY be returned independently of `result` ([Error model](03-message-envelope.md#error-model)). |
 | [`print.ams_control`](06-filament.md#box-control-and-maintenance-commands) | `param` (or `action`): `resume`, `reset`, `pause`, `done`, `abort` | Control a filament change in progress; `done` confirms that the filament came out of the nozzle (`ams_status` `sub` `0x06`). |
 | [`print.ams_user_setting`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` | Feeder detection options; the Slicer sends `ams_id: -1` for all units. |
 | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | `ams_id`, `slot_id`, `tray_type`, `tray_info_idx`, `tray_color`, `nozzle_temp_min`, `nozzle_temp_max` | Record the filament in the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
@@ -1112,7 +1112,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19` `"unsupported command"` ([What a Printer must do](#what-a-printer-must-do), items 7 and 17).
+These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19`, optionally with `reason` ([What a Printer must do](#what-a-printer-must-do)).
 
 ### `print.skip_objects`
 
@@ -1322,7 +1322,7 @@ The manifest flag `support_door_check` says whether the Printer accepts it ([Cap
 
 ## Commands outside the protocol
 
-A Slicer may send commands that OPCP does not define. A Printer answers them `result -19` `"unsupported command"`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do), item 7).
+A Slicer may send commands that OPCP does not define. A Printer answers them `result -19`, optionally with `reason`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do)).
 
 ## Implementation checklist
 
@@ -1341,7 +1341,7 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `re
 - [ ] Implement `print.set_fan` for `fan_index` `1`, the active tool's part-cooling fan, `2` auxiliary and `3` chamber, rounding `speed`, a percentage, to your fan's steps; report `support_aux_fan` and `support_chamber_fan` in the manifest, set each tool's `part_fan`, and answer `-19` for a fan you do not have.
 - [ ] If you purify the chamber air after a print and report `support_air_purification` `1` or more: report `stg_cur` `66` while you purify, stop on the command, and change nothing when it arrives outside stage `66`.
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
-- [ ] Use `set_ctt` / `ams_change_filament` `result -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
+- [ ] Report `set_ctt` and `ams_change_filament` outcomes independently of related condition notifications; use `-4` for firmware or storage failure.
 - [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `result -19`.
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to.
 - [ ] With more than 15 tools: report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.

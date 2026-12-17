@@ -148,6 +148,22 @@ def traces():
             if rec.get("direction") == "client_internal" or not isinstance(rec.get("message"), dict):
                 continue
             message(f"{name}:{n}", rec["message"], (name, rec.get("step")) not in TRACE_STEPS_MEANT_TO_FAIL)
+            if rec.get("direction") == "printer_to_client":
+                for namespace in ("info", "print", "system", "camera", "xcam", "upgrade", "files", "pushing"):
+                    body = rec["message"].get(namespace)
+                    if not isinstance(body, dict) or "command" not in body:
+                        continue
+                    status = namespace == "print" and body["command"] == "push_status" and "msg" in body
+                    if not status and "result" not in body:
+                        problems.append(f"{name}:{n}: reply lacks result")
+            p = rec["message"].get("print", {})
+            if rec.get("direction") == "printer_to_client" and isinstance(p, dict) and p.get("command") == "push_status":
+                if p.get("msg") == 0:
+                    for field in ("print_error", "hms"):
+                        if field not in p:
+                            problems.append(f"{name}:{n}: full snapshot lacks {field}")
+                if p.get("msg") == 1 and "message" in p and "print_error" not in p:
+                    problems.append(f"{name}:{n}: status text lacks its print_error")
             count += 1
     return count
 

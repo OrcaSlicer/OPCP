@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install Python dependencies
+        run: python3 -m pip install --quiet "jsonschema>=4"
       - name: Spec lint
         run: |
           python3 -m unittest discover -s tools/spec_lint -p 'test_*.py'
@@ -41,7 +43,6 @@ jobs:
           PY
       - name: Messages match the schema and agree
         run: |
-          python3 -m pip install --quiet "jsonschema>=4"
           python3 tools/spec_lint/check_messages.py
       - name: Protocol Explorer matches its sources
         run: |

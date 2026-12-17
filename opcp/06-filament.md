@@ -499,7 +499,7 @@ The example carries only the flags this chapter is about. The rest of the reply,
 
 ## Slot editing
 
-All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Errors use a negative `result` and a `reason` string; `result` −19 is a validation or capability refusal (do not retry unchanged), −4 is a backend failure that MAY succeed on retry ([Error model](03-message-envelope.md#error-model)).
+All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Failures use a negative `result` and MAY include `reason`; `result` −19 is a validation or capability refusal, and −4 is a firmware or storage failure ([Error model](03-message-envelope.md#error-model)).
 
 ### `print.ams_filament_setting` — write a slot record
 
@@ -531,7 +531,7 @@ Semantics:
 
 | Condition | Result |
 |---|---|
-| `support_filament_slots` not `true` on this Printer | `result` −19, `reason` `"unsupported command"` |
+| `support_filament_slots` not `true` on this Printer | `result` −19; optional `reason` `"unsupported command"` |
 | `ams_id` or `slot_id` missing or not an integer | `result` −19 |
 | Address resolves to no configured slot | `result` −19 |
 | `tray_color` not 8 hex digits; a temperature not an integer; a string field not a string | `result` −19 |
@@ -798,12 +798,12 @@ Load box 0's slot 2 into tool 0, unload tool 0, and load tool 1's external spool
 }
 ```
 
-A Printer that refuses a load because the filament would soften answers `-2` when the chamber, or `-4` when the feeder unit, is above the filament's softening temperature, and gives that temperature in the failure reply as `soft_temp`, an integer in °C. The Slicer then shows a notice that names it. A `-2` without `soft_temp` tells the Slicer that the chamber is too hot for low-temperature filament ([Error model](03-message-envelope.md#error-model)). A Printer SHOULD NOT use −2 for other failures of this command.
+A Printer that refuses a load because the filament would soften answers `-19` and says why in `err_code`: `0300D001` when the chamber, or `0700D001` with the box's `ams_id` in its unit byte when the box, is above the filament's softening temperature. It gives that temperature as `soft_temp`, an integer in °C, so that the Slicer can show a notice that names it. The notice does not choose the `result` ([Temperature notifications](14-error-identifiers.md#temperature-notifications)).
 
-A reply refusing a load of PLA because the feeder unit is too warm:
+A reply refusing a load of PLA because box 0 is too warm:
 
 ```json
-{ "print": { "command": "ams_change_filament", "sequence_id": "20059", "result": -4, "reason": "feeder unit above the filament's softening temperature", "soft_temp": 45 } }
+{ "print": { "command": "ams_change_filament", "sequence_id": "20059", "result": -19, "err_code": 117493761, "soft_temp": 45 } }
 ```
 
 ```mermaid
@@ -812,7 +812,7 @@ sequenceDiagram
     participant Printer
     participant Firmware
     Slicer->>Printer: print.ams_change_filament {ams_id, slot_id, extruder_id, curr_temp, tar_temp}
-    Printer-->>Slicer: ack result=0 (or -19, -4 or -2)
+    Printer-->>Slicer: ack result=0 (or a failure outcome)
     Printer->>Firmware: heat, unload current filament, load target slot
     Printer-->>Slicer: push_status: ams_status main 1, state bit 19, the tool's star = slot being loaded
     Firmware-->>Printer: load complete
@@ -987,7 +987,7 @@ What counts as a change to the topology is the Printer's to decide, for example 
 - [ ] Report `support_filament_slots`, `support_fms`, `support_filament_mapping` and `support_remote_dry` truthfully in `info.get_capabilities`.
 - [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `result` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
 - [ ] If you report `support_filament_mapping` `true`: validate every entry, refuse one whose slot cannot reach its `extruder_id` or that names no tool for a slot that reaches several, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped.
-- [ ] If you implement loading: accept `print.ams_change_filament` with `extruder_id` (`slot_id` 255 = unload of that tool; `ams_id` 255 − *n* + `slot_id` 0 = tool *n*'s external spool), refuse a slot that cannot reach the tool, never rely on `curr_temp` and `tar_temp` for safety, give `soft_temp` in a `-2` or `-4` that refuses a load because the filament would soften, and keep each tool's `snow`, `star` and `spre` in `device.extruder` current.
+- [ ] If you implement loading: accept `print.ams_change_filament` with `extruder_id` (`slot_id` 255 = unload of that tool; `ams_id` 255 − *n* + `slot_id` 0 = tool *n*'s external spool), refuse a slot that cannot reach the tool, never rely on `curr_temp` and `tar_temp` for safety, report any related temperature condition independently of `result`, and keep each tool's `snow`, `star` and `spre` in `device.extruder` current.
 - [ ] If you report `support_remote_dry` `true`: accept `print.ams_filament_drying` for every unit with `dryer` `true`; refuse with −19 a unit without a dryer, a `temp` outside its range, a `duration` outside 1 to 24 and a start the unit cannot make; ignore `humidity` and `close_power_conflict`; report `dry_status` for each such unit, and `dry_sub_status`, `dry_setting` and `dry_sf_reason` while they hold anything.
 - [ ] If you report `ams_status`: `main` 1 and the loading bits of `device.extruder.state` from accepting a load or an unload until it ends; a step's `sub` only when you can see it, else `0x09`.
 - [ ] With more than 15 tools: report tool 0's external slot alone and only the units that reach tool 0, with a switched unit's `tool_now` only while it is 0; list every tool and unit in the topology; refuse any `extruder_id` other than 0, and any mapping entry whose slot cannot reach tool 0, whether or not it names a tool.

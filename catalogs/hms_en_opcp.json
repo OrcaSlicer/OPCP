@@ -1,0 +1,133 @@
+{
+ "result": 0,
+ "t": 1797292800,
+ "ver": 202612150000,
+ "data": {
+  "device_error": {
+   "ver": 202612150000,
+   "en": [
+    {
+     "ecode": "03004801",
+     "intro": "The printer service cannot reach the printer control interface. Check the control connection."
+    },
+    {
+     "ecode": "03004802",
+     "intro": "The printer firmware or external printer software reports an unspecified device fault."
+    },
+    {
+     "ecode": "03004803",
+     "intro": "The printer firmware has shut down or failed to start. Check the printer and firmware before attempting a restart."
+    },
+    {
+     "ecode": "0300D001",
+     "intro": "The chamber is too hot for the selected filament."
+    },
+    {
+     "ecode": "0300D002",
+     "intro": "Chamber temperature cannot be set while low-temperature filament is loaded."
+    },
+    {
+     "ecode": "0300D003",
+     "intro": "The requested chamber target was too low for control. Chamber temperature control was disabled and its target was set to zero."
+    },
+    {
+     "ecode": "05004801",
+     "intro": "The printer service is unavailable."
+    },
+    {
+     "ecode": "05004802",
+     "intro": "A printer service subsystem is unavailable."
+    },
+    {
+     "ecode": "05004803",
+     "intro": "The printer service cannot determine the printer's current state."
+    },
+    {
+     "ecode": "05004804",
+     "intro": "The printer service cannot access or use its file storage."
+    },
+    {
+     "ecode": "05004805",
+     "intro": "The printer service's print staging area is unavailable."
+    },
+    {
+     "ecode": "07004801",
+     "intro": "The saved filament slot configuration is invalid."
+    },
+    {
+     "ecode": "07004802",
+     "intro": "The printer service's filament mapping is unavailable or invalid."
+    },
+    {
+     "ecode": "07004803",
+     "intro": "The current filament mapping has not been verified."
+    },
+    {
+     "ecode": "07008011",
+     "intro": "{box} has run out of filament. Insert new filament into the same slot to continue."
+    },
+    {
+     "ecode": "0700D001",
+     "intro": "{box} is above the selected filament's softening temperature. Allow it to cool before loading."
+    },
+    {
+     "ecode": "0C004801",
+     "intro": "The printer service has no camera source available."
+    },
+    {
+     "ecode": "0C004802",
+     "intro": "The printer service cannot reach the configured camera source. Check the camera source and connection."
+    },
+    {
+     "ecode": "0C004803",
+     "intro": "The saved camera configuration is invalid."
+    },
+    {
+     "ecode": "0C004804",
+     "intro": "The camera source returned an invalid or unusable frame."
+    }
+   ]
+  },
+  "device_hms": {
+   "ver": 202612150000,
+   "en": [
+    {
+     "ecode": "0300000000020802",
+     "intro": "The printer firmware has shut down or failed to start."
+    },
+    {
+     "ecode": "0300000000030801",
+     "intro": "The printer service cannot reach the printer control interface."
+    },
+    {
+     "ecode": "0500000000030801",
+     "intro": "The printer service's state database is unavailable. State may not persist."
+    },
+    {
+     "ecode": "0500000000030802",
+     "intro": "The printer service has an unresolved update failure."
+    },
+    {
+     "ecode": "0500000000030803",
+     "intro": "A printer service compatibility listener is unavailable."
+    },
+    {
+     "ecode": "0500000000040804",
+     "intro": "The printer service is running the previous version after an update rollback."
+    },
+    {
+     "ecode": "0700000000030801",
+     "intro": "Per-print filament mapping is unavailable because required printer configuration is missing."
+    },
+    {
+     "ecode": "0700200000020001",
+     "intro": "{box} slot {slot} has run out of filament. Insert new filament into the same slot to continue."
+    },
+    {
+     "ecode": "0C00000000030801",
+     "intro": "The printer service cannot reach the configured camera source."
+    }
+   ]
+  }
+ }
+}

@@ -156,7 +156,7 @@ A client reads and changes the Printer's storage with commands in the `files` na
 | Read a file of the current job's project | `GET /files/project_file?file_rel_path` | The file's bytes ([Files of the current project](#files-of-the-current-project)) | MUST with `support_skip_objects` |
 | Upload a file | `POST /files/uploads`, then a `PUT` to its `upload_url` and `POST /files/uploads/{upload_id}/commit` | `{upload_id, upload_url, expires_at}`, then `201 {path, size}` at the commit ([Uploading a file](#uploading-a-file)) | MUST |
 
-**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list`, `files.metadata` and `files.delete` take the `gcodes` and the `timelapse` root; `files.move`, `files.mkdir` and `files.rmdir` take only `gcodes`. A success reply carries `result` `0` and the fields its section below gives. A failure is a negative `result` with a `reason` ([Error model](03-message-envelope.md#error-model)):
+**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list`, `files.metadata` and `files.delete` take the `gcodes` and the `timelapse` root; `files.move`, `files.mkdir` and `files.rmdir` take only `gcodes`. A success reply carries `result` `0` and the fields its section below gives. A failure is a negative `result` and MAY include `reason` ([Error model](03-message-envelope.md#error-model)):
 
 | Condition | `result` | `reason`, for example |
 |---|---|---|
@@ -176,18 +176,20 @@ Like every `reason`, these MUST NOT contain absolute host paths ([Reply fields](
 
 Every transfer request MUST carry `X-Api-Key` containing the Printer's nonempty LAN access code, for a whole file and a picture alike. The Printer MUST reject a missing, empty or incorrect code, including from trusted networks. The Printer MUST NOT redirect a request; the client MUST NOT follow redirects with the credential. HTTP without TLS exposes the access code and the files to the network; keep the Printer on a trusted network ([Residual risks on an untrusted LAN](11-security.md#residual-risks-on-an-untrusted-lan)).
 
-A transfer that fails answers an HTTP status with the JSON body `{"error":{"code","message"}}`:
+A transfer that fails answers an HTTP status with a JSON object containing an `error` object. Its `message` and `code` fields are optional:
 
 ```http
 HTTP/1.1 404 Not Found
 Content-Type: application/json
 
-{"error":{"code":"NOT_FOUND","message":"no such file"}}
+{"error":{}}
 ```
 
-`code` names the error, as the table below gives it for each status, and `message` explains the failure to a person. Like every `reason` of a command reply, a `message` MUST NOT contain absolute host paths ([Reply fields](03-message-envelope.md#reply-fields)).
+The HTTP status is the request's outcome. When a device condition caused the failure, `error.code` MAY carry it, as a number in the layout of [Device conditions](14-error-identifiers.md#device-conditions); it is neither an HTTP outcome nor a command `result`. Omit it for a request-only failure instead of inventing a condition. Optional `message` explains the failure to a person and MUST NOT contain an absolute path on the Printer's host. The labels in the table are descriptions, not wire codes.
 
-| Status | `code` | Meaning |
+For example, a `503` caused by unusable storage can carry `{"error":{"code":83904516}}`, the condition `0x05004804`; the same status caused only by another transfer in progress carries no condition. Optional text adds to the code's words, or stands in for them ([Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text)).
+
+| Status | Case | Meaning |
 |---|---|---|
 | `400` | `VALIDATION_ERROR` | A bad root or path, a malformed body, or an upload outside the `gcodes` root |
 | `401` | `UNAUTHORIZED` | The access code is missing or wrong |
@@ -355,7 +357,7 @@ The Printer derives these values from the file, from a `.gcode.3mf` the G-code o
 | `files.mkdir` | `path` | MAY | Create a directory, with any missing parents. An existing directory is a success. |
 | `files.rmdir` | `path` | MAY | Remove one empty directory. A regular file, a directory that is not empty, and the root itself fail. |
 
-The success reply gives `path`, and for `files.move` `to`, in the resolved form that [File commands and transfers](#file-commands-and-transfers) describes. `files.delete` works in the `gcodes` and the `timelapse` root. `files.move`, `files.mkdir` and `files.rmdir` work in `gcodes` only: any other `root` answers them `-19`, `reason: "only the gcodes root is writable"`. A request that breaks a rule of the table answers `-19` too. A write the Printer refuses while a job is loaded answers `-19` with a `reason` that says so. A Printer that does not implement `files.move`, `files.mkdir` or `files.rmdir` answers it `-19`, `reason: "unsupported command"` ([Malformed requests](03-message-envelope.md#malformed-requests)).
+The success reply gives `path`, and for `files.move` `to`, in the resolved form that [File commands and transfers](#file-commands-and-transfers) describes. `files.delete` works in the `gcodes` and the `timelapse` root. `files.move`, `files.mkdir` and `files.rmdir` work in `gcodes` only: any other `root` answers them `-19`, optionally with `reason: "only the gcodes root is writable"`. A request that breaks a rule of the table answers `-19` too. A write the Printer refuses while a job is loaded answers `-19`. A Printer that does not implement `files.move`, `files.mkdir` or `files.rmdir` answers it `-19`, optionally with `reason: "unsupported command"` ([Malformed requests](03-message-envelope.md#malformed-requests)).
 
 ### Downloading a file
 
@@ -586,7 +588,7 @@ Both commands may carry job options: choices that apply to this print only, as a
 
 The fields and their values are those of Bambu's printers. How a Printer runs a step or leaves it out is its own; while a step runs, it reports it as a stage: `stg_cur` `1` for bed leveling, `8` for flow dynamics calibration and `39` for nozzle offset calibration ([Stage fields](04-status-reporting.md#stage-fields)). A Printer reports a flag at a level only when it can carry out every value that level offers on every job: one whose start sequence always levels the bed, and so cannot honour `auto_bed_leveling` `0`, does not report `support_bed_leveling`.
 
-The Printer refuses a start that carries an option its flags do not offer, or a value above the level its flag reports, with `-19` and a `reason` that names the option, and starts nothing ([Reply](#reply)). Bambu's other job fields, such as `bed_leveling`, `flow_cali`, `vibration_cali`, `layer_inspect`, `use_ams` and `bed_type`, are not OPCP job options, and a Printer ignores them.
+The Printer refuses a start that carries an option its flags do not offer, or a value above the level its flag reports, with `-19` and starts nothing; an optional `reason` may name the option ([Reply](#reply)). Bambu's other job fields, such as `bed_leveling`, `flow_cali`, `vibration_cali`, `layer_inspect`, `use_ams` and `bed_type`, are not OPCP job options, and a Printer ignores them.
 
 ```json
 {"print":{"command":"project_file","sequence_id":"20131","param":"Metadata/plate_1.gcode","file":"Cube.gcode.3mf","timelapse":true,"auto_bed_leveling":2,"extrude_cali_flag":1}}
@@ -663,7 +665,7 @@ Which command acts in which `gcode_state`, and what the Printer replies:
 | `PAUSE` | Nothing to act on | Resumes: success, then `RUNNING` | Cancels: success, then `FAILED` |
 | `IDLE`, `FINISH`, `FAILED` | Nothing to act on | Nothing to act on | Nothing to act on |
 
-The reply comes before the status change: send the reply, then the status report with the new `gcode_state`. When the firmware has not finished the action within the reply time, the reply is an ack with `"running": true`, and the status change follows when the firmware finishes ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). Where the command acts and the firmware refuses it, the reply is `result` `-4` with the firmware's reason. These are action commands: the Printer MUST NOT repeat them on its own, and the Slicer does not retry them. The rule for repeated requests is in [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency).
+The reply comes before the status change: send the reply, then the status report with the new `gcode_state`. When the firmware has not finished the action within the reply time, the reply is an ack with `"running": true`, and the status change follows when the firmware finishes ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). Where the command acts and the firmware refuses it, the reply is `result` `-4` and MAY include the firmware's reason. These are action commands: the Printer MUST NOT repeat them on its own, and the Slicer does not retry them. The rule for repeated requests is in [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency).
 
 *Nothing to act on* (pause outside `RUNNING`, resume outside `PAUSE`, stop with no job running or paused): the command MUST leave the job and the state unchanged, and MUST NOT change what a later command does. It SHOULD be answered `result -19` with a `reason`, since nothing ran ([Input validation](11-security.md#input-validation-and-path-confinement)). The Slicer never reads the reply, so a Printer that answers `success` still interoperates.
 

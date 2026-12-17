@@ -66,9 +66,9 @@ A report MAY carry `t_utc` at the top level of the message, beside `print` and n
 
 ### Full snapshots and diffs
 
-A receiver keeps one copy of each Printer's state. A full snapshot establishes a new base for later diffs. A diff is merged into the base: objects merge key by key at every depth, scalars and arrays replace the stored value whole, and keys absent from the diff keep their stored value. The slot group is the one exception ([The slot group](06-filament.md#the-slot-group)): a receiver replaces each of its keys, `ams` and `vir_slot`, whole, never merging inside them, so a key that the new value leaves out, such as `ams.cfs` after a feeder is removed, is gone. A receiver may retain previously parsed values for fields a full snapshot leaves out, subject to each field's own rules, such as those of `device.extruder` and `device.nozzle` ([Tool status](#tool-status), [Nozzle status](#nozzle-status)), `ipcam.streams` ([How the Slicer reads it](08-camera.md#how-the-slicer-reads-it)) and `cali_version` ([Fields defined in other chapters](#fields-defined-in-other-chapters)). A diff that arrives before any full snapshot has no base: the receiver discards it and asks for a full snapshot with `pushing.pushall`. Every report is read from the merged copy, so a field a diff leaves out keeps the value it had before that diff. Consequences for a Printer:
+A receiver keeps one copy of each Printer's state. A full snapshot establishes a new base for later diffs. A diff is merged into the base: objects merge key by key at every depth, scalars and arrays replace the stored value whole, and keys absent from the diff keep their stored value, except for the rules below. The slot group ([The slot group](06-filament.md#the-slot-group)) replaces each of its keys, `ams` and `vir_slot`, whole, never merging inside them, so a key that the new value leaves out, such as `ams.cfs` after a feeder is removed, is gone. The error `message` also has explicit clearing rules when `print_error` changes ([Errors](#errors)). A receiver may retain previously parsed values for fields a full snapshot leaves out, subject to each field's own rules, such as those of `device.extruder` and `device.nozzle` ([Tool status](#tool-status), [Nozzle status](#nozzle-status)), `ipcam.streams` ([How the Slicer reads it](08-camera.md#how-the-slicer-reads-it)) and `cali_version` ([Fields defined in other chapters](#fields-defined-in-other-chapters)). A diff that arrives before any full snapshot has no base: the receiver discards it and asks for a full snapshot with `pushing.pushall`. Every report is read from the merged copy. Consequences for a Printer:
 
-- A diff cannot remove a field, except inside the slot group, whose keys a receiver replaces whole. To clear a value, send it explicitly (`""`, `0`, `false`, `[]`).
+- A diff cannot remove a field except inside the slot group or under the error `message` clearing rules. To clear other values, send them explicitly (`""`, `0`, `false`, `[]`).
 - A diff MAY carry nested objects partially (`"upgrade_state": {"progress": "40"}`) or whole. Both merge the same way. Arrays (`lights_report`, `hms`, `vir_slot`, `ams.ams`) MUST always be sent complete, and an array that has become empty is sent as `[]`. Once a session has reported a light, a Printer that has no light left MUST send `lights_report: []` and never leave the field out, so that a diff clears the last light.
 - A Printer at level 5 sends `ams` and `vir_slot` as one group: a report that carries either carries both, each whole.
 - The Slicer cannot detect a lost diff. Diffs carry absolute values, so a field missed in one diff stays stale until it changes again or a full snapshot arrives.
@@ -267,6 +267,7 @@ The full snapshot that answers `pushing.pushall` while idle:
     "print_percent": 0,
     "print_remain_time": 0,
     "print_error": 0,
+    "hms": [],
     "nozzle_temper": 24.2,
     "nozzle_target_temper": 0,
     "bed_temper": 23.8,
@@ -295,7 +296,7 @@ The full snapshot that answers `pushing.pushall` while idle:
 | `sequence_id` | The Printer's own counter, outside the other producer bands of [`sequence_id`](03-message-envelope.md#sequence_id) |
 | `gcode_state` | The job state |
 | `print_percent`, `print_remain_time` | Progress and minutes left; integers, `0` when idle |
-| `print_error` | `0`: no fault |
+| `print_error`, `hms` | No current condition or health items |
 | `nozzle_temper`, `nozzle_target_temper` | The single tool's temperature and target |
 | `bed_temper`, `bed_target_temper` | The bed's temperature and target |
 | `device.extruder` | The one tool: count 1 and current tool 0 (`state` `1`), its temperatures in whole degrees, a nozzle mounted, no filament reading (`info` `8`) and no slot loaded ([Tool status](#tool-status)) |
@@ -365,7 +366,8 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 | `print_percent` | integer (or string of digits) | **yes** | Progress, 0–100 ([Job and progress](#job-and-progress)) |
 | `print_remain_time` | integer (or numeric string) | **yes** | Remaining time in **minutes**, `0` while unknown ([Job and progress](#job-and-progress)) |
 | `subtask_name` | string | **yes** | Job display name. Needed while a job is loaded; it may be absent while `IDLE` ([Job and progress](#job-and-progress)) |
-| `print_error` | integer | **yes** | Active job error code, `0` = none ([Errors](#errors)) |
+| `print_error` | integer | **yes** | Current device condition, `0` = none ([Errors](#errors)) |
+| `hms` | array of object | **yes** | Current health items, `[]` = none ([Errors](#errors)) |
 | `nozzle_temper`, `nozzle_target_temper` | number | **yes** | Tool 0's nozzle °C and target °C ([Temperatures](#temperatures)) |
 | `device.extruder`, `device.nozzle` | object | **yes** | Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too ([Tool status](#tool-status), [Nozzle status](#nozzle-status)): a full snapshot carries both or neither, and a diff may carry either |
 | `bed_temper`, `bed_target_temper` | number | **yes** | Bed °C and target °C ([Temperatures](#temperatures)) |
@@ -564,12 +566,27 @@ A Printer leaves out the string field of a fan it does not have or does not show
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `print_error` | integer | **yes** | Active job error code, `0` (or any value ≤ 0) = none. Each change to a new positive value reports a new fault, except the cancel code `0x0300400C` ([Print state machine](#print-state-machine)). Bits 12–15 give the level: `0x4` error, `0x8` warning, `0xC` info |
-| `hms` | array of object | no | Health items `{"attr": uint32, "code": uint32}`. `attr` bits 24–31 = module, 16–23 = module number, 8–15 = part. `code` bits 16–31 = level, 0–15 = message code. Other keys are ignored. The list replaces the stored one; send `[]` to clear |
+| `print_error` | integer | **yes** | Current device condition, `0` = none: a code from `0` to `2147483647` in the layout of [Device conditions](14-error-identifiers.md#device-conditions). Each change to a new positive value reports a new condition, except the cancel code `0x0300400C` ([Print state machine](#print-state-machine)) |
+| `message` | string | no | The Printer's own text for `print_error`; an empty string clears it |
+| `hms` | array of object | **yes** | Current health items, each with `attr` and `code` in the layout of [HMS health items](14-error-identifiers.md#hms-health-items) and an optional `message`. The array replaces the stored list; `[]` clears it |
 
-OPCP 1.1 defines no field that carries the text of a Printer's error, defines no `print_error` code but the cancel code, and allocates no `print_error` or `hms` codes to vendors. A client may look up the text and follow-up actions of a code by the first three characters of the device id, which on other vendors' printers are a serial-number prefix, so a Printer whose device id begins with such a prefix gets that vendor's texts and actions for its codes. Until 1.1 defines them, a Printer SHOULD keep `print_error` codes in the bit layout above, SHOULD use a device id that does not begin with another vendor's serial-number prefix, for example one that begins with a letter as `printer-0a1b2c3d4e` does ([Device identity](01-discovery.md#device-identity)), and MAY carry its own text under `ext` ([Vendor fields](12-versioning.md#vendor-fields)).
+[Error identifiers](14-error-identifiers.md) defines the codes. A full snapshot MUST include `print_error` and the complete `hms` array, including `[]` when empty. A diff omitting `hms` leaves it unchanged; one containing it replaces the entire array. Duplicate HMS `attr`/`code` pairs are allowed.
 
-A client presents each change of `print_error` to a new positive value other than the cancel code once: the same value sent again is not a new fault, and `0` or below means no fault. When its user dismisses the error, the client sends `system.uiop` with `action` `"close"`. It sends the other error-handling commands (`print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.resume` and `print.stop` with `err`, `print.buzzer_ctrl`) only for a code whose meaning and actions it knows ([Error dialog](05-commands.md#error-dialog)), so a Printer whose codes no client knows receives only `system.uiop`. A Printer SHOULD keep `print_error` at its code while the condition lasts, SHOULD return it to `0` when the condition clears, when the next job starts or on `print.clean_print_error`, and SHOULD report `0` before it raises the same code again. A client may read `print_error` only about once a second, and only while it shows the Printer, so a `0` between two faults can go unseen. A Printer SHOULD therefore raise a new fault with a different `print_error` than the fault before it, for example by alternating between two codes of the same meaning. A `system.uiop` close tells it the user has seen the error; it MAY close its own dialog then.
+These diffs show a device condition with the Printer's own text, and a health item that names box 1's slot 5 ([Boxes and slots](14-error-identifiers.md#boxes-and-slots)):
+
+```json
+{"print":{"command":"push_status","msg":1,"print_error":50350083,"message":"MCU 'mcu' shutdown: Timer too close"}}
+```
+
+```json
+{"print":{"command":"push_status","msg":1,"hms":[{"attr":117514245,"code":131073}]}}
+```
+
+A full snapshot that omits `message` clears previous text even if `print_error` is unchanged. In a diff, changing `print_error` without `message` clears previous text; omitting both leaves both unchanged. A diff changing only the text MUST include `print_error`; an empty `message` clears text. Status is current state, not occurrence history.
+
+A client presents each change of `print_error` to a new positive value other than the cancel code once: the same value sent again is not a new fault, and `0` means no fault. When its user dismisses the error, the client sends `system.uiop` with `action` `"close"`. It sends the other error-handling commands (`print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.resume` and `print.stop` with `err`, `print.buzzer_ctrl`) only for a code whose meaning and actions it knows ([Error dialog](05-commands.md#error-dialog)), so a Printer whose codes no client knows receives only `system.uiop`. A Printer SHOULD keep `print_error` at its code while the condition lasts, SHOULD return it to `0` when the condition clears, when the next job starts or on `print.clean_print_error`, and SHOULD report `0` before it raises the same code again. A client may read `print_error` only about once a second, and only while it shows the Printer, so a `0` between two faults can go unseen. A Printer SHOULD therefore raise a new fault with a different `print_error` than the fault before it, for example by alternating between two codes of the same meaning. A `system.uiop` close tells it the user has seen the error; it MAY close its own dialog then.
+
+The [error-dialog commands](05-commands.md#error-dialog) answer the status condition, never a reply's `err_code` or an HMS item.
 
 ### Connectivity
 
@@ -800,7 +817,7 @@ A Printer sends `support_tool_select: true` only when it has two to fifteen tool
 
 ## Health and self-diagnosis
 
-Printer health diagnostics (socket, authentication and camera faults) are not part of the LAN protocol, and the Slicer reads no health diagnostics. A Printer reports a job-affecting fault through `gcode_state: "FAILED"` and `print_error`. A Printer MAY expose richer diagnostics elsewhere.
+Printer health items may be reported in `hms` as defined above. An HTTP, socket or authentication request failure is not automatically a device condition or HMS item.
 
 ## Implementation checklist
 
@@ -810,7 +827,7 @@ Printer health diagnostics (socket, authentication and camera faults) are not pa
 - [ ] Send each changed field with its absolute value. Send arrays complete. Clear a value by sending an empty value, never by omitting the field.
 - [ ] Send at least one report every 10 s, whether or not anything changed. A client treats the Printer as disconnected after 30 s of silence. A minimal diff works as a keep-alive.
 - [ ] Report `gcode_state` using only `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `SLICING`. Report a cancel as `FAILED` with `print_error` `0x0300400C`.
-- [ ] Always include `gcode_state`, `print_percent`, `print_remain_time` (minutes), `print_error`, `subtask_name` while a job is loaded, the bed temperatures and the nozzle temperatures (a multi-tool Printer reports tool 0 there), and `sdcard: true` if the Printer accepts prints. Compare your answers with the [minimal conforming Printer](#minimal-conforming-printer).
+- [ ] Always include `gcode_state`, `print_percent`, `print_remain_time` (minutes), `print_error`, `hms`, `subtask_name` while a job is loaded, the bed temperatures and the nozzle temperatures (a multi-tool Printer reports tool 0 there), and `sdcard: true` if the Printer accepts prints. Compare your answers with the [minimal conforming Printer](#minimal-conforming-printer).
 - [ ] Report every tool, numbered 0 to n − 1, in `device.extruder`, and every nozzle you know in `device.nozzle`, each tool's `hnow` naming the nozzle mounted on it, both blocks whole in every full snapshot, or neither, and each in every diff that changes it; with more than 15 tools, report tool 0 and its nozzle, if any, alone.
 - [ ] At level 5, send `ams` and `vir_slot` together, each whole. Describe your hardware in the manifest's `capabilities.topology`, and whenever the manifest changes, publish it whole, without a `sequence_id`, before the first status report that reflects the change.
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.

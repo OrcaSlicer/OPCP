@@ -672,11 +672,18 @@
     if (slot === 0) return `Tool ${n}’s external slot (${ams}, 0), its spool holder.`;
     return `Tool ${n}’s external slot: a Printer sends slot_id 0, and a receiver ignores the slot_id ${slot} here.`;
   }
+  // What an ams_id in a code's unit or number byte names (Error identifiers, Boxes and slots).
+  function amsMeaning(a) {
+    if (a <= 239) return `box ${a}, when the code concerns a box` + (a ? '' : '; 0x00 when it concerns none');
+    if (a === 240) return 'ams_id 240 stays unused: not defined by OPCP';
+    return `tool ${255 - a}’s spool holder`;
+  }
   function decodeRows(def, v) {
     const kids = [];
     if (v == null) return [h('p', { class: 'note', text: 'Type a decimal number, or a hex number that starts with 0x.' })];
     if (def.specials && def.specials[String(v)]) kids.push(h('p', { class: 'dec-say', text: def.specials[String(v)] }));
-    if (v <= 0 && def.nonPositive) return kids.concat(h('p', { class: 'dec-say', text: def.nonPositive }));
+    if (v === 0 && def.zero) return kids.concat(h('p', { class: 'dec-say', text: def.zero }));
+    if (def.max != null && v > def.max) kids.push(h('p', { class: 'dec-say', text: def.overMax || `Above ${def.max}, the largest value the spec allows.` }));
     if (v < 0) return kids.concat(h('p', { class: 'dec-say', text: 'A negative value is not defined by OPCP for this field.' }));
     const width = Math.max(def.width, Math.ceil(bitLength(v) / 4) * 4);
     const owner = new Array(width).fill(-1);
@@ -696,6 +703,7 @@
       const x = field(v, p.lo, p.hi);
       let say, means = null;
       if (p.only && field(v, p.only.lo, p.only.hi) !== p.only.value) say = p.only.text;
+      else if (p.ams) say = amsMeaning(x);
       else if (p.values) say = p.values[String(x)] || p.other || 'not defined by OPCP';
       else if (p.min != null && (x < p.min || x > p.max)) say = `outside ${p.min} to ${p.max}, the range the spec gives`;
       else if (p.unit) say = `${x} ${p.unit}`;
@@ -744,6 +752,115 @@
       out,
       def.note ? h('p', { class: 'note', text: def.note }) : null);
   }
+
+  /* ---------------- error codes ----------------
+     The layouts of Error identifiers, and a lookup in the OPCP catalogue as a client may make it: the bytes that name a
+     box and a slot are set to 00 to find the entry, and the entry's {box} and {slot} are filled from those bytes. */
+  const ERR = (() => {
+    const E = D.errors || {}, cat = (D.catalogue && D.catalogue.data) || {};
+    const list = (kind) => (cat[kind] && cat[kind].en) || [];
+    const dev = new Map(list('device_error').map((e) => [e.ecode, e.intro]));
+    const hms = new Map(list('device_hms').map((e) => [e.ecode, e.intro]));
+    const h8 = (v) => v.toString(16).toUpperCase().padStart(8, '0');
+    const amsName = (a) => (a <= 239 ? `box ${a}` : a >= 241 ? `tool ${255 - a}’s spool holder` : `ams_id ${a}`);
+    const holes = (text) => new Set((String(text || '').match(/\{(\w+)\}/g) || []).map((x) => x.slice(1, -1)));
+    const find = (arr, v) => (arr || []).find((x) => x.v === v);
+    const inRange = (v) => Number.isSafeInteger(v) && v >= 0 && v <= 0x7FFFFFFF;
+    function finish(e, text) {
+      const names = holes(text);
+      e.text = text;
+      e.ams = names.has('box') ? e.box : null;
+      e.slotId = names.has('slot') ? e.slot : null;
+      e.shown = text == null ? null : (() => {
+        const out = text.replace(/\{box\}/g, amsName(e.box)).replace(/\{slot\}/g, String(e.slot));
+        return out.charAt(0).toUpperCase() + out.slice(1);
+      })();
+      return e;
+    }
+    // A device condition: module, unit (the ams_id), level and condition.
+    function device(v) {
+      const e = { kind: 'dev', v, ok: inRange(v), module: field(v, 24, 31), box: field(v, 16, 23), slot: 0, level: field(v, 12, 15),
+        cond: field(v, 0, 11), special: (E.specials || {})[v] };
+      e.key = h8(v - e.box * 0x10000);
+      e.lv = find(E.levels, e.level);
+      return finish(e, e.ok ? dev.get(e.key) : undefined);
+    }
+    // An HMS item: attr is module, number (the ams_id), part and slot (the slot_id); code is level and message.
+    function item(attr, code) {
+      const e = { kind: 'hms', attr, code, ok: inRange(attr) && inRange(code), module: field(attr, 24, 31), box: field(attr, 16, 23),
+        part: field(attr, 8, 15), slot: field(attr, 0, 7), level: field(code, 16, 31), msg: field(code, 0, 15) };
+      e.key = h8(attr - e.box * 0x10000 - e.slot) + h8(code);
+      e.lv = find(E.hmsLevels, e.level);
+      return finish(e, e.ok ? hms.get(e.key) : undefined);
+    }
+    const module = (m) => (E.modules || []).find((x) => x.id === m);
+
+    // The lookup key, with the bytes that name a box or a slot shown as they were and as the key carries them.
+    function keyView(e) {
+      const digits = e.kind === 'dev' ? h8(e.v) : h8(e.attr) + h8(e.code);
+      const blanks = e.kind === 'dev' ? [2] : [2, 6];
+      const kids = [];
+      for (let i = 0; i < digits.length; i += 2) {
+        const pair = digits.slice(i, i + 2);
+        if (blanks.includes(i) && pair !== '00') kids.push(h('span', { class: 'blank', text: pair }), h('span', { class: 'zero', text: '00' }));
+        else kids.push(blanks.includes(i) ? h('span', { class: 'zero', text: pair }) : pair);
+        if (e.kind === 'hms' && i === 6) kids.push(' ');
+      }
+      return h('div', { class: 'err-key' }, kids);
+    }
+    // Catalogue text, its placeholders marked, or filled with the names the bytes give.
+    function textView(e, filled) {
+      const parts = String(e.text).split(/(\{\w+\})/);
+      const c = e.kind === 'dev' ? (e.level === 4 ? '--bad' : e.level === 8 ? '--warn' : '--ch-http') : (e.level <= 2 ? '--bad' : e.level === 3 ? '--warn' : '--ch-http');
+      const kids = parts.map((t, i) => {
+        if (!/^\{\w+\}$/.test(t)) return filled && i === 0 && t === '' ? '' : t;
+        if (!filled) return h('span', { class: 'ph', text: t });
+        let v = t === '{box}' ? amsName(e.box) : String(e.slot);
+        if (i === 1 && parts[0] === '') v = v.charAt(0).toUpperCase() + v.slice(1);
+        return h('span', { class: 'fill', text: v });
+      });
+      const el = h('div', { class: 'err-text' }, kids);
+      el.style.setProperty('--c', `var(${c})`);
+      return el;
+    }
+    const wire = (e) => (e.kind === 'dev' ? `"print_error":${e.v}` : `"hms":[{"attr":${e.attr},"code":${e.code}}]`);
+    const bitsDef = (name, i) => D.fields && D.fields.bits && (D.fields.bits[name] || [])[i || 0];
+    // The steps a client takes to read a code, as a numbered list. compact leaves out the bit strips.
+    function read(e, compact) {
+      const steps = [];
+      const step = (title, ...body) => steps.push(h('li', {}, h('b', { text: title }), h('div', {}, body)));
+      const mod = module(e.module);
+      step('On the wire', h('pre', { class: 'code', text: e.kind === 'dev' && compact === 'reply' ? `"err_code":${e.v}` : wire(e) }));
+      if (!e.ok) {
+        step('Not a code OPCP defines', h('p', { text: 'An OPCP code is a JSON integer from 0 to 2147483647: the module byte is below 0x80, so bit 31 is clear.' }));
+        return h('ol', { class: 'err-steps' }, steps);
+      }
+      const facts = e.kind === 'dev'
+        ? [['Module', `${hex(e.module, 2)} · ${mod ? mod.name : 'not one of Bambu’s modules'}`], ['Unit', `${hex(e.box, 2)} · ams_id ${e.box}`],
+          ['Level', `${hex(e.level)} · ${e.lv ? e.lv.name : 'not a level OPCP defines'}`], ['Condition', hex(e.cond, 3)]]
+        : [['Module', `${hex(e.module, 2)} · ${mod ? mod.name : 'not one of Bambu’s modules'}`], ['Number', `${hex(e.box, 2)} · ams_id ${e.box}`],
+          ['Part', hex(e.part, 2)], ['Slot', `${hex(e.slot, 2)} · slot_id ${e.slot}`],
+          ['Level', `${e.level} · ${e.lv ? e.lv.name : 'not a level OPCP defines'}`], ['Message', hex(e.msg, 4)]];
+      const kv = h('dl', { class: 'kv' }, facts.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })]));
+      const strips = compact ? [] : (e.kind === 'dev' ? [bitsDef('print_error')] : [bitsDef('hms', 0), bitsDef('hms', 1)])
+        .map((def, i) => def && h('div', { class: 'dec-out' }, decodeRows(def, e.kind === 'dev' ? e.v : i ? e.code : e.attr))).filter(Boolean);
+      step('Split the bits', kv, ...strips);
+      step('Set the box and slot bytes to 00: the lookup key', keyView(e),
+        h('p', { class: 'note', text: e.kind === 'dev' ? 'One entry serves every box: the unit byte becomes 00.' : 'One entry serves every box and slot: the number and slot bytes become 00.' }));
+      if (e.special) step('A code a client knows by itself', h('p', { text: e.special }));
+      else if (e.text == null) step('Look it up in the OPCP catalogue', h('p', { text: 'Not in the OPCP catalogue. A client shows the Printer’s own text, if it sent one, and the code.' }));
+      else {
+        step('Look it up in the OPCP catalogue', textView(e, false));
+        const names = [e.ams != null && `{box} is ${amsName(e.box)}, from the ${e.kind === 'dev' ? 'unit' : 'number'} byte`,
+          e.slotId != null && `{slot} is ${e.slot}, from the slot byte`].filter(Boolean);
+        step('Fill in the names: what the user reads', textView(e, true),
+          h('p', { class: 'note', text: (names.length ? names.join('; ') + '. ' : 'The text names no box or slot, so those bytes carry nothing. ')
+            + `Level ${e.kind === 'dev' ? hex(e.level) : e.level}, ${e.lv ? e.lv.name : 'unknown'}: the client chooses a dialog or a notification from it.` }));
+      }
+      return h('ol', { class: 'err-steps' }, steps);
+    }
+    return { device, item, read, amsName, module, h8, inRange };
+  })();
 
   /* ---------------- field and command details ----------------
      What the field list and the command list show when a row is opened, and what an explanation shows. */
@@ -1555,6 +1672,21 @@
       for (const u of (tb || {}).material_units || []) if (!ma.has(u.ams_id)) out.add('unit:' + u.ams_id);
       return out;
     }
+    // The box, spool holder or slot an error code names, as the drawing's keys: from a reply's err_code, a new
+    // print_error, and the health items of a changed hms. A code names what its catalogue text names.
+    function errorParts(before, after, step) {
+      const out = new Set();
+      const mark = (e) => {
+        if (e.ams == null) return;
+        if (e.ams <= 239) out.add(e.slotId != null ? `lane:${e.ams}:${e.slotId}` : `unit:${e.ams}`);
+        else if (e.ams >= 241) out.add(`ext:${255 - e.ams}`);
+      };
+      const p = step.payload && step.payload.print;
+      if (step.kind === 'reply' && p && p.err_code) mark(ERR.device(p.err_code));
+      if (after.print_error && after.print_error !== before.print_error) mark(ERR.device(after.print_error));
+      if (!same(after.hms, before.hms)) for (const it of after.hms || []) mark(ERR.item(it.attr, it.code));
+      return out;
+    }
     // The frames of a printer to play: frame 0 is its state before the change, frame i the state after message i.
     function frames(pid, sc) {
       const pr = C.printers[pid];
@@ -1565,7 +1697,9 @@
         const res = fate(before, st);
         if (st.kind === 'report') apply(state, st.payload.print);
         if (st.kind === 'manifest') topo = clone(st.payload.info.capabilities.topology);
-        list.push({ step: st, before, tBefore, res, state: clone(state), topo: clone(topo), parts: touched(before, state, tBefore, topo) });
+        const parts = touched(before, state, tBefore, topo);
+        for (const k of errorParts(before, state, st)) parts.add(k);
+        list.push({ step: st, before, tBefore, res, state: clone(state), topo: clone(topo), parts });
       }
       return list;
     }
@@ -1635,6 +1769,14 @@
       for (const u of m.units) if (u.s && u.s.dry_status) chips.push(chip('--warn',
         `box ${u.ams}: ${kit.DRY_TEXT[u.s.dry_status] || 'dry_status ' + u.s.dry_status}${u.s.dry_sub_status ? (u.s.dry_sub_status === 1 ? ', heating' : ', dehumidifying') : ''}${u.s.dry_time != null ? `, ${u.s.dry_time} min left` : ''}`));
       for (const u of m.units) if (u.present === false) chips.push(chip('--ink-3', `box ${u.ams} absent`));
+      if (P.print_error) {
+        const e = ERR.device(P.print_error);
+        chips.push(chip(e.special ? '--ink-3' : '--bad', `print_error ${hex(P.print_error, 8)}: ${e.special ? 'the cancel code' : e.shown || 'not in the OPCP catalogue'}`));
+      }
+      for (const it of P.hms || []) {
+        const e = ERR.item(it.attr, it.code);
+        chips.push(chip('--warn', `hms ${ERR.h8(it.attr)} ${ERR.h8(it.code)}: ${e.shown || 'not in the OPCP catalogue'}`));
+      }
       if (!chips.length) chips.push(chip('--ink-3', 'Nothing runs'));
       return chips;
     }
@@ -1664,7 +1806,8 @@
       const sc = byId[src.sc], kids = [];
       if (!f.res) kids.push(sayP('No message yet. Step forward to see which keys each message carries, and why.'));
       else if (f.step.kind === 'command') kids.push(sayP('A request changes nothing the Slicer holds. The Printer answers it, and the status reports after it carry the change.'));
-      else if (f.step.kind === 'reply') kids.push(sayP('A reply changes nothing the Slicer holds: the Slicer updates from the status reports that follow.'));
+      else if (f.step.kind === 'reply') kids.push(sayP('A reply changes nothing the Slicer holds: the Slicer updates from the status reports that follow.'
+        + (f.step.payload.print.err_code != null ? ' Its err_code is a notice about this request, which the Slicer shows; it does not set print_error.' : '')));
       else kids.push(h('dl', { class: 'chg-keys' }, C.keys.map((k) => {
         const r = f.res[k.key];
         return h('div', {}, h('dt', {}, h('span', { class: SYM[r][1], text: SYM[r][0] }), h('code', { text: k.key })), h('dd', { text: k[r] || k.none }));
@@ -1689,13 +1832,22 @@
     function paneDecode(m) {
       const bits = (D.fields && D.fields.bits) || {}, P = m.P || {}, kids = [];
       const one = (name, v) => { const def = (bits[name] || [])[0]; if (def && v != null) kids.push(h('div', { class: 'dec' }, h('div', { class: 'dec-head' }, h('h4', { text: `${name} = ${v}` })), h('div', { class: 'dec-out' }, decodeRows(def, v)))); };
+      // Error codes first: a reply's err_code, then the condition and the health items the Slicer holds.
+      const step = run[at].step, rp = step && step.kind === 'reply' ? step.payload.print : null;
+      const errs = [];
+      if (rp && rp.err_code != null) errs.push(['err_code in this reply', ERR.device(rp.err_code), 'reply']);
+      if (P.print_error) errs.push(['print_error', ERR.device(P.print_error), true]);
+      (P.hms || []).forEach((it, i) => errs.push([`hms[${i}]`, ERR.item(it.attr, it.code), true]));
+      for (const [label, e, mode] of errs) kids.push(h('div', { class: 'dec' }, h('div', { class: 'dec-head' }, h('h4', { text: label }),
+        h('a', { href: '#errors', class: 'note', text: 'How a code is read' })), ERR.read(e, mode)));
       one('device.extruder.state', m.ext && m.ext.state);
       one('ams_status', P.ams_status);
       const [kind, a] = sel.split(':');
       const t = kind === 'tool' && m.ext ? m.ext.info.find((x) => x.id === Number(a)) : null;
       if (t) { one('device.extruder.info[].info', t.info); one('device.extruder.info[].snow', t.star); }
       if (!kids.length) return [sayP('No packed field to decode in this frame.')];
-      kids.unshift(sayP(t ? `The packed fields of this frame, and tool ${t.id}’s info and star, the slot it is loading, which equals snow when no change runs.` : 'The packed fields of this frame. Select a tool in the drawing to decode its info and star too.'));
+      kids.unshift(sayP((errs.length ? 'The error codes of this frame, read as a client reads them, then its other packed fields. ' : 'The packed fields of this frame. ')
+        + (t ? `Below them, tool ${t.id}’s info and star, the slot it is loading, which equals snow when no change runs.` : 'Select a tool in the drawing to decode its info and star too.')));
       return kids;
     }
     // The printer's whole capabilities.topology, as its manifest carries it: one row per tool and per unit. The row of
@@ -1809,7 +1961,7 @@
       if (!keepSel) sel = '';
       run = playing_() ? frames(src.pid, byId[src.sc]) : [{ state: (T.examples[src.ex].states[src.st].status || {}).print || {}, res: null, parts: new Set() }];
       at = 0;
-      if (src.sc) tab = 'msg';
+      if (src.sc) tab = byId[src.sc].group === 'errors' ? 'dec' : 'msg';
       for (const b of $('#lab-pick').querySelectorAll('button[data-ex]')) b.setAttribute('aria-pressed', String(Number(b.dataset.ex) === src.ex));
       for (const b of $('#lab-pick').querySelectorAll('button[data-pid]')) b.setAttribute('aria-pressed', String(b.dataset.pid === src.pid));
       for (const b of $('#lab-pick').querySelectorAll('button[data-sc]')) b.setAttribute('aria-pressed', String(b.dataset.sc === src.sc));
@@ -1869,6 +2021,174 @@
       rules($('#chg-rules'), C.rules);
     } else for (const el of document.querySelectorAll('.lab-changes')) el.remove();
     load({ ex: 0, st: 0 });
+  })();
+
+  /* ---------------- error codes section ----------------
+     Where codes travel, how one is built, and a tool that builds a code from its parts (or takes one typed in) and reads
+     it as a client does. */
+  D.errors && (function errorsSection() {
+    const E = D.errors;
+    $('#err-lede').textContent = E.lede;
+    $('#err-travel').replaceChildren(
+      h('thead', {}, h('tr', {}, ['', 'Field', 'What it says', 'On the wire', 'In the spec'].map((t) => h('th', { text: t })))),
+      h('tbody', {}, E.travel.map((r) => h('tr', {}, h('td', { text: r.where }), h('td', {}, h('code', { text: r.field })), h('td', { text: r.says }),
+        h('td', { class: 'ex', text: r.example }), h('td', {}, specLink(r.href, r.link))))));
+
+    // The three layouts, filled with box 1's run-out: print_error 0x07018011, and the health item for its slot 5.
+    (function drawing() {
+      const X0 = 196, BW = 22, BH = 48;
+      const rows = [
+        { y: 26, label: 'Device condition', sub: 'print_error, err_code, error.code', parts: [
+          { bits: 8, name: 'Module', val: '07', hint: 'filament boxes' }, { bits: 8, name: 'Unit', val: '01', hint: 'ams_id: box 1', names: true },
+          { bits: 4, name: 'Level', val: '8', hint: 'warning' }, { bits: 12, name: 'Condition', val: '011', hint: 'ran out' }] },
+        { y: 136, label: 'HMS item: attr', sub: 'hms[].attr', parts: [
+          { bits: 8, name: 'Module', val: '07', hint: 'filament boxes' }, { bits: 8, name: 'Number', val: '01', hint: 'ams_id: box 1', names: true },
+          { bits: 8, name: 'Part', val: '20', hint: 'the slot itself' }, { bits: 8, name: 'Slot', val: '05', hint: 'slot_id 5', names: true }] },
+        { y: 246, label: 'HMS item: code', sub: 'hms[].code', parts: [
+          { bits: 16, name: 'Level', val: '0002', hint: 'serious' }, { bits: 16, name: 'Message', val: '0001', hint: 'ran out' }] },
+      ];
+      const svg = s('svg', { viewBox: '0 0 960 352', role: 'img', 'aria-label': 'The bytes of a device condition and of an HMS item' });
+      for (const r of rows) {
+        svg.append(s('text', { class: 'rowl', x: 8, y: r.y + 22, text: r.label }), s('text', { class: 'rows', x: 8, y: r.y + 40, text: r.sub }));
+        let x = X0, hi = 31;
+        r.parts.forEach((pt, i) => {
+          const w = pt.bits * BW, g = s('g', { class: 'eb' + (pt.names ? ' names' : '') });
+          g.style.setProperty('--c', `var(${PART_HUES[i % PART_HUES.length]})`);
+          g.append(s('rect', { x: x + 2, y: r.y, width: w - 4, height: BH, rx: 7 }),
+            s('text', { class: 'nm', x: x + 12, y: r.y + 17, text: pt.name }),
+            s('text', { class: 'vl', x: x + w / 2, y: r.y + 38, 'text-anchor': 'middle', text: pt.val }),
+            s('text', { class: 'bt', x: x + 6, y: r.y + BH + 14, text: `${hi}–${hi - pt.bits + 1}` }),
+            // A narrow field puts its meaning under its bit numbers.
+            w < 120 ? s('text', { class: 'hint', x: x + 6, y: r.y + BH + 29, text: pt.hint })
+              : s('text', { class: 'hint', x: x + w - 6, y: r.y + BH + 14, 'text-anchor': 'end', text: pt.hint }));
+          svg.append(g);
+          x += w; hi -= pt.bits;
+        });
+      }
+      const lg = s('g', { class: 'eb names' });
+      lg.style.setProperty('--c', 'var(--ink-3)');
+      lg.append(s('rect', { x: X0 + 2, y: 322, width: 40, height: 18, rx: 4 }),
+        s('text', { class: 'hint', x: X0 + 52, y: 335, text: 'names a box or a slot: set to 00 to find the catalogue entry, then filled into {box} and {slot}' }));
+      svg.append(lg);
+      $('#err-svg').replaceChildren(svg);
+      $('#err-cap').textContent = 'Box 1 runs out during a print. print_error 0x07018011 (117538833) says so and names the box; the health item attr 0x07012005, code 0x00020001 names its slot 5 too. Every module is below 0x80, so bit 31 is always clear.';
+    })();
+
+    // The tool. st is the code being read: { kind: 'dev', v } or { kind: 'hms', attr, code }.
+    let st = { kind: 'dev', v: 0x07018011 };
+    const P2 = 2 ** 8, P3 = 2 ** 16, P4 = 2 ** 24;
+    const boxOptions = (cur) => {
+      const opts = [[0, '00 · box 0, or none'], ...[1, 2, 3, 4, 5, 6, 7].map((n) => [n, `${hex(n, 2).slice(2)} · box ${n}`]),
+        [254, 'FE · tool 1’s spool holder'], [255, 'FF · tool 0’s spool holder']];
+      if (!opts.some(([v]) => v === cur)) opts.push([cur, `${hex(cur, 2).slice(2)} · ${ERR.amsName(cur)}`]);
+      return opts;
+    };
+    const select = (opts, cur, onChange, label) => {
+      const el = h('select', { class: 'sel', 'aria-label': label }, opts.map(([v, t]) => h('option', { value: String(v), text: t })));
+      el.value = String(cur);
+      el.addEventListener('change', () => onChange(Number(el.value)));
+      return el;
+    };
+    const hexInput = (cur, digits, onChange, label) => {
+      const el = h('input', { type: 'text', class: 'dec-in', spellcheck: 'false', autocomplete: 'off', value: cur.toString(16).toUpperCase().padStart(digits, '0'), 'aria-label': label, maxlength: digits });
+      el.addEventListener('change', () => { const v = parseInt(el.value, 16); if (Number.isFinite(v) && v < 16 ** digits) onChange(v); else el.value = cur.toString(16).toUpperCase().padStart(digits, '0'); });
+      return el;
+    };
+    function build() {
+      const kinds = h('div', { class: 'seg', role: 'group', 'aria-label': 'Kind of code' });
+      segmented(kinds, [['dev', 'Device condition'], ['hms', 'HMS item']], st.kind, (k) => {
+        if (k === st.kind) return;
+        st = k === 'dev' ? { kind: 'dev', v: 0x07018011 } : { kind: 'hms', attr: 0x07012005, code: 0x00020001 };
+        render();
+      });
+      const mods = (cur) => { const o = (E.modules || []).map((m) => [m.id, `${hex(m.id, 2).slice(2)} · ${m.name}`]); if (!o.some(([v]) => v === cur)) o.push([cur, `${hex(cur, 2).slice(2)} · not one of Bambu’s`]); return o; };
+      const rows = [];
+      const raw = [];
+      if (st.kind === 'dev') {
+        const f = { m: field(st.v, 24, 31), u: field(st.v, 16, 23), l: field(st.v, 12, 15), c: field(st.v, 0, 11) };
+        const set = (k) => (v) => { f[k] = v; st.v = f.m * P4 + f.u * P3 + f.l * 2 ** 12 + f.c; render(); };
+        const lv = (E.levels || []).map((l) => [l.v, `${hex(l.v).slice(2)} · ${l.name}`]);
+        if (!lv.some(([v]) => v === f.l)) lv.push([f.l, `${hex(f.l).slice(2)} · not a level OPCP defines`]);
+        rows.push(['Module', select(mods(f.m), f.m, set('m'), 'Module')], ['Unit', select(boxOptions(f.u), f.u, set('u'), 'Unit: the ams_id')],
+          ['Level', select(lv, f.l, set('l'), 'Level')], ['Condition', hexInput(f.c, 3, set('c'), 'Condition, three hex digits')]);
+        raw.push(['print_error', st.v, (v) => { st.v = v; }]);
+      } else {
+        const f = { m: field(st.attr, 24, 31), n: field(st.attr, 16, 23), p: field(st.attr, 8, 15), sl: field(st.attr, 0, 7), l: field(st.code, 16, 31), g: field(st.code, 0, 15) };
+        const set = (k) => (v) => { f[k] = v; st.attr = f.m * P4 + f.n * P3 + f.p * P2 + f.sl; st.code = f.l * P3 + f.g; render(); };
+        const lv = (E.hmsLevels || []).map((l) => [l.v, `${l.v} · ${l.name}`]);
+        if (!lv.some(([v]) => v === f.l)) lv.push([f.l, `${f.l} · not a level OPCP defines`]);
+        const slots = Array.from({ length: 64 }, (_, i) => [i, `${hex(i, 2).slice(2)} · slot_id ${i}${i ? '' : ', or none'}`]);
+        if (f.sl > 63) slots.push([f.sl, `${hex(f.sl, 2).slice(2)} · beyond slot_id 63`]);
+        rows.push(['Module', select(mods(f.m), f.m, set('m'), 'Module')], ['Number', select(boxOptions(f.n), f.n, set('n'), 'Number: the ams_id')],
+          ['Part', hexInput(f.p, 2, set('p'), 'Part, two hex digits')], ['Slot', select(slots, f.sl, set('sl'), 'Slot: the slot_id')],
+          ['Level', select(lv, f.l, set('l'), 'Level')], ['Message', hexInput(f.g, 4, set('g'), 'Message, four hex digits')]);
+        raw.push(['attr', st.attr, (v) => { st.attr = v; }], ['code', st.code, (v) => { st.code = v; }]);
+      }
+      // A value typed in decodes at once; the parts above follow when the field is left.
+      const rawEls = raw.map(([name, v, put]) => {
+        const el = h('input', { type: 'text', class: 'dec-in', spellcheck: 'false', autocomplete: 'off', value: String(v), placeholder: 'decimal or 0x hex', 'aria-label': `${name}, decimal or hex` });
+        el.addEventListener('input', () => { const x = parseValue(el.value); if (x != null) { put(x); paintRead(); } });
+        el.addEventListener('change', () => render());
+        return h('label', { class: 'err-raw' }, h('code', { text: name }), el, h('span', { class: 'note', text: hex(v < 0 ? 0 : v, 8) }));
+      });
+      $('#err-build').replaceChildren(h('h4', { text: 'Build it from its parts' }), kinds,
+        h('div', { class: 'err-ctl' }, rows.flatMap(([k, el]) => [h('span', { text: k }), el])),
+        h('h4', { text: 'Or type the number' }), ...rawEls,
+        h('p', { class: 'note', text: st.kind === 'dev' ? 'The unit byte holds the ams_id of the box or spool holder the condition concerns, and 00 when it concerns none.' : 'The number byte holds the ams_id, and the slot byte the slot_id, of what the item concerns; 00 when it concerns none.' }));
+    }
+    function paintRead() {
+      const e = st.kind === 'dev' ? ERR.device(st.v) : ERR.item(st.attr, st.code);
+      $('#err-read').replaceChildren(h('h4', { text: 'Read it as a client does' }), ERR.read(e, false));
+      for (const b of $('#err-pick').querySelectorAll('button[data-preset]')) {
+        const pr = E.presets[Number(b.dataset.preset)];
+        b.setAttribute('aria-pressed', String(pr.kind === st.kind && (pr.kind === 'dev' ? pr.v === st.v : pr.attr === st.attr && pr.code === st.code)));
+      }
+    }
+    function render() { build(); paintRead(); }
+    const load = (pr) => { st = pr.kind === 'dev' ? { kind: 'dev', v: pr.v } : { kind: 'hms', attr: pr.attr, code: pr.code }; render(); };
+    const row = (label, kids) => h('div', { class: 'scn-row' }, h('span', { text: label }), h('div', { class: 'opts' }, kids));
+    const labBtn = (id, text) => h('button', { type: 'button', text, onclick: () => {
+      const b = document.querySelector(`#lab-pick [data-sc="${id}"]`);
+      if (b) { b.click(); $('#lab-pick').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); }
+    } });
+    $('#err-pick').replaceChildren(
+      row('Try', E.presets.map((pr, i) => h('button', { type: 'button', 'data-preset': i, text: pr.label, onclick: () => load(pr) }))),
+      ...((D.changes && D.changes.scenarios || []).some((sc) => sc.group === 'errors')
+        ? [row('In the Lab', D.changes.scenarios.filter((sc) => sc.group === 'errors').map((sc) => labBtn(sc.id, sc.title)))] : []));
+    render();
+
+    // Levels, modules, the catalogue and the rules.
+    $('#err-levels').replaceChildren(
+      h('thead', {}, h('tr', {}, ['Where', 'Value', 'Level', 'From'].map((t) => h('th', { text: t })))),
+      h('tbody', {}, [
+        ...E.levels.map((l, i) => h('tr', {}, h('td', { text: i ? '' : 'Device condition, bits 15–12' }), h('td', {}, h('code', { text: hex(l.v).slice(2) })),
+          h('td', {}, l.name, l.note ? h('div', { class: 'note', text: l.note }) : null), h('td', { text: l.from }))),
+        ...E.hmsLevels.map((l, i) => h('tr', {}, h('td', { text: i ? '' : 'HMS code, bits 31–16' }), h('td', {}, h('code', { text: String(l.v) })),
+          h('td', {}, l.name, l.note ? h('div', { class: 'note', text: l.note }) : null), h('td', { text: 'Bambu' }))),
+      ]));
+    $('#err-modules').replaceChildren(
+      h('thead', {}, h('tr', {}, ['Module', 'Part of the printer', 'What Bambu files there'].map((t) => h('th', { text: t })))),
+      h('tbody', {}, E.modules.map((m) => h('tr', {}, h('td', {}, h('code', { text: hex(m.id, 2).slice(2) })), h('td', { text: m.name }), h('td', { text: m.covers })))));
+    const C = D.catalogue, devs = C.data.device_error.en, items = C.data.device_hms.en;
+    $('#err-cat-note').replaceChildren(h('code', { text: 'catalogs/hms_en_opcp.json' }),
+      `, version ${C.ver}, in Bambu’s file format: ${devs.length} device conditions under data.device_error and ${items.length} health items under data.device_hms. Select an entry to read it in the tool above, with box 1 and slot 5 filled in.`);
+    const ph = (text) => String(text).split(/(\{\w+\})/).map((t) => (/^\{\w+\}$/.test(t) ? h('span', { class: 'ph', text: t }) : t));
+    const catRow = (kind, en) => {
+      const k = parseInt(en.ecode.slice(0, 8), 16), names = en.intro.match(/\{\w+\}/g) || [];
+      const pr = kind === 'dev'
+        ? { kind, v: k + (names.includes('{box}') ? 0x10000 : 0) }
+        : { kind, attr: k + (names.includes('{box}') ? 0x10000 : 0) + (names.includes('{slot}') ? 5 : 0), code: parseInt(en.ecode.slice(8), 16) };
+      const lvl = kind === 'dev' ? (E.levels.find((l) => l.v === field(k, 12, 15)) || {}).name : (E.hmsLevels.find((l) => l.v === field(pr.code, 16, 31)) || {}).name;
+      const go = () => { load(pr); $('#err-pick').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); };
+      const tr = h('tr', { tabindex: 0, onclick: go }, h('td', { text: kind === 'dev' ? 'print_error' : 'hms' }), h('td', { class: 'mono', text: en.ecode }),
+        h('td', { text: lvl || '' }), h('td', {}, h('div', { class: 'err-text' }, ph(en.intro))));
+      tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
+      return tr;
+    };
+    $('#err-cat').replaceChildren(
+      h('thead', {}, h('tr', {}, ['Kind', 'ecode', 'Level', 'intro'].map((t) => h('th', { text: t })))),
+      h('tbody', {}, [...devs.map((en) => catRow('dev', en)), ...items.map((en) => catRow('hms', en))]));
+    $('#err-rules').replaceChildren(...E.rules.map((r) => h('li', {}, h('span', { html: r.html }), ' ', specLink(r.href, r.link))));
   })();
 
   /* ---------------- command and route catalog ---------------- */

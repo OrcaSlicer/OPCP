@@ -131,7 +131,7 @@ button, select, input { font: inherit; color: inherit; }
 .route-end circle, .route-end rect, .route-end path { fill: var(--surface); stroke: var(--route); stroke-width: 2.5; }
 .route-end .hub { fill: var(--route); }
 .route-end .wind { fill: none; stroke-width: 1.5; opacity: .6; }
-.route ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
+.route ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; }
 /* The strand: a round filament, lit along its middle, drawn once when the page opens. */
 .route ol::before {
   content: ""; position: absolute; left: -12px; right: -12px; top: 15px; height: 5px; border-radius: 3px; z-index: 0;
@@ -690,3 +690,45 @@ code.doc-link { color: var(--ink); }
 .doc-rel h4 { font: 600 var(--fs-small)/1.35 var(--font-body); color: var(--ink-2); margin-bottom: 4px; }
 .doc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .doc-pop { box-shadow: 0 18px 48px rgba(0, 0, 0, .5); } }
+
+/* error codes */
+.err-travel td:first-child { white-space: nowrap; color: var(--ink-3); font-size: var(--fs-small); }
+.err-travel td:nth-child(2) { white-space: nowrap; }
+.err-travel td.ex { font: 400 12px/1.5 var(--font-mono); overflow-wrap: anywhere; min-width: 18ch; }
+.err-fig { margin: 0; padding: 10px; }
+.err-fig svg { display: block; width: 100%; height: auto; }
+.err-fig .eb rect { fill: color-mix(in srgb, var(--c) 14%, var(--surface)); stroke: var(--c); stroke-width: 1.3; }
+.err-fig .eb.names rect { stroke-dasharray: 5 3; stroke-width: 1.8; }
+.err-fig .eb .nm { font: 600 13px var(--font-body); fill: var(--ink); }
+.err-fig .eb .vl { font: 600 19px var(--font-mono); fill: var(--c); }
+.err-fig .eb .bt { font: 400 10.5px var(--font-mono); fill: var(--ink-3); }
+.err-fig .rowl { font: 600 13.5px var(--font-body); fill: var(--ink); }
+.err-fig .rows { font: 400 12px var(--font-body); fill: var(--ink-3); }
+.err-fig .hint { font: 400 12px var(--font-body); fill: var(--ink-2); }
+.err-tool { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 16px; align-items: start; margin-top: 12px; }
+.err-build, .err-read { padding: 14px 16px; display: grid; gap: 12px; min-width: 0; }
+.err-build h4, .err-read h4 { font-size: 15px; }
+.err-ctl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; font-size: 13.5px; }
+.err-ctl > span { color: var(--ink-3); font-size: var(--fs-small); }
+.err-ctl .sel, .err-ctl .dec-in { width: 100%; max-width: 26ch; }
+.err-raw { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.err-raw .dec-in { width: 17ch; }
+.err-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: es; }
+.err-steps > li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 10px; counter-increment: es; }
+.err-steps > li::before { content: counter(es); grid-row: span 2; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font: 600 12px var(--font-mono); color: var(--surface); background: var(--ch-mqtt); }
+.err-steps > li > b { font-size: 14px; }
+.err-steps > li > div { display: grid; gap: 6px; min-width: 0; }
+.err-key { font: 500 15px var(--font-mono); letter-spacing: .02em; }
+.err-key .blank { color: var(--ink-3); text-decoration: line-through; }
+.err-key .zero { color: var(--bad); font-weight: 700; }
+.err-text { font-size: 14.5px; padding: 8px 10px; border-left: 3px solid var(--c, var(--ink-3)); background: color-mix(in srgb, var(--c, var(--ink-3)) 7%, var(--surface)); border-radius: 0 6px 6px 0; }
+.err-text .ph { font: 600 13px var(--font-mono); padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--warn) 22%, var(--surface)); }
+.err-text .fill { font-weight: 600; text-decoration: underline; text-decoration-color: var(--warn); text-underline-offset: 3px; }
+.err-two { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 18px; align-items: start; }
+.err-cat tbody tr { cursor: pointer; }
+.err-cat tbody tr:hover { background: var(--surface-2); }
+.err-cat td.mono { font: 500 12.5px var(--font-mono); white-space: nowrap; }
+@media (max-width: 980px) {
+  .err-tool, .err-two { grid-template-columns: minmax(0, 1fr); }
+}
