@@ -1539,7 +1539,45 @@
    "type": "string",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "A four-character code such as <code>HS01</code>, whose second character is the flow (<code>S</code> standard, <code>H</code> high flow) and whose last two are the material (<code>00</code> stainless steel, <code>01</code> hardened steel, <code>05</code> tungsten carbide); the material's name, <code>\"brass\"</code>, <code>\"stainless_steel\"</code>, <code>\"hardened_steel\"</code> or <code>\"tungsten_carbide\"</code>, when the flow is not known; <code>\"N/A\"</code> when the Printer does not know the nozzle",
+   "html": "A four-character code such as <code>HS01</code>, whose second character is the flow (<code>S</code> standard, <code>H</code> high flow) and whose last two are the material (<code>00</code> stainless steel, <code>01</code> hardened steel, <code>05</code> tungsten carbide); the material's name, <code>\"brass\"</code>, <code>\"stainless_steel\"</code>, <code>\"hardened_steel\"</code> or <code>\"tungsten_carbide\"</code>, when the code does not describe the flow; <code>\"N/A\"</code> when the type cannot express the known information or the Printer does not know the nozzle",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].material",
+   "names": [
+    "device.nozzle.info[].material"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string or <code>null</code>",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Nozzle material, not filament material. A non-empty string, or <code>null</code> when unknown",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].flow_class",
+   "names": [
+    "device.nozzle.info[].flow_class"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string or <code>null</code>",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Nozzle flow class. A non-empty string, or <code>null</code> when unknown",
    "group": "Nozzle status",
    "section": "Status reporting and data model (04), Nozzle status",
    "anchor": "04-status-reporting.md#nozzle-status",
