@@ -2564,6 +2564,44 @@
    ]
   },
   {
+   "name": "support_files_batch",
+   "names": [
+    "support_files_batch"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>paths</code>, several files in one request, on <code>files.delete</code> and <code>files.metadata</code> (<a href=\"07-files-and-print-jobs.md#deleting-several-files\">Deleting several files</a>, <a href=\"07-files-and-print-jobs.md#metadata-of-several-files\">Metadata of several files</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_print_history_delete",
+   "names": [
+    "support_print_history_delete"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Deletes jobs from its print history on <a href=\"05-commands.md#infodelete_print_history\"><code>info.delete_print_history</code></a>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
    "name": "support_chamber",
    "names": [
     "support_chamber"

@@ -9,6 +9,7 @@
     { "$ref": "#/$defs/InfoGetCapabilities" },
     { "$ref": "#/$defs/InfoGetVersion" },
     { "$ref": "#/$defs/InfoGetPrintHistory" },
+    { "$ref": "#/$defs/InfoDeletePrintHistory" },
     { "$ref": "#/$defs/PrintPushStatus" },
     { "$ref": "#/$defs/PrintPauseResumeStop" },
     { "$ref": "#/$defs/PrintEmergencyStop" },
@@ -281,7 +282,9 @@
                 "support_chamber_fan": {
                   "type": ["boolean", "null"],
                   "description": "Has the chamber fan, fan_index 3 of print.set_fan. A client goes by the manifest's value, not by status."
-                }
+                },
+                "support_files_batch": { "type": ["boolean", "null"], "description": "Accepts paths on files.delete and files.metadata." },
+                "support_print_history_delete": { "type": ["boolean", "null"], "description": "Accepts info.delete_print_history." }
               },
               "additionalProperties": { "type": ["boolean", "integer", "object", "null"] }
             },
@@ -334,30 +337,90 @@
       "additionalProperties": true
     },
     "InfoGetPrintHistory": {
-      "description": "info.get_print_history: the print jobs the Printer keeps, newest first, with totals (OPCP, Command reference: info.get_print_history). stats, jobs and truncated are fields of the success reply, whose info object stays within 48 KiB serialized; that limit is not expressible here.",
+      "description": "info.get_print_history: the print jobs the Printer keeps, newest first, with totals; a request may narrow them with filter, status, since and until, and page through them with offset and limit (OPCP, Command reference: info.get_print_history). stats, total, jobs and truncated are fields of the success reply, whose info object stays within 48 KiB serialized; that limit and the filter's syntax are not expressible here. A success reply carries all four.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["info"],
       "properties": {
         "info": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "allOf": [
+            { "$ref": "#/$defs/AckErrorFields" },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+              "then": { "required": ["stats", "total", "jobs", "truncated"] }
+            }
+          ],
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
             "command": { "const": "get_print_history" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "filter": { "type": "string", "maxLength": 256, "description": "Request: an RE2 regular expression a job's file_name must match, under the rules of files.list's filter; a job whose file_name is null matches only an absent or empty filter." },
+            "status": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/PrintHistoryStatus" }, "description": "Request: only jobs with one of these statuses, at most 6 entries; every job when absent or empty." },
+            "since": { "type": "integer", "description": "Request: Unix seconds; only jobs whose started_time is at or after it." },
+            "until": { "type": "integer", "description": "Request: Unix seconds; only jobs whose started_time is at or before it. A since after until is no error: no job matches." },
+            "offset": { "type": "integer", "minimum": 0, "description": "Request: how many matching jobs, newest first, come before the first one the reply carries; 0 when absent. An offset at or past total is no error: jobs is []." },
             "limit": { "description": "Request: the most jobs to return, 1 to 50, default 50. A Printer clamps a value outside that range and uses 50 for one that is absent or not an integer, so any value is valid here." },
             "stats": { "$ref": "#/$defs/PrintHistoryStats" },
-            "jobs": { "type": "array", "items": { "$ref": "#/$defs/PrintHistoryJob" }, "description": "Reply: the newest jobs, newest first by started_time, at most limit; [] when there are none." },
-            "truncated": { "type": "boolean", "description": "Reply: true when older jobs were left out to keep within 48 KiB." }
+            "total": { "type": "integer", "minimum": 0, "description": "Reply: how many jobs match the query, the length of the newest-first list that offset counts into." },
+            "jobs": { "type": "array", "items": { "$ref": "#/$defs/PrintHistoryJob" }, "description": "Reply: the jobs that match the query, newest first by started_time, after skipping offset, at most limit; [] when there are none." },
+            "truncated": { "type": "boolean", "description": "Reply: true when matching jobs that follow the last one in jobs were left out to keep within 48 KiB; a client reads them with offset raised by the number of jobs received." }
           },
           "additionalProperties": true
         }
       },
       "additionalProperties": true
     },
+    "InfoDeletePrintHistory": {
+      "description": "info.delete_print_history, optional: delete jobs from the print history the Printer keeps, for good; a job printing or paused is never deleted (OPCP, Command reference: info.delete_print_history). A request carries exactly one form: ids; a range, of since, until or both; or all. A failure reply to ids lists in failed the ids not known to be deleted, and a failure reply to ids without failed deleted nothing. A reply to a range or all with result 0 or -4 carries deleted, how many jobs the Printer knows it deleted; with -4, a deletion under way at the reply may still complete, so more jobs may be gone. A reply does not echo the request form, so the schema cannot require deleted on a result 0 reply to a range or all or failed on a failure reply to ids; it requires failed or deleted on result -4 and forbids failed on result 0.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["info"],
+      "properties": {
+        "info": {
+          "allOf": [
+            { "$ref": "#/$defs/AckErrorFields" },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": -4 } } },
+              "then": { "anyOf": [{ "required": ["failed"] }, { "required": ["deleted"] }] }
+            },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+              "then": { "not": { "required": ["failed"] } }
+            }
+          ],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": {
+            "oneOf": [
+              { "description": "By ids.", "required": ["ids"], "not": { "anyOf": [{ "required": ["since"] }, { "required": ["until"] }, { "required": ["all"] }] } },
+              { "description": "By a range: since, until or both.", "anyOf": [{ "required": ["since"] }, { "required": ["until"] }], "not": { "anyOf": [{ "required": ["ids"] }, { "required": ["all"] }] } },
+              { "description": "Every job.", "required": ["all"], "not": { "anyOf": [{ "required": ["ids"] }, { "required": ["since"] }, { "required": ["until"] }] } }
+            ]
+          },
+          "properties": {
+            "command": { "const": "delete_print_history" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "ids": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "type": "string", "minLength": 1, "maxLength": 64 }, "description": "Request: 1 to 50 job ids, from jobs[].id of info.get_print_history. An id the Printer does not hold counts as deleted." },
+            "since": { "type": "integer", "description": "Request: Unix seconds; deletes the jobs whose started_time is at or after it, as in info.get_print_history." },
+            "until": { "type": "integer", "description": "Request: Unix seconds; deletes the jobs whose started_time is at or before it, as in info.get_print_history." },
+            "all": { "const": true, "description": "Request: true, to delete every job info.get_print_history returns to the sender but those printing or paused. Unlike other booleans, all takes only true, because it deletes every job; any other value is refused with -19." },
+            "failed": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to ids: every id the Printer does not know to be deleted, exactly as sent, in request order; an id repeated in the request appears as often as it was sent. It includes a deletion under way when the Printer replied, which may still complete; an id already gone counts as deleted, so sending them again is safe." },
+            "deleted": { "type": "integer", "minimum": 0, "description": "Reply to a range or all: how many jobs the Printer knows it deleted, 0 when none matched. A reply with result -4, a history-store failure or a stop at the reply time of 10 s, gives how many were deleted before it; a deletion under way at the reply may still complete. A client sends the request again to delete the rest." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintHistoryStatus": {
+      "description": "A job's status in the print history (OPCP, Command reference: info.get_print_history).",
+      "type": "string",
+      "enum": ["printing", "paused", "completed", "cancelled", "failed", "interrupted"]
+    },
     "PrintHistoryStats": {
-      "description": "Totals over every finished job the Printer keeps, also those left out of jobs; jobs printing or paused are not counted.",
+      "description": "Totals over every finished job the Printer keeps, whatever the query, offset, limit or truncated leave out of jobs; jobs printing or paused are not counted. Jobs deleted with info.delete_print_history stay counted: deleting jobs does not change stats.",
       "type": "object",
       "required": ["total_prints", "completed", "cancelled", "failed", "interrupted", "total_print_seconds", "success_rate"],
       "properties": {
@@ -376,9 +439,9 @@
       "type": "object",
       "required": ["id", "file_name", "status", "started_time", "ended_time", "duration_seconds"],
       "properties": {
-        "id": { "type": "string", "description": "The job's id, stable on this Printer." },
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "description": "The job's id, 1 to 64 characters, stable on this Printer and never reused for another job." },
         "file_name": { "type": ["string", "null"], "description": "The printed file's path relative to the gcodes root; null when unknown." },
-        "status": { "type": "string", "enum": ["printing", "paused", "completed", "cancelled", "failed", "interrupted"] },
+        "status": { "$ref": "#/$defs/PrintHistoryStatus" },
         "started_time": { "type": "integer", "description": "Unix seconds when the job started." },
         "ended_time": { "type": ["integer", "null"], "description": "Unix seconds when the job ended; null while printing or paused." },
         "duration_seconds": { "type": ["integer", "null"], "description": "Time spent printing, without pauses; null while printing or paused, and when the Printer recorded no time." }
@@ -1935,6 +1998,11 @@
       "type": "string",
       "minLength": 1
     },
+    "FilesBatchPath": {
+      "description": "An entry of paths in files.delete or files.metadata: a path under the rules of path, at most 512 characters (OPCP, Files and print jobs: Deleting several files; Metadata of several files).",
+      "$ref": "#/$defs/FilesPath",
+      "maxLength": 512
+    },
     "FilesEntry": {
       "description": "One entry of a files.list reply (OPCP, Files and print jobs: Listing a directory).",
       "type": "object",
@@ -1999,22 +2067,33 @@
       "additionalProperties": true
     },
     "FilesMetadata": {
-      "description": "files.metadata: a file's print time, filament and temperatures (OPCP, Files and print jobs: File metadata). The success reply carries path and the fields after it.",
+      "description": "files.metadata: a file's print time, filament and temperatures, or with paths those of several files (OPCP, Files and print jobs: File metadata; Metadata of several files). A request carries exactly one of path and paths. The success reply to path carries path and the fields after it; the reply to paths carries results, one entry for each entry of paths handled, in the order of paths, a repeated entry each time it appears, and deferred, the entries not reached. The 10 s reply time and the 64 KiB reply limit that decide deferred are not expressible here, nor is the refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together. A result 0 reply carries path or results, and deferred never appears without results; the schema cannot otherwise tell a path reply from a paths reply.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
       "properties": {
         "files": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "allOf": [
+            { "$ref": "#/$defs/AckErrorFields" },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+              "then": { "anyOf": [{ "required": ["path"] }, { "required": ["results"] }] }
+            },
+            {
+              "if": { "required": ["deferred"] },
+              "then": { "required": ["results"] }
+            }
+          ],
           "type": "object",
           "required": ["command", "sequence_id"],
           "if": { "required": ["result"] },
-          "else": { "required": ["path"] },
+          "else": { "oneOf": [{ "required": ["path"] }, { "required": ["paths"] }] },
           "properties": {
             "command": { "const": "metadata" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesRoot" },
             "path": { "$ref": "#/$defs/FilesPath" },
+            "paths": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/FilesBatchPath" }, "description": "Request, when support_files_batch is true: 1 to 20 files, instead of path." },
             "size": { "type": "integer", "description": "Reply: bytes." },
             "modified": { "type": "number", "description": "Reply: Unix seconds; a fraction is allowed." },
             "estimated_time": { "type": "integer", "description": "Reply: seconds." },
@@ -2022,30 +2101,61 @@
             "filament_weight_total": { "type": "number", "description": "Reply: grams." },
             "bed_temp": { "type": "integer", "description": "Reply: first-layer bed temperature, degrees Celsius." },
             "nozzle_temp": { "type": "integer", "description": "Reply: first-layer nozzle temperature, degrees Celsius." },
-            "plates": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Reply, for a .gcode.3mf: the plates the archive holds G-code for, ascending." }
+            "plates": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Reply, for a .gcode.3mf: the plates the archive holds G-code for, ascending." },
+            "results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/FilesMetadataResult" }, "description": "Reply to paths: one entry for each entry of paths the Printer handled, in the order of paths, a repeated entry each time it appears, so results then deferred give back every entry of paths. The reply's result is 0 when every entry's result is 0, and otherwise the result of the first entry that failed; such a reply still carries results and deferred, and only a refusal of the whole request carries no results." },
+            "deferred": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to paths: the files the Printer did not reach, exactly as sent, in request order, always the tail of the request; left out when empty. A client asks for them again; a deferred file is no failure." }
           },
           "additionalProperties": true
         }
       },
       "additionalProperties": true
     },
+    "FilesMetadataResult": {
+      "description": "One entry of results in a files.metadata reply to paths: the file's own result, and when that is 0 the fields of the reply to path (OPCP, Files and print jobs: Metadata of several files).",
+      "type": "object",
+      "required": ["path", "result"],
+      "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+      "then": { "required": ["size", "modified"] },
+      "properties": {
+        "path": { "type": "string", "description": "The entry of paths, exactly as sent." },
+        "result": { "$ref": "#/$defs/Result", "description": "0, or -19 or -4 as for files.metadata with path; a file that does not exist and a directory are -19." },
+        "reason": { "type": "string" },
+        "size": { "type": "integer", "description": "Bytes." },
+        "modified": { "type": "number", "description": "Unix seconds; a fraction is allowed." },
+        "estimated_time": { "type": "integer", "description": "Seconds." },
+        "filament_total": { "type": "number", "description": "Millimetres of filament." },
+        "filament_weight_total": { "type": "number", "description": "Grams." },
+        "bed_temp": { "type": "integer", "description": "First-layer bed temperature, degrees Celsius." },
+        "nozzle_temp": { "type": "integer", "description": "First-layer nozzle temperature, degrees Celsius." },
+        "plates": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "For a .gcode.3mf: the plates the archive holds G-code for, ascending." }
+      },
+      "additionalProperties": true
+    },
     "FilesDelete": {
-      "description": "files.delete: delete one regular file; in the timelapse root a video, with its picture (OPCP, Files and print jobs: Deleting and moving files; Timelapse). The success reply echoes path.",
+      "description": "files.delete: delete one regular file, or with paths several; in the timelapse root a video, with its picture (OPCP, Files and print jobs: Deleting and moving files; Deleting several files; Timelapse). A request carries exactly one of path and paths. The success reply to path echoes path; the success reply to paths carries no field but the standard ones. A failure reply to paths lists in failed every entry not known to be deleted; a failure reply without failed deleted nothing. The refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together is not expressible here. A result 0 reply carries no failed; the schema cannot tell a path reply from a paths reply, so it cannot require path on a single-file success reply or failed on a multi-file failure reply.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
       "properties": {
         "files": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "allOf": [
+            { "$ref": "#/$defs/AckErrorFields" },
+            {
+              "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
+              "then": { "not": { "required": ["failed"] } }
+            }
+          ],
           "type": "object",
           "required": ["command", "sequence_id"],
           "if": { "required": ["result"] },
-          "else": { "required": ["path"] },
+          "else": { "oneOf": [{ "required": ["path"] }, { "required": ["paths"] }] },
           "properties": {
             "command": { "const": "delete" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesRoot" },
-            "path": { "$ref": "#/$defs/FilesPath" }
+            "path": { "$ref": "#/$defs/FilesPath" },
+            "paths": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/FilesBatchPath" }, "description": "Request, when support_files_batch is true: 1 to 50 files, handled in order, instead of path. A file that does not exist counts as deleted." },
+            "failed": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to paths: every entry the Printer does not know to be deleted, exactly as sent, in request order, an entry repeated in the request as often as it was sent; every other entry was deleted or was already gone. It includes a deletion under way when the Printer replied, which may still complete; a file already gone counts as deleted, so sending them again is safe. failed is never shortened: a Printer shortens reason, or leaves it out, to keep the reply under 64 KiB." }
           },
           "additionalProperties": true
         }

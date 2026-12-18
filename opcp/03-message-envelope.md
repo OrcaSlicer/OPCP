@@ -47,7 +47,7 @@ Rules:
 | Namespace | Direction | Carries |
 |---|---|---|
 | `pushing` | Slicer → Printer | the request for a full snapshot (`pushall`) |
-| `info` | Slicer → Printer, reply | `get_version`, `get_capabilities` |
+| `info` | Slicer → Printer, reply | `get_version`, `get_capabilities`, `get_print_history`, `delete_print_history` |
 | `print` | both | job control, motion, temperature, fans, filament, calibration, and the outbound `push_status` stream |
 | `system` | Slicer → Printer | lights and printer options |
 | `camera` | Slicer → Printer | recording, timelapse, resolution, print snapshots, timelapse storage |
@@ -212,7 +212,7 @@ sequenceDiagram
 - A Printer MAY acknowledge a `print.resume` sent while the firmware was idle as running before the reply time ends, once the firmware reports itself busy with it and at least 2 s have passed without an answer.
 - Some firmwares answer a print start (`print.project_file` or `print.gcode_file`) only after the start G-code has heated the bed and nozzle. A Printer MAY acknowledge such a start as running once the firmware shows it started: the job's file in a printing or preparing state, or the firmware, idle when the start was sent, busy with it for at least 2 s. A firmware error that arrives later then shows in the status reports, not in the reply.
 - A Printer MAY acknowledge a `camera.ipcam_delete_oldest_timelapse` whose deletions outlast the reply time with `"running": true`. A client sends its print on that ack as it would on the final reply, so a Printer that acknowledges early finishes the deletions before that print records its timelapse; `device.cam.tl_free_kb` reports the room they free ([Timelapse storage](08-camera.md#timelapse-storage)).
-- Any other command whose firmware work outlasts the reply time MAY be answered `result -4` while the work continues, so a `-4` does not prove that nothing happened.
+- Any other command whose firmware work outlasts the reply time MAY be answered `result -4` while the work continues, so a `-4` does not prove that nothing happened. The exceptions are `files.delete` with `paths` and `info.delete_print_history`, which reply within the reply time with every entry they cannot confirm as deleted in `failed`, or with the count they can confirm in `deleted` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [`info.delete_print_history`](05-commands.md#infodelete_print_history)), and `files.metadata` with `paths`, which defers the files it does not reach ([Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)).
 
 An ack for a resume that is still running:
 
@@ -236,16 +236,16 @@ A Slicer publishes a command and learns its outcome from the reply and the statu
 This is the one rule for repeated requests; the other chapters refer to it:
 
 - A Printer executes every request it receives. Repeated `sequence_id`s are normal: a Slicer may begin anywhere in `20000`–`29999` at each launch, wraps within that band and may reuse the same ids on every connection.
-- A Printer MUST NOT answer `pushing.pushall`, `info.get_version` or `info.get_capabilities` from a cache. Every such request gets the current state.
+- A Printer MUST NOT answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` or `info.get_print_history` from a cache. Every such request gets the current state.
 - A Printer MAY suppress an exact repeat of an Action or Job-start command (same namespace, `command` and `sequence_id`) by replaying its first reply, but only for a repeat that arrives on the same LAN session within a few seconds of the first, and never more than 10 s after it. It MUST NOT suppress anything across LAN sessions.
 
 The command classes:
 
 | Class | Commands | Safe to repeat |
 |---|---|---|
-| Read | `pushing.pushall`, `info.*`, `files.space`, `files.list`, `files.metadata` | Yes |
+| Read | `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `info.get_print_history`, `files.space`, `files.list`, `files.metadata` | Yes |
 | Set-point | `set_bed_temp`, `set_nozzle_temp`, `set_ctt`, `print_speed`, `print_option`, `ledctrl`, `camera.*`, `xcam.*`, `system.set_*` | Yes, by target value |
-| Action | `pause`, `resume`, `stop`, `xyz_ctrl`, `home`, `set_extrusion_length`, `motors_off`, `gcode_line`, `ams_change_filament`, `skip_objects` | No |
+| Action | `pause`, `resume`, `stop`, `xyz_ctrl`, `home`, `set_extrusion_length`, `motors_off`, `gcode_line`, `ams_change_filament`, `skip_objects`, `info.delete_print_history` | No |
 | Job start | `project_file`, `gcode_file` | No |
 
 ## Value conventions
@@ -263,7 +263,7 @@ The command classes:
 | Enumerations | Lower-case strings as listed per command (`"enable"`, `"on"`, `"720p"`). |
 | Feeder addresses | `ams_id` and `slot_id` integers, always as a pair; `ams_id` 255 − n addresses tool n's external spool, 255 down to 241 ([Slot identity](06-filament.md#slot-identity)). |
 
-A Printer SHOULD accept a numeric string where an integer is expected and `0`/`1` where a boolean is expected, because clients mix both forms.
+A Printer SHOULD accept a numeric string where an integer is expected and `0`/`1` where a boolean is expected, because clients mix both forms, except where a field's definition says otherwise: `since`, `until` and `offset` of `info.get_print_history`, and `since` and `until` of `info.delete_print_history`, take only JSON integers, and `all` takes only `true` ([`info.get_print_history`](05-commands.md#infoget_print_history), [`info.delete_print_history`](05-commands.md#infodelete_print_history)).
 
 A field that has no value is left out. Neither side sends `null` for a field unless that field's definition allows it, as the capability flags and the topology field `unit_name` do ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), [Units](06-filament.md#units)): a client may ignore the rest of a report in which a field it reads carries an unexpected `null`.
 
@@ -278,11 +278,14 @@ A field that has no value is left out. Neither side sends `null` for a field unl
 | Limit | Value | Where enforced |
 |---|---|---|
 | Any MQTT packet or WebSocket message on the LAN | at most 16 MiB | Slicer drops the connection on a larger one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)) |
-| Any reply or status report | under 64 KiB serialized | Printer: a reply that would not fit is answered with `result` `-1`, and a status report that would not fit is dropped (below) |
+| Any reply or status report | under 64 KiB serialized | Printer: a reply that would not fit is answered with `result` `-1`, except the replies with limits of their own below; a status report that would not fit is dropped (below) |
 | `files.list` reply | within 56 KiB serialized, entries dropped from the end and `truncated` set | Printer ([Listing a directory](07-files-and-print-jobs.md#listing-a-directory)) |
-| `info.get_print_history` reply | `info` object within 48 KiB serialized, oldest jobs dropped first | Printer ([`info.get_print_history`](05-commands.md#infoget_print_history)) |
+| `info.get_print_history` reply | `info` object within 48 KiB serialized, `jobs` ended early and `truncated` set | Printer ([`info.get_print_history`](05-commands.md#infoget_print_history)) |
+| `paths` of a `files.delete` or `files.metadata` request | entries at most 48 KiB together, written as JSON strings the way the Printer's replies write them | Printer: a request over it is refused whole with `-19` ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)) |
+| `files.metadata` reply with `paths` | under 64 KiB serialized, the files the Printer does not reach listed in `deferred` | Printer ([Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)) |
+| `files.delete` reply with `paths` | under 64 KiB serialized, `reason` shortened or left out, never `failed` | Printer ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files)) |
 
-On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB: a Slicer drops a connection that carries one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)). A Printer MUST keep every reply and status report under 64 KiB serialized, so that every client can buffer any message with one bounded size. A Printer whose reply would exceed that limit SHOULD send instead a reply for the same namespace, `command` and `sequence_id`, with `result` `-1` and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published. The `files.list` and `info.get_print_history` replies have tighter limits of their own within the 64 KiB, which the Printer meets by leaving out entries from the end of the list or the oldest jobs rather than by failing.
+On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB: a Slicer drops a connection that carries one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)). A Printer MUST keep every reply and status report under 64 KiB serialized, so that every client can buffer any message with one bounded size. A Printer whose reply would exceed that limit SHOULD send instead a reply for the same namespace, `command` and `sequence_id`, with `result` `-1` and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published. The `files.list` and `info.get_print_history` replies have tighter limits of their own within the 64 KiB, which the Printer meets by ending the list of entries or jobs early rather than by failing. A `files.metadata` reply with `paths` meets the 64 KiB in the same way, by deferring the files it does not reach, and a `files.delete` reply with `paths` by shortening `reason`, never `failed`. Neither is answered `-1` for its size, because a request whose `paths` come to more than 48 KiB is refused with `-19`.
 
 ## Implementation checklist
 
@@ -293,9 +296,9 @@ On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger 
 - [ ] Do not echo request parameters in replies, except the stored slot in a `print.ams_filament_setting` success reply (SHOULD) and `control` or `resolution` in a `camera.*` reply (MAY).
 - [ ] Use `-19` for rejected requests, `-4` for firmware or storage failures, `-1` for unavailable subsystems, and `-6020` when the firmware is disconnected. Send a related device condition in `err_code`, and never let it choose the `result`.
 - [ ] Answer unknown commands and inbound `push_status` with `result -19`.
-- [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans.
+- [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans except where a field takes only JSON integers or another value.
 - [ ] Execute one client's commands in arrival order, let `print.emergency_stop` and `M112` bypass any queue and any command rate limit, and reply within 10 s.
 - [ ] Acknowledge a `pause`, `resume`, `stop`, `home` or `gcode_line` that the firmware has not finished within 10 s with `"running": true`, never with a failure.
-- [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version` or `info.get_capabilities` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s).
+- [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` or `info.get_print_history` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s).
 - [ ] If you send `t_utc` (milliseconds, an integer), put it at the top level of a status report, beside `print`.
-- [ ] Never send an MQTT packet or a WebSocket message over 16 MiB on the LAN. Keep every reply and status report under 64 KiB serialized, and a `files.list` reply within 56 KiB. Send a reply that would not fit as a reply with `result` `-1` instead, and drop a status report that would not fit.
+- [ ] Never send an MQTT packet or a WebSocket message over 16 MiB on the LAN. Keep every reply and status report under 64 KiB serialized: `files.list` within 56 KiB, `info.get_print_history` within 48 KiB with `jobs` ended early and `truncated` set, a `files.metadata` reply with `paths` by deferring files, and a `files.delete` reply with `paths` by shortening `reason`, never `failed`. Send any other reply that would not fit as a reply with `result` `-1` instead, and drop a status report that would not fit.

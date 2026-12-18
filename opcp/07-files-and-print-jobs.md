@@ -16,9 +16,10 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 8. MUST pause, resume and stop the job, and MUST change nothing when a command has nothing to act on ([Job control](#job-control-pause-resume-stop)).
 9. MUST answer `files.list`, `files.metadata` and `files.delete`, and serve the download with ranges and with `part=thumbnail` ([Listing a directory](#listing-a-directory), [File metadata](#file-metadata), [Deleting and moving files](#deleting-and-moving-files), [Downloading a file](#downloading-a-file)).
 10. MAY implement `files.move`, `files.mkdir` and `files.rmdir`, and MUST answer one it does not implement `-19` ([Deleting and moving files](#deleting-and-moving-files)).
-11. MAY record timelapse videos into the `timelapse` root, where a client lists, fetches and deletes them ([Timelapse](#timelapse)).
-12. MUST, when you report `support_skip_objects` `true`, serve the files of the current job's project at `GET /files/project_file` ([Files of the current project](#files-of-the-current-project)).
-13. MUST carry out each job option a print start carries whose flag you report, and refuse a start that carries one you do not offer ([Job options](#job-options)).
+11. MAY report `support_files_batch` `true`, and MUST then take several files in one `files.metadata` or `files.delete`, named in `paths` ([Metadata of several files](#metadata-of-several-files), [Deleting several files](#deleting-several-files)).
+12. MAY record timelapse videos into the `timelapse` root, where a client lists, fetches and deletes them ([Timelapse](#timelapse)).
+13. MUST, when you report `support_skip_objects` `true`, serve the files of the current job's project at `GET /files/project_file` ([Files of the current project](#files-of-the-current-project)).
+14. MUST carry out each job option a print start carries whose flag you report, and refuse a start that carries one you do not offer ([Job options](#job-options)).
 
 ## Endpoints and ports
 
@@ -150,17 +151,22 @@ A client reads and changes the Printer's storage with commands in the `files` na
 | Free space | `files.space` | `free_bytes` ([Free space](#free-space)) | MUST |
 | List a directory, sorted, filtered and a page at a time | `files.list` | `root`, `path`, `entries[]`, `total`, `truncated` ([Listing a directory](#listing-a-directory)) | MUST |
 | A file's metadata | `files.metadata` | `path`, `size`, `modified`, `estimated_time`, `filament_total`, `filament_weight_total`, `bed_temp`, `nozzle_temp` ([File metadata](#file-metadata)) | MUST |
+| The metadata of several files | `files.metadata` with `paths` | `results[]`, and `deferred` for the files not reached ([Metadata of several files](#metadata-of-several-files)) | MAY, with `support_files_batch` ([Capability flags](04-status-reporting.md#capability-flags)); a Printer without it answers `-19` |
 | Delete a file | `files.delete` | `path` ([Deleting and moving files](#deleting-and-moving-files)) | MUST |
+| Delete several files | `files.delete` with `paths` | `failed` when files are not known to be deleted ([Deleting several files](#deleting-several-files)) | MAY, with `support_files_batch`; a Printer without it answers `-19` |
 | Rename or move a file, create or remove a directory | `files.move`, `files.mkdir`, `files.rmdir` | `path`, and `to` for `files.move` | MAY; a Printer without one answers `-19` |
 | Download a file or its picture | `GET /files/download?root&path`, optionally `&part=thumbnail` | The file's bytes, or its picture ([Downloading a file](#downloading-a-file)) | MUST |
 | Read a file of the current job's project | `GET /files/project_file?file_rel_path` | The file's bytes ([Files of the current project](#files-of-the-current-project)) | MUST with `support_skip_objects` |
 | Upload a file | `POST /files/uploads`, then a `PUT` to its `upload_url` and `POST /files/uploads/{upload_id}/commit` | `{upload_id, upload_url, expires_at}`, then `201 {path, size}` at the commit ([Uploading a file](#uploading-a-file)) | MUST |
 
-**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. `files.list`, `files.metadata` and `files.delete` take the `gcodes` and the `timelapse` root; `files.move`, `files.mkdir` and `files.rmdir` take only `gcodes`. A success reply carries `result` `0` and the fields its section below gives. A failure is a negative `result` and MAY include `reason` ([Error model](03-message-envelope.md#error-model)):
+**File commands.** A file command is a request from the Slicer to the Printer in the `files` namespace, and its reply carries the same namespace, `command` and `sequence_id` ([Reply fields](03-message-envelope.md#reply-fields)). Every command but `files.space` names a `path` relative to a `root`, under the [confinement rules](#the-gcodes-root), and `root` is `gcodes` when it is absent; `files.list` may leave `path` empty or out to name the root itself. On a Printer that reports `support_files_batch` `true`, `files.metadata` and `files.delete` name either one file in `path` or several in `paths`, never both, and each entry of `paths` is confined as a `path` is ([Metadata of several files](#metadata-of-several-files), [Deleting several files](#deleting-several-files)). Every `path` and `to` that a reply or an upload's commit gives names the file as the Printer resolved it: relative to the root, without a leading `/`, in the form [the list](#listing-a-directory) gives. A request for `/Cube.gcode` is answered with `Cube.gcode`. The entries of `paths` are the exception: a reply repeats each exactly as sent, in `results`, `failed` and `deferred`, so that a client matches it to its request. `files.list`, `files.metadata` and `files.delete` take the `gcodes` and the `timelapse` root; `files.move`, `files.mkdir` and `files.rmdir` take only `gcodes`. A success reply carries `result` `0` and the fields its section below gives. A failure is a negative `result` and MAY include `reason` ([Error model](03-message-envelope.md#error-model)):
 
 | Condition | `result` | `reason`, for example |
 |---|---|---|
 | A required field missing or empty, or a field of the wrong type | `-19` | `"path is required"`, `"to is required"` |
+| Both `path` and `paths` | `-19` | `"send path or paths, not both"` |
+| `paths` empty or with more entries than its command takes, 50 on `files.delete` and 20 on `files.metadata`, or an entry that is not a non-empty string of at most 512 characters | `-19` | `"paths must hold 1 to 50 entries"`, `"paths must hold 1 to 20 entries"` |
+| Entries of `paths` that come to more than 48 KiB together, written as JSON strings the way the Printer's replies write them | `-19` | `"paths too long"` |
 | A `root` other than `gcodes` or `timelapse` | `-19` | `"root must be gcodes or timelapse"` |
 | `files.move`, `files.mkdir` or `files.rmdir` with a `root` other than `gcodes` | `-19` | `"only the gcodes root is writable"` |
 | A path the [confinement rules](#the-gcodes-root) refuse | `-19` | `"path leaves the root"` |
@@ -170,7 +176,9 @@ A client reads and changes the Printer's storage with commands in the `files` na
 | An optional command the Printer does not implement | `-19` | `"unsupported command"` |
 | Storage failed: an I/O error, full storage, or free space it cannot determine | `-4` | `"storage is not readable"` |
 
-Like every `reason`, these MUST NOT contain absolute host paths ([Reply fields](03-message-envelope.md#reply-fields)). Like every reply, a file command's reply stays under 64 KiB ([Size limits](03-message-envelope.md#size-limits)), and the `files.list` reply has a tighter limit of its own ([Listing a directory](#listing-a-directory)).
+On a request with `paths`, a missing or malformed field, `path` and `paths` together, `paths` out of range or too long and a bad `root` refuse the whole request: the Printer reads or deletes nothing, and the reply carries neither `results` nor `failed`. Every other row fails a single entry, and the reply says which ([Metadata of several files](#metadata-of-several-files), [Deleting several files](#deleting-several-files)); `files.delete` counts a file that does not exist as deleted.
+
+Like every `reason`, these MUST NOT contain absolute host paths ([Reply fields](03-message-envelope.md#reply-fields)). Like every reply, a file command's reply stays under 64 KiB ([Size limits](03-message-envelope.md#size-limits)): the `files.list` reply has a tighter limit of its own ([Listing a directory](#listing-a-directory)), a `files.metadata` reply with `paths` defers the files that would take it past the limit ([Metadata of several files](#metadata-of-several-files)), and a `files.delete` reply with `paths` shortens its `reason`, never `failed` ([Deleting several files](#deleting-several-files)).
 
 **Byte transfers.** The download and the upload use the same host and port as the intended Printer's LAN session: `http` for `ws`, `https` for `wss`. Before a session exists, the Slicer uses the address being verified, not another Printer's active connection.
 
@@ -293,7 +301,7 @@ A `path` that names a file, not a directory, fails with `-19`. So does a `sort` 
 | Request field | Type | Required | Description |
 |---|---|---|---|
 | `root` | string | no | `gcodes` (default) or `timelapse` |
-| `path` | string | yes | A file's path relative to the root, as the list gives it |
+| `path` | string | yes, or `paths` | A file's path relative to the root, as the list gives it |
 
 ```json
 {"files":{"command":"metadata","sequence_id":"20063","result":0,"path":"Cube.gcode","size":1834512,"modified":1763012345,"estimated_time":3725,"filament_total":10500.5,"filament_weight_total":31.6,"bed_temp":60,"nozzle_temp":220}}
@@ -308,7 +316,40 @@ A `path` that names a file, not a directory, fails with `-19`. So does a `sort` 
 | `bed_temp`, `nozzle_temp` | integer | no | First-layer temperatures, °C |
 | `plates` | array of integer | for a `.gcode.3mf` | The plates the archive holds G-code for: the `N` of each `Metadata/plate_<N>.gcode`, in ascending order. A client names one of them in [`print.project_file`](#printproject_file) |
 
-The Printer derives these values from the file, from a `.gcode.3mf` the G-code of the first plate in `plates`, and leaves out a value the file does not give; a client reads a value left out as 0. The Slicer writes them into the G-code as comments: the estimated printing time, `filament used [mm]`, `filament used [g]` and the first-layer temperatures. A `path` that names a directory fails with `-19`.
+The Printer derives these values from the file, from a `.gcode.3mf` the G-code of the first plate in `plates`, and leaves out a value the file does not give; a client reads a value left out as 0. The Slicer writes them into the G-code as comments: the estimated printing time, `filament used [mm]`, `filament used [g]` and the first-layer temperatures. A `path` that names a directory fails with `-19`. A Printer that reports `support_files_batch` `true` also gives the metadata of several files in one reply ([Metadata of several files](#metadata-of-several-files)).
+
+### Metadata of several files
+
+A Printer that reports `support_files_batch` `true` ([Capability flags](04-status-reporting.md#capability-flags)) answers one `files.metadata` for several files, named in `paths` instead of `path`. A client sends `paths` only when the flag is `true`, and otherwise one request per file.
+
+```json
+{"files":{"command":"metadata","sequence_id":"20066","root":"gcodes","paths":["Cube.gcode","box.gcode.3mf","gone.gcode","big.gcode.3mf"]}}
+```
+
+| Request field | Type | Required | Description |
+|---|---|---|---|
+| `root` | string | no | `gcodes` (default) or `timelapse` |
+| `paths` | array of string | yes | 1 to 20 files' paths relative to the root, as the list gives them, each at most 512 characters and confined as a `path` is ([The `gcodes` root](#the-gcodes-root)) |
+
+```json
+{"files":{"command":"metadata","sequence_id":"20066","result":-19,"results":[{"path":"Cube.gcode","result":0,"size":1834512,"modified":1763012345,"estimated_time":3725,"filament_total":10500.5,"filament_weight_total":31.6,"bed_temp":60,"nozzle_temp":220},{"path":"box.gcode.3mf","result":0,"size":4021337,"modified":1763019000,"estimated_time":5400,"plates":[1,2]},{"path":"gone.gcode","result":-19,"reason":"no such file"}],"deferred":["big.gcode.3mf"]}}
+```
+
+| Reply field | Type | Required | Description |
+|---|---|---|---|
+| `results` | array of object | yes, but on a refusal of the whole request | One entry for each entry of `paths` the Printer handled, in the order of `paths`, a repeated entry each time it appears, so `results` then `deferred` give back every entry of `paths` |
+| `results[].path` | string | yes | The entry of `paths`, exactly as sent |
+| `results[].result` | integer | yes | `0`, or `-19` or `-4` with the meaning each has for a single `files.metadata` |
+| `results[].reason` | string | no | Why the file failed, for people |
+| `results[].size`, `results[].modified`, `results[].estimated_time`, `results[].filament_total`, `results[].filament_weight_total`, `results[].bed_temp`, `results[].nozzle_temp`, `results[].plates` | as for one file | as for one file, when `result` is `0` | The file's metadata, as in the reply for one file ([File metadata](#file-metadata)) |
+| `deferred` | array of string | no | The entries of `paths` the Printer did not reach, exactly as sent, in the order of `paths`; left out when empty |
+
+- The Printer handles the entries in order, each under the rules of a single `files.metadata`: a value the file does not give is left out. A file that does not exist fails its entry with `-19` (`"no such file"`), and so do a directory and a path the [confinement rules](#the-gcodes-root) refuse. An entry repeated in `paths` is handled, and has an entry in `results`, each time it appears.
+- It stops before an entry when going on would pass the 10 s reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)) or take the reply past 64 KiB ([Size limits](03-message-envelope.md#size-limits)), and lists the entries it did not reach in `deferred`. They are always the tail of `paths`, so `results` then `deferred` give back every entry of `paths`. The Printer handles at least the first entry.
+- A deferred file is not a failure. A client asks for the deferred files again, in another request.
+- `result` is `0` when every entry of `results` has `result` `0`; the deferred files do not count. Otherwise it is the `result` of the first entry that failed. A reply with a negative `result` still carries `results` and `deferred`, and a client takes the files that were read from `results`; only a refusal of the whole request (below) carries neither.
+- A request with both `path` and `paths`, with `paths` empty or longer than 20 entries (`"paths must hold 1 to 20 entries"`), with an entry that is not a non-empty string or is longer than 512 characters, with entries of `paths` that, written as JSON strings the way the Printer's replies write them, come to more than 48 KiB together (`"paths too long"`), or with a bad `root`, is refused with `-19`. The Printer reads nothing, and the reply carries no `results`.
+- A Printer that does not report `support_files_batch` answers a request with `paths` and no `path` with `-19` (`"path is required"`).
 
 ### Deleting and moving files
 
@@ -347,7 +388,7 @@ The Printer derives these values from the file, from a `.gcode.3mf` the G-code o
 | Request field | Type | Required | Description |
 |---|---|---|---|
 | `root` | string | no | `gcodes`, the default; `files.delete` also takes `timelapse` |
-| `path` | string | yes | The file or directory, relative to the root; for `files.move`, the source |
+| `path` | string | yes, or `paths` on `files.delete` | The file or directory, relative to the root; for `files.move`, the source |
 | `to` | string | on `files.move` | The destination, relative to the same root |
 
 | Command | Reply fields | Level 4 | Description |
@@ -357,7 +398,46 @@ The Printer derives these values from the file, from a `.gcode.3mf` the G-code o
 | `files.mkdir` | `path` | MAY | Create a directory, with any missing parents. An existing directory is a success. |
 | `files.rmdir` | `path` | MAY | Remove one empty directory. A regular file, a directory that is not empty, and the root itself fail. |
 
-The success reply gives `path`, and for `files.move` `to`, in the resolved form that [File commands and transfers](#file-commands-and-transfers) describes. `files.delete` works in the `gcodes` and the `timelapse` root. `files.move`, `files.mkdir` and `files.rmdir` work in `gcodes` only: any other `root` answers them `-19`, optionally with `reason: "only the gcodes root is writable"`. A request that breaks a rule of the table answers `-19` too. A write the Printer refuses while a job is loaded answers `-19`. A Printer that does not implement `files.move`, `files.mkdir` or `files.rmdir` answers it `-19`, optionally with `reason: "unsupported command"` ([Malformed requests](03-message-envelope.md#malformed-requests)).
+The success reply to a request with `path` gives `path`, and for `files.move` `to`, in the resolved form that [File commands and transfers](#file-commands-and-transfers) describes. `files.delete` works in the `gcodes` and the `timelapse` root. `files.move`, `files.mkdir` and `files.rmdir` work in `gcodes` only: any other `root` answers them `-19`, optionally with `reason: "only the gcodes root is writable"`. A request that breaks a rule of the table answers `-19` too. A write the Printer refuses while a job is loaded answers `-19`. A Printer that does not implement `files.move`, `files.mkdir` or `files.rmdir` answers it `-19`, optionally with `reason: "unsupported command"` ([Malformed requests](03-message-envelope.md#malformed-requests)). A Printer that reports `support_files_batch` `true` also deletes several files in one request ([Deleting several files](#deleting-several-files)).
+
+### Deleting several files
+
+A Printer that reports `support_files_batch` `true` ([Capability flags](04-status-reporting.md#capability-flags)) deletes several files in one `files.delete`, named in `paths` instead of `path`. A client sends `paths` only when the flag is `true`, and otherwise one request per file.
+
+```json
+{"files":{"command":"delete","sequence_id":"20065","root":"gcodes","paths":["Cube.gcode","box.gcode","parts/lid.gcode"]}}
+```
+
+| Request field | Type | Required | Description |
+|---|---|---|---|
+| `root` | string | no | `gcodes` (default) or `timelapse` |
+| `paths` | array of string | yes | 1 to 50 files' paths relative to the root, as the list gives them, each at most 512 characters and confined as a `path` is ([The `gcodes` root](#the-gcodes-root)) |
+
+When every file is deleted:
+
+```json
+{"files":{"command":"delete","sequence_id":"20065","result":0}}
+```
+
+When some are not:
+
+```json
+{"files":{"command":"delete","sequence_id":"20065","result":-19,"reason":"not deleted: parts/lid.gcode (a job is loaded)","failed":["parts/lid.gcode"]}}
+```
+
+| Reply field | Type | Required | Description |
+|---|---|---|---|
+| `failed` | array of string | when an entry failed | Every entry of `paths` that the Printer does not know to be deleted, exactly as sent, in the order of `paths`, a repeated entry each time it was not deleted; never shortened |
+| `reason` | string | no | Names the files not deleted, and why, for people |
+
+- The Printer handles the entries in order, each under the rules of a single `files.delete` ([Deleting and moving files](#deleting-and-moving-files)): it deletes regular files only, and a directory fails; in the `timelapse` root a video goes with its picture, and a picture's path and the video being recorded fail ([Timelapse](#timelapse)); a write the Printer refuses while a job is loaded fails, and so does a path the [confinement rules](#the-gcodes-root) refuse, each with `-19`; a storage failure is `-4`.
+- An entry that names a file that does not exist counts as deleted: the file is already gone. A repeated request is therefore harmless, and so is an entry repeated within one. The Printer handles a repeated entry each time it appears, and lists it in `failed` as often as it was sent and not deleted.
+- When every entry is deleted or already gone, the reply carries `result` `0` and no field of its own; unlike the reply for one file, it gives no `path`.
+- When some entries are not known to be deleted, `result` is the `result` of the first entry that failed, `-19` or `-4`, and `failed` lists every such entry. Every entry not in `failed` was deleted or was already gone. When storage fails part-way, every entry the Printer had not yet handled is in `failed` too.
+- The Printer replies within the reply time of 10 s ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). It SHOULD start no entry once too little of that time is left for it, and when it stops it answers `-4`, or the `result` of an earlier entry that failed, with every entry it did not finish in `failed`. It starts no entry after it replies. A deletion it started but saw no outcome for, such as one that timed out, may still complete after the reply; it is in `failed` because the Printer cannot confirm it. Because a file already gone counts as deleted, a client can always send the entries of `failed` again.
+- `reason` names the files not deleted, for people. `failed` is never shortened: a Printer shortens `reason`, for example to `"3 files not deleted"`, or leaves it out, to keep the reply under 64 KiB ([Size limits](03-message-envelope.md#size-limits)), so a reply to `paths` is never answered `-1` for its size. `failed` is the authority: a client decides from it and from the codes, never from the text.
+- A request with both `path` and `paths` (`"send path or paths, not both"`), with `paths` empty or longer than 50 entries (`"paths must hold 1 to 50 entries"`), with an entry that is not a non-empty string or is longer than 512 characters, with entries of `paths` that, written as JSON strings the way the Printer's replies write them, come to more than 48 KiB together (`"paths too long"`), or with a bad `root`, is refused with `-19`. The Printer deletes nothing, and the reply carries no `failed`. A failure reply without `failed` deleted nothing.
+- A Printer that does not report `support_files_batch` answers a request with `paths` and no `path` with `-19` (`"path is required"`), and deletes nothing.
 
 ### Downloading a file
 
@@ -740,6 +820,7 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, as `subtask_name` that file's name, and for a `print.project_file` job the plate's `N` as `plate_idx`.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Answer `files.list` with one directory level, filtered, sorted and from `offset` as the request asks, within 56 KiB for the whole reply, with `total`, and with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.
+- [ ] Optional, when you report `support_files_batch` `true`: take `paths` on `files.metadata` (1 to 20 entries) and `files.delete` (1 to 50), each entry at most 512 characters and confined as a `path` is, and handle the entries in order. Answer `files.metadata` with an entry in `results` for each entry of `paths` you handled, as sent, a repeated entry each time it appears, and the tail you did not reach within 10 s or 64 KiB in `deferred`. Answer `files.delete` with every entry not known to be deleted in `failed`, as sent, and count a file already gone as deleted; reply within the 10 s reply time, starting no entry once too little of it is left, answer `-4`, or the `result` of an earlier entry that failed, with every entry not finished in `failed`, and start no entry after you reply. Shorten `reason` or leave it out, never `failed`, to stay under 64 KiB. Refuse both `path` and `paths`, `paths` out of range, a malformed entry, or entries over 48 KiB together as JSON strings (`"paths too long"`) with `-19` before you touch a file, without `results` or `failed`.
 - [ ] Serve downloads from the `gcodes` and `timelapse` roots with `Range`, `ETag` and `If-Range`; with `part=thumbnail`, serve the file's picture (a QOI image converted to PNG), and `204` when it has none.
 - [ ] Keep every reply under 64 KiB, and keep the MQTT session serviced during long downloads and uploads.
 - [ ] Optional: `files.move`, `files.mkdir` and `files.rmdir` (`-19` without them), timelapses (`support_timelapse`), with `camera.ipcam_timelapse` and the videos in the `timelapse` root, listed without their pictures, and `gcode_file_prepare_percent` with `PREPARE` while the job is prepared.

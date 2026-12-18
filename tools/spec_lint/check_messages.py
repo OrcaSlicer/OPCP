@@ -33,6 +33,19 @@ TRACE_STEPS_MEANT_TO_FAIL = {
     ("negative/02_unsupported_command.jsonl", 2),
     ("negative/06_filament_mapping_errors.jsonl", 3),
     ("negative/08_slot_tool_reach.jsonl", 9),
+    ("negative/11_batch_requests.jsonl", 1),
+    ("negative/11_batch_requests.jsonl", 3),
+    ("negative/11_batch_requests.jsonl", 5),
+    ("negative/11_batch_requests.jsonl", 9),
+    ("negative/11_batch_requests.jsonl", 11),
+    ("negative/11_batch_requests.jsonl", 15),
+    ("negative/11_batch_requests.jsonl", 17),
+    ("negative/11_batch_requests.jsonl", 19),
+    ("negative/11_batch_requests.jsonl", 21),
+    ("negative/11_batch_requests.jsonl", 25),
+    ("negative/11_batch_requests.jsonl", 27),
+    ("negative/11_batch_requests.jsonl", 29),
+    ("negative/11_batch_requests.jsonl", 31),
 }
 # JSON examples in the chapters that are not messages the schema defines, found by a string the block holds.
 NOT_SCHEMA_MESSAGES = [

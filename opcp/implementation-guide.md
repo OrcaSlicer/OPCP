@@ -246,14 +246,17 @@ The file commands arrive on the LAN session, like every command.
 | A `sequence_id` of any number of digits | Read and echoed like any other | MUST | [`sequence_id`](03-message-envelope.md#sequence_id) |
 | `files.list` `{root, path, sort, order, filter, offset}`, from `gcodes` or `timelapse` | `root`, `path`, one level of `entries`, filtered, sorted and from `offset` as asked, `total` and `truncated`, the whole reply within 56 KiB serialized; in `timelapse`, the videos without their pictures; `-19` for an unknown `sort` or `order` and an invalid `filter` | MUST | [Listing a directory](07-files-and-print-jobs.md#listing-a-directory) |
 | `files.metadata` `{root, path}`, from `gcodes` or `timelapse` | `path`, `size`, `modified`, and `estimated_time`, `filament_weight_total` when known | MUST | [File metadata](07-files-and-print-jobs.md#file-metadata) |
+| `files.metadata` `{root, paths}`, from a Printer with `support_files_batch` `true` | `results[]`, one entry per file handled, in request order, each with `path`, `result` and, at `0`, the file's metadata, a missing file failing with `-19`; the files not reached within the reply time or size in `deferred`; `-19` and no `results` for both `path` and `paths`, `paths` outside 1 to 20 entries, or `paths` over 48 KiB | MUST | [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files) |
 | `GET /files/project_file?file_rel_path`, from a Printer with `support_skip_objects` `true` | The file from the archive of the current job, started with `print.project_file`, until the next job starts or the job is cleared, with an `ETag` that changes with the job; `404` for a file the archive lacks, `409` while no such job is current | MUST | [Files of the current project](07-files-and-print-jobs.md#files-of-the-current-project) |
 | `GET /files/download?root&path`, from `gcodes` or `timelapse` | The bytes, `200`, or `206` for a range, with an `ETag`; `Range` and `If-Range` honoured; `416` for a range outside the file, `404` for an unknown file | MUST | [Downloading a file](07-files-and-print-jobs.md#downloading-a-file) |
 | The same with `part=thumbnail` | `200` with PNG or JPEG (a QOI image converted to PNG, MUST), `204` without a picture | MUST | [Downloading a file](07-files-and-print-jobs.md#downloading-a-file) |
 | `files.delete` `{root, path}` | One regular file in `gcodes` deleted; the reply echoes `path` | MUST | [Deleting and moving files](07-files-and-print-jobs.md#deleting-and-moving-files) |
 | `files.delete` `{root: "timelapse", path}`, from a Printer with timelapse videos | The video and its picture deleted; `-19` for a picture's path and for the video being recorded | MUST | [Timelapse](07-files-and-print-jobs.md#timelapse) |
+| `files.delete` `{root, paths}`, from a Printer with `support_files_batch` `true` | Each entry deleted in order under the rules of a single delete, a missing file counted as deleted; `result` `0` alone when every entry is gone, otherwise the first failure's `result` and every entry not known to be deleted in `failed`; a reply within the 10 s reply time, `-4`, or the `result` of an earlier entry that failed, with every entry not finished in `failed` when it stops there, and no entry started after the reply; `-19`, nothing deleted and no `failed`, for both `path` and `paths`, `paths` outside 1 to 50 entries, or `paths` over 48 KiB | MUST | [Deleting several files](07-files-and-print-jobs.md#deleting-several-files) |
 | `files.move` `{root, path, to}`, `files.mkdir` and `files.rmdir` `{root, path}` | The reply echoes `path`, and `to` for a move; `-19` `"unsupported command"` from a Printer without the command | MAY | [Deleting and moving files](07-files-and-print-jobs.md#deleting-and-moving-files) |
 | A file command that fails | A negative `result`; optional `reason` must not contain an absolute host path | MUST | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
-| `info.get_print_history` `{limit}` | `stats`, the newest jobs first and `truncated`, from all the history the Printer keeps, within 48 KiB | MUST | [`info.get_print_history`](05-commands.md#infoget_print_history) |
+| `info.get_print_history` `{filter, status, since, until, offset, limit}` | `stats`, `total`, the matching jobs newest first from `offset`, and `truncated`, from all the history the Printer keeps, within 48 KiB; `-19` for an invalid `filter`, a `status` list over 6 entries, or an invalid `since`, `until` or `offset` | MUST | [`info.get_print_history`](05-commands.md#infoget_print_history) |
+| `info.delete_print_history` `{ids}`, `{since, until}` or `{all: true}`, from a Printer with `support_print_history_delete` `true` | The jobs deleted, never one that is printing or paused; by `ids`, every id not known to be deleted in `failed`, an id the Printer does not hold counted as deleted; by a range or `all`, `deleted`, the jobs it knows it deleted; a reply within the 10 s reply time, `-4` or the `result` of an earlier id that failed when it stops there, and no deletion started after the reply; `-19`, nothing deleted and no `failed`, for none or more than one of the three forms, `ids` outside 1 to 50 entries or with an id that is not a string of 1 to 64 characters, a `since` or `until` that is not a JSON integer, or an `all` other than `true` | MUST | [`info.delete_print_history`](05-commands.md#infodelete_print_history) |
 
 **Report**
 
@@ -272,6 +275,7 @@ The file commands arrive on the LAN session, like every command.
 | Entry | Value | Keyword | Specified in |
 |---|---|---|---|
 | `capabilities.flags.support_send_to_sd` | `true`, or the same in status | MUST | [Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status) |
+| `capabilities.flags.support_files_batch`, `support_print_history_delete` | booleans in the manifest only, `true` only for a feature the Printer implements, which it then MUST implement; `null` or no key when unknown | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do), [Capability flags](04-status-reporting.md#capability-flags) |
 
 **Optional at this level**
 
@@ -279,7 +283,8 @@ The file commands arrive on the LAN session, like every command.
 |---|---|---|---|
 | Job thumbnail | `thumbnail_url` (status), for a local job | — (a plain `GET` of the URL) | `thumbnail_url` |
 | Preparation progress | `gcode_state` `PREPARE` (status) | — | `gcode_file_prepare_percent` |
-| Print history | — | `info.get_print_history` `{limit}` | — (reply data) |
+| Deleting and reading several files in one request | `support_files_batch` `true` (manifest) | `files.delete` and `files.metadata` `{root, paths}` | — (reply data) |
+| Deleting print history | `support_print_history_delete` `true` (manifest) | `info.delete_print_history` `{ids}`, `{since, until}` or `{all: true}` | — (reply data) |
 
 **Check it**
 
@@ -287,6 +292,8 @@ The file commands arrive on the LAN session, like every command.
 2. `curl -i -H 'X-Api-Key: <access-code>' 'http://192.0.2.10:8280/files/download?root=gcodes&path=Cube.gcode&part=thumbnail'` returns `200` with `image/png`, and `204` for a file without a picture. Without `part` it returns the file, with `-H 'Range: bytes=0-99'` a `206` with the first 100 bytes, and without the `X-Api-Key` header `401`.
 3. Publish `print.project_file` for a missing file, and again while a print runs: both replies are `-19` and nothing starts.
 4. Capture a print with pause, resume and stop and compare it with `golden/02_print_lifecycle_pause_resume_cancel` ([step 2](13-conformance.md#step-2-capture-real-traffic)).
+5. Publish `info.get_print_history` with a `filter`, a `status` and an `offset`: the reply carries `total` and only the matching jobs, and `stats` over every finished job. A `filter` that is not valid RE2 syntax is refused with `-19`.
+6. If you report `support_files_batch` or `support_print_history_delete`, delete and read several files with `paths`, and delete jobs by `ids`, by a range and with `all`, and compare the replies with `golden/17_batch_files_and_history`. Send the malformed requests of `negative/11_batch_requests` — both `path` and `paths`, too many, oversized or malformed `paths`, invalid ids or query fields, and `all` false — and confirm each is refused with `-19` and nothing is read or deleted; compare its mixed failure-then-timeout steps for the earlier failure's `result` kept in `failed`.
 
 ## Level 5: Multi-material
 
