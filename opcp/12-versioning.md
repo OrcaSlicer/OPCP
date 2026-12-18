@@ -8,7 +8,7 @@ This chapter explains how OPCP evolves without breaking deployed Slicers and Pri
 
 - Messages carry no version: the capability manifest's `protocol_version` `"1.1.0"` marks the protocol level, and clients do not require an exact match on it ([Version identifiers](#version-identifiers), [Compatibility within 1.x](#compatibility-within-1x)).
 - From the first public release, the protocol only grows within 1.x: never rename, retype or remove a command or field, and ignore every field you do not know ([Compatibility within 1.x](#compatibility-within-1x)).
-- Answer a command you do not implement, in a namespace you know, with `-19` `"unsupported command"` ([Compatibility within 1.x](#compatibility-within-1x)).
+- Answer a command you do not implement, in a namespace you know, with `-19`; `reason` is optional ([Compatibility within 1.x](#compatibility-within-1x)).
 - Send capability flags as a tristate, with `null` or an absent key for unknown, never `false` ([Compatibility within 1.x](#compatibility-within-1x)).
 - Advertise your optional features as flags in the capability manifest ([Feature negotiation](#feature-negotiation)).
 - Keep a replaced field, command or route accepted for at least two minor protocol versions ([Deprecation](#deprecation)).
@@ -39,7 +39,7 @@ The rules below hold from the first public release of the protocol. Until that r
 - New commands, fields, namespaces and manifest keys MAY be added, and they share `protocol_version` `"1.1.0"` with the base set: the value marks the major and minor level, not a revision. Clients MUST NOT require an exact match on it.
 - Existing command names, field names, field types and meanings MUST NOT change or disappear. The Slicer reads most known fields without type checks: a known field with an unexpected JSON type can stop it from processing the rest of that message.
 - A receiver MUST ignore fields it does not know, in every namespace object and in the manifest.
-- A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `result` `-19` and `reason` `"unsupported command"`, rather than staying silent:
+- A Printer MUST answer a command it does not implement in a namespace it knows with an error reply, `result` `-19`, rather than staying silent. It MAY include a `reason`:
 
   ```json
   {"print":{"command":"buzzer_ctrl","sequence_id":"20044","result":-19,"reason":"unsupported command"}}

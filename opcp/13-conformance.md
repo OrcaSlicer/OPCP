@@ -58,8 +58,8 @@ The schema, traces and checklist are published in this specification's repositor
 | Artifact | Path | Kind | Content |
 |---|---|---|---|
 | Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`, and the capability manifest, its `topology` included, in a successful `info.get_capabilities` reply or push; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
-| Golden traces (15 files) | `golden/` | JSON Lines | Expected-valid flows |
-| Negative traces (7 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
+| Golden traces (17 files) | `golden/` | JSON Lines | Expected-valid flows |
+| Negative traces (8 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
 | Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 4](#step-4-fill-in-the-conformance-checklist)) |
 
 ### What each trace covers
@@ -80,7 +80,9 @@ The schema, traces and checklist are published in this specification's repositor
 | `golden/13_skip_objects` | A project's plate started with `project_file`, then `skip_objects` | The client takes the ids from the plate's `slice_info.config`; the reply is acknowledged, and `s_obj` reports the skipped `identify_id` |
 | `golden/14_pa_table` | The pressure-advance table of a Printer whose tools carry 0.4 mm and 0.6 mm nozzles, read whole, then a nozzle swap | One `extrusion_cali_get` with `filament_id` `""` returns every entry, each with its `nozzle_diameter`; the swap changes `device.nozzle` but not `cali_version`, and the client sends no new read |
 | `golden/15_job_options` | A print start with job options, to a Printer whose flags offer timelapse, leveling with an automatic mode and flow calibration without one | The client sends only the options the flags offer; the Printer reports each step as its stage, `1` then `8`, before `RUNNING` |
+| `golden/16_error_contract` | Temperature notices in replies, then a condition and health items in status | Each notice rides in `err_code` beside its own `result`; the box sits in the unit byte, and a health item names its box and slot; the Printer's text clears with its `print_error`; a cancel is `FAILED` with `0x0300400C`; `0` and `[]` clear |
 | `golden/16_nozzle_details` | Material and flow class for mounted and spare nozzles | Structured fields extend the nozzle entries; updates carry the whole array and can mark each field unknown |
+| `golden/17_batch_files_and_history` | A manifest with `support_files_batch` and `support_print_history_delete`; a `files.delete` of several files that succeeds, and one that fails for a loaded job; a `files.metadata` of several files with a missing file and one it defers, then the deferred file asked for again in another request; a history search; `delete_print_history` by `ids` with a running job, by a range and with `all`; the history read again | The client sends `paths` and `delete_print_history` only under their flags; a delete of several files that removes them all answers `result` `0` alone, and one that fails names the file left in `failed`; the metadata reply gives a `results` entry per file it handled, the missing file failing with `-19`, and the file it did not reach in `deferred`, which the client asks for again in another request and receives in `results`; the search answers the matching jobs with `total`; the running job stays and is named in `failed`; a range or `all` answers `deleted`; the history read again keeps the running job alone and the same `stats` |
 | `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `result` `-19` |
 | `negative/02_unsupported_command` | Unknown command; an inbound `print.push_status` | Reply `result` `-19`, `"unsupported command"`, not retried; `-19` `"push_status is outbound-only"` |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |
@@ -88,6 +90,7 @@ The schema, traces and checklist are published in this specification's repositor
 | `negative/08_slot_tool_reach` | Mappings and loads naming a tool a slot cannot reach, or none for a slot that reaches two | Refused with `result` `-19`, nothing starts or moves; a load without `ams_id` and `extruder_id` fails the schema; a load to another tool of the unit's `feeds` is accepted |
 | `negative/09_more_than_15_tools` | A Printer with 16 tools | The manifest's `topology` lists every tool and status reports tool 0 alone; any other tool in a mapping, a load or `set_nozzle_temp`, every `select_extruder`, and a mapping entry whose slot cannot reach tool 0, named tool or not, refused with `-19`; an absent `extruder_index` means tool 0; a unit behind a switch leaves `tool_now` out while it feeds another tool, and a client still offers its lanes that reach tool 0 |
 | `negative/10_print_start` | A plate a project does not hold; a project started with `gcode_file`; a job option above its flag's level | Each refused with `result` `-19`, and nothing starts |
+| `negative/11_batch_requests` | To a Printer that reports `support_files_batch` and `support_print_history_delete`, malformed batch requests: `files.delete` with both `path` and `paths` or more than 50 `paths`; `files.metadata` with more than 20 `paths`, a malformed entry or `paths` over 48 KiB; `delete_print_history` with both `ids` and `all`, empty, over-50 or malformed `ids`, or `all` false; `info.get_print_history` with an invalid `filter`, a `status` over 6 entries, numeric strings for `since` or `until`, or a negative `offset`; mixed failure-then-timeout cases for both deletes; a `delete_print_history` to a Printer without `support_print_history_delete` | The schema rejects the malformed requests, and the Printer that reports both flags refuses each with `result` `-19`, without `results` or `failed`, and does nothing; on the mixed cases the earlier failure's `result` is kept with the remaining entries in `failed`; the Printer without the flag answers `-19` `"unsupported command"` |
 
 ### Trace record format
 
@@ -114,9 +117,10 @@ Reading the example: step 5 is the Slicer's request as published on `device/{dev
 ### Limits of the artifacts
 
 - The traces are examples of correct and incorrect exchanges. They are not scripts that drive a Printer: no published tool replays them against an implementation and checks the answers.
-- The message schema requires a command's request fields only in a request: a reply, which carries `result`, may leave them out. It does not check which result data a reply carries; the [Command reference](05-commands.md) gives that.
+- The schema and the trace checks verify the shape of codes and their range, not an implementation's state merge. Test the clearing of `message` and the replacement of `hms` against the implementation.
 - The schema checks the types of nozzle `material` and `flow_class`, not whether their values agree with `type`.
-- The message schema requires only `command` in a status report: it does not require `msg`, nor the fields a full snapshot carries, and it does not type `nozzle_temper`, `nozzle_target_temper`, `bed_temper` and `bed_target_temper`. [Status reporting](04-status-reporting.md#required-fields) gives both which fields a report carries and their types.
+- The message schema uses the presence of `result` to distinguish a reply from a request. Because a fieldless request can have the same shape as an incomplete reply, validate message direction separately; the schema alone cannot require `result` on every reply. It checks only some command-specific reply data; the [Command reference](05-commands.md) gives the rest.
+- The message schema requires `msg` for a status report, but not all fields a full snapshot carries, and it does not type `nozzle_temper`, `nozzle_target_temper`, `bed_temper` and `bed_target_temper`. [Status reporting](04-status-reporting.md#required-fields) gives both which fields a report carries and their types.
 - The message schema defines the file commands; the byte transfers are HTTP, not messages, and no schema covers them ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)).
 - The schema checks the shape of the slot group, the topology and a filament map, not whether they agree: that every unit in `ams.ams[]` has a topology entry with its `ams_id`, that `lane_feeds` has one entry per lane, that ids are unique, or that a slot reaches the tool an entry names. Check these against [Filament system](06-filament.md).
 
@@ -133,9 +137,13 @@ import json, sys
 from jsonschema import Draft202012Validator
 
 msg = Draft202012Validator(json.load(open("orca_printer_comm_v1_1.schema.json")))
+namespaces = ("pushing", "info", "print", "system", "camera", "xcam", "upgrade", "files")
 
-for err in msg.iter_errors(json.load(open("my_capabilities_reply.json"))):
+capabilities = json.load(open("my_capabilities_reply.json"))
+for err in msg.iter_errors(capabilities):
     print("manifest:", err.json_path, err.message)
+if "result" not in capabilities.get("info", {}):
+    print("manifest: requested reply lacks result")
 
 for n, line in enumerate(open(sys.argv[1]), 1):
     rec = json.loads(line)
@@ -143,6 +151,14 @@ for n, line in enumerate(open(sys.argv[1]), 1):
         continue
     for err in msg.iter_errors(rec["message"]):
         print(f"line {n}:", err.json_path, err.message)
+    if rec["direction"] == "printer_to_client":
+        for ns in namespaces:
+            body = rec["message"].get(ns)
+            if not isinstance(body, dict) or "command" not in body:
+                continue
+            status = ns == "print" and body["command"] == "push_status" and "msg" in body
+            if not status and "result" not in body:
+                print(f"line {n}: reply lacks result")
 ```
 
 Every `push_status` you emit, your manifest, and every canonical request you accept that the schema defines SHOULD validate. The schema is a machine-readable aid published with this specification; the text is normative, and where the schema and the text differ, the text wins.
@@ -175,10 +191,13 @@ def on_message(client, userdata, m):
         print("no namespace object:", m.payload[:80])
         return
     if inner.get("command") in ("push_status", "get_version", "get_capabilities"):
-        errors = list(msg.iter_errors(body))
+        errors = [e.message for e in msg.iter_errors(body)]
+        status = inner.get("command") == "push_status" and "msg" in inner
+        if not status and "result" not in inner:
+            errors.append("reply lacks result")
     else:
         errors = []
-    print(inner.get("command"), inner.get("sequence_id"), "ok" if not errors else [e.message for e in errors])
+    print(inner.get("command"), inner.get("sequence_id"), "ok" if not errors else errors)
 
 c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"opcp-check-{device_id}",
                 protocol=mqtt.MQTTv311, transport="websockets")
@@ -228,7 +247,7 @@ The checklist records the outcome. What to build is in the implementation checkl
 **Versioning and extensions** ([Versioning and extensions](12-versioning.md))
 
 - [ ] Send `protocol_version` `"1.1.0"` and `schema_version` in the manifest only; add no top-level keys of your own to messages.
-- [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `result` `-19`, `"unsupported command"`.
+- [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `result` `-19`; `reason` is optional.
 - [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
 - [ ] Put vendor fields under `ext.{vendor}`, name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}`.
 

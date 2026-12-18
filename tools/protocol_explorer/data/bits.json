@@ -298,10 +298,37 @@
  "print_error": [
   {
    "label": "print_error",
-   "section": "Status reporting and data model (04), Errors",
-   "anchor": "04-status-reporting.md#errors",
+   "section": "Error identifiers (14), Device conditions",
+   "anchor": "14-error-identifiers.md#device-conditions",
    "width": 32,
+   "max": 2147483647,
+   "overMax": "Bit 31 is set: not an OPCP code. Every module is below 0x80, so an OPCP code is at most 2147483647.",
    "parts": [
+    {
+     "lo": 24,
+     "hi": 31,
+     "name": "Module",
+     "values": {
+      "3": "motion controller",
+      "5": "mainboard and system",
+      "7": "filament boxes",
+      "12": "camera and vision",
+      "16": "print file checks",
+      "18": "Bambu's AMS and AMS lite",
+      "24": "Bambu's AMS-HT",
+      "26": "hotend rack",
+      "41": "air filtration"
+     },
+     "other": "not one of Bambu's modules",
+     "hex": true
+    },
+    {
+     "lo": 16,
+     "hi": 23,
+     "name": "Unit",
+     "ams": true,
+     "hex": true
+    },
     {
      "lo": 12,
      "hi": 15,
@@ -309,21 +336,37 @@
      "values": {
       "4": "error",
       "8": "warning",
-      "12": "info"
+      "12": "info",
+      "13": "notice, OPCP's added level"
      },
+     "hex": true
+    },
+    {
+     "lo": 0,
+     "hi": 11,
+     "name": "Condition",
+     "text": "what happened, numbered within its module",
      "hex": true
     }
    ],
    "specials": {
     "50348044": "0x0300400C, the cancel code: the job ended by a user cancel, not by a fault"
    },
-   "nonPositive": "0 or any value ≤ 0: no error",
-   "note": "OPCP 1.1 defines no print_error code but the cancel code; a Printer SHOULD keep its codes in this bit layout.",
+   "zero": "0: no condition",
+   "note": "The same layout carries a reply's err_code and an HTTP error's code. The Error codes section reads a code as a client does, catalogue text included.",
    "rest": "not defined by OPCP",
    "examples": [
     {
+     "value": "0x07018011",
+     "from": "14 Boxes and slots: box 1 ran out"
+    },
+    {
      "value": "0x0300400C",
      "from": "04 Print state machine: the cancel code"
+    },
+    {
+     "value": "0x0300D002",
+     "from": "14 Temperature notifications"
     },
     {
      "value": "0",
@@ -335,49 +378,95 @@
  "hms": [
   {
    "label": "hms[].attr",
-   "section": "Status reporting and data model (04), Errors",
-   "anchor": "04-status-reporting.md#errors",
+   "section": "Error identifiers (14), HMS health items",
+   "anchor": "14-error-identifiers.md#hms-health-items",
    "width": 32,
+   "max": 2147483647,
+   "overMax": "Bit 31 is set: not an OPCP code. Every module is below 0x80.",
    "parts": [
     {
      "lo": 24,
      "hi": 31,
-     "name": "Module"
+     "name": "Module",
+     "values": {
+      "3": "motion controller",
+      "5": "mainboard and system",
+      "7": "filament boxes",
+      "12": "camera and vision",
+      "16": "print file checks",
+      "18": "Bambu's AMS and AMS lite",
+      "24": "Bambu's AMS-HT",
+      "26": "hotend rack",
+      "41": "air filtration"
+     },
+     "other": "not one of Bambu's modules",
+     "hex": true
     },
     {
      "lo": 16,
      "hi": 23,
-     "name": "Module number"
+     "name": "Number",
+     "ams": true,
+     "hex": true
     },
     {
      "lo": 8,
      "hi": 15,
-     "name": "Part"
+     "name": "Part",
+     "text": "which part of the module",
+     "hex": true
+    },
+    {
+     "lo": 0,
+     "hi": 7,
+     "name": "Slot",
+     "text": "the slot_id, when the item concerns a slot; 0x00 otherwise",
+     "hex": true
     }
    ],
    "rest": "not defined by OPCP",
-   "examples": []
+   "examples": [
+    {
+     "value": "0x07012005",
+     "from": "14 Boxes and slots: box 1, slot 5"
+    }
+   ]
   },
   {
    "label": "hms[].code",
-   "section": "Status reporting and data model (04), Errors",
-   "anchor": "04-status-reporting.md#errors",
+   "section": "Error identifiers (14), HMS health items",
+   "anchor": "14-error-identifiers.md#hms-health-items",
    "width": 32,
+   "max": 2147483647,
+   "overMax": "Bit 31 is set: not an OPCP code.",
    "parts": [
     {
      "lo": 16,
      "hi": 31,
-     "name": "Level"
+     "name": "Level",
+     "values": {
+      "0": "unknown",
+      "1": "fatal",
+      "2": "serious",
+      "3": "common",
+      "4": "info"
+     }
     },
     {
      "lo": 0,
      "hi": 15,
-     "name": "Message code"
+     "name": "Message",
+     "text": "what happened, numbered within its module",
+     "hex": true
     }
    ],
-   "note": "OPCP 1.1 allocates no hms codes to vendors.",
    "rest": "not defined by OPCP",
-   "examples": []
+   "examples": [
+    {
+     "value": "0x00020001",
+     "from": "14 Boxes and slots: ran out"
+    }
+   ]
   }
  ],
  "job_attr": [

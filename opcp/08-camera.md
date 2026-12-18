@@ -212,9 +212,9 @@ Camera settings use the `camera` namespace, wrapped in the standard request/ack 
 | `control` | string | For `ipcam_record_set`, `ipcam_timelapse`, `ipcam_cap_pic_set` | `enable` or `disable` |
 | `resolution` | string | For `ipcam_resolution_set` | `720p` or `1080p` |
 
-On success the Printer replies with `result` `0` and publishes the new value in `ipcam`. An invalid value is answered with a negative `result` and a `reason`. A success reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)), and a client then takes the value from it; a failure reply does not echo them, and a client takes no value from one.
+On success the Printer replies with `result` `0` and publishes the new value in `ipcam`. An invalid value is answered with a negative `result` and an optional `reason`. A success reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)), and a client then takes the value from it; a failure reply does not echo them, and a client takes no value from one.
 
-A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` `"unsupported command"` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent and `sdcard` is `true` ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)), so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A Slicer sends `ipcam_timelapse` only while `support_timelapse` is `true` (manifest or status), and a Printer that reports it `true` MUST implement it ([Capability flags](04-status-reporting.md#capability-flags)). A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
+A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent and `sdcard` is `true` ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)), so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A Slicer sends `ipcam_timelapse` only while `support_timelapse` is `true` (manifest or status), and a Printer that reports it `true` MUST implement it ([Capability flags](04-status-reporting.md#capability-flags)). A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
 
 ```json
 {"camera":{"command":"ipcam_timelapse","sequence_id":"23001","control":"enable"}}
@@ -282,10 +282,10 @@ Slicer → Printer · Level 6, gated
 
 | Reply field | Type | Required | Description |
 |---|---|---|---|
-| `is_enough` | boolean | Yes | `true` when the free room holds a video of `total_layer` layers. |
-| `file_count` | integer | Yes | The timelapse videos stored. With `0`, deleting cannot make room. |
+| `is_enough` | boolean | On success | `true` when the free room holds a video of `total_layer` layers. |
+| `file_count` | integer | On success | The timelapse videos stored. With `0`, deleting cannot make room. |
 
-The Printer estimates the video's size from `total_layer` and its own recording settings, and answers from its storage as it is now. The reply does not echo `sub_command`: a client matches it to its request by `sequence_id`. **Errors:** `-19` for another `sub_command`; `-1` when the Printer cannot read its storage.
+The Printer estimates the video's size from `total_layer` and its own recording settings, and answers from its storage as it is now. The reply uses the shared envelope; a failure MAY omit `is_enough` and `file_count`. It need not echo `sub_command`: a client matches it by `command` and `sequence_id`. **Errors:** `-19` for another `sub_command`; `-1` when the Printer cannot read its storage.
 
 ```json
 {"camera":{"command":"ipcam_get_media_info","sequence_id":"23005","sub_command":"is_timelapse_storage_enough","total_layer":250}}

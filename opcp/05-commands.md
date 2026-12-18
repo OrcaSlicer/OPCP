@@ -16,13 +16,14 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 8. SHOULD treat `print.emergency_stop`, and a `print.gcode_line` script that contains `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running ([`print.emergency_stop`](#printemergency_stop), [`print.gcode_line`](#printgcode_line)).
 9. SHOULD report which fans `print.set_fan` sets: the printer-wide ones, `fan_index` `2` and `3`, with the manifest flags `support_aux_fan` and `support_chamber_fan`, and whether each tool has a part-cooling fan, `fan_index` `1`, in its topology entry's `part_fan` ([`print.set_fan`](#printset_fan)).
 10. MUST, when you report `support_air_purification` `1` or more, implement [`print.close_air_filt`](#printclose_air_filt): report `stg_cur` `66` while you purify the chamber air after a print and stop the purification on that command, and change nothing when it arrives outside stage `66`.
-11. SHOULD use `result -2` and `-4` on `print.set_ctt` and `print.ams_change_filament` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
+11. MUST use `result` for the command outcome independently of any related device condition ([Error model](03-message-envelope.md#error-model)).
 12. MUST, when you implement `print.select_extruder`, refuse it while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to ([`print.select_extruder`](#printselect_extruder)).
 13. MUST refuse [`print.home`](#printhome), [`print.xyz_ctrl`](#printxyz_ctrl), [`print.set_extrusion_length`](#printset_extrusion_length) and [`print.motors_off`](#printmotors_off) with `result -19` in the job states their entries name, and report how a homing ends in `home_state`.
 14. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
 15. MUST, with more than 15 tools, report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `result -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
-16. MUST answer `info.get_print_history` from all the history you keep, never from a cached copy, within 48 KiB ([`info.get_print_history`](#infoget_print_history)).
+16. MUST answer `info.get_print_history` from all the history you keep, never from a cached copy, within 48 KiB, with its query fields `filter`, `status`, `since`, `until` and `offset` applied and `total` given ([`info.get_print_history`](#infoget_print_history)).
 17. MUST implement each command outside the levels whose gate you report: `print.skip_objects`, the pressure-advance and flow-ratio calibration commands and `system.set_door_stat` when you report their manifest flags `true`, and `print.extrusion_cali_sel` when you report `cali_version` ([Commands outside the levels](#commands-outside-the-levels)).
+18. MUST implement each optional level-4 request whose manifest flag you report `true`: `paths` on `files.delete` and `files.metadata` with `support_files_batch` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)), and [`info.delete_print_history`](#infodelete_print_history) with `support_print_history_delete`.
 
 ## Summary
 
@@ -69,12 +70,13 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.gcode_file`](#printgcode_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts; each job option by its flag ([Job options](07-files-and-print-jobs.md#job-options)) |
 | [`files.space`](#files) | 4 | S→P | Yes | — |
 | [`files.list`](#files) | 4 | S→P | Yes | — |
-| [`files.metadata`](#files) | 4 | S→P | Yes | — |
-| [`files.delete`](#files) | 4 | S→P | Yes | — |
+| [`files.metadata`](#files) | 4 | S→P | Yes | `paths` with manifest flag `support_files_batch` `true` |
+| [`files.delete`](#files) | 4 | S→P | Yes | `paths` with manifest flag `support_files_batch` `true` |
 | [`files.move`](#files) | 4 (optional) | S→P | Yes | — |
 | [`files.mkdir`](#files) | 4 (optional) | S→P | Yes | — |
 | [`files.rmdir`](#files) | 4 (optional) | S→P | Yes | — |
 | [`info.get_print_history`](#infoget_print_history) | 4 | S→P | Yes | — |
+| [`info.delete_print_history`](#infodelete_print_history) | 4 (optional) | S→P | Yes | manifest flag `support_print_history_delete` `true` |
 | [`print.ams_change_filament`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_control`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_user_setting`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
@@ -130,7 +132,7 @@ Slicer → Printer · Level 2
 The full snapshot of an idle single-tool Printer whose manifest is the [`info.get_capabilities`](#infoget_capabilities) example below, with its spool holder empty. It carries every field a Printer that accepts prints always sends, and the slot group, because the Printer advertises `filament_slots` ([Required fields](04-status-reporting.md#required-fields), [The slot group](06-filament.md#the-slot-group)):
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","print_percent":0,"print_remain_time":0,"print_error":0,"nozzle_temper":24.2,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"N/A"}]}},"sdcard":true,"support_send_to_sd":true,"ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"","tray_info_idx":"","tray_color":"00000000","tag_uid":"0000000000000000"}]},"t_utc":1794816000000}
+{"print":{"command":"push_status","msg":0,"sequence_id":"30001","gcode_state":"IDLE","print_percent":0,"print_remain_time":0,"print_error":0,"hms":[],"nozzle_temper":24.2,"nozzle_target_temper":0,"bed_temper":23.9,"bed_target_temper":0,"device":{"extruder":{"state":1,"info":[{"id":0,"temp":24,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"N/A"}]}},"sdcard":true,"support_send_to_sd":true,"ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"","tray_info_idx":"","tray_color":"00000000","tag_uid":"0000000000000000"}]},"t_utc":1794816000000}
 ```
 
 ### `info.get_version`
@@ -210,7 +212,7 @@ Slicer → Printer · Level 3
 | `err` | string | No | Device error code as a decimal string (`"50348038"` for `03004006`) when sent to handle a device error (`resume`, `stop`). |
 | `job_id` | string | No | Status `job_id`, or `""` when status carried none ([Job and progress](04-status-reporting.md#job-and-progress)); sent with `resume` and `stop` to handle a device error. Ignored. |
 
-**Reply:** plain ack once the firmware accepted the action, or an ack with `"running": true` when the firmware has not finished it within the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the status effects and the rule for a command with nothing to act on.
+**Reply:** plain ack once the action has finished, or an ack with `"running": true` when the firmware has not finished it within the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the status effects and the rule for a command with nothing to act on.
 
 ```json
 {"print":{"command":"stop","sequence_id":"20021","param":"","job_id":"1186"}}
@@ -257,7 +259,7 @@ sequenceDiagram
 
 ## Error dialog
 
-The commands a client sends to handle a fault the Printer reports in `print_error`. A client sends `system.uiop` when its user dismisses the error, and the others only for a code whose meaning and actions it knows ([Errors](04-status-reporting.md#errors)), so a Printer that uses codes of its own typically receives only `system.uiop`. A client sends none of them for the cancel code `0x0300400C`, which reports a cancel, not a fault ([Print state machine](04-status-reporting.md#print-state-machine)). The examples handle the fault code `0x03004006` (50348038), whose bits 12–15 give the level `0x4`, an error.
+The commands a client sends to handle a fault the Printer reports in `print_error`, never a reply's `err_code` or an HMS item. A client sends `system.uiop` when its user dismisses the error, and the others only for a code whose meaning and actions it knows ([Errors](04-status-reporting.md#errors)), so a Printer that uses codes of its own typically receives only `system.uiop`. A client sends none of them for the cancel code `0x0300400C`, which reports a cancel, not a fault ([Print state machine](04-status-reporting.md#print-state-machine)). The examples handle the fault code `0x03004006` (50348038), whose bits 12–15 give the level `0x4`, an error ([Device conditions](14-error-identifiers.md#device-conditions)).
 
 ### `print.clean_print_error`
 
@@ -400,7 +402,7 @@ Sent to a Printer that reports `support_chamber_temp_edit`.
 |---|---|---|---|
 | `ctt_val` | number | Yes | Chamber target in °C (aliases `ctt`, `temp`). |
 
-**Reply:** plain ack. **Errors:** `-2` and `-4` carry the meanings the [error model](03-message-envelope.md#error-model) gives them; a firmware failure is `-1`.
+**Reply:** plain ack. A related chamber condition MAY be included in `err_code`; `result` independently reports the command outcome. Firmware or storage failure uses `-4` ([Error model](03-message-envelope.md#error-model)).
 
 ```json
 {"print":{"command":"set_ctt","sequence_id":"20040","ctt_val":45}}
@@ -533,7 +535,7 @@ A script that contains an `M112` line (optionally `N`-numbered, `;` comments str
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `output` | array of strings | No | In a success reply (also a `running` ack): the console lines the firmware printed while the script ran, oldest first, such as `M105`'s temperatures or Klipper's `// Unknown command:"FOO"`. `[]` when it printed nothing; absent when the Printer does not report output. Lines another client's script printed in the same window MAY be included. A failure keeps the firmware's error in `reason` and need not carry `output`. Like `reason`, a line MUST NOT contain an absolute path on the Printer's host. |
+| `output` | array of strings | No | In a success reply (also a `running` ack): the console lines the firmware printed while the script ran, oldest first, such as `M105`'s temperatures or Klipper's `// Unknown command:"FOO"`. `[]` when it printed nothing; absent when the Printer does not report output. Lines another client's script printed in the same window MAY be included. A failure MAY include the firmware's error in `reason` and need not carry `output`. Like `reason`, a line MUST NOT contain an absolute path on the Printer's host. |
 | `output_truncated` | boolean | No | `true` when the Printer dropped lines to keep the reply small. |
 
 ```json
@@ -990,14 +992,14 @@ Slicer → Printer · Level 4
 
 ## Files
 
-[File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) in [Files and print jobs](07-files-and-print-jobs.md) specifies these commands; this table summarises them. All are Slicer → Printer and belong to level 4; `files.move`, `files.mkdir` and `files.rmdir` are optional, and a Printer without one answers it `-19` `"unsupported command"`. A command that names a file or a directory takes a `root`, `gcodes` (the default) or `timelapse`, and a `path` relative to it; writes stay in the `gcodes` root.
+[File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) in [Files and print jobs](07-files-and-print-jobs.md) specifies these commands; this table summarises them. All are Slicer → Printer and belong to level 4; `files.move`, `files.mkdir` and `files.rmdir` are optional, and a Printer without one answers it `-19`, optionally with `reason`. A command that names a file or a directory takes a `root`, `gcodes` (the default) or `timelapse`, and a `path` relative to it; writes stay in the `gcodes` root. `files.metadata` and `files.delete` take `paths`, several files in one request, in place of `path`, from a Printer that reports the manifest flag `support_files_batch` `true`; a client sends `paths` only then, and otherwise one request per file.
 
 | Command | Key fields | Purpose |
 |---|---|---|
 | [`files.space`](07-files-and-print-jobs.md#free-space) | — | Free space in the `gcodes` root, as `free_bytes`. |
 | [`files.list`](07-files-and-print-jobs.md#listing-a-directory) | `root`, `path`, `sort`, `order`, `filter`, `offset` | One directory level, filtered, sorted and a page at a time, as `entries[]`, `total` and `truncated`. |
-| [`files.metadata`](07-files-and-print-jobs.md#file-metadata) | `root`, `path` (required) | Print time, filament and temperatures of a file. |
-| [`files.delete`](07-files-and-print-jobs.md#deleting-and-moving-files) | `path` | Delete a file. |
+| [`files.metadata`](07-files-and-print-jobs.md#file-metadata) | `root`, `path` or `paths` | Print time, filament and temperatures of a file, or of up to 20 files as `results[]` and `deferred` ([Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)). |
+| [`files.delete`](07-files-and-print-jobs.md#deleting-and-moving-files) | `root`, `path` or `paths` | Delete a file, or up to 50 files, with `failed` naming those not deleted ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files)). |
 | [`files.move`](07-files-and-print-jobs.md#deleting-and-moving-files) | `path`, `to` | Rename or move a file. |
 | [`files.mkdir`](07-files-and-print-jobs.md#deleting-and-moving-files) | `path` | Create a directory. |
 | [`files.rmdir`](07-files-and-print-jobs.md#deleting-and-moving-files) | `path` | Remove an empty directory. |
@@ -1016,30 +1018,35 @@ The byte transfers, [downloading a file](07-files-and-print-jobs.md#downloading-
 
 ### `info.get_print_history`
 
-Reads the print jobs the Printer keeps, newest first, with totals.\
+Reads the print jobs the Printer keeps, newest first, searched and a page at a time, with totals.\
 Slicer → Printer · Level 4
 
 The print history lives on the Printer. A client reads it with this command only while a view needs it.
 
 | Request field | Type | Required | Description |
 |---|---|---|---|
+| `filter` | string | No | A regular expression in RE2 syntax, at most 256 characters, that a job's `file_name` must match, under the rules of the `files.list` `filter` ([Listing a directory](07-files-and-print-jobs.md#listing-a-directory)): it matches anywhere unless it uses `^` or `$`, and is case-sensitive unless it begins with `(?i)`. A job whose `file_name` is `null` matches only an absent or empty filter. Absent or empty: every job. |
+| `status` | array of string | No | Only jobs whose `status` is one of these values (below), at most 6 entries. Absent or empty: every status. |
+| `since`, `until` | integer | No | Unix seconds: only jobs whose `started_time` is at or after `since` and at or before `until`. Either may be absent. |
+| `offset` | integer | No | ≥ 0. How many matching jobs, newest first, come before the first one the reply carries. Default `0`. |
 | `limit` | integer | No | The most jobs to return, 1–50; default 50. A Printer clamps a value outside 1–50 into that range, and uses 50 when the field is absent or not an integer. |
 
 | Reply field | Type | Required | Description |
 |---|---|---|---|
-| `stats` | object | Yes | Totals over every finished job the Printer keeps, including those that `limit` or `truncated` leave out of `jobs`. Jobs that are `printing` or `paused` are not counted. |
+| `stats` | object | Yes | Totals over every finished job the Printer keeps, and every finished job deleted with [`info.delete_print_history`](#infodelete_print_history), whatever the query, `offset`, `limit` or `truncated` leave out of `jobs`. Deleting jobs does not change `stats`. Jobs that are `printing` or `paused` are not counted. |
 | `stats.total_prints` | integer | Yes | `completed` + `cancelled` + `failed` + `interrupted`. |
 | `stats.completed`, `stats.cancelled`, `stats.failed`, `stats.interrupted` | integer | Yes | The number of finished jobs with that `status`. |
 | `stats.total_print_seconds` | integer | Yes | The sum of the counted jobs' `duration_seconds`. |
 | `stats.success_rate` | number | Yes | `completed` / (`completed` + `failed`), from 0 to 1; `0` when both are 0. |
-| `jobs` | array of object | Yes | The newest jobs, newest first by `started_time`, at most `limit`; `[]` when there are none. |
-| `jobs[].id` | string | Yes | The job's id, stable on this Printer. |
+| `total` | integer | Yes | How many jobs match the query: the length of the whole newest-first list that `offset` counts into. |
+| `jobs` | array of object | Yes | The matching jobs, newest first by `started_time`, skipping the first `offset`, at most `limit`; `[]` when there are none. |
+| `jobs[].id` | string | Yes | The job's id, 1 to 64 characters, stable on this Printer and never reused for another job. |
 | `jobs[].file_name` | string or null | Yes | The path of the printed file as the Printer stores it, relative to the `gcodes` root ([The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root)); `null` when unknown. |
 | `jobs[].status` | string | Yes | `printing`, `paused`, `completed`, `cancelled`, `failed` or `interrupted` (below). |
 | `jobs[].started_time` | integer | Yes | Unix seconds when the job started. |
 | `jobs[].ended_time` | integer or null | Yes | Unix seconds when the job ended; `null` while it is `printing` or `paused`. |
 | `jobs[].duration_seconds` | integer or null | Yes | Time spent printing, without pauses; `null` while the job is `printing` or `paused`, and when the Printer recorded no time for the job. |
-| `truncated` | boolean | Yes | `true` when older jobs were left out to keep within 48 KiB. |
+| `truncated` | boolean | Yes | `true` when matching jobs that follow the last one in `jobs`, within `limit`, were left out to keep within 48 KiB. |
 
 | `status` | Meaning |
 |---|---|
@@ -1054,16 +1061,82 @@ A job that the Printer found cut off, for example by a restart, is `interrupted`
 
 A Printer leaves out a job in any other state. One whose firmware keeps a Klipper job history, as Moonraker serves it, maps its statuses so: `completed` to `completed`, `cancelled` to `cancelled`, `error` to `failed`, `klippy_shutdown`, `klippy_disconnect`, `server_exit` and `interrupted` to `interrupted`, and `in_progress` to `paused` while the printer is paused and to `printing` otherwise. It takes `duration_seconds` from the job's `print_duration`, from `total_duration` only when `print_duration` is missing or 0, and sends `null` when both are.
 
-The serialized `info` object of the reply MUST stay within 48 KiB, well inside the 64 KiB limit on every reply ([Size limits](03-message-envelope.md#size-limits)); a Printer with more leaves out the oldest jobs and sets `truncated`. It answers from all the history it keeps, as it is now, never from a cached copy of an earlier reply, and answers also while it has no connection to its firmware.
+A job matches the query when it matches each query field the request carries: `filter` its `file_name`, `status` its `status`, and `since` and `until` its `started_time`; a request without query fields matches every job. `total` counts the matching jobs, and `jobs` lists them newest first, skips the first `offset` and carries at most `limit`. A `since` later than `until` is no error: no job matches, and `total` is `0`. An `offset` at or past `total` is no error either: the reply carries no jobs. Each request reads the history as it is at that moment, so when a job starts or is deleted between two requests, the next page can repeat or miss a job.
 
-**Errors:** none of its own. A Printer with no jobs to report answers with `jobs` `[]` and every total `0`.
+The serialized `info` object of the reply MUST stay within 48 KiB, well inside the 64 KiB limit on every reply ([Size limits](03-message-envelope.md#size-limits)); a Printer ends `jobs` where the next job would take it past that limit, and sets `truncated`. A client reads the jobs left out by sending the same request with `offset` raised by the number of jobs it received. The Printer answers from all the history it keeps, as it is now, never from a cached copy of an earlier reply, and answers also while it has no connection to its firmware.
+
+**Errors:** `-19` for a query field the Printer cannot apply: a `filter` that is not a string, is not valid RE2 syntax or is longer than 256 characters (`"invalid filter"`), a `status` that is not an array of strings, holds a value other than the six or has more than 6 entries (`"invalid status"`), a `since` or `until` that is not a JSON integer, and an `offset` that is negative or not a JSON integer (`"invalid offset"`). Unlike other integers ([Value conventions](03-message-envelope.md#value-conventions)), `since`, `until` and `offset` take only JSON integers, not numeric strings. A Printer that keeps no jobs answers with `jobs` `[]` and `total` `0`; every total in `stats` is `0` unless jobs it deleted are still counted there.
 
 ```json
 {"info":{"command":"get_print_history","sequence_id":"20093","limit":2}}
 ```
 
 ```json
-{"info":{"command":"get_print_history","sequence_id":"20093","result":0,"stats":{"total_prints":12,"completed":9,"cancelled":2,"failed":1,"interrupted":0,"total_print_seconds":151200,"success_rate":0.9},"jobs":[{"id":"000014","file_name":"benchy.gcode","status":"printing","started_time":1800000000,"ended_time":null,"duration_seconds":null},{"id":"000013","file_name":"parts/bracket.gcode","status":"completed","started_time":1799990000,"ended_time":1799997300,"duration_seconds":7140}],"truncated":false}}
+{"info":{"command":"get_print_history","sequence_id":"20093","result":0,"stats":{"total_prints":12,"completed":9,"cancelled":2,"failed":1,"interrupted":0,"total_print_seconds":151200,"success_rate":0.9},"total":13,"jobs":[{"id":"000014","file_name":"benchy.gcode","status":"printing","started_time":1800000000,"ended_time":null,"duration_seconds":null},{"id":"000013","file_name":"parts/bracket.gcode","status":"completed","started_time":1799990000,"ended_time":1799997300,"duration_seconds":7140}],"truncated":false}}
+```
+
+This request asks for the newest of the failed and cancelled jobs whose file names contain `benchy` in any case and that started between the two times. Two jobs match; `stats` still counts every finished job, whatever the query leaves out:
+
+```json
+{"info":{"command":"get_print_history","sequence_id":"20099","filter":"(?i)benchy","status":["failed","cancelled"],"since":1790000000,"until":1798000000,"offset":0,"limit":1}}
+```
+
+```json
+{"info":{"command":"get_print_history","sequence_id":"20099","result":0,"stats":{"total_prints":12,"completed":9,"cancelled":2,"failed":1,"interrupted":0,"total_print_seconds":151200,"success_rate":0.9},"total":2,"jobs":[{"id":"000009","file_name":"benchy_v2.gcode","status":"failed","started_time":1797000000,"ended_time":1797001200,"duration_seconds":1180}],"truncated":false}}
+```
+
+### `info.delete_print_history`
+
+Deletes jobs from the print history the Printer keeps.\
+Slicer → Printer · Level 4, optional
+
+The manifest flag `support_print_history_delete` says whether the Printer accepts it ([Capability flags](04-status-reporting.md#capability-flags)). A client sends it only when the flag is `true`; a Printer without it answers `-19`, optionally with `reason` `"unsupported command"`. Deletion is permanent.
+
+A request carries exactly one of three forms: `ids`, a range, or `all`.
+
+| Request field | Type | Required | Description |
+|---|---|---|---|
+| `ids` | array of string | One of the three forms | 1 to 50 job ids, each 1 to 64 characters, as `jobs[].id` of [`info.get_print_history`](#infoget_print_history) gives them. |
+| `since`, `until` | integer | One of the three forms | A range: Unix seconds, inclusive bounds on `started_time`, with the meaning they have in `info.get_print_history`. A range carries at least one of them. |
+| `all` | boolean | One of the three forms | `true`: every job. |
+
+| Reply field | Type | Required | Description |
+|---|---|---|---|
+| `failed` | array of string | In a failure reply to `ids`, except a refusal of the whole request | The ids not known to be deleted, exactly as sent, in request order. |
+| `deleted` | integer | In a reply to a range or `all` with `result` `0` or `-4` | ≥ 0: how many jobs the Printer knows it deleted; `0` when none matched. |
+
+The command reaches only the jobs that `info.get_print_history` returns to the same sender; on the LAN that is every job the Printer keeps. A job that is `printing` or `paused` is never deleted: named in `ids`, it fails with `-19` (`"the job is still running"`); a range or `all` leaves it in place, and that is no failure. Deleting jobs does not change `stats`: the totals of `info.get_print_history` go on counting every finished job deleted, so a client that clears the list keeps the Printer's totals. A Printer counts a deleted job in the totals of each sender whose history showed it, as if it were still kept.
+
+**By `ids`.** The Printer handles the ids in order. An id it does not hold counts as deleted, because the job is already gone, and so does one that `info.get_print_history` would not return to this sender: both get the same answer, so the reply reveals nothing that the history does not. A repeated id is harmless for the same reason, and one that is not deleted appears in `failed` as often as it was sent. When every id was deleted or was already gone, the reply carries only the standard fields, with `result` `0`. When some are not known to be deleted, `result` is the result of the first id that failed, `failed` lists every such id, and `reason` names them for people, such as `"not deleted: 000014 (the job is still running)"`. Every id not in `failed` was deleted or was already gone. The Printer MAY shorten `reason`, for example to `"3 jobs not deleted"`, to keep the reply under 64 KiB; `failed` is the authority, and a client decides from it and from the codes, never from the text. A history-store failure is `-4`, with every id not yet deleted in `failed`. The Printer replies within the reply time of 10 s ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). It SHOULD start no id once too little of that time is left for it, and when it stops it answers `-4`, or the `result` of an earlier id that failed, with every id it did not finish in `failed`. It starts no id after it replies. A deletion it started but saw no outcome for, such as one that timed out, may still complete after the reply; it is in `failed` because the Printer cannot confirm it. Because an id already gone counts as deleted, a client can always send the ids of `failed` again. A failure reply without `failed` deleted nothing.
+
+**By a range or `all`.** The reply carries `deleted`, how many jobs the Printer knows it deleted. A range with `since` later than `until` matches no job. A history-store failure is `-4`, and `deleted` gives how many jobs the Printer deleted before the failure. The Printer replies within the reply time: it SHOULD start no deletion once too little of that time is left, and answers `-4` with `deleted` so far. It starts no deletion after it replies, but one under way may still complete, so after a `-4` more jobs than `deleted` may be gone. A client that sends the request again to delete the rest finds those jobs gone, and the new `deleted` does not count them.
+
+It is an Action ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)): a client does not repeat it blindly, because a repeated range or `all` can delete jobs that finished in between.
+
+**Errors:** `-19`, nothing deleted and no `failed`, for a request the Printer refuses whole: none or more than one of the three forms (`"send one of ids, a range or all"`), `ids` empty or with more than 50 entries (`"ids must hold 1 to 50 entries"`), an id that is not a non-empty string of at most 64 characters, a `since` or `until` that is not a JSON integer, and an `all` other than `true`: unlike other booleans ([Value conventions](03-message-envelope.md#value-conventions)), `all` takes only `true`, because it deletes every job; and like the print-history query ([`info.get_print_history`](#infoget_print_history)), `since` and `until` take only JSON integers, not numeric strings. `-19` for an id whose job is running, and `-4` for a history-store failure or a stop at the reply time, except that by `ids` an earlier failed id's `result` is kept, as above.
+
+```json
+{"info":{"command":"delete_print_history","sequence_id":"20104","ids":["000013","000012","000014"]}}
+```
+
+```json
+{"info":{"command":"delete_print_history","sequence_id":"20104","result":-19,"reason":"not deleted: 000014 (the job is still running)","failed":["000014"]}}
+```
+
+```json
+{"info":{"command":"delete_print_history","sequence_id":"20105","since":1790000000,"until":1798000000}}
+```
+
+```json
+{"info":{"command":"delete_print_history","sequence_id":"20105","result":0,"deleted":4}}
+```
+
+```json
+{"info":{"command":"delete_print_history","sequence_id":"20106","all":true}}
+```
+
+```json
+{"info":{"command":"delete_print_history","sequence_id":"20106","result":0,"deleted":6}}
 ```
 
 ## Filament
@@ -1072,7 +1145,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 
 | Command | Key fields | Purpose |
 |---|---|---|
-| [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | `ams_id`, `slot_id`, `extruder_id`, `curr_temp`, `tar_temp` | Load the slot `(ams_id, slot_id)` into the tool `extruder_id`, refused with `-19` when the slot cannot reach that tool; or unload the tool `extruder_id`, with `slot_id` `255`, where `ams_id` carries no meaning. `target` is ignored. A `-2` or `-4` failure reply may carry `soft_temp`, the °C below which the chamber (`-2`) or the box (`-4`) has to cool before the load ([Error model](03-message-envelope.md#error-model)). |
+| [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | `ams_id`, `slot_id`, `extruder_id`, `curr_temp`, `tar_temp` | Load the slot `(ams_id, slot_id)` into the tool `extruder_id`, refused with `-19` when the slot cannot reach that tool; or unload the tool `extruder_id`, with `slot_id` `255`, where `ams_id` carries no meaning. `target` is ignored. A related chamber or feeder condition MAY be returned independently of `result` ([Error model](03-message-envelope.md#error-model)). |
 | [`print.ams_control`](06-filament.md#box-control-and-maintenance-commands) | `param` (or `action`): `resume`, `reset`, `pause`, `done`, `abort` | Control a filament change in progress; `done` confirms that the filament came out of the nozzle (`ams_status` `sub` `0x06`). |
 | [`print.ams_user_setting`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` | Feeder detection options; the Slicer sends `ams_id: -1` for all units. |
 | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | `ams_id`, `slot_id`, `tray_type`, `tray_info_idx`, `tray_color`, `nozzle_temp_min`, `nozzle_temp_max` | Record the filament in the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
@@ -1112,7 +1185,7 @@ The serialized `info` object of the reply MUST stay within 48 KiB, well inside t
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19` `"unsupported command"` ([What a Printer must do](#what-a-printer-must-do), items 7 and 17).
+These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19`, optionally with `reason` ([What a Printer must do](#what-a-printer-must-do)).
 
 ### `print.skip_objects`
 
@@ -1322,7 +1395,7 @@ The manifest flag `support_door_check` says whether the Printer accepts it ([Cap
 
 ## Commands outside the protocol
 
-A Slicer may send commands that OPCP does not define. A Printer answers them `result -19` `"unsupported command"`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do), item 7).
+A Slicer may send commands that OPCP does not define. A Printer answers them `result -19`, optionally with `reason`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do)).
 
 ## Implementation checklist
 
@@ -1341,9 +1414,11 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `re
 - [ ] Implement `print.set_fan` for `fan_index` `1`, the active tool's part-cooling fan, `2` auxiliary and `3` chamber, rounding `speed`, a percentage, to your fan's steps; report `support_aux_fan` and `support_chamber_fan` in the manifest, set each tool's `part_fan`, and answer `-19` for a fan you do not have.
 - [ ] If you purify the chamber air after a print and report `support_air_purification` `1` or more: report `stg_cur` `66` while you purify, stop on the command, and change nothing when it arrives outside stage `66`.
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
-- [ ] Use `set_ctt` / `ams_change_filament` `result -2`/`-4` only with the meanings the [Error model](03-message-envelope.md#error-model) gives them.
+- [ ] Report `set_ctt` and `ams_change_filament` outcomes independently of related condition notifications; use `-4` for firmware or storage failure.
 - [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `result -19`.
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to.
 - [ ] With more than 15 tools: report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.
 - [ ] Address every slot in a command, a reply or a calibration entry by `ams_id` and `slot_id`, ignore `tray_id` and `target`, and keep `extruder_id` and `nozzle_id` where an entry carries them.
-- [ ] Answer `info.get_print_history` from all the history you keep, also while the firmware is disconnected, with the newest jobs first, at most `limit`, `stats` over every finished job you keep, and the `info` object within 48 KiB with the oldest jobs dropped and `truncated` set when over. Without jobs to report, answer with `jobs` `[]` and every total `0`.
+- [ ] Answer `info.get_print_history` from all the history you keep, never from a cached copy, also while the firmware is disconnected: apply `filter`, `status`, `since`, `until` and `offset`, give `total` in every success reply, the matching jobs newest first, at most `limit`, `stats` over every finished job you keep or deleted with `info.delete_print_history`, whatever the query leaves out, and the `info` object within 48 KiB, with `jobs` ended and `truncated` set when over. Keep each job's id, 1 to 64 characters, stable and never reuse it. Refuse an invalid `filter`, `status`, `since`, `until` or `offset`, including a `status` list longer than 6 entries or a numeric string for `since`, `until` or `offset`, with `-19`. Without jobs, answer with `jobs` `[]` and `total` `0`, and every total in `stats` `0` unless deleted jobs are still counted there.
+- [ ] If you report `support_files_batch` `true`: accept `paths` on `files.delete` and `files.metadata`, and handle the entries in order under the rules of a single file, except that a delete counts a file that does not exist as deleted. List every entry a delete does not know it deleted in `failed`; reply within the 10 s reply time, starting no entry once too little of it is left, answering `-4`, or the `result` of an earlier entry that failed, with every entry not finished in `failed`, and start no entry after you reply. Give a metadata read's files in `results[]`, each with its own `result`, and the ones it did not reach in `deferred`, also when the reply's `result` is the first failure's code. Refuse a request with both `path` and `paths`, too many `paths`, or `paths` over 48 KiB (`"paths too long"`), with `-19` and nothing done.
+- [ ] If you report `support_print_history_delete` `true`: implement `info.delete_print_history` by `ids`, a range or `all`; never delete a job that is printing or paused, and keep counting the finished jobs you delete in `stats`; answer an id you do not hold, or would not return to the sender, as deleted; list the ids not known to be deleted in `failed`, and give `deleted`, the jobs you know you deleted, for a range or `all`. Reply within the 10 s reply time, starting no deletion once too little of it is left, answer `-4` or the `result` of an earlier id that failed, and start no deletion after you reply. Refuse none or more than one of the three forms, an `ids` outside 1 to 50 entries or with an invalid id, a non-integer `since` or `until`, or an `all` other than `true`, with `-19` and nothing deleted.

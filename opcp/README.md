@@ -50,7 +50,7 @@ Everything a Printer listens on, answers or sends. The downloads and uploads use
 | SSDP announcements, mDNS / DNS-SD | UDP multicast 1900; UDP `224.0.0.251:5353` | Printer sends | Optional; a Slicer takes an `ssdp:alive` announcement as a discovery answer and uses no mDNS | [Discovery](01-discovery.md#mechanisms-at-a-glance) |
 | Identity page `GET /` | HTTP, TCP 8280 or the port the user types | Printer listens | Level 1, add by IP | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
 | LAN session `GET /mqtt`: WebSocket, MQTT 3.1.1 | Plain `ws://`, TCP 8280 (MUST) | Printer listens | Level 2 | [Addressing](02-lan-connection.md#addressing) |
-| File commands: `files.space`, `files.list`, `files.metadata`, `files.delete` and the optional `files.move`, `files.mkdir`, `files.rmdir` | MQTT on the LAN session | Printer answers | Level 4, the free-space check and the file browser | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
+| File commands: `files.space`, `files.list`, `files.metadata`, `files.delete` and the optional `files.move`, `files.mkdir`, `files.rmdir`; `files.metadata` and `files.delete` also for several files with `support_files_batch` | MQTT on the LAN session | Printer answers | Level 4, the free-space check and the file browser | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
 | Byte transfers: `GET /files/download`, for a file or its picture, and the upload `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | HTTP(S), LAN session port | Printer listens | Level 4, prints, uploads and downloads | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
 | Camera streams advertised in `ipcam.streams` | HTTP MJPEG or snapshots, or RTSP, on any port, without credentials | Printer listens | Level 6 | [LAN playback](08-camera.md#lan-playback) |
 
@@ -130,6 +130,7 @@ A printer engineer keeps the [Implementation guide](implementation-guide.md) ope
 | 11 | [Security](11-security.md) | Trust model, credentials, transport security, what an implementation must protect |
 | 12 | [Versioning and extensions](12-versioning.md) | Version numbers, compatibility rules, vendor extensions |
 | 13 | [Conformance and testing](13-conformance.md) | Conformance levels, schemas, reference traces, how to validate an implementation |
+| 14 | [Error identifiers](14-error-identifiers.md) | Device conditions and HMS health items: Bambu's code layouts, boxes and slots in a code, and the OPCP catalogue |
 | | [Glossary](glossary.md) | Every term the specification uses, with a link to the section that defines it |
 
 ## Conventions

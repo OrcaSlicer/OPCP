@@ -1309,7 +1309,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows its tools and has a diameter for every mounted nozzle (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
     }
    ],
    "groups": [
@@ -1338,7 +1338,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows its tools and has a diameter for every mounted nozzle (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
     }
    ],
    "groups": [
@@ -1483,7 +1483,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "object",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Each tool's state, and the Printer's nozzles, sent while the Printer knows its tools and has a diameter for every mounted nozzle (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
     }
    ],
    "groups": [
@@ -1988,7 +1988,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "Active job error code, <code>0</code> (or any value ≤ 0) = none. Each change to a new positive value reports a new fault, except the cancel code <code>0x0300400C</code> (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>). Bits 12–15 give the level: <code>0x4</code> error, <code>0x8</code> warning, <code>0xC</code> info",
+   "html": "Current device condition, <code>0</code> = none: a code from <code>0</code> to <code>2147483647</code> in the layout of <a href=\"14-error-identifiers.md#device-conditions\">Device conditions</a>. Each change to a new positive value reports a new condition, except the cancel code <code>0x0300400C</code> (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)",
    "group": "Errors",
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
@@ -1999,7 +1999,7 @@
      "anchor": "04-status-reporting.md#required-fields",
      "type": "integer",
      "reqHtml": "<strong>yes</strong>",
-     "html": "Active job error code, <code>0</code> = none (<a href=\"04-status-reporting.md#errors\">Errors</a>)"
+     "html": "Current device condition, <code>0</code> = none (<a href=\"04-status-reporting.md#errors\">Errors</a>)"
     },
     {
      "group": "Job status in print.push_status",
@@ -2017,6 +2017,25 @@
    ]
   },
   {
+   "name": "message",
+   "names": [
+    "message"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The Printer's own text for <code>print_error</code>; an empty string clears it",
+   "group": "Errors",
+   "section": "Status reporting and data model (04), Errors",
+   "anchor": "04-status-reporting.md#errors",
+   "also": [],
+   "groups": [
+    "Errors"
+   ]
+  },
+  {
    "name": "hms",
    "names": [
     "hms"
@@ -2024,15 +2043,25 @@
    "label": null,
    "alias": [],
    "type": "array of object",
-   "req": "no",
-   "reqHtml": "no",
-   "html": "Health items <code>{\"attr\": uint32, \"code\": uint32}</code>. <code>attr</code> bits 24–31 = module, 16–23 = module number, 8–15 = part. <code>code</code> bits 16–31 = level, 0–15 = message code. Other keys are ignored. The list replaces the stored one; send <code>[]</code> to clear",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Current health items, each with <code>attr</code> and <code>code</code> in the layout of <a href=\"14-error-identifiers.md#hms-health-items\">HMS health items</a> and an optional <code>message</code>. The array replaces the stored list; <code>[]</code> clears it",
    "group": "Errors",
    "section": "Status reporting and data model (04), Errors",
    "anchor": "04-status-reporting.md#errors",
-   "also": [],
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "array of object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Current health items, <code>[]</code> = none (<a href=\"04-status-reporting.md#errors\">Errors</a>)"
+    }
+   ],
    "groups": [
-    "Errors"
+    "Errors",
+    "Required fields"
    ]
   },
   {
@@ -2564,6 +2593,44 @@
    "req": "",
    "reqHtml": "",
    "html": "<code>0</code> none. <code>1</code>: purifies the chamber air after a print by filtering it inside the build space, reporting <code>stg_cur</code> <code>66</code>; stops it on <a href=\"05-commands.md#printclose_air_filt\"><code>print.close_air_filt</code></a>; accepts <a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a> <code>air_purification</code> <code>0</code> and <code>1</code>. <code>2</code>: as <code>1</code>, and can also exhaust the air out of the Printer, <code>air_purification</code> <code>2</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_files_batch",
+   "names": [
+    "support_files_batch"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>paths</code>, several files in one request, on <code>files.delete</code> and <code>files.metadata</code> (<a href=\"07-files-and-print-jobs.md#deleting-several-files\">Deleting several files</a>, <a href=\"07-files-and-print-jobs.md#metadata-of-several-files\">Metadata of several files</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_print_history_delete",
+   "names": [
+    "support_print_history_delete"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Deletes jobs from its print history on <a href=\"05-commands.md#infodelete_print_history\"><code>info.delete_print_history</code></a>",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",

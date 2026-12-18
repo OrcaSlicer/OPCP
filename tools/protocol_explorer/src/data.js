@@ -4,7 +4,7 @@
 
   window.OPCP = {
     version: (G.facts && G.facts.version) || 'OPCP 1.1',
-    lede: 'OPCP, the Orca Printing Communication Protocol, is how a slicer finds a printer on the local network, sends it commands and print jobs, and follows what it is doing. Take the seven stops in order the first time, then keep the reference open while you build. Click any field, command or term in code type for its full explanation.',
+    lede: 'OPCP, the Orca Printing Communication Protocol, is how a slicer finds a printer on the local network, sends it commands and print jobs, and follows what it is doing. Take the eight stops in order the first time, then keep the reference open while you build. Click any field, command or term in code type for its full explanation.',
     // The learning route: each stop is a section, in the order a newcomer needs it; idea is its one-sentence takeaway.
     path: {
       stops: [
@@ -22,6 +22,8 @@
           idea: 'The manifest answers `info.get_capabilities`: `support_*` flags for what the printer can do, and a topology for its tools and filament units. The Printer pushes it again, unasked, whenever it changes.' },
         { id: 'topology', title: 'Tools and filament', short: 'Status names tools and units by id; the slot group travels whole.',
           idea: 'The topology says what the tools and units are; status says what is in them now, by id. The slot group and each device block are sent whole whenever any part of them changes.' },
+        { id: 'errors', title: 'Error codes', short: 'One 32-bit number: module, box, level and condition; a catalogue gives the words.',
+          idea: 'A reply says in `result` whether a command worked; status says in `print_error` and `hms` what is wrong now. Each code is one 32-bit number in Bambu’s layout, and it names the box, and in a health item the slot, by id. A client blanks those bytes to find the words in a catalogue, then fills the names back in.' },
       ],
       reference: [
         { id: 'fields', title: 'Every status field', short: 'Types, meanings and bit decoders.' },
@@ -209,6 +211,57 @@
     }, G.topology),
 
     changes: G.changes,
+
+    // Error identifiers (14): where codes travel, their levels and modules, and the codes the explorer's tool starts from.
+    errors: G.catalogue && {
+      lede: 'Every error is a number in Bambu’s layout, which OPCP keeps with one added level. Build a code from its parts or type one in, and follow a client as it reads the number, looks it up and fills in the names.',
+      travel: [
+        { where: 'Reply', field: 'result', says: 'Whether the command worked: 0, or a negative failure such as −19. Never a device condition.', example: '"result":-19', href: '03-message-envelope.md#error-model', link: 'Error model' },
+        { where: 'Reply', field: 'err_code', says: 'A device condition related to the request, such as a temperature notice. It does not decide result, and it does not set print_error.', example: '"err_code":117559297', href: '03-message-envelope.md#reply-fields', link: 'Reply fields' },
+        { where: 'Status', field: 'print_error', says: 'The printer’s current condition, 0 for none. A cancel is FAILED with the cancel code 0x0300400C, which is not a fault.', example: '"print_error":117538833', href: '04-status-reporting.md#errors', link: 'Errors' },
+        { where: 'Status', field: 'message', says: 'The printer’s own words for print_error. A change of print_error without it clears it.', example: '"message":"MCU \'mcu\' shutdown"', href: '04-status-reporting.md#errors', link: 'Errors' },
+        { where: 'Status', field: 'hms', says: 'The current health items, each an attr and a code, sent whole; [] clears them.', example: '"hms":[{"attr":117514245,"code":131073}]', href: '14-error-identifiers.md#hms-health-items', link: 'HMS health items' },
+        { where: 'HTTP transfer', field: 'error.code', says: 'The HTTP status is the outcome. code carries a device condition only when one caused the failure.', example: '503 {"error":{"code":83904516}}', href: '07-files-and-print-jobs.md#file-commands-and-transfers', link: 'File transfers' },
+      ],
+      levels: [
+        { v: 4, name: 'error', from: 'Bambu' }, { v: 8, name: 'warning', from: 'Bambu' }, { v: 12, name: 'info', from: 'Bambu' },
+        { v: 13, name: 'notice', from: 'OPCP', note: 'about a command’s effect or a setting; asks for no action' },
+      ],
+      hmsLevels: [
+        { v: 0, name: 'unknown' }, { v: 1, name: 'fatal' }, { v: 2, name: 'serious' }, { v: 3, name: 'common' },
+        { v: 4, name: 'info', note: 'Bambu’s printers do not send it; an OPCP Printer may' },
+      ],
+      modules: [
+        { id: 0x03, name: 'Motion controller', covers: 'homing, heaters, nozzle, chamber, door, fans and cutter, and the firmware below the Printer’s host' },
+        { id: 0x05, name: 'Mainboard and system', covers: 'firmware updates, storage, network and the start of a job' },
+        { id: 0x07, name: 'Filament boxes', covers: 'slots, feeding, run-out and mapping' },
+        { id: 0x0C, name: 'Camera and vision', covers: 'the camera and what it detects' },
+        { id: 0x10, name: 'Print file checks', covers: 'checks of a print file’s settings at the start of a job' },
+        { id: 0x12, name: 'AMS and AMS lite', covers: 'Bambu’s units, on some of its models' },
+        { id: 0x18, name: 'AMS-HT', covers: 'Bambu’s heated unit' },
+        { id: 0x1A, name: 'Hotend rack', covers: 'a tool changer’s rack of hotends' },
+        { id: 0x29, name: 'Air filtration', covers: 'the chamber’s air filter' },
+      ],
+      specials: { 50348044: 'The cancel code: a user cancelled the job. It is not a fault, and a client shows no error for it.' },
+      presets: [
+        { label: 'Box 1 ran out', kind: 'dev', v: 0x07018011 },
+        { label: 'Box 1, slot 5 ran out', kind: 'hms', attr: 0x07012005, code: 0x00020001 },
+        { label: 'Box 1 too warm', kind: 'dev', v: 0x0701D001 },
+        { label: 'Chamber notice', kind: 'dev', v: 0x0300D002 },
+        { label: 'Firmware shut down', kind: 'hms', attr: 0x03000000, code: 0x00020802 },
+        { label: 'The cancel code', kind: 'dev', v: 0x0300400C },
+      ],
+      rules: [
+        { html: '<code>result</code> says whether a command worked. <code>err_code</code>, <code>print_error</code> and <code>hms</code> say what state the printer is in. Neither decides the other.', href: '03-message-envelope.md#error-model', link: 'Error model' },
+        { html: 'Every code has Bambu’s layout with the top bit clear: a JSON integer from 0 to 2147483647.', href: '14-error-identifiers.md#code-layout', link: 'Code layout' },
+        { html: 'The module byte is Bambu’s, with Bambu’s meaning. OPCP adds no module, and one level: <code>D</code>, a notice. Where one of Bambu’s codes means the same, a Printer sends it.', href: '14-error-identifiers.md#modules', link: 'Modules' },
+        { html: 'A code names a box or a spool holder by its <code>ams_id</code>, in the unit or the number byte. A health item names a slot by its <code>slot_id</code>, in its last byte.', href: '14-error-identifiers.md#boxes-and-slots', link: 'Boxes and slots' },
+        { html: 'The OPCP catalogue is in Bambu’s file format. One entry serves every box and slot: its key carries <code>00</code> in those bytes, and its text names them with <code>{box}</code> and <code>{slot}</code>.', href: '14-error-identifiers.md#the-opcp-catalogue', link: 'The OPCP catalogue' },
+        { html: 'A full snapshot carries <code>print_error</code> and <code>hms</code>. <code>0</code> and <code>[]</code> clear them.', href: '04-status-reporting.md#errors', link: 'Errors' },
+        { html: 'A cancel is <code>FAILED</code> with <code>print_error</code> <code>0x0300400C</code>, which is not a fault.', href: '04-status-reporting.md#print-state-machine', link: 'Print state machine' },
+      ],
+    },
+    catalogue: G.catalogue,
 
     glossary: G.glossary,
     commands: G.commands,

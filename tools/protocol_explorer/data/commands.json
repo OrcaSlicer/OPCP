@@ -291,7 +291,7 @@
      "result": 0
     }
    },
-   "notes": "Reply, then report <code>FAILED</code> with <code>print_error</code> <code>0x0300400C</code>, the cancel code. Ignore <code>job_id</code>.",
+   "notes": "Reply, then report cancellation using the source's representation. Ignore <code>job_id</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -532,7 +532,7 @@
      "result": 0
     }
    },
-   "notes": "Use -2 and -4 only with the meanings the error model gives them; a firmware failure is -1.",
+   "notes": "The command outcome is independent of related temperature notifications; firmware or storage failure uses -4.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "<code>support_chamber_temp_edit</code> <code>true</code> or <code>{min, max}</code> (manifest or status)",
@@ -1188,7 +1188,7 @@
    "name": "files.metadata",
    "group": "Files",
    "dir": "Slicer → Printer",
-   "purpose": "Reports a file's print time, filament and first-layer temperatures",
+   "purpose": "Reports the print time, filament and first-layer temperatures of one file, or of several at once",
    "req": {
     "files": {
      "command": "metadata",
@@ -1212,10 +1212,10 @@
      "nozzle_temp": 220
     }
    },
-   "notes": "<code>path</code> is required, as the list gives it, in the <code>gcodes</code> or <code>timelapse</code> root. The Printer derives the values from the file: <code>estimated_time</code> in seconds, <code>filament_total</code> in millimetres, <code>filament_weight_total</code> in grams; a value the file does not give is left out, and a client reads it as 0. A <code>path</code> that names a directory fails with -19.",
+   "notes": "<code>path</code> names one file, as the list gives it, in the <code>gcodes</code> or <code>timelapse</code> root. The Printer derives the values from the file: <code>estimated_time</code> in seconds, <code>filament_total</code> in millimetres, <code>filament_weight_total</code> in grams; a value the file does not give is left out, and a client reads it as 0. A <code>path</code> that names a directory fails with -19. With <code>support_files_batch</code>, a client may send <code>paths</code>, 1 to 20 paths, in place of <code>path</code>. The reply's <code>results</code> holds one entry for each entry of <code>paths</code> the Printer handled, in the order of <code>paths</code>, a repeated entry each time it appears: its <code>path</code> as sent, its own <code>result</code> and, on 0, the fields of a single reply; a missing file or a directory is an entry with -19. The files the Printer did not reach within 10 s or 64 KiB are in <code>deferred</code>, always the tail of the request, and the client asks for them again; a deferred file is no failure. <code>results</code> then <code>deferred</code> give back every entry of <code>paths</code>, so a reply to <code>paths</code> is never answered -1 for its size. The top-level <code>result</code> is 0 when every entry in <code>results</code> is 0, otherwise the first failing entry's; a reply with a failing entry still carries <code>results</code> and <code>deferred</code>, and the client takes the files read from it. Both <code>path</code> and <code>paths</code>, or a <code>paths</code> outside 1 to 20 entries, fail with -19 and no <code>results</code>. So do entries of <code>paths</code> that come to more than 48 KiB together, written as JSON strings the way the Printer's replies write them: the request is refused whole with <code>\"paths too long\"</code>, and nothing is read.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "",
+   "gate": "<code>paths</code> with manifest flag <code>support_files_batch</code> <code>true</code>",
    "gateNote": "",
    "anchor": "05-commands.md#files"
   },
@@ -1223,7 +1223,7 @@
    "name": "files.delete",
    "group": "Files",
    "dir": "Slicer → Printer",
-   "purpose": "Deletes one regular file in the gcodes root, or a timelapse video with its picture",
+   "purpose": "Deletes a regular file in the gcodes root, or a timelapse video with its picture, or several files at once",
    "req": {
     "files": {
      "command": "delete",
@@ -1240,10 +1240,10 @@
      "path": "Cube.gcode"
     }
    },
-   "notes": "Takes the <code>gcodes</code> and the <code>timelapse</code> root. In <code>timelapse</code> the file is a video, and its picture goes with it; a picture's path, and the video the Printer is still recording, answer -19. A directory fails, and so does a write the Printer refuses while a job is loaded. The reply echoes <code>path</code>.",
+   "notes": "Takes the <code>gcodes</code> and the <code>timelapse</code> root. In <code>timelapse</code> the file is a video, and its picture goes with it; a picture's path, and the video the Printer is still recording, answer -19. A directory fails, and so does a write the Printer refuses while a job is loaded. The reply echoes <code>path</code>. With <code>support_files_batch</code>, a client may send <code>paths</code>, 1 to 50 paths, in place of <code>path</code>. The Printer handles them in order, each by the rules of a single delete, and counts a file that does not exist as deleted, so a repeated request is harmless. When every entry is deleted, the reply carries <code>result</code> 0 alone. Otherwise <code>result</code> is the first failing entry's (-19 or -4), <code>failed</code> lists every entry not known to be deleted, as sent and in request order, an entry repeated in the request as often as it was sent, and <code>reason</code> names them for people; every other entry is gone. The Printer replies within the reply time of 10 s: it starts no entry once too little of that time is left, answers -4, or the result of an earlier entry that failed, with every entry it did not finish in <code>failed</code>, and starts no entry after it replies. A deletion under way when it replied may still complete, which is why <code>failed</code> means not known to be deleted; since a missing file counts as deleted, sending <code>failed</code> again is always safe. <code>failed</code> is never shortened: the Printer shortens <code>reason</code>, or leaves it out, to keep the reply under 64 KiB, so a reply to <code>paths</code> is never answered -1 for its size. A failure reply without <code>failed</code> deleted nothing: both <code>path</code> and <code>paths</code>, or a <code>paths</code> outside 1 to 50 entries, fail with -19, and so do entries of <code>paths</code> that come to more than 48 KiB together, written as JSON strings the way the Printer's replies write them, with <code>\"paths too long\"</code>.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "",
+   "gate": "<code>paths</code> with manifest flag <code>support_files_batch</code> <code>true</code>",
    "gateNote": "",
    "anchor": "05-commands.md#files"
   },
@@ -1337,18 +1337,26 @@
    "name": "info.get_print_history",
    "group": "Print history",
    "dir": "Slicer → Printer",
-   "purpose": "Reads the print jobs the Printer keeps, newest first, with totals",
+   "purpose": "Reads the print jobs the Printer keeps, newest first, searched and a page at a time, with totals",
    "req": {
     "info": {
      "command": "get_print_history",
-     "sequence_id": "20093",
-     "limit": 2
+     "sequence_id": "20099",
+     "filter": "(?i)benchy",
+     "status": [
+      "failed",
+      "cancelled"
+     ],
+     "since": 1790000000,
+     "until": 1798000000,
+     "offset": 0,
+     "limit": 1
     }
    },
    "res": {
     "info": {
      "command": "get_print_history",
-     "sequence_id": "20093",
+     "sequence_id": "20099",
      "result": 0,
      "stats": {
       "total_prints": 12,
@@ -1359,32 +1367,59 @@
       "total_print_seconds": 151200,
       "success_rate": 0.9
      },
+     "total": 2,
      "jobs": [
       {
-       "id": "000014",
-       "file_name": "benchy.gcode",
-       "status": "printing",
-       "started_time": 1800000000,
-       "ended_time": null,
-       "duration_seconds": null
-      },
-      {
-       "id": "000013",
-       "file_name": "parts/bracket.gcode",
-       "status": "completed",
-       "started_time": 1799990000,
-       "ended_time": 1799997300,
-       "duration_seconds": 7140
+       "id": "000009",
+       "file_name": "benchy_v2.gcode",
+       "status": "failed",
+       "started_time": 1797000000,
+       "ended_time": 1797001200,
+       "duration_seconds": 1180
       }
      ],
      "truncated": false
     }
    },
-   "notes": "The history lives on the Printer. <code>limit</code> 1–50, default 50. Jobs newest first, with status <code>printing</code>, <code>paused</code>, <code>completed</code>, <code>cancelled</code>, <code>failed</code> or <code>interrupted</code>; <code>ended_time</code> is null only while printing or paused, <code>duration_seconds</code> also when the Printer recorded no time, and a job found cut off (for example by a restart) is <code>interrupted</code> with <code>ended_time</code> when it was found; <code>stats</code> count every finished job the Printer keeps. The <code>info</code> object stays within 48 KiB, oldest jobs dropped first, with <code>truncated</code>. Answered from all the history the Printer keeps, never from a cached copy, also while the firmware is disconnected; a Printer with no jobs answers with <code>jobs</code> <code>[]</code> and every total <code>0</code>.",
+   "notes": "The history lives on the Printer. Jobs newest first, with status <code>printing</code>, <code>paused</code>, <code>completed</code>, <code>cancelled</code>, <code>failed</code> or <code>interrupted</code>; <code>ended_time</code> is null only while printing or paused, <code>duration_seconds</code> also when the Printer recorded no time, and a job found cut off (for example by a restart) is <code>interrupted</code> with <code>ended_time</code> when it was found. A job's <code>id</code> is 1 to 64 characters, stable on this Printer and never reused for another job. A query narrows the jobs: <code>filter</code>, an RE2 pattern of at most 256 characters, matched against <code>file_name</code> as <code>files.list</code> matches names; <code>status</code>, a list of at most 6 statuses; <code>since</code> and <code>until</code>, inclusive bounds on <code>started_time</code> in Unix seconds; <code>offset</code>, how many matching jobs to skip; <code>limit</code> 1–50, default 50. <code>total</code> counts every job that matches. An invalid <code>filter</code>, <code>status</code> (over 6 entries too), <code>since</code>, <code>until</code> or <code>offset</code> fails with -19, as does a numeric string for <code>since</code>, <code>until</code> or <code>offset</code>; <code>since</code> after <code>until</code>, or an <code>offset</code> at or past <code>total</code>, answers no jobs. The <code>info</code> object stays within 48 KiB: the Printer ends <code>jobs</code> early and sets <code>truncated</code>, and the client reads on with <code>offset</code> raised by the jobs it received. <code>stats</code> count every finished job the Printer keeps or deleted with <code>info.delete_print_history</code>, whatever the query leaves out. Answered from all the history the Printer keeps, never from a cached copy, also while the firmware is disconnected; a Printer with no jobs answers with <code>jobs</code> <code>[]</code> and <code>total</code> <code>0</code>, and every total in <code>stats</code> <code>0</code> unless deleted jobs are still counted there.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",
    "anchor": "05-commands.md#infoget_print_history",
+   "gateNote": ""
+  },
+  {
+   "name": "info.delete_print_history",
+   "group": "Print history",
+   "dir": "Slicer → Printer",
+   "purpose": "Deletes jobs from the print history by id, by start time or all at once",
+   "req": {
+    "info": {
+     "command": "delete_print_history",
+     "sequence_id": "20104",
+     "ids": [
+      "000013",
+      "000012",
+      "000014"
+     ]
+    }
+   },
+   "res": {
+    "info": {
+     "command": "delete_print_history",
+     "sequence_id": "20104",
+     "result": -19,
+     "reason": "not deleted: 000014 (the job is still running)",
+     "failed": [
+      "000014"
+     ]
+    }
+   },
+   "notes": "Takes exactly one form: <code>ids</code>, 1 to 50 job ids of 1 to 64 characters, as <code>info.get_print_history</code> gives them; a range, <code>since</code>, <code>until</code> or both, inclusive bounds on <code>started_time</code> in Unix seconds; or <code>all</code> <code>true</code>. Unlike other booleans, <code>all</code> takes only <code>true</code>, because it deletes every job; any other value fails with -19. Deletion is permanent, and reaches only the jobs that <code>info.get_print_history</code> returns to the same sender. A job that is printing or paused is never deleted: named by id it fails with -19, and a range or <code>all</code> leaves it in place. An id the Printer does not hold, or one the history would not return to this sender, counts as deleted. By ids, success is <code>result</code> 0 alone; otherwise <code>result</code> is the first failing id's, <code>failed</code> lists the ids not known to be deleted, as sent and in request order, an id repeated in the request as often as it was sent, and <code>reason</code> names them for people. The Printer replies within the reply time of 10 s: it starts no id once too little of that time is left, answers -4, or the result of an earlier id that failed, with every id it did not finish in <code>failed</code>, and starts no id after it replies. A deletion under way when it replied may still complete; since an id already gone counts as deleted, sending <code>failed</code> again is always safe. By range or <code>all</code>, the reply gives <code>deleted</code>, how many jobs the Printer knows it deleted, 0 when none matched. A Printer that runs short of the reply time answers -4 with <code>deleted</code> so far, as it does after a history-store failure; it starts no deletion after it replies, though one under way may still complete, and the client sends the request again to delete the rest. None or several forms, an <code>ids</code> outside 1 to 50 entries or with an invalid id, or a <code>since</code> or <code>until</code> that is not a JSON integer, fail with -19 and delete nothing. Deleting jobs does not change <code>stats</code>, which go on counting the deleted jobs. An Action: not safe to repeat blindly, since a repeated range or <code>all</code> can delete jobs that finished in between.",
+   "level": "4",
+   "levelName": "4 · Printable (optional)",
+   "gate": "manifest flag <code>support_print_history_delete</code> <code>true</code>",
+   "anchor": "05-commands.md#infodelete_print_history",
    "gateNote": ""
   },
   {
@@ -1725,7 +1760,7 @@
      "file_count": 6
     }
    },
-   "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. The reply carries <code>is_enough</code> and <code>file_count</code> and does not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
+   "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. A success reply carries <code>is_enough</code> and <code>file_count</code>; a failure may omit them. A reply need not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
    "level": "6",
    "levelName": "6 · Camera",
    "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), before a print that records a timelapse",

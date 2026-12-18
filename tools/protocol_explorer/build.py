@@ -21,7 +21,7 @@ def read(name: str) -> str:
 
 
 def generated() -> str:
-    """Inline data/*.json as window.OPCP_GEN. flows.json (reviewed) wins over flows.draft.json."""
+    """Inline data/*.json and the OPCP catalogue as window.OPCP_GEN. flows.json (reviewed) wins over flows.draft.json."""
     import json
     gen = {}
     data_dir = ROOT / "data"
@@ -30,6 +30,10 @@ def generated() -> str:
     if "flows" not in gen and "flows.draft" in gen:
         gen["flows"] = gen["flows.draft"]
     gen.pop("flows.draft", None)
+    # The OPCP catalogue is read where the specification publishes it, so the page always shows its entries.
+    catalogue = ROOT.parents[1] / "catalogs" / "hms_en_opcp.json"
+    if catalogue.exists():
+        gen["catalogue"] = json.loads(catalogue.read_text(encoding="utf-8"))
     return "window.OPCP_GEN = " + json.dumps(gen, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + ";\n"
 
 
