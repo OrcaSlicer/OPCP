@@ -218,6 +218,33 @@
    "gateNote": ""
   },
   {
+   "name": "event.command.result",
+   "group": "Session",
+   "dir": "Printer → Slicer",
+   "purpose": "Says how a command ended after its reply",
+   "req": {
+    "event": {
+     "event": "command.result",
+     "outcome": {
+      "namespace": "print",
+      "command": "gcode_line",
+      "sequence_id": "20011",
+      "result": 0,
+      "output": [
+       "T:25.0 /0.0 B:25.1 /0.0"
+      ]
+     }
+    }
+   },
+   "res": null,
+   "notes": "Sent when a command answered with <code>result</code> 0 then fails, with -4 or -6020, and when a <code>print.gcode_line</code> script ends, with its <code>output</code>. Other commands that succeed get none: status shows them. <code>outcome</code> names the command, so that nothing beside <code>event</code> looks like a reply.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "",
+   "anchor": "05-commands.md#eventcommandresult",
+   "gateNote": ""
+  },
+  {
    "name": "print.pause",
    "group": "Print control",
    "dir": "Slicer → Printer",
@@ -259,12 +286,10 @@
     "print": {
      "command": "resume",
      "sequence_id": "20018",
-     "result": 0,
-     "running": true,
-     "reason": "accepted; still running"
+     "result": 0
     }
    },
-   "notes": "Reply, then report <code>RUNNING</code>. Outside <code>PAUSE</code>, change nothing and answer <code>result</code> -19. Sent to handle a device error, it also carries the error code in <code>err</code>.",
+   "notes": "Reply at once, then report <code>RUNNING</code> when the firmware has resumed, which can take minutes. Outside <code>PAUSE</code>, change nothing and answer <code>result</code> -19. Sent to handle a device error, it also carries the error code in <code>err</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -532,7 +557,7 @@
      "result": 0
     }
    },
-   "notes": "The command outcome is independent of related temperature notifications; firmware or storage failure uses -4.",
+   "notes": "The command outcome is independent of related temperature notifications.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "<code>support_chamber_temp_edit</code> <code>true</code> or <code>{min, max}</code> (manifest or status)",
@@ -560,7 +585,7 @@
      "result": 0
     }
    },
-   "notes": "Either <code>dir</code> and <code>distance</code> (a jog) or <code>position</code> (a move to a position, in G-code coordinates), for <code>axis</code> X, Y or Z. Apply <code>dir</code> as given. Refuse with -19 while printing, for an axis that is not homed and for a request with both forms or neither; -4 when the firmware refuses. The Slicer homes with <code>print.home</code>; extruding is <code>print.set_extrusion_length</code>.",
+   "notes": "Either <code>dir</code> and <code>distance</code> (a jog) or <code>position</code> (a move to a position, in G-code coordinates), for <code>axis</code> X, Y or Z. Apply <code>dir</code> as given. Refuse with -19 while printing, for an axis that is not homed and for a request with both forms or neither; <code>event.command.result</code> reports a move the firmware refuses. The Slicer homes with <code>print.home</code>; extruding is <code>print.set_extrusion_length</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -586,7 +611,7 @@
      "result": 0
     }
    },
-   "notes": "<code>axes</code> holds the letters <code>x</code>, <code>y</code> and <code>z</code>; absent or <code>\"\"</code> homes all three. Refused with -19 while a job is preparing or printing, for <code>z</code> while a job is paused, and while another homing runs. May reply <code>\"running\": true</code>; status <code>home_state</code> then reports <code>homing</code>, <code>idle</code> or <code>failed</code>, and <code>homed_axes</code> the homed axes.",
+   "notes": "<code>axes</code> holds the letters <code>x</code>, <code>y</code> and <code>z</code>; absent or <code>\"\"</code> homes all three. Refused with -19 while a job is preparing or printing, for <code>z</code> while a job is paused, and while another homing runs. Answered once the homing command was successfully sent to the firmware; status <code>home_state</code> then reports <code>homing</code>, <code>idle</code> or <code>failed</code>, and <code>homed_axes</code> the homed axes.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -614,7 +639,7 @@
      "result": 0
     }
    },
-   "notes": "<code>length</code> is in millimetres, negative to retract; <code>speed</code>, optional, in mm/s. <code>extruder_index</code> must be the current tool when the extrusion runs, or the Printer refuses with -19, as it does while printing and for an extrusion the firmware would refuse.",
+   "notes": "<code>length</code> is in millimetres, negative to retract; <code>speed</code>, optional, in mm/s. <code>extruder_index</code> must be the current tool, or the Printer refuses with -19, as it does while printing and for an extrusion the firmware would refuse.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -662,13 +687,10 @@
     "print": {
      "command": "gcode_line",
      "sequence_id": "20011",
-     "result": 0,
-     "output": [
-      "T:25.0 /0.0 B:25.1 /0.0"
-     ]
+     "result": 0
     }
    },
-   "notes": "Pass the script to the firmware unchanged. A client sends every standard control as its own command. A script with <code>M112</code> is an emergency stop that skips the queue and any command rate limit; a client that offers an emergency stop sends <code>print.emergency_stop</code>.",
+   "notes": "Pass the script to the firmware unchanged and answer at once; <code>event.command.result</code> reports its end, with the console output. A client sends every standard control as its own command. A script with <code>M112</code> is an emergency stop that skips the queue and any command rate limit; a client that offers an emergency stop sends <code>print.emergency_stop</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -1786,7 +1808,7 @@
      "result": 0
     }
    },
-   "notes": "The Printer replies once the room is free, and status <code>device.cam.tl_free_kb</code> reports it; a client sends the print after the reply.",
+   "notes": "The Printer replies once the room is free, or earlier when the deletions would take long, and status <code>device.cam.tl_free_kb</code> reports it; a client sends the print after the reply.",
    "level": "6",
    "levelName": "6 · Camera",
    "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), before a print that records a timelapse",

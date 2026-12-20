@@ -11,7 +11,7 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 3. MUST confine every client path to its root, write only in the `gcodes` root, and start every name the Slicer uploads ([The `gcodes` root](#the-gcodes-root)).
 4. MUST answer `files.space` with available bytes in `free_bytes` ([Free space](#free-space)).
 5. MUST store each upload atomically at its commit under the path it names, replacing an existing file, and answer `201` only once the file is in place, `verify_job.gcode` included ([Uploading a file](#uploading-a-file), [Connectivity check upload](#connectivity-check-upload)).
-6. MUST, on `print.project_file`, start the plate it names from the stored `.gcode.3mf`, and on `print.gcode_file`, the legacy form, the named stored `.gcode`, each with any `filament_mapping` applied, then reply ([Starting a print](#starting-a-print)).
+6. MUST, on `print.project_file`, start the plate it names from the stored `.gcode.3mf`, and on `print.gcode_file`, the legacy form, the named stored `.gcode`, each with any `filament_mapping` applied, and reply once the start was successfully sent to the firmware ([Starting a print](#starting-a-print)).
 7. MUST reflect the started job in `print.push_status` promptly, through to `FINISH` or `FAILED`, and SHOULD give in `gcode_file` the path of the file the job started from ([Job status](#job-status-in-printpush_status)).
 8. MUST pause, resume and stop the job, and MUST change nothing when a command has nothing to act on ([Job control](#job-control-pause-resume-stop)).
 9. MUST answer `files.list`, `files.metadata` and `files.delete`, and serve the download with ranges and with `part=thumbnail` ([Listing a directory](#listing-a-directory), [File metadata](#file-metadata), [Deleting and moving files](#deleting-and-moving-files), [Downloading a file](#downloading-a-file)).
@@ -591,11 +591,11 @@ Two commands start a file that is already in the `gcodes` root. `print.project_f
 ### What the Printer does
 
 1. Resolve the file, the `file` of `print.project_file` or the `param` of `print.gcode_file`, inside `gcodes` under the [confinement rules](#the-gcodes-root). If the file does not exist, answer an error. The Printer MUST NOT fall back to whatever file the firmware might find under that name.
-2. Refuse the start while a job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)). The Slicer's print dialog counts these states as printing and starts no print in them, but other clients may.
+2. Refuse the start while a job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)). The Slicer's print dialog counts these states as printing and starts no print in them, but other clients may. Refuse it too while an earlier start waits in the firmware, behind a script for example: from the moment a start was successfully sent to the firmware until status shows its job or the start has failed.
 3. For `print.project_file`, open the archive and take the plate's G-code that `param` names, refusing a file that is not a `.gcode.3mf` and a plate the archive holds no G-code for. For `print.gcode_file`, refuse a `.gcode.3mf`, which starts only with `print.project_file`.
 4. Check the job options, if present: refuse an option the Printer does not offer, or a value above the level of its flag ([Job options](#job-options)).
 5. Apply `filament_mapping`, if present, before the start ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)).
-6. Start the print, carrying out the job options, then answer.
+6. Send the start to the firmware, carrying out the job options, and answer once it was successfully sent. The answer does not wait for the start G-code, which may heat the bed and nozzle for minutes ([Firmware commands](03-message-envelope.md#firmware-commands)).
 
 ### `print.project_file`
 
@@ -676,7 +676,7 @@ The Printer refuses a start that carries an option its flags do not offer, or a 
 
 ### Reply
 
-The success reply means the firmware accepted the start:
+The success reply means that the Printer checked the start and successfully sent it to the firmware:
 
 ```json
 {"print":{"command":"project_file","sequence_id":"20051","result":0}}
@@ -694,13 +694,21 @@ The success reply means the firmware accepted the start:
 | `print.project_file` for a file that is not a `.gcode.3mf`, or a plate the archive holds no G-code for | -19 | no |
 | `print.gcode_file` for a `.gcode.3mf` | -19 | no |
 | A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` | -19 | no |
+| An earlier start was successfully sent to the firmware, and status does not show its job yet | -19 | yes, once that start has failed |
 | Mapping invalid, or not supported by the Printer | -19 | no |
 | A job option the Printer does not offer, or a value above the level of its flag ([Job options](#job-options)) | -19 | no |
-| Print state unknown, or start outcome ambiguous | -4 | yes, once `print.push_status` shows whether the job started |
-| Firmware refusal or error | -4 | only when the cause is transient |
+| Print state unknown | -4 | yes, once `print.push_status` shows the state |
+| The start could not be sent to the firmware, or its mapping could not be applied first | -4 | only when the cause is transient |
+| The firmware is not connected | -6020 | yes, after reconnect |
 | Command not supported | -19 (`reason: "unsupported command"`) | no |
 
-The Slicer does not wait for this reply and never sends a start again on its own: the Retry column tells a client that reads the reply, or its user, whether a new start can succeed. Progress after the start is visible only through `print.push_status` ([Job status](#job-status-in-printpush_status)), so a Printer MUST reflect a started print in its status promptly.
+A start that fails after its reply is reported by [`event.command.result`](05-commands.md#eventcommandresult): with `-4` when the firmware refused it, and with `-6020` when the firmware disconnected or restarted before the job showed, so that whether the job started is unknown until status shows it. Once status shows the job, the start has succeeded, and a later fault is the job's ([Outcome after the reply](03-message-envelope.md#outcome-after-the-reply)).
+
+```json
+{"event":{"event":"command.result","outcome":{"namespace":"print","command":"project_file","sequence_id":"20051","result":-4,"reason":"the firmware refused the start"}}}
+```
+
+The Slicer does not wait for the reply and never sends a start again on its own: the Retry column tells a client that reads the reply, or its user, whether a new start can succeed. Progress after the start is visible only through `print.push_status` ([Job status](#job-status-in-printpush_status)), so a Printer MUST reflect a started print in its status promptly.
 
 ## Job status in `print.push_status`
 
@@ -733,9 +741,9 @@ The status chapter owns the full [field registry](04-status-reporting.md#field-r
 
 | Command | Printer action | Reply | Status effect |
 |---|---|---|---|
-| `pause` | Pause the running job | Success once the firmware paused | `gcode_state` → `PAUSE` |
-| `resume` | Resume a paused job | Success once resumed | `gcode_state` → `RUNNING` |
-| `stop` | Cancel the running or paused job | Success once cancelled | `gcode_state` → `FAILED` |
+| `pause` | Pause the running job | Success once the pause was successfully sent to the firmware | `gcode_state` → `PAUSE` |
+| `resume` | Resume a paused job | Success once the resume was successfully sent to the firmware | `gcode_state` → `RUNNING` |
+| `stop` | Cancel the running or paused job | Success once the cancel was successfully sent to the firmware | `gcode_state` → `FAILED` |
 
 Which command acts in which `gcode_state`, and what the Printer replies:
 
@@ -745,7 +753,7 @@ Which command acts in which `gcode_state`, and what the Printer replies:
 | `PAUSE` | Nothing to act on | Resumes: success, then `RUNNING` | Cancels: success, then `FAILED` |
 | `IDLE`, `FINISH`, `FAILED` | Nothing to act on | Nothing to act on | Nothing to act on |
 
-The reply comes before the status change: send the reply, then the status report with the new `gcode_state`. When the firmware has not finished the action within the reply time, the reply is an ack with `"running": true`, and the status change follows when the firmware finishes ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). Where the command acts and the firmware refuses it, the reply is `result` `-4` and MAY include the firmware's reason. These are action commands: the Printer MUST NOT repeat them on its own, and the Slicer does not retry them. The rule for repeated requests is in [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency).
+The reply comes before the status change: send the reply, then the status report with the new `gcode_state` when the firmware has finished the action, which can take minutes for a resume that reheats the nozzle ([Firmware commands](03-message-envelope.md#firmware-commands)). Where the firmware refuses or fails the action, the state does not change, and [`event.command.result`](05-commands.md#eventcommandresult) reports it with `result` `-4` and MAY include the firmware's reason. These are action commands: the Printer MUST NOT repeat them on its own, and the Slicer does not retry them. The rule for repeated requests is in [Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency).
 
 *Nothing to act on* (pause outside `RUNNING`, resume outside `PAUSE`, stop with no job running or paused): the command MUST leave the job and the state unchanged, and MUST NOT change what a later command does. It SHOULD be answered `result -19` with a `reason`, since nothing ran ([Input validation](11-security.md#input-validation-and-path-confinement)). The Slicer never reads the reply, so a Printer that answers `success` still interoperates.
 
@@ -815,7 +823,7 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Answer `files.space` with `free_bytes` as a nonnegative integer.
 - [ ] Take an upload in three requests: create, a `PUT` of exactly `size` bytes, commit. Accept at least 1 GiB, store the file atomically at the commit, replacing an existing file, answer `201` only once it is in place, and answer a repeated commit with the upload's outcome.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
-- [ ] Implement `print.project_file` and `print.gcode_file`: confine `file` and `param` to `gcodes` (no escape, no dotfile, refusing a name only for a control character, whitespace, `;`, `#`, `*` or `\`), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), print the plate `print.project_file` names and refuse a `.gcode.3mf` on `print.gcode_file`, apply an optional `filament_mapping`, start, then reply.
+- [ ] Implement `print.project_file` and `print.gcode_file`: confine `file` and `param` to `gcodes` (no escape, no dotfile, refusing a name only for a control character, whitespace, `;`, `#`, `*` or `\`), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`) or an earlier start has yet to show its job, print the plate `print.project_file` names and refuse a `.gcode.3mf` on `print.gcode_file`, apply an optional `filament_mapping`, send the start to the firmware, reply once it was successfully sent, and report a start that fails after that with `event.command.result`.
 - [ ] Carry out each job option whose flag you report, report each step as its stage, and refuse a start that carries an option you do not offer with `-19`.
 - [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, as `subtask_name` that file's name, and for a `print.project_file` job the plate's `N` as `plate_idx`.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.

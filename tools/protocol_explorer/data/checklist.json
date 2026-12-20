@@ -124,11 +124,11 @@
    },
    {
     "id": "controllable-9",
-    "text": "Answer <code>result</code> -19 for rejected requests, -4 for firmware failures, -1 for unavailable subsystems, -6020 with no firmware."
+    "text": "Answer <code>result</code> -19 for rejected requests, -4 for firmware or storage failures, -1 for unavailable subsystems, -6020 with no firmware."
    },
    {
     "id": "controllable-10",
-    "text": "Acknowledge a <code>pause</code>, <code>resume</code>, <code>stop</code>, <code>home</code> or <code>gcode_line</code> that the firmware has not finished within 10 s with <code>\"running\": true</code> and a <code>reason</code>, never with a failure."
+    "text": "Answer a firmware command as soon as it was successfully sent to the firmware, and with a failure only when it was not sent and never will be. Publish <code>event.command.result</code> when a command then fails, and when a <code>gcode_line</code> script ends, with its <code>output</code>."
    },
    {
     "id": "controllable-11",

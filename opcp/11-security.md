@@ -8,7 +8,7 @@ This chapter states what OPCP protects, what it leaves open, and the duties a Pr
 
 - On the LAN the only credential is one shared access code, which authenticates the MQTT session, crosses the network in clear like all other LAN traffic, and gives whoever has it full control of the Printer ([Trust model](#trust-model)).
 - Every byte transfer requires the access code as `X-Api-Key`; without TLS the code and the files cross the network in clear. The identity endpoints do not require it ([Trust model](#trust-model)).
-- On the LAN every reply and every status report reaches every connected client ([Trust model](#trust-model)).
+- On the LAN every reply, status report and event reaches every connected client ([Trust model](#trust-model)).
 - Refuse a wrong access code, and generate the code randomly ([LAN credentials](#lan-credentials)).
 - Make the request topic publish-only and the report topic subscribe-only, and refuse cross-origin WebSocket upgrades ([Topic and endpoint permissions](#topic-and-endpoint-permissions)).
 - Serve plain `ws://` on the LAN ([Transport security (TLS)](#transport-security-tls)).
@@ -68,7 +68,7 @@ A Printer MUST NOT write any of the following to a log, a report, a trace or a d
 
 A Printer MUST NOT publish a URL that embeds credentials, and MUST NOT publish one with the credential masked: a client cannot use a masked URL and fails silently. It omits the URL instead. A URL whose host is a loopback or unspecified address points a remote client at its own machine: the Printer rewrites that host to its LAN address, and omits the URL while it knows none. [`streams` entries](08-camera.md#streams-entries) applies this rule to `ipcam.streams`.
 
-Treat every `push_status` and every reply as visible to every connected client: a client may also write every report and reply it receives to its logs.
+Treat every `push_status`, every reply and every event, the console output in a `command.result` included, as visible to every connected client: a client may also write everything it receives to its logs.
 
 ## Rate limiting
 
@@ -94,7 +94,7 @@ A Printer that implements everything above still exposes the following on a LAN 
 - A passive observer of a `ws://` session or an `http://` upload learns the access code, and with it full control of the Printer, including arbitrary G-code and heater targets.
 - Whatever the Printer serves over HTTP without a credential is open to every host in the address ranges it trusts. Read endpoints that skip the `Host` check are also open, through DNS rebinding, to web pages that those hosts' browsers load.
 - An active attacker can answer discovery for a printer that is not theirs or intercept a `ws://` session ([Discovery](01-discovery.md)).
-- Any client holding the access code sees every reply and every report from every other client.
+- Any client holding the access code sees every reply, report and event, those for other clients' commands included.
 - An attacker can try access codes as fast as the Printer accepts CONNECT attempts. A short or predictable code, such as a fixed default, falls quickly; a long random code does not.
 
 Version 1.1 defines no LAN TLS ([TLS](02-lan-connection.md#tls)). Owners who need more protection keep printers on a network segment of their own, and do not expose the Printer's ports beyond the LAN.
