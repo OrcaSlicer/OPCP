@@ -90,7 +90,7 @@
     },
     "Result": {
       "type": "integer",
-      "description": "In a reply, 0 when the Printer carried the command out or handed it to the printer firmware; in command.result, 0 when the command succeeded. Known failure outcomes are negative; receivers treat any unknown nonzero value as failure (OPCP, Message envelope: Reply fields, Error model, Outcome after the reply)."
+      "description": "In a reply, 0 when the Printer carried the command out or successfully sent it to the printer firmware; in command.result, 0 when the command succeeded. Known failure outcomes are negative; receivers treat any unknown nonzero value as failure (OPCP, Message envelope: Reply fields, Error model, Outcome after the reply)."
     },
     "Code32": {
       "type": "integer",

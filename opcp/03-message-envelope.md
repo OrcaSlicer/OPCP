@@ -21,7 +21,7 @@ Every OPCP command, reply, status report and event is one JSON object carried as
 13. SHOULD accept numeric strings for integers and `0`/`1` for booleans ([Value conventions](#value-conventions)).
 14. MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB on the LAN, and MUST keep every reply, status report and event under 64 KiB serialized ([Size limits](#size-limits)).
 15. MUST leave out a field that has no value and MUST NOT send `null` for it, unless the field's definition allows `null` ([Value conventions](#value-conventions)).
-16. MUST answer a firmware command as soon as it has handed the command to the printer firmware, without waiting for the firmware's result, and MUST answer it as a failure only when the firmware was not handed the command and never will be ([Firmware commands](#firmware-commands)).
+16. MUST answer a firmware command as soon as it has successfully sent the command to the printer firmware, without waiting for the firmware's result, and MUST answer it as a failure only when the command was not sent to the firmware and never will be ([Firmware commands](#firmware-commands)).
 17. MUST publish `command.result` when a command it answered with `result` `0` then fails, and when a `print.gcode_line` script ends ([Outcome after the reply](#outcome-after-the-reply)).
 
 ## Envelope
@@ -111,7 +111,7 @@ A Printer MUST send exactly one reply per accepted request, on the report topic.
 |---|---|---|---|
 | `command` | string | Yes | The request's command name. |
 | `sequence_id` | string | Yes | The request's `sequence_id`, unchanged. |
-| `result` | integer | Yes | `0` when the Printer carried the command out, or handed it to the printer firmware ([Firmware commands](#firmware-commands)), or accepted timelapse deletions that it finishes after the reply ([Ordering and timeouts](#ordering-and-timeouts)); a negative code from the [error table](#error-model) when it did not. Receivers treat any unrecognized nonzero value as failure. |
+| `result` | integer | Yes | `0` when the Printer carried the command out, or successfully sent it to the printer firmware ([Firmware commands](#firmware-commands)), or accepted timelapse deletions that it finishes after the reply ([Ordering and timeouts](#ordering-and-timeouts)); a negative code from the [error table](#error-model) when it did not. Receivers treat any unrecognized nonzero value as failure. |
 | `reason` | string | No | Supplemental human-readable text, on success or failure. MUST NOT contain an absolute path on the Printer's host: every subscriber reads it. |
 | `err_code` | integer | No | A device condition related to this request, on success or failure, in the layout of [Device conditions](14-error-identifiers.md#device-conditions). It does not decide `result`, and it does not set or clear status `print_error` or `hms`. It opens none of the [error-dialog commands](05-commands.md#error-dialog), which answer status `print_error` alone. |
 | command data | any | Per command | Result data (`module`, `free_bytes`, `entries`, …) as listed in the [Command reference](05-commands.md). |
@@ -137,7 +137,7 @@ A rejected chamber request with an applicable OPCP condition, without explanator
 Rules:
 
 - A reply carries the reply fields its command defines (for example `nozzle_diameter` in the `print.extrusion_cali_get` reply) and otherwise SHOULD NOT echo the request's parameters: a client may take echoed parameters as the new state, and a partial or early echo can then show wrong values until the next status report. Two commands are exceptions. The success reply of `print.ams_filament_setting` SHOULD carry the complete slot as stored, which a client shows the edit from ([Slot editing](06-filament.md#slot-editing)). The reply of a `camera.*` command MAY echo `control` or `resolution`, which a client then takes as the new value ([Camera control commands](08-camera.md#camera-control-commands)). For every other command a plain ack is always safe.
-- A reply to a firmware command says that the firmware was handed the command, not that the command has ended ([Firmware commands](#firmware-commands)).
+- A success reply to a firmware command says that the command was successfully sent to the firmware, not that it has ended ([Firmware commands](#firmware-commands)).
 - Replies to different requests MAY arrive in any order. The Slicer never waits on one reply before sending the next request.
 
 ## Error model
@@ -148,9 +148,9 @@ Decisions are made from codes, not from text. A Printer SHOULD report a related 
 
 | `result` | Meaning | Retry |
 |---|---|---|
-| `0` | Success. In a reply to a firmware command, the firmware was handed the command. | — |
+| `0` | Success. In a reply to a firmware command, the command was successfully sent to the firmware. | — |
 | `-19` | Request rejected: unknown or unsupported command, missing or invalid field, file not found, capability not available, action not allowed in the current printer state, malformed `sequence_id`. | No |
-| `-4` | The printer firmware or storage failed the action (a firmware error such as `"Must home axis first"`, an I/O or record-store failure). In a reply to a firmware command, the Printer could not hand the command to the firmware, or could not tell whether it may. | Only when the cause is transient |
+| `-4` | The printer firmware or storage failed the action (a firmware error such as `"Must home axis first"`, an I/O or record-store failure). In a reply to a firmware command, the Printer could not send the command to the firmware, or could not check whether it may. | Only when the cause is transient |
 | `-1` | A Printer subsystem needed by the command is unavailable or failed (capability source, settings or update manager), or a reply was too large ([Size limits](#size-limits)). | Later |
 | `-6020` | The printer firmware is not connected to the Printer service. In a `command.result`, the firmware disconnected or restarted before the command ended, which may have run in part. | Yes, after reconnect; after a `command.result`, only once status shows what the command did |
 
@@ -227,21 +227,23 @@ A Slicer publishes a command and learns from the reply whether it was accepted, 
 
 ## Firmware commands
 
-A **firmware command** is one whose work the Printer hands to the printer firmware: G-code, motion, heating, fans and lights, job control, a print start, a filament change, a calibration run. Which commands these are depends on the Printer; `print.gcode_line` always is one. A Printer that is its own firmware hands a command over when it queues the command to run. A command the Printer carries out itself, such as a file command, a slot edit or a setting it keeps, is not, and neither is one whose reply carries data from the firmware, such as [`print.extrusion_cali_get`](05-commands.md#printextrusion_cali_get), which is answered once the Printer has the data.
+A **firmware command** is one that the Printer sends on to the printer firmware to carry out: G-code, motion, heating, fans and lights, job control, a print start, a filament change, a calibration run. Which commands these are depends on the Printer; `print.gcode_line` always is one. A command the Printer carries out itself, such as a file command, a slot edit or a setting it keeps, is not, and neither is one whose reply carries data from the firmware, such as [`print.extrusion_cali_get`](05-commands.md#printextrusion_cali_get), which is answered once the Printer has the data.
 
-Firmware may report a command's result only when the whole macro, homing or script has finished, and a heat-and-wait, a homing or a resume that reheats the nozzle and purges can take minutes. The reply to a firmware command therefore says whether the firmware was handed the command, and nothing about how it ends:
+A command is **successfully sent to the firmware** once the Printer has written the whole of it to its connection with the firmware without an error, or, in a Printer that is its own firmware, once it has queued the command to run. The firmware need not have started the command, finished it or answered it.
+
+Firmware may report a command's result only when the whole macro, homing or script has finished, and a heat-and-wait, a homing or a resume that reheats the nozzle and purges can take minutes. The reply to a firmware command therefore says whether the command was successfully sent to the firmware, and nothing about how it ends:
 
 | What happened | Reply |
 |---|---|
 | The Printer refused the command by its own checks: a missing or invalid field, the job state, an axis that is not homed | `-19`, or the code the command's entry gives |
-| The firmware is not connected | `-6020` |
-| The Printer could not hand the command to the firmware, or could not check that it may | `-4` |
-| The firmware was handed the command | `0` |
+| The firmware is not connected, or the connection broke before the whole command was written | `-6020` |
+| The Printer could not send the command to the firmware, or could not check whether it may | `-4` |
+| The command was successfully sent to the firmware | `0` |
 
-- The Printer MUST reply as soon as it has handed the command over. It MUST NOT wait for the firmware's result.
-- A failure reply means that the firmware was not handed the command and never will be. A Printer that cannot hand a command over within the reply time MUST drop it for good before it answers, and MUST NOT hand over a command it has answered as a failure.
-- A Printer that cannot tell whether the firmware received a command, because the connection broke while it was sent, answers `0` and then reports the command as ended with `-6020` ([Outcome after the reply](#outcome-after-the-reply)).
-- The Printer SHOULD hand firmware commands over in the order they arrive, whichever client sent them, and SHOULD NOT hold one back until an earlier one has ended: the firmware runs what it is handed in order. A command that waits for nothing from the firmware, such as a read or a file command, SHOULD NOT wait behind one that does.
+- The Printer MUST reply as soon as the command was successfully sent to the firmware. It MUST NOT wait for the firmware's result.
+- A failure reply means that the command was not sent to the firmware and never will be. A Printer that cannot send a command within the reply time MUST drop it for good before it answers, and MUST NOT send a command that it has answered as a failure.
+- When the connection to the firmware breaks before the whole command was written, the command was not sent, and the reply is `-6020`. Only a Printer that cannot rule out that the firmware received the whole command treats it as sent: it answers `0`, then reports `-6020` in a `command.result` ([Outcome after the reply](#outcome-after-the-reply)).
+- The Printer SHOULD send commands to the firmware in the order they arrive, whichever client they come from, and SHOULD NOT hold one back until an earlier one has ended: the firmware runs the commands it receives in order. A command that waits for nothing from the firmware, such as a read or a file command, SHOULD NOT wait behind one that does.
 - The Printer checks a command against the state at the time it handles it, not the state an earlier command will leave. A client that homes an axis and then moves it waits until `home_state` leaves `"homing"`.
 
 ## Outcome after the reply
@@ -347,7 +349,7 @@ On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger 
 - [ ] Answer unknown commands and inbound `push_status` with `result -19`.
 - [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans except where a field takes only JSON integers or another value.
 - [ ] Execute one client's commands in arrival order, let `print.emergency_stop` and `M112` bypass any queue and any command rate limit, and reply within 10 s.
-- [ ] Answer a firmware command with `result` `0` as soon as the firmware was handed it, without waiting for the firmware's result, and with a failure only when the firmware was not handed it and never will be.
+- [ ] Answer a firmware command with `result` `0` as soon as it was successfully sent to the firmware, without waiting for the firmware's result, and with a failure only when it was not sent and never will be.
 - [ ] Publish `command.result` after the reply when a command then fails (`-4`, or `-6020` when the firmware disconnected or restarted), and when a `print.gcode_line` script ends, with its `output`; at most one per command, and none for another command that succeeds.
 - [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` or `info.get_print_history` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s).
 - [ ] If you send `t_utc` (milliseconds, an integer), put it at the top level of a status report, beside `print`.

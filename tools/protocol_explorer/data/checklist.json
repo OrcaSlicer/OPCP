@@ -128,7 +128,7 @@
    },
    {
     "id": "controllable-10",
-    "text": "Answer a firmware command as soon as the firmware was handed it, and with a failure only when it never will be. Publish <code>event.command.result</code> when a command then fails, and when a <code>gcode_line</code> script ends, with its <code>output</code>."
+    "text": "Answer a firmware command as soon as it was successfully sent to the firmware, and with a failure only when it was not sent and never will be. Publish <code>event.command.result</code> when a command then fails, and when a <code>gcode_line</code> script ends, with its <code>output</code>."
    },
    {
     "id": "controllable-11",

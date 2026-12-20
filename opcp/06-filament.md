@@ -499,7 +499,7 @@ The example carries only the flags this chapter is about. The rest of the reply,
 
 ## Slot editing
 
-All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Failures use a negative `result` and MAY include `reason`; `result` −19 is a validation or capability refusal, and −4 is a firmware or storage failure ([Error model](03-message-envelope.md#error-model)). A load, an unload, a drying or a print start is answered once the firmware was handed it, and one that fails after that is reported by [`event.command.result`](05-commands.md#eventcommandresult) ([Firmware commands](03-message-envelope.md#firmware-commands)).
+All commands in this chapter use the `print` namespace and the envelope, `sequence_id` echo and ack/error shapes of [Message envelope](03-message-envelope.md). Failures use a negative `result` and MAY include `reason`; `result` −19 is a validation or capability refusal, and −4 is a firmware or storage failure ([Error model](03-message-envelope.md#error-model)). A load, an unload, a drying or a print start is answered once it was successfully sent to the firmware, and one that fails after that is reported by [`event.command.result`](05-commands.md#eventcommandresult) ([Firmware commands](03-message-envelope.md#firmware-commands)).
 
 ### `print.ams_filament_setting` — write a slot record
 
@@ -667,7 +667,7 @@ When a print starts, the Slicer can tell the Printer which slot to use for each 
 - Entries may arrive in any order (the Slicer sends them in ascending `filament_index`). When the job changes to filament *n*, the Printer feeds from the slot mapped to *n*, and filament *n* prints with the entry's `extruder_id`, or, without one, with the one tool its slot reaches ([Units](#units)); how the Printer's tool-change handling achieves that is its own.
 - Whenever an entry names a tool, the Printer refuses it with `result` −19 if its slot cannot reach that tool, so a start chosen before a unit moved to another tool is refused rather than printed there. It also refuses an entry for a slot that reaches several tools without naming one, and, on a Printer with more than 15 tools, an entry that names a tool other than 0 or whose slot cannot reach tool 0, whether or not it names a tool.
 - The map is job-scoped: the Printer MUST NOT write it into slot records and MUST NOT report it in status. It replaces any map of a previous job and ends when the job reaches a terminal state (finished, cancelled, failed). A later unmapped start MUST NOT inherit a previous map.
-- The Printer MUST apply the map atomically with the start: either the whole map is in force and the print starts, or the start fails, in its reply or in a `command.result`, and no print starts. Installing the map is part of handing over the start: a Printer that installs it through the firmware either waits for the firmware to confirm it, within the reply time, before it hands over the start, or hands over both together. A request refused before the Printer begins to install the map leaves the map state as it was. After that point a failed request leaves no usable map behind: the Printer clears the map it installed, and when it cannot clear it, or cannot tell whether it is installed, it treats the map as possibly in force until it has cleared it ([Errors](#errors)). A Printer MUST NOT start a mapped print with the map partly applied or silently dropped.
+- The Printer MUST apply the map atomically with the start: either the whole map is in force and the print starts, or the start fails, in its reply or in a `command.result`, and no print starts. Installing the map is part of sending the start: a Printer that installs it through the firmware either waits for the firmware to confirm it, within the reply time, before it sends the start, or sends both together. A request refused before the Printer begins to install the map leaves the map state as it was. After that point a failed request leaves no usable map behind: the Printer clears the map it installed, and when it cannot clear it, or cannot tell whether it is installed, it treats the map as possibly in force until it has cleared it ([Errors](#errors)). A Printer MUST NOT start a mapped print with the map partly applied or silently dropped.
 - A Printer that does not advertise `filament_mapping` MUST refuse a request that carries a non-empty `filament_mapping` rather than ignore it.
 
 What the Slicer sends:
@@ -687,13 +687,13 @@ What the Slicer sends:
 | On a Printer with more than 15 tools, an entry names a tool other than 0, or its slot cannot reach tool 0 | `result` −19, no start |
 | Mapping requested but not available on this Printer | `result` −19 (`"filament mapping is not configured"`), no start |
 | A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)) | `result` −19, no start, map unchanged |
-| An earlier start was handed to the firmware, and status does not show its job yet | `result` −19, no start, map unchanged |
+| An earlier start was successfully sent to the firmware, and status does not show its job yet | `result` −19, no start, map unchanged |
 | The Printer cannot determine whether it is idle, or cannot verify that mapping is available | `result` −4, no start, map unchanged |
-| The map could not be applied before the start was handed to the firmware | `result` −4, no start |
-| The firmware was handed the map and the start together, and could not apply the map | `result` 0, then `command.result` −4, no start |
+| The map could not be applied before the start was sent to the firmware | `result` −4, no start |
+| The map and the start were successfully sent to the firmware together, and the firmware could not apply the map | `result` 0, then `command.result` −4, no start |
 | An unmapped start arrives while a map of an earlier job may still be in force, and the Printer cannot clear it or cannot verify that it is cleared | `result` −4, no start |
-| The firmware refuses the start it was handed | `result` 0, then `command.result` −4; the Printer clears the map |
-| The firmware disconnects or restarts before the outcome of a start it was handed is known | `result` 0, then `command.result` −6020; the Printer resolves the outcome itself. Until it has, it refuses with `result` −4 every further mapped start, and every unmapped start while a map may still be in force |
+| The start was successfully sent to the firmware, and the firmware refuses it | `result` 0, then `command.result` −4; the Printer clears the map |
+| The start was successfully sent to the firmware, and the firmware disconnects or restarts before the outcome is known | `result` 0, then `command.result` −6020; the Printer resolves the outcome itself. Until it has, it refuses with `result` −4 every further mapped start, and every unmapped start while a map may still be in force |
 
 ```json
 { "print": { "command": "project_file", "sequence_id": "20056", "result": 0 } }
@@ -869,7 +869,7 @@ Starts or stops drying the filament in one unit. A client offers it for a unit w
 
 With `mode` `0` the Printer stops the unit's drying and ignores every field but `ams_id`; a stop for a unit that does not dry changes nothing and is answered `result` `0`. With `mode` `1` it dries the unit at `temp` for `duration` hours. A client offers to start drying while the unit's `dry_status` is `0` or `3` and its `dry_sf_reason` holds no reason other than `6`, and offers to stop it while `dry_status` is `1`, `2` or `5`.
 
-The Printer acknowledges once the firmware was handed the start or stop, then reports the drying in the unit's `ams.ams[]` entry ([Units](#units)):
+The Printer acknowledges once the start or stop command was successfully sent to the firmware, then reports the drying in the unit's `ams.ams[]` entry ([Units](#units)):
 
 - `dry_status` for every unit whose topology entry has `dryer` `true`, and `dry_time`, the minutes left, while it dries.
 - `dry_sub_status` while `dry_status` is `2`, `dry_setting` while `dry_status` is not `0`, and `dry_sf_reason` while any reason below holds. The drying fields travel in the slot group, which a Printer sends whole whenever any of it changes ([The slot group](#the-slot-group)), so it leaves out each of these three while it has nothing to report, and a receiver, which replaces the group whole, then drops it.
@@ -879,7 +879,7 @@ The Printer acknowledges once the firmware was handed the start or stop, then re
 | `ams_id` names no unit, or a unit whose topology entry does not have `dryer` `true` | `result` −19 |
 | `mode` other than `0` and `1`; with `mode` `1`, `filament`, `temp` or `duration` missing, a `temp` outside the unit's `dry_temp_min` to `dry_temp_max`, or a `duration` outside 1 to 24 | `result` −19 |
 | `mode` `1` while the unit cannot start: `dry_status` other than `0` and `3`, or a reason in `dry_sf_reason` other than `6` | `result` −19 |
-| The unit fails to start or to stop after the firmware was handed the command | `result` 0, then [`command.result`](05-commands.md#eventcommandresult) −4 |
+| The unit fails to start or to stop after the command was successfully sent to the firmware | `result` 0, then [`command.result`](05-commands.md#eventcommandresult) −4 |
 
 `dry_sf_reason` lists every reason that holds:
 
