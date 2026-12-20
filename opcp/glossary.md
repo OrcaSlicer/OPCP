@@ -17,7 +17,7 @@ Part of the [Orca Printing Communication Protocol](README.md) specification.
 | Device id | The Printer's stable identifier on the LAN, `device_id`. It appears in discovery and in the LAN topic names ([Device identity](01-discovery.md#device-identity)). |
 | Diff | A `print.push_status` report with `msg` 1 that carries only changed fields ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)). |
 | Diff base | The full snapshot a Printer's later diffs build on. Each new full snapshot replaces it ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)). |
-| Event | A message the Printer publishes on its own initiative, with an `event` key instead of `command` and no `sequence_id`, such as `client.disconnected` or `command.result` ([Message classes](03-message-envelope.md#message-classes)). |
+| Event | A message the Printer publishes on its own initiative, with an `event` key instead of `command` and no `sequence_id`, such as `client.disconnected` ([Message classes](03-message-envelope.md#message-classes)). |
 | External slot | The spool holder of a tool, outside any box: `ams_id` 255 − tool number, `slot_id` 0 ([Slot identity](06-filament.md#slot-identity)). |
 | Filament id | The `filament_id` of an OrcaSlicer filament preset, carried in `tray_info_idx`: the key between a spool and a preset ([Filament identity](06-filament.md#filament-identity)). |
 | Filament track switch | An accessory that routes one box to either of two tools. The box's topology entry lists both tools in `feeds`, and status reports the tool it is routed to now as `tool_now` ([Units](06-filament.md#units)). |

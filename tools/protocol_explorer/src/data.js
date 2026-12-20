@@ -23,7 +23,7 @@
         { id: 'topology', title: 'Tools and filament', short: 'Status names tools and units by id; the slot group travels whole.',
           idea: 'The topology says what the tools and units are; status says what is in them now, by id. The slot group and each device block are sent whole whenever any part of them changes.' },
         { id: 'errors', title: 'Error codes', short: 'One 32-bit number: module, box, level and condition; a catalogue gives the words.',
-          idea: 'A reply says in `result` whether a command was accepted, and `command.result` how one ended that failed later; status says in `print_error` and `hms` what is wrong now. Each code is one 32-bit number in Bambu’s layout, and it names the box, and in a health item the slot, by id. A client blanks those bytes to find the words in a catalogue, then fills the names back in.' },
+          idea: 'A reply says in `result` whether a command was accepted; status says in `print_error` and `hms` what is wrong now. Each code is one 32-bit number in Bambu’s layout, and it names the box, and in a health item the slot, by id. A client blanks those bytes to find the words in a catalogue, then fills the names back in.' },
       ],
       reference: [
         { id: 'fields', title: 'Every status field', short: 'Types, meanings and bit decoders.' },

@@ -218,33 +218,6 @@
    "gateNote": ""
   },
   {
-   "name": "event.command.result",
-   "group": "Session",
-   "dir": "Printer → Slicer",
-   "purpose": "Says how a command ended after its reply",
-   "req": {
-    "event": {
-     "event": "command.result",
-     "outcome": {
-      "namespace": "print",
-      "command": "gcode_line",
-      "sequence_id": "20011",
-      "result": 0,
-      "output": [
-       "T:25.0 /0.0 B:25.1 /0.0"
-      ]
-     }
-    }
-   },
-   "res": null,
-   "notes": "Sent when a command answered with <code>result</code> 0 then fails, with -4 or -6020, and when a <code>print.gcode_line</code> script ends, with its <code>output</code>. Other commands that succeed get none: status shows them. <code>outcome</code> names the command, so that nothing beside <code>event</code> looks like a reply.",
-   "level": "3",
-   "levelName": "3 · Controllable",
-   "gate": "",
-   "anchor": "05-commands.md#eventcommandresult",
-   "gateNote": ""
-  },
-  {
    "name": "print.pause",
    "group": "Print control",
    "dir": "Slicer → Printer",
@@ -585,7 +558,7 @@
      "result": 0
     }
    },
-   "notes": "Either <code>dir</code> and <code>distance</code> (a jog) or <code>position</code> (a move to a position, in G-code coordinates), for <code>axis</code> X, Y or Z. Apply <code>dir</code> as given. Refuse with -19 while printing, for an axis that is not homed and for a request with both forms or neither; <code>event.command.result</code> reports a move the firmware refuses. The Slicer homes with <code>print.home</code>; extruding is <code>print.set_extrusion_length</code>.",
+   "notes": "Either <code>dir</code> and <code>distance</code> (a jog) or <code>position</code> (a move to a position, in G-code coordinates), for <code>axis</code> X, Y or Z. Apply <code>dir</code> as given. Refuse with -19 while printing, for an axis that is not homed and for a request with both forms or neither. The Slicer homes with <code>print.home</code>; extruding is <code>print.set_extrusion_length</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -690,7 +663,7 @@
      "result": 0
     }
    },
-   "notes": "Pass the script to the firmware unchanged and answer at once; <code>event.command.result</code> reports its end, with the console output. A client sends every standard control as its own command. A script with <code>M112</code> is an emergency stop that skips the queue and any command rate limit; a client that offers an emergency stop sends <code>print.emergency_stop</code>.",
+   "notes": "Pass the script to the firmware unchanged and answer once it was successfully sent; no message reports its end or its output. A client sends every standard control as its own command. A script with <code>M112</code> is an emergency stop that skips the queue and any command rate limit; a client that offers an emergency stop sends <code>print.emergency_stop</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",

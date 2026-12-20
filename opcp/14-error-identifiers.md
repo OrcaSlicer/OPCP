@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-A command reply reports its outcome in `result`, and may carry a related device condition in `err_code`. Status `print_error` is the Printer's current device condition, and status `hms` its list of health items. These are separate: the outcome of a reply or of a [`command.result`](03-message-envelope.md#outcome-after-the-reply) never sets or clears `print_error` or `hms`, a condition in a reply's `err_code` does not decide its `result`, and an HTTP transfer's status is the outcome of that request alone ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)). A nonzero `print_error` is not by itself a fault: the cancel code reports a user's cancel ([Print state machine](04-status-reporting.md#print-state-machine)).
+A command reply reports its outcome in `result`, and may carry a related device condition in `err_code`. Status `print_error` is the Printer's current device condition, and status `hms` its list of health items. These are separate: a reply's outcome never sets or clears `print_error` or `hms`, a condition in a reply's `err_code` does not decide its `result`, and an HTTP transfer's status is the outcome of that request alone ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)). A nonzero `print_error` is not by itself a fault: the cancel code reports a user's cancel ([Print state machine](04-status-reporting.md#print-state-machine)).
 
 Every code has the layout of Bambu's printers, which OPCP takes unchanged with one addition: the level `D`, for notices.
 

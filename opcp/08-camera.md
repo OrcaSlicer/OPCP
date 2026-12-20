@@ -304,7 +304,7 @@ Slicer → Printer · Level 6, gated
 |---|---|---|---|
 | `total_layer` | integer | Yes | As in `camera.ipcam_get_media_info`: the layer count of the plate to print, `0` when unknown. |
 
-The Printer deletes its timelapse videos oldest first, each with its picture, until the free room holds a video of `total_layer` layers, and deletes none when the room holds it already or when deleting every video would still leave too little. It replies once the room is free; when the deletions would outlast the reply time, it MAY reply with `result` `0` earlier, and then finishes them before the next print records its timelapse ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). `device.cam.tl_free_kb` then reports the room. **Errors:** `-19` when not even the storage without its videos would hold the video; `-4` when a deletion fails, in a [`command.result`](05-commands.md#eventcommandresult) after an early reply.
+The Printer deletes its timelapse videos oldest first, each with its picture, until the free room holds a video of `total_layer` layers, and deletes none when the room holds it already or when deleting every video would still leave too little. It replies once the room is free; when the deletions would outlast the reply time, it MAY reply with `result` `0` earlier, and then finishes them before the next print records its timelapse ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). `device.cam.tl_free_kb` then reports the room. **Errors:** `-19` when not even the storage without its videos would hold the video; `-4` when a deletion fails before the reply.
 
 ```json
 {"camera":{"command":"ipcam_delete_oldest_timelapse","sequence_id":"23006","total_layer":250}}
