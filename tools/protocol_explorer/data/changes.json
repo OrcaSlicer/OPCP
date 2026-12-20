@@ -2076,7 +2076,7 @@
      "from": "printer",
      "kind": "reply",
      "label": "The ack",
-     "detail": "Sent once the unit has started.",
+     "detail": "Sent once the firmware was handed the start.",
      "payload": {
       "print": {
        "command": "ams_filament_drying",

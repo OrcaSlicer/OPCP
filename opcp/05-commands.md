@@ -7,7 +7,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 ## What a Printer must do
 
 1. MUST, for level 2, answer `pushing.pushall` with a full status frame, answer `info.get_version` and `info.get_capabilities`, and publish `print.push_status` ([Session and synchronisation](#session-and-synchronisation)).
-2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), and every gated level-3 command, such as a [`print.print_option`](#printprint_option) field, a [`print.set_fan`](#printset_fan) fan or an [update confirm](#upgradeupgrade_confirm), whose gate signal you report ([Summary](#summary)).
+2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), publish [`event.command.result`](#eventcommandresult), and implement every gated level-3 command, such as a [`print.print_option`](#printprint_option) field, a [`print.set_fan`](#printset_fan) fan or an [update confirm](#upgradeupgrade_confirm), whose gate signal you report ([Summary](#summary)).
 3. MUST, for level 4, implement [`print.project_file`](#printproject_file) and [`print.gcode_file`](#printgcode_file), the file commands `files.space`, `files.list`, `files.metadata` and `files.delete`, [`info.get_print_history`](#infoget_print_history), and the byte transfers: download, and uploads with their commit ([Files](#files)).
 4. MUST, for level 5, implement `print.ams_filament_setting` when you report `support_filament_slots`, the feeder commands when you report `support_fms`, `filament_mapping` on `print.project_file` and `print.gcode_file` when you report `support_filament_mapping`, and `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true` when you report `support_remote_dry` ([Filament](#filament)).
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
@@ -37,6 +37,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.push_status`](#printpush_status) | 2 | P→S | Yes | — |
 | [`event.client.connected`](#eventclientconnected--eventclientdisconnected) | 2 (optional) | P→S | Yes | — |
 | [`event.client.disconnected`](#eventclientconnected--eventclientdisconnected) | 2 (optional) | P→S | Yes | — |
+| [`event.command.result`](#eventcommandresult) | 3 | P→S | Yes | — |
 | [`print.pause`](#printpause--printresume--printstop) | 3 | S→P | Yes | — |
 | [`print.resume`](#printpause--printresume--printstop) | 3 | S→P | Yes | — |
 | [`print.stop`](#printpause--printresume--printstop) | 3 | S→P | Yes | — |
@@ -107,7 +108,7 @@ The columns:
 - **Gate**: the wire signal by which the Printer says it accepts the command, and where it is reported: "manifest" is `capabilities.flags` of the capability manifest and "status" is `push_status`. [Capability flags](04-status-reporting.md#capability-flags) defines each flag.
 - **Schema**: whether the message schema defines the command ([Conformance artifacts](13-conformance.md#conformance-artifacts)). `Yes`, it does, so a request can be validated against it. `—`, it does not, and this specification is the command's only definition. A command without a schema definition is checked by hand ([Limits of the artifacts](13-conformance.md#limits-of-the-artifacts)).
 
-Every command routed to the printer firmware can also fail with `-6020` (firmware not connected) or `-4` (firmware rejected or timed out) ([Error model](03-message-envelope.md#error-model)); entries below list only the extra cases. Each entry gives what the command does; its direction and level; the request fields; the reply and any extra errors; and a request and a reply example.
+A command the Printer hands to the printer firmware is answered as soon as the firmware has it, so its plain ack, a reply with `result` `0` and no data, does not say that the command has ended ([Firmware commands](03-message-envelope.md#firmware-commands)). Every such command can also be answered `-6020` (firmware not connected) or `-4` (the Printer could not hand it over), and can fail after its reply, which [`event.command.result`](#eventcommandresult) reports; entries below list only the extra cases. Each entry gives what the command does; its direction and level; the request fields; the reply and any extra errors; and a request and a reply example.
 
 ## Session and synchronisation
 
@@ -199,6 +200,37 @@ No `command`, no `sequence_id`. The Slicer marks the printer offline on `client.
 {"event":{"event":"client.connected"}}
 ```
 
+## Command results
+
+### `event.command.result`
+
+Says how a command ended after its reply.\
+Printer → Slicer · Level 3
+
+Published when a command answered with `result` `0` then fails, and when a [`print.gcode_line`](#printgcode_line) script ends, whether it succeeded or failed; [Outcome after the reply](03-message-envelope.md#outcome-after-the-reply) gives the rules, and how a client recognises the events of its own commands. No `command`, `sequence_id` or `result` stands beside `event`: they are in `outcome`, so that no reader takes the event for a reply.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `outcome` | object | Yes | The command and how it ended. |
+| `outcome.namespace` | string | Yes | The namespace of the command, such as `"print"`. |
+| `outcome.command` | string | Yes | Its name, such as `"gcode_line"`. |
+| `outcome.sequence_id` | string | Yes | The `sequence_id` of the request, unchanged. |
+| `outcome.result` | integer | Yes | `0` when the command succeeded, else a negative code: `-4` when the firmware or storage failed it, `-6020` when the firmware disconnected or restarted before it ended ([Error model](03-message-envelope.md#error-model)). |
+| `outcome.reason` | string | No | The firmware's own words for a failure. Like a reply's `reason`, it MUST NOT contain an absolute path on the Printer's host. |
+| `outcome.err_code` | integer | No | A device condition related to the command, as in a reply ([Reply fields](03-message-envelope.md#reply-fields)). |
+| `outcome.output` | array of strings | No | For `print.gcode_line`: the console lines the firmware printed while the script ran, oldest first, such as `M105`'s temperatures or Klipper's `// Unknown command:"FOO"`. `[]` when it printed nothing; absent when the Printer does not report output, and a failure MAY leave it out. Lines another client's script printed in the same window MAY be included. A line MUST NOT contain an absolute path on the Printer's host. |
+| `outcome.output_truncated` | boolean | No | `true` when the Printer dropped lines to keep the event within the [size limit](03-message-envelope.md#size-limits). |
+
+A script that ended, with its output, and a homing that failed:
+
+```json
+{"event":{"event":"command.result","outcome":{"namespace":"print","command":"gcode_line","sequence_id":"20011","result":0,"output":["T:25.0 /0.0 B:25.1 /0.0"]}}}
+```
+
+```json
+{"event":{"event":"command.result","outcome":{"namespace":"print","command":"home","sequence_id":"20039","result":-4,"reason":"No trigger on x after full movement"}}}
+```
+
 ## Print control
 
 ### `print.pause` / `print.resume` / `print.stop`
@@ -212,7 +244,7 @@ Slicer → Printer · Level 3
 | `err` | string | No | Device error code as a decimal string (`"50348038"` for `03004006`) when sent to handle a device error (`resume`, `stop`). |
 | `job_id` | string | No | Status `job_id`, or `""` when status carried none ([Job and progress](04-status-reporting.md#job-and-progress)); sent with `resume` and `stop` to handle a device error. Ignored. |
 
-**Reply:** plain ack once the action has finished, or an ack with `"running": true` when the firmware has not finished it within the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the status effects and the rule for a command with nothing to act on.
+**Reply:** plain ack; `gcode_state` shows when the job has paused, resumed or ended. [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the status effects and the rule for a command with nothing to act on.
 
 ```json
 {"print":{"command":"stop","sequence_id":"20021","param":"","job_id":"1186"}}
@@ -250,11 +282,13 @@ sequenceDiagram
     participant Firmware
     Client->>Printer: gcode_line "M109 S220" (20023)
     Printer->>Firmware: M109 S220 (waits for heat)
+    Printer-->>Client: 20023 result 0
     Client->>Printer: emergency_stop (20024)
     Note over Printer: emergency_stop bypasses queued G-code
     Printer->>Firmware: emergency stop
     Printer-->>Client: 20024 result 0
-    Note over Printer,Firmware: the interrupted script (20023) ends with a firmware-dependent reply
+    Firmware-->>Printer: the interrupted script fails
+    Printer-->>Client: event command.result, 20023 result -4
 ```
 
 ## Error dialog
@@ -402,7 +436,7 @@ Sent to a Printer that reports `support_chamber_temp_edit`.
 |---|---|---|---|
 | `ctt_val` | number | Yes | Chamber target in °C (aliases `ctt`, `temp`). |
 
-**Reply:** plain ack. A related chamber condition MAY be included in `err_code`; `result` independently reports the command outcome. Firmware or storage failure uses `-4` ([Error model](03-message-envelope.md#error-model)).
+**Reply:** plain ack. A related chamber condition MAY be included in `err_code`; it does not choose `result` ([Error model](03-message-envelope.md#error-model)).
 
 ```json
 {"print":{"command":"set_ctt","sequence_id":"20040","ctt_val":45}}
@@ -429,7 +463,7 @@ A request carries either `dir` and `distance`, a jog, or `position`, a move to a
 
 While a job is paused, both forms are accepted: the head is the user's to move, by a step or to a point, and either form can cross the part, so a Printer cannot tell a safe move from an unsafe one.
 
-**Reply:** plain ack. **Errors:** `-19` for a request with both forms or neither, for another axis, an invalid `dir` or `distance`, an axis that is not homed, while a job is preparing or printing (`gcode_state` `PREPARE`, `SLICING` or `RUNNING`), and for a move the Printer can tell is past the axis's range before moving; `-4` when the firmware refuses the move.
+**Reply:** plain ack. **Errors:** `-19` for a request with both forms or neither, for another axis, an invalid `dir` or `distance`, an axis that is not homed, while a job is preparing or printing (`gcode_state` `PREPARE`, `SLICING` or `RUNNING`), and for a move the Printer can tell is past the axis's range before moving. A move the firmware refuses is reported by [`event.command.result`](#eventcommandresult).
 
 A Printer SHOULD leave the firmware's coordinate modes as they were after a jog or a move to a position, whether the move ran or was refused.
 
@@ -464,9 +498,9 @@ Slicer → Printer · Level 3
 
 Homing a running job's axes would move the head mid-layer, so a Printer refuses `print.home` while a job is preparing or printing. While a job is paused, horizontal motion is the user's call, as for a jog: homing X or Y re-finds the carriage or the bed after a skipped step or a hand on the head. Homing Z can move the nozzle toward the part, and it resets the vertical reference the resume depends on, so a Printer refuses it while a job is paused. Where a paused X or Y homing travels across the part, it does so at or above the nozzle's height when homing starts, as a jog would; that height may be one the user jogged to while paused, which is the user's call, as the jog was. A Printer accepts a homing while a job is paused only where homing those axes never lowers the nozzle, though it may lift it away from the part, and it keeps the paused job's saved position for its resume. A Printer that cannot hold its homing for those axes to that refuses it.
 
-**Reply:** after the axes are homed, or an ack with `"running": true` when homing outlasts the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). **Errors:** `-19` while a job is preparing or printing (`gcode_state` `PREPARE`, `SLICING` or `RUNNING`); while it is paused (`PAUSE`) for `axes` that include `z`, or for a homing the Printer cannot hold to the rule above; for a letter other than `x`, `y` or `z`; and while another `print.home` runs.
+**Reply:** plain ack once the firmware was handed the homing. **Errors:** `-19` while a job is preparing or printing (`gcode_state` `PREPARE`, `SLICING` or `RUNNING`); while it is paused (`PAUSE`) for `axes` that include `z`, or for a homing the Printer cannot hold to the rule above; for a letter other than `x`, `y` or `z`; and while another `print.home` runs.
 
-As for the other commands that may reply `running`, a sender learns how homing ends from status. The status field `home_state` is `"homing"` from acceptance until homing ends, then `"idle"`, or `"failed"` until the next `print.home`; `homed_axes` then reports the homed axes ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)). The Printer follows the homing after its `running` ack until the firmware reports the result, and reports `"failed"` when the firmware disconnects or restarts during homing.
+A sender learns how homing ends from status. The status field `home_state` is `"homing"` from acceptance until homing ends, then `"idle"`, or `"failed"` until the next `print.home`; `homed_axes` then reports the homed axes ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)). The Printer follows the homing after its reply until the firmware reports the result, and reports `"failed"` when the firmware disconnects or restarts during homing. [`event.command.result`](#eventcommandresult) gives the firmware's reason for a homing that failed. A client that moves an axis it has just homed waits until `home_state` leaves `"homing"`, because the Printer refuses a move of an axis that is not homed yet.
 
 ```json
 {"print":{"command":"home","sequence_id":"20039","axes":"xyz"}}
@@ -483,13 +517,13 @@ Slicer → Printer · Level 3
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `extruder_index` | integer | Yes | The tool, ≥ 0. It must be the current tool when the extrusion runs. |
+| `extruder_index` | integer | Yes | The tool, ≥ 0. It must be the current tool. |
 | `length` | number | Yes | Millimetres of filament; negative retracts. |
 | `speed` | number | No | Millimetres per second, > 0. Absent, the Printer uses its own extrusion speed. |
 
-The tool index guards against a stale screen: a client names the tool it shows, and the Printer refuses when that is not the tool the extrusion would run on. A Printer SHOULD leave the firmware's coordinate modes as they were after an extrusion, whether it ran or was refused.
+The tool index guards against a stale screen: a client names the tool it shows, and the Printer refuses when that is not the current tool. A command still waiting in the firmware can change the tool before the extrusion runs; the Printer SHOULD have the firmware check the tool then, extrude nothing on another one, and report the failure with [`event.command.result`](#eventcommandresult). A Printer SHOULD leave the firmware's coordinate modes as they were after an extrusion, whether it ran or was refused.
 
-**Reply:** plain ack. **Errors:** `-19` when the named tool is not the current one as the extrusion would run, while a job is preparing or printing (`gcode_state` `PREPARE`, `SLICING` or `RUNNING`), for an extrusion the Printer can tell the firmware would refuse (a cold nozzle, a length past the extruder's limit), and, on a Printer with more than 15 tools, for an `extruder_index` other than 0 ([Tool status](04-status-reporting.md#tool-status)); `-4` when the firmware refuses it.
+**Reply:** plain ack. **Errors:** `-19` when the named tool is not the current one, while a job is preparing or printing (`gcode_state` `PREPARE`, `SLICING` or `RUNNING`), for an extrusion the Printer can tell the firmware would refuse (a cold nozzle, a length past the extruder's limit), and, on a Printer with more than 15 tools, for an `extruder_index` other than 0 ([Tool status](04-status-reporting.md#tool-status)). An extrusion the firmware refuses is reported by [`event.command.result`](#eventcommandresult).
 
 ```json
 {"print":{"command":"set_extrusion_length","sequence_id":"20043","extruder_index":1,"length":10,"speed":5}}
@@ -531,22 +565,19 @@ The Printer passes a client's script to the firmware unchanged. OPCP gives no pa
 
 A script that contains an `M112` line (optionally `N`-numbered, `;` comments stripped) is an emergency stop: the Printer SHOULD stop the firmware immediately, ahead of queued commands and of the rest of the script, and past any command rate limit; it MAY bound emergency stops separately ([Rate limiting](11-security.md#rate-limiting)). A client that offers an emergency stop sends [`print.emergency_stop`](#printemergency_stop); `M112` keeps its meaning for a user who types it in a console.
 
-**Reply:** after the firmware finished the script, or an ack with `"running": true` when a script such as a long heat-and-wait is still running at the end of the reply time ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)).
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `output` | array of strings | No | In a success reply (also a `running` ack): the console lines the firmware printed while the script ran, oldest first, such as `M105`'s temperatures or Klipper's `// Unknown command:"FOO"`. `[]` when it printed nothing; absent when the Printer does not report output. Lines another client's script printed in the same window MAY be included. A failure MAY include the firmware's error in `reason` and need not carry `output`. Like `reason`, a line MUST NOT contain an absolute path on the Printer's host. |
-| `output_truncated` | boolean | No | `true` when the Printer dropped lines to keep the reply small. |
+**Reply:** plain ack once the firmware was handed the script, before the script has run. When the script ends, however long it took, [`event.command.result`](#eventcommandresult) says whether it succeeded and carries the console lines the firmware printed in `output`, for a client to show the user, as a console does.
 
 ```json
 {"print":{"command":"gcode_line","sequence_id":"20011","param":"M105\n"}}
 ```
 
 ```json
-{"print":{"command":"gcode_line","sequence_id":"20011","result":0,"output":["T:25.0 /0.0 B:25.1 /0.0"]}}
+{"print":{"command":"gcode_line","sequence_id":"20011","result":0}}
 ```
 
-`output` is for a client to show the user, as a console does.
+```json
+{"event":{"event":"command.result","outcome":{"namespace":"print","command":"gcode_line","sequence_id":"20011","result":0,"output":["T:25.0 /0.0 B:25.1 /0.0"]}}}
+```
 
 ## Fans, lights and speed
 
@@ -646,7 +677,7 @@ Some Printers clean the air of the build space when a print ends, such as the pu
 
 No request fields.
 
-**Reply:** plain ack once the purification has stopped; status then leaves stage `66`. Outside stage `66` the command has nothing to act on: it MUST leave the Printer's state unchanged, and SHOULD be answered `result -19` with a `reason`, as a [job-control command with nothing to act on](07-files-and-print-jobs.md#job-control-pause-resume-stop) is.
+**Reply:** plain ack; status leaves stage `66` once the purification has stopped. Outside stage `66` the command has nothing to act on: it MUST leave the Printer's state unchanged, and SHOULD be answered `result -19` with a `reason`, as a [job-control command with nothing to act on](07-files-and-print-jobs.md#job-control-pause-resume-stop) is.
 
 ```json
 {"print":{"command":"close_air_filt","sequence_id":"20095"}}
@@ -681,7 +712,7 @@ The light nodes:
 | `toolhead_light` | The light on the toolhead. On a Printer with several tools it is the active tool's light, and its on/off state carries across a tool change: with the light on, the Printer switches on the light of the tool that becomes active and leaves the docked tool's light as it is. |
 | `work_light` | The work light of Bambu printers. A Printer without such a light answers it `-19`. |
 
-**Reply:** plain ack. **Errors:** `-19` (`"no light on <node>"`) for an unknown `led_node` or a node with no light on this Printer, such as `work_light` on a Printer without a work light, or `toolhead_light` while the active tool has none; `-1` (`"lights not ready"`) while the Printer cannot yet tell which light is which, for example before it has read its firmware's configuration, so retry later; `-4` with the firmware's message when the firmware fails the switch.
+**Reply:** plain ack. **Errors:** `-19` (`"no light on <node>"`) for an unknown `led_node` or a node with no light on this Printer, such as `work_light` on a Printer without a work light, or `toolhead_light` while the active tool has none; `-1` (`"lights not ready"`) while the Printer cannot yet tell which light is which, for example before it has read its firmware's configuration, so retry later.
 
 ```json
 {"system":{"command":"ledctrl","sequence_id":"20046","led_node":"chamber_light","led_mode":"on","led_on_time":500,"led_off_time":500,"loop_times":1,"interval_time":1000}}
@@ -980,7 +1011,7 @@ Slicer → Printer · Level 4
 | `filament_mapping` | array of object | No | Per-print assignment `{filament_index, ams_id, slot_id}` (integers), with `extruder_id`, the tool that prints the filament, required when the slot reaches more than one tool. Absent or empty means no mapping. |
 | `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | No | Job options, each sent only when its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)). |
 
-**Reply:** plain ack. **Errors:** `-19` missing, unsafe or absent file, a `.gcode.3mf`, printer already printing or paused, invalid mapping (a slot that cannot reach the entry's `extruder_id` included), mapping not configured, a job option the Printer does not offer; `-4` print state unknown, firmware refusal, or start outcome ambiguous ([Reply](07-files-and-print-jobs.md#reply)).
+**Reply:** plain ack. **Errors:** `-19` missing, unsafe or absent file, a `.gcode.3mf`, printer already printing or paused, invalid mapping (a slot that cannot reach the entry's `extruder_id` included), mapping not configured, a job option the Printer does not offer, another start still waiting to begin; `-4` print state unknown, or a mapping that could not be applied ([Reply](07-files-and-print-jobs.md#reply)). A start the firmware refuses is reported by [`event.command.result`](#eventcommandresult).
 
 ```json
 {"print":{"command":"gcode_file","sequence_id":"20055","param":"benchy.gcode","filament_mapping":[{"filament_index":0,"ams_id":0,"slot_id":2,"extruder_id":0}]}}
@@ -1405,16 +1436,18 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `re
 - [ ] Return the capability manifest from `info.get_capabilities`, with a truthful flag for each feature you know, `support_fms`, `support_filament_slots` and `support_filament_mapping` among them.
 - [ ] Answer `pushing.pushall`, `info.get_version` and `info.get_capabilities` from current state, never from a duplicate cache.
 - [ ] Treat `xyz_ctrl` `distance` as millimetres and `dir` as the sign of the move along the axis, applied as given, and `position` as millimetres in the coordinates of the printer's G-code moves; accept X, Y and Z only, and refuse a request with both forms or neither, an axis that is not homed, and any move while a job is preparing or printing.
-- [ ] Refuse `print.home` while a job is preparing or printing, and for `z` while it is paused; answer `running` when homing outlasts the reply time, and report how it ends in `home_state`.
-- [ ] Refuse `print.set_extrusion_length` when the tool it names is not the current one as the extrusion would run, and while a job is preparing or printing; refuse `print.motors_off` while a job is preparing, printing or paused.
+- [ ] Refuse `print.home` while a job is preparing or printing, and for `z` while it is paused; answer once the firmware was handed the homing, and report how it ends in `home_state`.
+- [ ] Refuse `print.set_extrusion_length` when the tool it names is not the current one, and while a job is preparing or printing; refuse `print.motors_off` while a job is preparing, printing or paused.
 - [ ] Leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused.
 - [ ] Report a gate signal (a `support_*` flag, `cali_version`, `upgrade_state`) only for a command you implement; [Capability flags](04-status-reporting.md#capability-flags) gives each flag's meaning.
 - [ ] Treat `print.emergency_stop`, and any `gcode_line` containing `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running.
 - [ ] Pass every other `gcode_line` script to the firmware unchanged.
+- [ ] Publish `event.command.result` when a `gcode_line` script ends, with its `output`; for one that contains `M112`, with `result` `0` once the stop was issued.
+- [ ] Publish `event.command.result` for every other command that fails after you answered it with `result` `0`.
 - [ ] Implement `print.set_fan` for `fan_index` `1`, the active tool's part-cooling fan, `2` auxiliary and `3` chamber, rounding `speed`, a percentage, to your fan's steps; report `support_aux_fan` and `support_chamber_fan` in the manifest, set each tool's `part_fan`, and answer `-19` for a fan you do not have.
 - [ ] If you purify the chamber air after a print and report `support_air_purification` `1` or more: report `stg_cur` `66` while you purify, stop on the command, and change nothing when it arrives outside stage `66`.
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
-- [ ] Report `set_ctt` and `ams_change_filament` outcomes independently of related condition notifications; use `-4` for firmware or storage failure.
+- [ ] Choose the `result` of `set_ctt` and `ams_change_filament` independently of related condition notifications.
 - [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `result -19`.
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to.
 - [ ] With more than 15 tools: report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.

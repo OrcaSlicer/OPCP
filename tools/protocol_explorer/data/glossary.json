@@ -98,7 +98,7 @@
    "keys": [
     "event"
    ],
-   "html": "A message the Printer publishes on its own initiative, with an <code>event</code> key instead of <code>command</code> and no <code>sequence_id</code>, such as <code>client.disconnected</code> (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>)."
+   "html": "A message the Printer publishes on its own initiative, with an <code>event</code> key instead of <code>command</code> and no <code>sequence_id</code>, such as <code>client.disconnected</code> or <code>command.result</code> (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>)."
   },
   {
    "term": "External slot",
@@ -120,6 +120,13 @@
     "filament track switch"
    ],
    "html": "An accessory that routes one box to either of two tools. The box's topology entry lists both tools in <code>feeds</code>, and status reports the tool it is routed to now as <code>tool_now</code> (<a href=\"06-filament.md#units\">Units</a>)."
+  },
+  {
+   "term": "Firmware command",
+   "keys": [
+    "firmware command"
+   ],
+   "html": "A command whose work the Printer hands to the printer firmware, such as a move or a print start. It is answered once the firmware was handed it, not once it has ended (<a href=\"03-message-envelope.md#firmware-commands\">Firmware commands</a>)."
   },
   {
    "term": "File command",

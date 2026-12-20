@@ -1,7 +1,7 @@
 {
   "groups": [
     {"name": "LAN", "ids": ["minimum-viable-printer-session", "discovery", "manual-add-by-ip", "lan-connect", "lan-auth-failure", "lan-keepalive-and-loss", "lan-disconnect"]},
-    {"name": "Messages", "ids": ["command-roundtrip", "steady-state-diffs", "stale-diff-recovery", "malformed-requests", "duplicate-replay", "capability-gating"]},
+    {"name": "Messages", "ids": ["command-roundtrip", "command-result", "steady-state-diffs", "stale-diff-recovery", "malformed-requests", "duplicate-replay", "capability-gating"]},
     {"name": "Printing", "ids": ["lan-print", "job-control", "mapped-print-start", "slot-edit", "sync-from-printer", "file-browser-lan", "lan-mjpeg-playback"]},
     {"name": "Hardware", "ids": ["multi-tool-status", "unit-change", "load-into-tool"]}
   ],
@@ -100,7 +100,7 @@
         {"from": "user", "to": "slicer", "channel": "UI", "label": "Set bed to 60 °C", "detail": "The Slicer numbers the request from its own sequence_id band, 20000 to 29999."},
         {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.set_bed_temp (20012)", "detail": "Published fire-and-forget on the request topic.", "payload": {"print":{"command":"set_bed_temp","sequence_id":"20012","temp":60}}},
         {"from": "printer", "to": "firmware", "channel": "internal", "label": "Set bed target", "detail": "The Printer applies the set-point in its firmware."},
-        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "set_bed_temp ack", "detail": "One reply with result; request fields are not echoed.", "payload": {"print":{"command":"set_bed_temp","sequence_id":"20012","result":0}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "set_bed_temp ack", "detail": "One reply with result, sent once the firmware was handed the set-point, not once it has run it; request fields are not echoed.", "payload": {"print":{"command":"set_bed_temp","sequence_id":"20012","result":0}}},
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status msg=1 with the new target", "detail": "The Slicer reads the new state from the status report, not from the ack.", "payload": {"print":{"command":"push_status","msg":1,"sequence_id":"31010","bed_target_temper":60}}},
         {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.xyz_ctrl while printing (20013)", "detail": "A request the Printer refuses in its current state.", "payload": {"print":{"command":"xyz_ctrl","sequence_id":"20013","axis":"Z","dir":1,"distance":10}}},
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "Error reply, result -19", "detail": "A negative result and a human-readable reason.", "payload": {"print":{"command":"xyz_ctrl","sequence_id":"20013","result":-19,"reason":"xyz_ctrl is not allowed while printing"}}}
@@ -183,24 +183,37 @@
         {"from": "printer", "to": "slicer", "channel": "HTTP", "label": "201 {path, size}", "detail": "Answered only once the file is stored atomically in the gcodes root, replacing a file of the same name. The upload never starts a print.", "payload": "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\n\r\n{\"path\":\"Cube.gcode.3mf\",\"size\":1834512}"},
         {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.project_file file=Cube.gcode.3mf", "detail": "Published to device/{device_id}/request on the 8280 session. param names the plate by its G-code in the archive: the job was sliced from plate 1. The job options the user picked ride along, each only when its flag offers it.", "payload": {"print":{"command":"project_file","sequence_id":"20051","param":"Metadata/plate_1.gcode","file":"Cube.gcode.3mf","timelapse":true,"auto_bed_leveling":2}}},
         {"from": "printer", "to": "firmware", "channel": "internal", "label": "Resolve, refuse if busy, start the plate", "detail": "The path stays inside gcodes; the Printer takes the plate's G-code from the archive, and refuses a plate the archive does not hold and a job option its flags do not offer; an optional filament_mapping is applied first, and the job options are carried out as the print prepares."},
-        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "project_file success", "detail": "The reply on device/{device_id}/report once the firmware accepted the start. The Slicer does not wait for it.", "payload": {"print":{"command":"project_file","sequence_id":"20051","result":0}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "project_file success", "detail": "The reply on device/{device_id}/report once the firmware was handed the start. The Slicer does not wait for it. A start that fails after it is reported by event.command.result.", "payload": {"print":{"command":"project_file","sequence_id":"20051","result":0}}},
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status gcode_state=RUNNING", "detail": "Progress, remaining time, layers, the task name and the plate follow in status frames, the only progress the Slicer sees.", "payload": {"print":{"command":"push_status","msg":1,"sequence_id":"31012","gcode_state":"RUNNING","print_percent":3,"subtask_name":"Cube.gcode.3mf","gcode_file":"Cube.gcode.3mf","plate_idx":1}}},
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status gcode_state=FINISH", "detail": "The job ends; FAILED instead on a cancel or a fault.", "payload": {"print":{"command":"push_status","msg":1,"sequence_id":"31013","gcode_state":"FINISH","print_percent":100}}}
       ]
     },
     "job-control": {
       "title": "Pause, resume, stop",
-      "summary": "Action commands, each answered by a reply and followed by a gcode_state change in push_status.",
+      "summary": "Action commands, each answered once the firmware was handed it and followed by a gcode_state change in push_status.",
       "steps": [
         {"from": "user", "to": "slicer", "channel": "UI", "label": "Pause", "detail": "The user pauses the running job."},
         {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.pause", "detail": "Sent on the LAN session; the outcome shows in gcode_state.", "payload": {"print":{"command":"pause","param":"","sequence_id":"20017"}}},
         {"from": "printer", "to": "firmware", "channel": "internal", "label": "Pause the job", "detail": "The Printer pauses the job in its firmware."},
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "pause ack, then push_status PAUSE", "detail": "The reply comes before the status change.", "payload": {"print":{"command":"pause","sequence_id":"20017","result":0}}},
         {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.resume", "detail": "Resumes the paused job.", "payload": {"print":{"command":"resume","param":"","sequence_id":"20018"}}},
-        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "resume ack, then push_status RUNNING", "detail": "A firmware refusal is result -4, with the firmware's reason.", "payload": {"print":{"command":"resume","sequence_id":"20018","result":0}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "resume ack, then push_status RUNNING", "detail": "The ack comes at once; RUNNING follows when the firmware has resumed. A resume the firmware refuses is reported by event.command.result, with result -4 and the firmware's reason.", "payload": {"print":{"command":"resume","sequence_id":"20018","result":0}}},
         {"from": "user", "to": "slicer", "channel": "UI", "label": "Stop", "detail": "The user stops the job."},
         {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.stop", "detail": "A job_id may come with it; the Printer ignores it.", "payload": {"print":{"command":"stop","param":"","sequence_id":"20019"}}},
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "stop ack, then push_status FAILED", "detail": "A cancel is FAILED with print_error 0x0300400C, the cancel code; a fault carries its own positive print_error.", "payload": {"print":{"command":"stop","sequence_id":"20019","result":0}}}
+      ]
+    },
+    "command-result": {
+      "title": "A script and its result",
+      "summary": "A command is answered as soon as the firmware has it. command.result reports the end of a G-code script, and any command that fails after its reply.",
+      "steps": [
+        {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.gcode_line M109 S220 (20023)", "detail": "A script that waits until the nozzle is hot.", "payload": {"print":{"command":"gcode_line","sequence_id":"20023","param":"M109 S220\n"}}},
+        {"from": "printer", "to": "firmware", "channel": "internal", "label": "Hand over the script", "detail": "The firmware runs what it is handed in order, whichever client sent it."},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "gcode_line ack", "detail": "The firmware has the script. The reply says nothing about how it ends.", "payload": {"print":{"command":"gcode_line","sequence_id":"20023","result":0}}},
+        {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.home (20025)", "detail": "Sent while the script still waits for heat.", "payload": {"print":{"command":"home","sequence_id":"20025","axes":"x"}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "home ack", "detail": "Answered at once as well: the firmware homes when the script has ended.", "payload": {"print":{"command":"home","sequence_id":"20025","result":0}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "event command.result: the script ended", "detail": "Minutes later, perhaps. outcome names the command and carries the lines the firmware printed.", "payload": {"event":{"event":"command.result","outcome":{"namespace":"print","command":"gcode_line","sequence_id":"20023","result":0,"output":["T:219.8 /220.0 B:25.1 /0.0"]}}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "event command.result: the homing failed", "detail": "Only a failure, or the end of a script, gets this event. A homing that succeeds shows in home_state and homed_axes.", "payload": {"event":{"event":"command.result","outcome":{"namespace":"print","command":"home","sequence_id":"20025","result":-4,"reason":"No trigger on x after full movement"}}}}
       ]
     },
     "mapped-print-start": {

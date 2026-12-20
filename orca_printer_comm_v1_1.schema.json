@@ -69,7 +69,8 @@
     { "$ref": "#/$defs/FilesMove" },
     { "$ref": "#/$defs/FilesMkdir" },
     { "$ref": "#/$defs/FilesRmdir" },
-    { "$ref": "#/$defs/EventClientConnection" }
+    { "$ref": "#/$defs/EventClientConnection" },
+    { "$ref": "#/$defs/EventCommandResult" }
   ],
   "dependentSchemas": {
     "pushing": { "not": { "anyOf": [{ "required": ["info"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["files"] }, { "required": ["event"] }] } },
@@ -89,7 +90,7 @@
     },
     "Result": {
       "type": "integer",
-      "description": "The command's outcome: 0 on success. Known failure outcomes are negative; receivers treat any unknown nonzero value as failure (OPCP, Message envelope: Reply fields, Error model)."
+      "description": "In a reply, 0 when the Printer carried the command out or handed it to the printer firmware; in command.result, 0 when the command succeeded. Known failure outcomes are negative; receivers treat any unknown nonzero value as failure (OPCP, Message envelope: Reply fields, Error model, Outcome after the reply)."
     },
     "Code32": {
       "type": "integer",
@@ -178,11 +179,8 @@
         "result": { "$ref": "#/$defs/Result" },
         "reason": { "type": "string" },
         "err_code": { "$ref": "#/$defs/Code32" },
-        "running": { "type": "boolean" },
         "is_from_mqtt": { "type": "boolean" }
       },
-      "if": { "required": ["running"], "properties": { "running": { "const": true } } },
-      "then": { "required": ["result"], "properties": { "result": { "const": 0 } } },
       "additionalProperties": true
     },
     "PushingPushall": {
@@ -2243,6 +2241,39 @@
           "properties": {
             "event": { "type": "string", "enum": ["client.connected", "client.disconnected"] }
           },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "EventCommandResult": {
+      "$comment": "The command's own fields stand in outcome, never beside event, so that no reader takes the event for a reply (OPCP, Message envelope: Message classes).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["event"],
+      "properties": {
+        "event": {
+          "type": "object",
+          "required": ["event", "outcome"],
+          "properties": {
+            "event": { "const": "command.result" },
+            "outcome": {
+              "type": "object",
+              "required": ["namespace", "command", "sequence_id", "result"],
+              "properties": {
+                "namespace": { "enum": ["pushing", "info", "print", "system", "camera", "xcam", "upgrade", "files"] },
+                "command": { "type": "string", "minLength": 1 },
+                "sequence_id": { "$ref": "#/$defs/SequenceId" },
+                "result": { "$ref": "#/$defs/Result" },
+                "reason": { "type": "string" },
+                "err_code": { "$ref": "#/$defs/Code32" },
+                "output": { "type": "array", "items": { "type": "string" } },
+                "output_truncated": { "type": "boolean" }
+              },
+              "additionalProperties": true
+            }
+          },
+          "not": { "anyOf": [{ "required": ["command"] }, { "required": ["sequence_id"] }, { "required": ["result"] }] },
           "additionalProperties": true
         }
       },
