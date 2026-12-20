@@ -39,7 +39,6 @@ On the LAN every subscribed client receives every report and reply, including ot
 | `info.get_version` | Slicer → Printer, reply | Firmware module list |
 | `info.get_capabilities` | Slicer → Printer, reply | Capability manifest |
 | `event` (`client.connected`, `client.disconnected`) | Printer → Slicer | `client.disconnected` marks the device offline. Any other message marks it online, except a `files.*` reply to the client's own file command ([Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness)) |
-| `event` (`command.result`) | Printer → Slicer | A command that failed after its reply, and the end of a G-code script ([Outcome after the reply](03-message-envelope.md#outcome-after-the-reply)) |
 
 ### Initial synchronisation
 

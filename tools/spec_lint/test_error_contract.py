@@ -75,25 +75,6 @@ class ErrorContractTests(unittest.TestCase):
         self.assert_invalid(reply(result=0))
         self.assert_valid(reply(result=-1))
 
-    def test_command_result_names_its_command(self):
-        outcome = {"namespace": "print", "command": "gcode_line", "sequence_id": "1", "result": 0, "output": ["ok"]}
-        self.assert_valid({"event": {"event": "command.result", "outcome": outcome}})
-        self.assert_valid({"event": {"event": "command.result", "outcome": {**outcome, "result": -4, "reason": "no"}}})
-        self.assert_invalid({"event": {"event": "command.result"}})
-        for field in ("namespace", "command", "sequence_id", "result"):
-            with self.subTest(missing=field):
-                rest = {k: v for k, v in outcome.items() if k != field}
-                self.assert_invalid({"event": {"event": "command.result", "outcome": rest}})
-        for field, value in (("namespace", "event"), ("sequence_id", 1), ("result", "success"), ("output", "ok")):
-            with self.subTest(wrong=field):
-                self.assert_invalid({"event": {"event": "command.result", "outcome": {**outcome, field: value}}})
-
-    def test_command_result_is_not_taken_for_a_reply(self):
-        outcome = {"namespace": "print", "command": "home", "sequence_id": "1", "result": -4}
-        for field in ("command", "sequence_id", "result"):
-            with self.subTest(beside_event=field):
-                self.assert_invalid({"event": {"event": "command.result", "outcome": outcome, field: outcome[field]}})
-
     def test_status_and_outbound_only_reply_are_distinct(self):
         self.assert_valid({"print": {"command": "push_status", "msg": 1}})
         self.assert_valid({"print": {"command": "push_status", "sequence_id": "1", "result": -19}})

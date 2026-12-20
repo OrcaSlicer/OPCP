@@ -98,7 +98,7 @@
    "keys": [
     "event"
    ],
-   "html": "A message the Printer publishes on its own initiative, with an <code>event</code> key instead of <code>command</code> and no <code>sequence_id</code>, such as <code>client.disconnected</code> or <code>command.result</code> (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>)."
+   "html": "A message the Printer publishes on its own initiative, with an <code>event</code> key instead of <code>command</code> and no <code>sequence_id</code>, such as <code>client.disconnected</code> (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>)."
   },
   {
    "term": "External slot",
