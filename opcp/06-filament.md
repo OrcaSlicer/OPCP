@@ -687,12 +687,11 @@ What the Slicer sends:
 | On a Printer with more than 15 tools, an entry names a tool other than 0, or its slot cannot reach tool 0 | `result` −19, no start |
 | Mapping requested but not available on this Printer | `result` −19 (`"filament mapping is not configured"`), no start |
 | A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)) | `result` −19, no start, map unchanged |
-| An earlier start was successfully sent to the firmware, and status does not show its job yet | `result` −19, no start, map unchanged |
 | The Printer cannot determine whether it is idle, or cannot verify that mapping is available | `result` −4, no start, map unchanged |
 | The map could not be applied before the start was sent to the firmware | `result` −4, no start |
 | The map and the start were successfully sent to the firmware together, and the firmware could not apply the map | `result` 0, no start |
 | An unmapped start arrives while a map of an earlier job may still be in force, and the Printer cannot clear it or cannot verify that it is cleared | `result` −4, no start |
-| The start was successfully sent to the firmware, and the firmware refuses it | `result` 0, no start; the Printer clears the map |
+| The start was successfully sent to the firmware, and the firmware refuses it | `result` 0, no start; the Printer clears the map of this start, and leaves the map of a job that is running or was started before it ([Reply](07-files-and-print-jobs.md#reply)) |
 | The start was successfully sent to the firmware, and the firmware disconnects or restarts before the outcome is known | `result` 0; the Printer resolves the outcome itself. Until it has, it refuses with `result` −4 every further mapped start, and every unmapped start while a map may still be in force |
 
 ```json
