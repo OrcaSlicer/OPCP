@@ -559,7 +559,7 @@ A Printer leaves out the string field of a fan it does not have or does not show
 | `sdcard` | boolean | **print** | Printer storage present and usable. MUST be in every full snapshot. `false` or absent: the Slicer sends no LAN print ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)) |
 | `support_send_to_sd` | boolean | **print** | The Printer accepts files sent to its storage ([Capability flags](#capability-flags)) |
 | `support_bed_leveling` | integer | no | 0 none, 1 on/off, 2 automatic; 1 or more: `print.calibration` bit 1 levels the bed, and a print start takes `auto_bed_leveling` ([Capability flags](#capability-flags)) |
-| Other `support_*` | boolean | no | The flags of [Capability flags](#capability-flags) |
+| Other `support_*` | boolean, integer, object or null | no | Remaining protocol flags of [Capability flags](#capability-flags) and custom flags ([Custom capability flags](12-versioning.md#custom-capability-flags)) |
 | `flag3` | integer | no | Bit field. SHOULD be omitted |
 
 ### Errors
@@ -693,7 +693,7 @@ If a module has an empty `sw_ver`, or a module other than `ota` and `xm` has an 
 
 The capability manifest tells the Slicer which optional features the Printer has, each as a flag, and describes its hardware in `capabilities.topology` ([Topology](06-filament.md#topology)). It lists no commands: a Printer answers a command it does not implement with `-19`, and a client sends a gated command only when the flag its gate names is `true` ([Command gating](#command-gating)). The Slicer requests it at every connect, as the fourth message of the connect sequence, and the Printer publishes it again, unasked, whenever it changes ([Manifest lifetime](#manifest-lifetime)). The reply is the manifest merged into a success ack.
 
-Fields marked **yes** in the table below MUST be in every manifest. The `info.get_capabilities` reply SHOULD validate against the message schema `orca_printer_comm_v1_1.schema.json`, which is published with this specification and checks a reply with `result` `0` as a manifest ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed and ignored.
+Fields marked **yes** in the table below MUST be in every manifest. The `info.get_capabilities` reply SHOULD validate against the message schema `orca_printer_comm_v1_1.schema.json`, which is published with this specification and checks a reply with `result` `0` as a manifest ([Conformance artifacts](13-conformance.md#conformance-artifacts)); this text is normative, and where the schema and this text differ, the text wins. Keys this section does not define are allowed; a client ignores the ones it does not recognise.
 
 ```json
 { "info": { "command": "get_capabilities", "sequence_id": "20004" } }
@@ -781,7 +781,7 @@ A client replaces its manifest with every usable one it receives, a reply or not
 
 ### Capability flags
 
-Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in `push_status` and repeats it, with the same value, in the manifest's `capabilities.flags`; a flag the table marks *manifest* is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends `true` only for a feature it implements and `false` when it knows it lacks it, and leaves the flag out, or sends `null`, while it does not know. A client treats an absent or `null` flag as not supported until it learns otherwise. The [command summary](05-commands.md#summary) names the gate of each command.
+Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in `push_status` and repeats it, with the same value, in the manifest's `capabilities.flags`; a flag the table marks *manifest* is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends `true` only for a feature it implements and `false` when it knows it lacks it, and leaves the flag out, or sends `null`, while it does not know. A client treats an absent or `null` flag as not supported until it learns otherwise. The [command summary](05-commands.md#summary) names the gate of each command. Flags not listed in the table are custom; they follow the same `support_` naming and tristate rules, and the Slicer ignores flags it does not know ([Custom capability flags](12-versioning.md#custom-capability-flags)).
 
 | Flag | Type | What it says about the Printer |
 |---|---|---|

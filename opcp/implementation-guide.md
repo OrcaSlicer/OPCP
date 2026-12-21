@@ -158,7 +158,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | `print.clean_print_error`, `print.idle_ignore`, `print.ignore`, `print.buzzer_ctrl`, `print.resume` and `print.stop` with `err` | Plain ack; `print.buzzer_ctrl` `-19` without a buzzer. Sent only for a code whose meaning and actions the client knows ([Errors](04-status-reporting.md#errors)) | MUST | [Error dialog](05-commands.md#error-dialog) |
 | A gated command whose gate signal the Printer reports (**Optional** below) | Implemented as its entry defines | MUST | [What a Printer must do](05-commands.md#what-a-printer-must-do) |
 | A level-3 command for hardware the Printer does not have (chamber heater, light, buzzer, calibration routine) | `-19` | MUST | [Summary](05-commands.md#summary) |
-| A command outside the levels that the Printer does not implement, or another command OPCP does not define | `-19`, optionally with `reason` | MUST | [Commands outside the levels](05-commands.md#commands-outside-the-levels) |
+| Any command the Printer does not implement, including a command outside the levels or a custom command | `-19`, optionally with `reason` | MUST | [Commands outside the levels](05-commands.md#commands-outside-the-levels), [Custom commands](12-versioning.md#custom-commands) |
 | `print.set_ctt` | The outcome in `result`; a temperature notice (`0300D002`, `0300D003`) in `err_code` never chooses it | MUST | [Error model](03-message-envelope.md#error-model) |
 
 **Report**
@@ -217,7 +217,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 2. Add `{"print":{"command":"pause","sequence_id":"20101"}}` to the requests of the [step 3](13-conformance.md#step-3-probe-the-websocket-endpoint) probe script and run it on an idle printer: the reply is `result` `-19`, and the first pause of the next print still works.
 3. Send `print.home`, `print.xyz_ctrl`, `print.set_bed_temp`, `print.set_nozzle_temp` and `print.print_speed`: every reply is `result` `0`, and `home_state`, `homed_axes`, the targets, `spd_lvl` and `spd_mag` follow in status.
 4. Publish `system.ledctrl` for `chamber_light` and then `chamber_light2`, as a Slicer does for one lamp toggle: a node with a light is acked, a node without one answers `-19`, and `lights_report` follows.
-5. Publish a command OPCP does not define, such as the `print.teleport_head` of `negative/02_unsupported_command`: the reply is `-19` `"unsupported command"`. A command outside the levels is no test, because a Printer may implement it.
+5. Publish the inbound `print.push_status` request of `negative/02_unsupported_command`: the reply is `result` `-19`, optionally with `reason` `"push_status is outbound-only"`. A command outside the levels is no test, because a Printer may implement it; a custom command is only unsupported when the Printer does not implement it.
 6. If you purify the chamber air after a print, skip a purification with `print.close_air_filt`: compare the reply and `stg_cur` with `golden/12_chamber_drying_camera`.
 
 ## Level 4: Printable

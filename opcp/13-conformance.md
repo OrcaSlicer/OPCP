@@ -248,7 +248,7 @@ The checklist records the outcome. What to build is in the implementation checkl
 - [ ] Send `protocol_version` `"1.1.0"` and `schema_version` in the manifest only; add no top-level keys of your own to messages.
 - [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `result` `-19`; `reason` is optional.
 - [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
-- [ ] Put vendor fields under `ext.{vendor}`, name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}`.
+- [ ] Put custom fields in a `custom` object inside the namespace object, use existing namespaces for custom commands, and advertise custom features as `support_` flags; the schema accepts them.
 
 **Conformance and testing**
 

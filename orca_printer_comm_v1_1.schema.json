@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://orcaslicer.org/schemas/orca_printer_comm_v1_1.schema.json",
   "title": "Orca Printing Communication Protocol v1.1 - Canonical Message Schema",
-  "$comment": "A command's definition serves its request and its reply. Its request fields are required only in a message without result, because every reply carries result (Message envelope: Reply fields). A message carries exactly one namespace key (Message envelope): in dependentSchemas each known namespace forbids the others, while metadata and unknown top-level keys stay allowed.",
+  "$comment": "A command's definition serves its request and its reply. Its request fields are required only in a message without result, because every reply carries result (Message envelope: Reply fields). A message carries exactly one namespace key (Message envelope): in dependentSchemas each known namespace forbids the others, while metadata and unknown top-level keys stay allowed. Custom commands in an existing namespace are matched by CustomCommand, whose command name is not a canonical command (Versioning and extensions: Custom commands).",
   "type": "object",
   "oneOf": [
     { "$ref": "#/$defs/PushingPushall" },
@@ -69,7 +69,8 @@
     { "$ref": "#/$defs/FilesMove" },
     { "$ref": "#/$defs/FilesMkdir" },
     { "$ref": "#/$defs/FilesRmdir" },
-    { "$ref": "#/$defs/EventClientConnection" }
+    { "$ref": "#/$defs/EventClientConnection" },
+    { "$ref": "#/$defs/CustomCommand" }
   ],
   "dependentSchemas": {
     "pushing": { "not": { "anyOf": [{ "required": ["info"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["files"] }, { "required": ["event"] }] } },
@@ -182,6 +183,45 @@
       },
       "additionalProperties": true
     },
+    "CustomFields": {
+      "description": "Freeform extension data in the custom object of a namespace object; the client and the Printer coordinate its fields (OPCP, Versioning and extensions: Custom fields).",
+      "type": "object",
+      "additionalProperties": true
+    },
+    "CustomCommandName": {
+      "description": "A custom command name: any non-empty string that is not a canonical protocol command name (OPCP, Versioning and extensions: Custom commands, Reserved).",
+      "type": "string",
+      "minLength": 1,
+      "not": { "enum": ["ams_change_filament", "ams_control", "ams_filament_drying", "ams_filament_setting", "ams_get_rfid", "ams_user_setting", "auto_stop_ams_dry", "buzzer_ctrl", "calibration", "clean_print_error", "close_air_filt", "delete", "delete_print_history", "emergency_stop", "extrusion_cali", "extrusion_cali_del", "extrusion_cali_get", "extrusion_cali_get_result", "extrusion_cali_sel", "extrusion_cali_set", "flowrate_cali", "flowrate_get_result", "gcode_file", "gcode_line", "get_capabilities", "get_print_history", "get_version", "home", "idle_ignore", "ignore", "ipcam_cap_pic_set", "ipcam_delete_oldest_timelapse", "ipcam_get_media_info", "ipcam_record_set", "ipcam_resolution_set", "ipcam_timelapse", "ledctrl", "list", "metadata", "mkdir", "motors_off", "move", "pause", "print_cache_set", "print_option", "print_speed", "project_file", "push_status", "pushall", "refresh_nozzle", "resume", "rmdir", "select_extruder", "set_bed_temp", "set_ctt", "set_door_stat", "set_extrusion_length", "set_fan", "set_nozzle_temp", "skip_objects", "space", "stop", "uiop", "upgrade_confirm", "xcam_control_set", "xyz_ctrl"] }
+    },
+    "CustomCommandBody": {
+      "description": "The namespace object of a custom command, request or reply; the client and the Printer coordinate its fields (OPCP, Versioning and extensions: Custom commands).",
+      "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+      "type": "object",
+      "required": ["command", "sequence_id"],
+      "properties": {
+        "command": { "$ref": "#/$defs/CustomCommandName" },
+        "sequence_id": { "$ref": "#/$defs/SequenceId" },
+        "custom": { "$ref": "#/$defs/CustomFields" }
+      },
+      "additionalProperties": true
+    },
+    "CustomCommand": {
+      "description": "A custom command in an existing namespace, selected when its command name is not a canonical protocol command (OPCP, Versioning and extensions: Custom commands).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "oneOf": [
+        { "required": ["pushing"], "properties": { "pushing": { "$ref": "#/$defs/CustomCommandBody" } } },
+        { "required": ["info"], "properties": { "info": { "$ref": "#/$defs/CustomCommandBody" } } },
+        { "required": ["print"], "properties": { "print": { "$ref": "#/$defs/CustomCommandBody" } } },
+        { "required": ["system"], "properties": { "system": { "$ref": "#/$defs/CustomCommandBody" } } },
+        { "required": ["camera"], "properties": { "camera": { "$ref": "#/$defs/CustomCommandBody" } } },
+        { "required": ["xcam"], "properties": { "xcam": { "$ref": "#/$defs/CustomCommandBody" } } },
+        { "required": ["upgrade"], "properties": { "upgrade": { "$ref": "#/$defs/CustomCommandBody" } } },
+        { "required": ["files"], "properties": { "files": { "$ref": "#/$defs/CustomCommandBody" } } }
+      ],
+      "additionalProperties": true
+    },
     "PushingPushall": {
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
@@ -191,6 +231,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "pushall" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "version": { "type": "integer" },
@@ -216,6 +257,7 @@
             { "description": "A pushed manifest: no request asked for it, so it carries no sequence_id, and it is always usable.", "required": ["result"], "properties": { "result": { "const": 0 } } }
           ],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "get_capabilities" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
@@ -240,7 +282,7 @@
           "properties": {
             "source": { "type": "string" },
             "flags": {
-              "description": "Feature flags. A gated command is sent only when the flag its gate names is true (OPCP, Status reporting: Command gating). The flags listed here are reported in the manifest only; the others also in push_status, with the same value.",
+              "description": "Feature flags. A gated command is sent only when the flag its gate names is true (OPCP, Status reporting: Command gating). The flags listed here are reported in the manifest only; the others also in push_status, with the same value. Custom flags named support_* are accepted, and clients ignore unknown flags (OPCP, Versioning and extensions: Custom capability flags).",
               "type": "object",
               "propertyNames": { "pattern": "^support_[a-z0-9_]+$" },
               "properties": {
@@ -308,6 +350,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "get_version" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "module": {
@@ -350,6 +393,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "get_print_history" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "filter": { "type": "string", "maxLength": 256, "description": "Request: an RE2 regular expression a job's file_name must match, under the rules of files.list's filter; a job whose file_name is null matches only an absent or empty filter." },
@@ -397,6 +441,7 @@
             ]
           },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "delete_print_history" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ids": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "type": "string", "minLength": 1, "maxLength": 64 }, "description": "Request: 1 to 50 job ids, from jobs[].id of info.get_print_history. An id the Printer does not hold counts as deleted." },
@@ -535,6 +580,7 @@
           "then": { "required": ["sequence_id"], "not": { "required": ["msg"] } },
           "else": { "required": ["msg"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "push_status" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "msg": { "type": "integer", "enum": [0, 1] },
@@ -808,6 +854,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "enum": ["pause", "resume", "stop"] },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string" },
@@ -829,6 +876,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "emergency_stop" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
@@ -847,6 +895,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "set_bed_temp" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "temp": { "type": "number" }
@@ -866,6 +915,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "set_nozzle_temp" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "extruder_index": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool. Absent means the tool that is current when the Printer runs the command; tool 0 on a Printer with more than 15 tools." },
@@ -886,6 +936,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "set_ctt" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ctt": { "type": "number" },
@@ -922,6 +973,7 @@
             ]
           },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "xyz_ctrl" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "axis": { "type": "string", "enum": ["X", "Y", "Z"] },
@@ -945,6 +997,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "home" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "axes": { "type": "string", "pattern": "^[xyzXYZ]*$", "description": "The axes to home; absent or empty homes x, y and z." }
@@ -964,6 +1017,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "motors_off" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
@@ -984,6 +1038,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["obj_list"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "skip_objects" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "obj_list": {
@@ -1010,6 +1065,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["param"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "print_speed" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string", "enum": ["1", "2", "3", "4"] }
@@ -1029,6 +1085,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "print_option" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "option": { "type": "integer" },
@@ -1057,6 +1114,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["fan_index", "speed"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "set_fan" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "fan_index": { "type": "integer", "enum": [1, 2, 3], "description": "1 the current tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan." },
@@ -1078,6 +1136,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "close_air_filt" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
@@ -1096,6 +1155,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "gcode_line" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string" },
@@ -1119,6 +1179,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["param", "file"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "project_file" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string", "pattern": "^Metadata/plate_[1-9][0-9]*\\.gcode$", "description": "The plate, named by its G-code in the archive." },
@@ -1147,6 +1208,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["param"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "gcode_file" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string" },
@@ -1173,6 +1235,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["extruder_index", "length"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "set_extrusion_length" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "extruder_index": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool, which must be the current one when the extrusion runs." },
@@ -1196,6 +1259,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["extruder_index"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "select_extruder" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "extruder_index": {
@@ -1222,6 +1286,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["ams_id", "slot_id", "extruder_id"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ams_change_filament" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "$ref": "#/$defs/SlotAmsId", "description": "Load: the unit, or 255 - n for tool n's spool holder. Unload: no meaning." },
@@ -1251,6 +1316,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ams_user_setting" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "type": "integer" },
@@ -1276,6 +1342,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["ams_id", "slot_id"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ams_filament_setting" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "$ref": "#/$defs/SlotAmsId" },
@@ -1307,6 +1374,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["ams_id", "slot_id"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ams_get_rfid" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "$ref": "#/$defs/SlotAmsId" },
@@ -1327,6 +1395,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ams_control" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "action": { "type": "string", "enum": ["resume", "reset", "pause", "done", "abort"] },
@@ -1347,6 +1416,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "auto_stop_ams_dry" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
@@ -1372,6 +1442,7 @@
             "then": { "required": ["filament", "temp", "duration"], "properties": { "duration": { "minimum": 1 } } }
           },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ams_filament_drying" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "type": "integer", "minimum": 0, "maximum": 239, "description": "The unit." },
@@ -1399,6 +1470,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "extrusion_cali" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "mode": { "type": "integer" },
@@ -1420,6 +1492,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "extrusion_cali_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "$ref": "#/$defs/SlotAmsId" },
@@ -1443,6 +1516,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "extrusion_cali_del" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "filament_id": { "type": "string" },
@@ -1466,6 +1540,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "extrusion_cali_get" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "filament_id": { "type": "string" },
@@ -1498,6 +1573,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["nozzle_diameter"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "extrusion_cali_get_result" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "nozzle_diameter": { "type": ["string", "number"] },
@@ -1520,6 +1596,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["cali_idx"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "extrusion_cali_sel" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "$ref": "#/$defs/SlotAmsId" },
@@ -1545,6 +1622,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["nozzle_diameter"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "flowrate_cali" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "$ref": "#/$defs/SlotAmsId" },
@@ -1569,6 +1647,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["nozzle_diameter"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "flowrate_get_result" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "nozzle_diameter": { "type": ["string", "number"] },
@@ -1591,6 +1670,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["option"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "calibration" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "option": { "type": "integer", "minimum": 0 }
@@ -1610,6 +1690,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "clean_print_error" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "subtask_id": { "type": ["string", "integer"] },
@@ -1632,6 +1713,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["err", "type"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "idle_ignore" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "err": { "type": "string" },
@@ -1654,6 +1736,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["err"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ignore" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "err": { "type": "string" },
@@ -1675,6 +1758,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "refresh_nozzle" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
           },
@@ -1693,6 +1777,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "buzzer_ctrl" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ctrl": { "type": "string" },
@@ -1713,6 +1798,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ledctrl" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "led_node": { "type": "string" },
@@ -1735,6 +1821,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["config"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "set_door_stat" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "config": {
@@ -1761,6 +1848,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["config"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "print_cache_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "config": {
@@ -1787,6 +1875,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["name", "action", "source", "type", "err"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "uiop" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "name": { "type": "string" },
@@ -1812,6 +1901,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["control"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ipcam_record_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "control": { "type": "string", "enum": ["enable", "disable"] }
@@ -1833,6 +1923,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["control"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ipcam_timelapse" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "control": { "type": "string", "enum": ["enable", "disable"] }
@@ -1854,6 +1945,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["resolution"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ipcam_resolution_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "resolution": { "type": "string", "enum": ["720p", "1080p"] }
@@ -1876,6 +1968,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["control"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ipcam_cap_pic_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "control": { "type": "string", "enum": ["enable", "disable"] }
@@ -1902,6 +1995,7 @@
           },
           "else": { "required": ["sub_command", "total_layer"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ipcam_get_media_info" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "sub_command": { "const": "is_timelapse_storage_enough" },
@@ -1927,6 +2021,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["total_layer"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "ipcam_delete_oldest_timelapse" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "total_layer": { "type": "integer", "minimum": 0, "description": "The layer count of the plate to print; 0 when the client does not know it." }
@@ -1948,6 +2043,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["module_name"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "xcam_control_set" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "module_name": { "type": "string" },
@@ -1971,6 +2067,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "upgrade_confirm" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "src_id": { "type": "integer" }
@@ -2024,6 +2121,7 @@
           "type": "object",
           "required": ["command", "sequence_id"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "space" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "free_bytes": { "type": "integer", "minimum": 0, "description": "Reply: bytes available in the gcodes root, an unsigned 64-bit value never truncated to 32 bits." }
@@ -2046,6 +2144,7 @@
           "if": { "required": ["result"], "properties": { "result": { "const": 0 } } },
           "then": { "required": ["root", "path", "entries", "total", "truncated"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "list" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesRoot" },
@@ -2086,6 +2185,7 @@
           "if": { "required": ["result"] },
           "else": { "oneOf": [{ "required": ["path"] }, { "required": ["paths"] }] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "metadata" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesRoot" },
@@ -2147,6 +2247,7 @@
           "if": { "required": ["result"] },
           "else": { "oneOf": [{ "required": ["path"] }, { "required": ["paths"] }] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "delete" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesRoot" },
@@ -2172,6 +2273,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["path", "to"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "move" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesWriteRoot" },
@@ -2196,6 +2298,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["path"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "mkdir" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesWriteRoot" },
@@ -2219,6 +2322,7 @@
           "if": { "required": ["result"] },
           "else": { "required": ["path"] },
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "command": { "const": "rmdir" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesWriteRoot" },
@@ -2238,6 +2342,7 @@
           "type": "object",
           "required": ["event"],
           "properties": {
+            "custom": { "$ref": "#/$defs/CustomFields" },
             "event": { "type": "string", "enum": ["client.connected", "client.disconnected"] }
           },
           "additionalProperties": true

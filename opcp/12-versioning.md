@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This chapter explains how OPCP evolves without breaking deployed Slicers and Printers: which version identifiers exist on the wire, how each side learns what the other supports, and how a manufacturer adds data or commands of its own without colliding with future protocol additions. A Printer implementer needs it before adding anything that is not in the command and field catalogues.
+This chapter explains how OPCP evolves without breaking deployed Slicers and Printers: which version identifiers exist on the wire, how each side learns what the other supports, and how a Printer adds data, commands or flags of its own without colliding with protocol additions. A Printer implementer needs it before adding anything that is not in the command and field catalogues.
 
 ## In brief
 
@@ -12,9 +12,8 @@ This chapter explains how OPCP evolves without breaking deployed Slicers and Pri
 - Send capability flags as a tristate, with `null` or an absent key for unknown, never `false` ([Compatibility within 1.x](#compatibility-within-1x)).
 - Advertise your optional features as flags in the capability manifest ([Feature negotiation](#feature-negotiation)).
 - Keep a replaced field, command or route accepted for at least two minor protocol versions ([Deprecation](#deprecation)).
-- Put vendor data in an `ext` object, keyed by your vendor id, inside the namespace object ([Vendor fields](#vendor-fields)).
-- Name vendor commands `{namespace}.{vendor}_{name}` and vendor flags `support_{vendor}_{feature}` ([Vendor commands](#vendor-commands), [Vendor capability flags](#vendor-capability-flags)).
-- Never define a new namespace or a command name without a vendor prefix ([Reserved](#reserved)).
+- Put custom fields in a `custom` object inside the namespace object, send custom commands in an existing namespace, and advertise custom features as `support_` flags ([Custom extensions](#custom-extensions)).
+- Never define a new namespace or reuse a protocol command or flag name ([Reserved](#reserved)).
 
 ## Version identifiers
 
@@ -75,57 +74,52 @@ sequenceDiagram
 
 From the first public release, a replaced field, command or route MUST stay accepted for at least two minor protocol versions after its replacement is published, and the replacement MUST be documented together with the deprecation. During that window both forms work; clients, for example, read both manifest locations. A Printer SHOULD emit the new form as soon as it implements it, and MAY keep emitting the old form until the window ends.
 
-## Vendor extensions
+## Custom extensions
 
-A manufacturer MAY add data and commands of its own. The rules below keep extensions from colliding with each other and with future protocol additions, and keep them valid under the published schemas.
+A Printer MAY add data, commands and flags of its own. The rules below keep extensions schema-valid and separate from protocol additions; the client and the Printer coordinate custom names and meanings.
 
-Pick a **vendor id**: a short lowercase name of letters only, such as `acme`. Letters only, because command names allow only `a`–`z` and `_`.
+### Custom fields
 
-### Vendor fields
-
-- Put vendor fields inside the namespace object of a message, in one object named `ext` that holds one object per vendor id. Never add them at the top level of a message.
-- Never change the meaning or type of a canonical field. Put a variant of a canonical value under `ext` instead.
-- Never add a `result` field to a report.
+Custom fields are fields added to a protocol-defined message. Put them inside the namespace object, in one object named `custom` that is a freeform JSON object. Never add them at the top level of a message. A custom command defines its own direct request and reply fields instead ([Custom commands](#custom-commands)).
 
 ```json
-{"print":{"command":"push_status","sequence_id":"31002","msg":1,"print_percent":42,"ext":{"acme":{"enclosure_door":"closed","filter_hours":118}}}}
+{"print":{"command":"push_status","sequence_id":"31002","msg":1,"print_percent":42,"custom":{"enclosure_door":"closed","filter_hours":118}}}
 ```
 
-The Slicer ignores `ext`, and the message schema accepts it. A `print` object's `ext` is unrelated to the boolean `online.ext`, which the protocol does not define.
+The message schema accepts any object in `custom`. The Slicer may read these fields but is not guaranteed to; the client and the Printer coordinate their meaning.
 
-### Vendor commands
+### Custom commands
 
-- Name a vendor command `{namespace}.{vendor}_{name}` in an existing namespace, using `a`–`z` and `_` only, for example `print.acme_purge_nozzle`.
-- Report a vendor flag for it, such as `support_acme_purge_nozzle`, so clients can discover it ([Vendor capability flags](#vendor-capability-flags)).
-- Answer it like any command: echo `command` and `sequence_id`, and include `result`.
-- The canonical message schema enumerates the commands it knows, so a vendor command does not validate against it. Validate vendor commands with a schema of your own.
+A custom command runs in an existing namespace and MUST NOT reuse a protocol command name ([Reserved](#reserved)). The message schema accepts it with its own fields. It follows the normal command and reply rules ([Reply fields](03-message-envelope.md#reply-fields)); in a namespace it knows, a Printer that does not implement it answers `-19` ([Compatibility within 1.x](#compatibility-within-1x), [Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)).
 
 ```json
-{"print":{"command":"acme_purge_nozzle","sequence_id":"20031","length_mm":40}}
+{"print":{"command":"my_custom_command","sequence_id":"20031","length_mm":40}}
 ```
 
 ```json
-{"print":{"command":"acme_purge_nozzle","sequence_id":"20031","result":0,"reason":""}}
+{"print":{"command":"my_custom_command","sequence_id":"20031","result":0,"reason":""}}
 ```
 
-### Vendor capability flags
+The Slicer may read and understand these commands but is not guaranteed to; it is up to the client and the Printer to coordinate their fields and meaning.
 
-- Name a vendor flag `support_{vendor}_{feature}`. The message schema requires every key in a manifest's `capabilities.flags` to match `support_[a-z0-9_]+`. Values follow the tristate contract.
-- A vendor feature switch is a vendor flag too.
-- The Slicer ignores flags it does not know.
+### Custom capability flags
 
-A manifest that advertises one vendor command and one vendor feature, each with its flag:
+A custom flag follows the same `support_` naming pattern and tristate values as a protocol flag ([Capability flags](04-status-reporting.md#capability-flags)). The message schema accepts any matching `support_*` key with a boolean, integer, object or `null` value, and it defines no custom flags. The Slicer ignores flags it does not know; the client and the Printer coordinate a custom flag's meaning.
+
+A manifest that advertises custom flags alongside protocol flags:
 
 ```json
 {
   "protocol_version": "1.1.0",
   "schema_version": "1.1.0",
   "capabilities": {
-    "flags": { "support_send_to_sd": true, "support_chamber": null, "support_acme_purge_nozzle": true, "support_acme_enclosure": true }
+    "flags": { "support_send_to_sd": true, "support_chamber": null, "support_custom_purge_nozzle": true, "support_enclosure": true }
   }
 }
 ```
 
 ### Reserved
 
-New namespaces and command names without a vendor prefix are reserved for the protocol. A vendor MUST NOT define them. A namespace of its own would not work anyway: Printers drop requests in a namespace they do not know without a reply, and the message schema knows no other namespace.
+New namespaces are reserved for the protocol: a Printer drops a request in a namespace it does not know without a reply ([Malformed requests](03-message-envelope.md#malformed-requests)), and the schema knows no other namespace. A Printer MUST NOT define one.
+
+Command names defined in the [Command reference](05-commands.md) and flag names defined in the [Capability flags](04-status-reporting.md#capability-flags) table are reserved. A custom command MUST NOT reuse a protocol command name, and a custom flag MUST NOT reuse a defined protocol flag name.

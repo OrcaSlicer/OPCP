@@ -165,7 +165,7 @@
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
    "intro": [
-    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command."
+    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command. Flags not listed in the table are custom; they follow the same <code>support_</code> naming and tristate rules, and the Slicer ignores flags it does not know (<a href=\"12-versioning.md#custom-capability-flags\">Custom capability flags</a>)."
    ]
   },
   {
@@ -1909,10 +1909,10 @@
    ],
    "label": "Other <code>support_*</code>",
    "alias": [],
-   "type": "boolean",
+   "type": "boolean, integer, object or null",
    "req": "no",
    "reqHtml": "no",
-   "html": "The flags of <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
+   "html": "Remaining protocol flags of <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a> and custom flags (<a href=\"12-versioning.md#custom-capability-flags\">Custom capability flags</a>)",
    "group": "Storage and status-level capability flags",
    "section": "Status reporting and data model (04), Storage and status-level capability flags",
    "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
