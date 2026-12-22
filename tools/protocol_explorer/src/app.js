@@ -1068,15 +1068,21 @@
     let sel = 'flags';
     const pickers = [];
     function groups(obj, prefix, ind) {
+      if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) return [];
       const keys = Object.keys(obj), out = [];
       keys.forEach((k, i) => {
         const comma = i < keys.length - 1 ? ',' : '';
         const part = partOf.get(prefix + k);
+        const value = obj[k];
         if (!part) {
-          out.push({ open: `${ind}${JSON.stringify(k)}: {`, inner: groups(obj[k], prefix + k + '.', ind + IND), close: ind + '}' + comma });
+          if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+            out.push({ open: `${ind}${JSON.stringify(k)}: {`, inner: groups(value, prefix + k + '.', ind + IND), close: ind + '}' + comma });
+          } else {
+            out.push({ plain: `${ind}${JSON.stringify(k)}: ${fmt(value, ind)}${comma}` });
+          }
           return;
         }
-        const text = `${ind}${JSON.stringify(k)}: ${fmt(obj[k], ind)}${comma}`;
+        const text = `${ind}${JSON.stringify(k)}: ${fmt(value, ind)}${comma}`;
         const last = out[out.length - 1];
         if (last && last.part === part) last.text += '\n' + text;
         else out.push({ part, text });
@@ -1087,6 +1093,7 @@
     function render(list, box) {
       for (const g of list) {
         if (g.inner) { box.append(line(g.open)); render(g.inner, box); box.append(line(g.close)); continue; }
+        if (g.plain !== undefined) { box.append(line(g.plain)); continue; }
         const el = h('div', { class: 'mf-part', 'data-part': g.part.id, tabindex: 0, role: 'button', 'aria-label': g.part.title, html: hlJSON(g.text) });
         el.addEventListener('click', () => pick(g.part.id));
         onKey(el, () => pick(g.part.id));

@@ -11,7 +11,7 @@ This part of the protocol gets a sliced job onto the Printer and runs it: upload
 3. MUST confine every client path to its root, write only in the `gcodes` root, and start every name the Slicer uploads ([The `gcodes` root](#the-gcodes-root)).
 4. MUST answer `files.space` with available bytes in `free_bytes` ([Free space](#free-space)).
 5. MUST store each upload atomically at its commit under the path it names, replacing an existing file, and answer `201` only once the file is in place, `verify_job.gcode` included ([Uploading a file](#uploading-a-file), [Connectivity check upload](#connectivity-check-upload)).
-6. MUST, on `print.project_file`, start the plate it names from the stored `.gcode.3mf`, and on `print.gcode_file`, the legacy form, the named stored `.gcode`, each with any `filament_mapping` applied, and reply once the start was successfully sent to the firmware ([Starting a print](#starting-a-print)).
+6. MUST, on `print.project_file`, start the plate it names from the stored `.gcode.3mf`, and on `print.gcode_file`, the legacy form, the named stored `.gcode`, each with any `filament_mapping` applied, and reply once the start was successfully sent to the firmware; MUST refuse a start with `result -19` while status `upgrade_state.consistency_request` is `true`, while `upgrade_state.force_upgrade` is `true`, or while an update is in progress (`dis_state` `2` or an in-progress `status`), even when `consistency_request` is absent or `false` ([Starting a print](#starting-a-print), [Firmware update state](04-status-reporting.md#firmware-update-state)).
 7. MUST reflect the started job in `print.push_status` promptly, through to `FINISH` or `FAILED`, and SHOULD give in `gcode_file` the path of the file the job started from ([Job status](#job-status-in-printpush_status)).
 8. MUST pause, resume and stop the job, and MUST change nothing when a command has nothing to act on ([Job control](#job-control-pause-resume-stop)).
 9. MUST answer `files.list`, `files.metadata` and `files.delete`, and serve the download with ranges and with `part=thumbnail` ([Listing a directory](#listing-a-directory), [File metadata](#file-metadata), [Deleting and moving files](#deleting-and-moving-files), [Downloading a file](#downloading-a-file)).
@@ -133,18 +133,25 @@ A client reads both files from the current job's project with [`GET /files/proje
 
 ### Storage state in `print.push_status`
 
-The Slicer refuses to print or send over the LAN unless the Printer reports usable storage. Two `push_status` fields gate it. **Required** uses the values of the [field registry](04-status-reporting.md#field-registry): *print* means the Slicer needs the field before it lets the user print or send.
+The Slicer refuses to print or send over the LAN unless the Printer reports usable storage. Two `push_status` fields gate it; `device.storage.removable_state` adds removable-storage diagnostics without gating it. **Required** uses the values of the [field registry](04-status-reporting.md#field-registry): *print* means the Slicer needs the field before it lets the user print or send.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `sdcard` | boolean | print | `true` when the `gcodes` root can accept a job. A Slicer reads a full snapshot (`msg: 0`, or no `msg`) **without** this field as "no storage", so it MUST be present in every full snapshot. A diff carries it when it changes. |
 | `support_send_to_sd` | boolean | print | `true` when the Printer accepts files sent to its storage. It is also read from the `flags` of the `info.get_capabilities` reply; the last value seen wins. |
+| `device.storage.removable_state` | string | no | Removable storage diagnostic: `absent`, `ready`, `error`, `read_only` or `unknown`. Diagnostic only; never replaces `sdcard` as the authoritative LAN print/send usability gate. |
 
 Free space is not part of the status: a client reads it with `files.space` before an upload ([Free space](#free-space)).
+
+`device.storage.print_medium` reports `internal`, `removable`, `other` or `unknown`, paired with the manifest flag `support_internal_storage_print`. It describes the print medium only and is separate from `sdcard`, `support_send_to_sd`, free space and the timelapse storage rules; internal storage support does not change file-command or upload behaviour.
+
+`device.storage.removable_state` reports the removable storage diagnostic state: `absent`, `ready`, `error`, `read_only` or `unknown`. It preserves five-state removable-storage diagnostics without changing the two gates above: `sdcard` remains authoritative for usability, so `ready` never substitutes for `sdcard: true`, and `absent`, `error` or `read_only` does not alone forbid a print when usable storage, such as internal storage, keeps `sdcard: true`. It is independent of `device.storage.print_medium`, free space and timelapse storage rules.
 
 ## File commands and transfers
 
 A client reads and changes the Printer's storage with commands in the `files` namespace, sent on the MQTT session like every other command. Only a file's bytes travel over HTTP, in two transfers on the session's host and port: the download, which also serves a file's picture, and the upload.
+
+The manifest flags `support_remote_file_transfer` and `support_model_download` are availability-only booleans or `null`; they carry no credentials, endpoints or new commands and do not change the HTTP transfers, their roots, or their `X-Api-Key` authentication rules.
 
 | Operation | Wire | Answer | Level 4 |
 |---|---|---|---|
@@ -591,9 +598,9 @@ Two commands start a file that is already in the `gcodes` root. `print.project_f
 ### What the Printer does
 
 1. Resolve the file, the `file` of `print.project_file` or the `param` of `print.gcode_file`, inside `gcodes` under the [confinement rules](#the-gcodes-root). If the file does not exist, answer an error. The Printer MUST NOT fall back to whatever file the firmware might find under that name.
-2. Refuse the start while a job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)). The Slicer's print dialog counts these states as printing and starts no print in them, but other clients may. The Printer checks this itself and does not leave it to the firmware: some firmware accepts a start while a job is paused, and drops the paused job. It need not keep track of a start that still waits in the firmware, behind a script for example; [Reply](#reply) gives the rule for a second start in that time.
+2. Refuse the start while a job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` ([Print state machine](04-status-reporting.md#print-state-machine)). The Slicer's print dialog counts these states as printing and starts no print in them, but other clients may. The Printer checks this itself and does not leave it to the firmware: some firmware accepts a start while a job is paused, and drops the paused job. It MUST also refuse the start with `result -19` while status `upgrade_state.consistency_request` is `true`, while `upgrade_state.force_upgrade` is `true`, or while an update is in progress (`dis_state` `2` or an in-progress `status`), even when `consistency_request` is absent or `false` ([Firmware update state](04-status-reporting.md#firmware-update-state)). It need not keep track of a start that still waits in the firmware, behind a script for example; [Reply](#reply) gives the rule for a second start in that time.
 3. For `print.project_file`, open the archive and take the plate's G-code that `param` names, refusing a file that is not a `.gcode.3mf` and a plate the archive holds no G-code for. For `print.gcode_file`, refuse a `.gcode.3mf`, which starts only with `print.project_file`.
-4. Check the job options, if present: refuse an option the Printer does not offer, or a value above the level of its flag ([Job options](#job-options)).
+4. Check the job options, if present: refuse an option the Printer does not offer, or a value above the level of its flag, with `result` `-19` before applying a mapping or sending anything to the firmware ([Job options](#job-options)).
 5. Apply `filament_mapping`, if present, before the start ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)).
 6. Send the start to the firmware, carrying out the job options, and answer once it was successfully sent. The answer does not wait for the start G-code, which may heat the bed and nozzle for minutes ([Firmware commands](03-message-envelope.md#firmware-commands)).
 
@@ -621,7 +628,7 @@ Two commands start a file that is already in the `gcodes` root. `print.project_f
 | `param` | string | yes | The plate to print, named by its G-code in the archive: `Metadata/plate_<N>.gcode`, `N` from 1. |
 | `file` | string | yes | Path of the `.gcode.3mf` relative to `gcodes`; subdirectories are allowed. The Slicer strips a leading `/`. |
 | `filament_mapping` | array of objects | no | Per-print filament-to-slot assignment, as on [`print.gcode_file`](#printgcode_file). |
-| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | Job options, each sent only when its flag offers it ([Job options](#job-options)). |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali`, `pa_profile_mode`, `external_change_assist` | boolean, integer, string | no | Job options, each sent only when its flag offers it ([Job options](#job-options)). |
 
 The command and its `param` are those of Bambu's printers. A Printer ignores Bambu's other fields, such as `url` and `ams_mapping`: the file is named by `file`, and the mapping is `filament_mapping`. While the job runs, the Printer reports the plate's `N` as `plate_idx` ([Job status](#job-status-in-printpush_status)).
 
@@ -653,7 +660,7 @@ The command and its `param` are those of Bambu's printers. A Printer ignores Bam
 | `filament_mapping[].ams_id` | integer | yes | A unit id, 0–239, or tool n's spool holder, `255` − n, with `slot_id` `0` ([Slot identity](06-filament.md#slot-identity)). |
 | `filament_mapping[].slot_id` | integer | yes | 0–63 |
 | `filament_mapping[].extruder_id` | integer | when the slot reaches more than one tool | The tool that prints this filament, 0 to n − 1. Optional for a slot that reaches one tool, which then decides. Whenever it is present, the Printer refuses the start with `-19` if the slot cannot reach that tool. |
-| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | Job options, as on `print.project_file` ([Job options](#job-options)). |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali`, `pa_profile_mode`, `external_change_assist` | boolean, integer, string | no | Job options, as on `print.project_file` ([Job options](#job-options)). |
 
 ### Job options
 
@@ -665,10 +672,12 @@ Both commands may carry job options: choices that apply to this print only, as a
 | `auto_bed_leveling` | integer | `0` no bed leveling before this print, `1` level the bed, `2` the Printer decides, such as leveling only when a quick check finds the bed out of true | `support_bed_leveling` `1` or more; `2` only when it is `2` |
 | `extrude_cali_flag` | integer | `0` no flow dynamics (pressure-advance) calibration before this print, `1` calibrate, `2` the Printer decides, such as leaving out a filament it calibrated recently | `support_pa_calibration` `1` or more; `2` only when it is `2` |
 | `nozzle_offset_cali` | integer | `0` no nozzle offset calibration before this print, `1` calibrate, `2` the Printer decides | `support_nozzle_offset_calibration` `1` or more; `2` only when it is `2` |
+| `pa_profile_mode` | string | `"shared"` uses one pressure-advance profile across tools that share a compatible material and nozzle type, while incompatible tools keep their own compatible profile; `"per_nozzle"` selects each nozzle's profile | `support_pa_profile_mode` `true` |
+| `external_change_assist` | boolean | `true` asks for the Printer's external filament-change assistance for this print; `false` asks for none | `support_external_change_assist` `true` |
 
-The fields and their values are those of Bambu's printers. How a Printer runs a step or leaves it out is its own; while a step runs, it reports it as a stage: `stg_cur` `1` for bed leveling, `8` for flow dynamics calibration and `39` for nozzle offset calibration ([Stage fields](04-status-reporting.md#stage-fields)). A Printer reports a flag at a level only when it can carry out every value that level offers on every job: one whose start sequence always levels the bed, and so cannot honour `auto_bed_leveling` `0`, does not report `support_bed_leveling`.
+Automatic flow-dynamics calibration takes precedence over stored profile selection: when `extrude_cali_flag` `1` or `2` runs calibration for the print, its result is used for that print regardless of `pa_profile_mode`. An absent `pa_profile_mode` or `external_change_assist` keeps the Printer's existing behavior. The new options sit beside `filament_mapping`; they do not change the closed shape of `filament_mapping` entries. The options above use the values defined in this specification. How a Printer runs a step or leaves it out is its own; while a step runs, it reports it as a stage: `stg_cur` `1` for bed leveling, `8` for flow dynamics calibration and `39` for nozzle offset calibration ([Stage fields](04-status-reporting.md#stage-fields)). A Printer reports a flag at a level only when it can carry out every value that level offers on every job: one whose start sequence always levels the bed, and so cannot honour `auto_bed_leveling` `0`, does not report `support_bed_leveling`.
 
-The Printer refuses a start that carries an option its flags do not offer, or a value above the level its flag reports, with `-19` and starts nothing; an optional `reason` may name the option ([Reply](#reply)). Bambu's other job fields, such as `bed_leveling`, `flow_cali`, `vibration_cali`, `layer_inspect`, `use_ams` and `bed_type`, are not OPCP job options, and a Printer ignores them.
+The Printer refuses a start that carries an option its flags do not offer, or a value above the level its flag reports, with `-19` before any side effect and starts nothing; an optional `reason` may name the option ([Reply](#reply)). Other vendor job fields, such as `bed_leveling`, `flow_cali`, `vibration_cali`, `layer_inspect`, `use_ams` and `bed_type`, are not OPCP job options, and a Printer ignores them.
 
 ```json
 {"print":{"command":"project_file","sequence_id":"20131","param":"Metadata/plate_1.gcode","file":"Cube.gcode.3mf","timelapse":true,"auto_bed_leveling":2,"extrude_cali_flag":1}}
@@ -694,6 +703,7 @@ The success reply means that the Printer checked the start and successfully sent
 | `print.project_file` for a file that is not a `.gcode.3mf`, or a plate the archive holds no G-code for | -19 | no |
 | `print.gcode_file` for a `.gcode.3mf` | -19 | no |
 | A job is in progress: `gcode_state` `PREPARE`, `RUNNING`, `PAUSE` or `SLICING` | -19 | no |
+| `upgrade_state.consistency_request` is `true`: components need repair before printing ([Firmware update state](04-status-reporting.md#firmware-update-state)) | -19 | no |
 | Mapping invalid, or not supported by the Printer | -19 | no |
 | A job option the Printer does not offer, or a value above the level of its flag ([Job options](#job-options)) | -19 | no |
 | Print state unknown | -4 | yes, once `print.push_status` shows the state |
@@ -709,7 +719,7 @@ The Slicer does not wait for the reply and never sends a start again on its own:
 
 ## Job status in `print.push_status`
 
-The status chapter owns the full [field registry](04-status-reporting.md#field-registry). These fields are the ones that show a job's life:
+The status chapter owns the full [field registry](04-status-reporting.md#field-registry). Job state and details are flat fields of `print`: `gcode_state` is the only job-state representation, and fields such as `subtask_name`, `gcode_file`, `print_percent`, `print_remain_time`, `layer_num` and `total_layer_num` carry details. There is no nested `job` object or `job_state` field. These fields are the ones that show a job's life:
 
 | Field | Type | Description |
 |---|---|---|
@@ -820,9 +830,10 @@ Before a print while recording is on, a client may check that the timelapse stor
 - [ ] Answer `files.space` with `free_bytes` as a nonnegative integer.
 - [ ] Take an upload in three requests: create, a `PUT` of exactly `size` bytes, commit. Accept at least 1 GiB, store the file atomically at the commit, replacing an existing file, answer `201` only once it is in place, and answer a repeated commit with the upload's outcome.
 - [ ] Accept and keep or quietly clean up `verify_job.gcode`.
-- [ ] Implement `print.project_file` and `print.gcode_file`: confine `file` and `param` to `gcodes` (no escape, no dotfile, refusing a name only for a control character, whitespace, `;`, `#`, `*` or `\`), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), let no start that the firmware refuses change another job, print the plate `print.project_file` names and refuse a `.gcode.3mf` on `print.gcode_file`, apply an optional `filament_mapping`, send the start to the firmware, and reply once it was successfully sent.
-- [ ] Carry out each job option whose flag you report, report each step as its stage, and refuse a start that carries an option you do not offer with `-19`.
-- [ ] Reflect the started job in `push_status` (`gcode_state`, `subtask_name`, `print_percent`, `print_remain_time`, layers) and move to `FINISH`/`FAILED` at the end. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, as `subtask_name` that file's name, and for a `print.project_file` job the plate's `N` as `plate_idx`.
+- [ ] Treat `support_remote_file_transfer` and `support_model_download` only as availability flags, with no credentials, endpoints or new commands, and no changes to existing transfer or authentication rules. Report `device.storage.print_medium` with `support_internal_storage_print` and `device.storage.removable_state` (`absent`, `ready`, `error`, `read_only` or `unknown`) separately from `sdcard`, free space and timelapse storage rules, keeping `sdcard` the authoritative usability gate.
+- [ ] Implement `print.project_file` and `print.gcode_file`: confine `file` and `param` to `gcodes` (no escape, no dotfile, refusing a name only for a control character, whitespace, `;`, `#`, `*` or `\`), answer `result -19` for a missing file, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), while `upgrade_state.consistency_request` is `true`, while `upgrade_state.force_upgrade` is `true`, or while an update is in progress (`dis_state` `2` or an in-progress `status`), let no start that the firmware refuses change another job, print the plate `print.project_file` names and refuse a `.gcode.3mf` on `print.gcode_file`, apply an optional `filament_mapping`, send the start to the firmware, and reply once it was successfully sent.
+- [ ] Carry out each job option whose flag you report, report each step as its stage, and refuse a start that carries an option you do not offer with `-19` before side effects; carry out `pa_profile_mode` (`shared`/`per_nozzle`, with `shared` scoped to compatible material and nozzle types and automatic flow-dynamics calibration taking precedence) and `external_change_assist` only under `support_pa_profile_mode` and `support_external_change_assist`, keep absent options at existing behavior, and keep `filament_mapping` entries closed and unchanged.
+- [ ] Reflect the started job in `push_status` using flat fields (`gcode_state`, `subtask_name`, `gcode_file`, `print_percent`, `print_remain_time`, `layer_num`, `total_layer_num`, `plate_idx`) and move to `FINISH`/`FAILED` at the end; never send a nested `job` object or `job_state`. Report as `gcode_file` the path, relative to the `gcodes` root, of the file the job started from, as `subtask_name` that file's name, and for a `print.project_file` job the plate's `N` as `plate_idx`.
 - [ ] Implement `print.pause`, `print.resume` and `print.stop` with `PAUSE`, `RUNNING` and `FAILED` status effects; answer a command that has nothing to act on `result -19` and let it affect nothing, and never replay cached replies across sessions.
 - [ ] Answer `files.list` with one directory level, filtered, sorted and from `offset` as the request asks, within 56 KiB for the whole reply, with `total`, and with `truncated` when entries were left out, answer `files.metadata`, and answer `files.delete` in the `gcodes` and the `timelapse` root, deleting a video with its picture, with no host path in a `reason` or an error `message`.
 - [ ] Optional, when you report `support_files_batch` `true`: take `paths` on `files.metadata` (1 to 20 entries) and `files.delete` (1 to 50), each entry at most 512 characters and confined as a `path` is, and handle the entries in order. Answer `files.metadata` with an entry in `results` for each entry of `paths` you handled, as sent, a repeated entry each time it appears, and the tail you did not reach within 10 s or 64 KiB in `deferred`. Answer `files.delete` with every entry not known to be deleted in `failed`, as sent, and count a file already gone as deleted; reply within the 10 s reply time, starting no entry once too little of it is left, answer `-4`, or the `result` of an earlier entry that failed, with every entry not finished in `failed`, and start no entry after you reply. Shorten `reason` or leave it out, never `failed`, to stay under 64 KiB. Refuse both `path` and `paths`, `paths` out of range, a malformed entry, or entries over 48 KiB together as JSON strings (`"paths too long"`) with `-19` before you touch a file, without `results` or `failed`.

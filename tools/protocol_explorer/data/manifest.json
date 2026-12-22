@@ -86,14 +86,30 @@
      "support_aux_fan": true,
      "support_chamber_fan": true,
      "support_timelapse": true,
-     "support_ai_monitoring": null
+     "support_ai_monitoring": null,
+     "support_manual_multicolor": true,
+     "support_filament_backup": true,
+     "support_pa_profile_mode": true,
+     "support_external_change_assist": true,
+     "support_refresh_nozzle": true,
+     "support_airflow_control": true,
+     "support_cooling_filter": true,
+     "support_remote_liveview": false,
+     "support_remote_file_transfer": null,
+     "support_model_download": true,
+     "support_internal_storage_print": true,
+     "support_upgrade_kit": true
     },
     "topology": {
      "tools": [
       {
        "id": "T0",
        "part_fan": true,
-       "filament_sensor": true
+       "filament_sensor": true,
+       "material_support": {
+        "PLA": true,
+        "PETG": false
+       }
       }
      ],
      "material_units": [
@@ -109,12 +125,43 @@
        "dry_temp_max": 65,
        "rfid": true
       }
+     ],
+     "nozzle_racks": [
+      {
+       "id": "rack-a",
+       "kind": "shared",
+       "positions": [
+        {
+         "id": 0,
+         "tools": [
+          "T0"
+         ]
+        }
+       ]
+      }
      ]
     },
     "machine_model": {
      "name": "Example Printer",
      "model_id": "Example-P1"
-    }
+    },
+    "limits": {
+     "max_job_filaments": 32,
+     "max_slot_colors": 4
+    },
+    "calibration": {
+     "pa_auto_method": "standard"
+    },
+    "device_modes": [
+     "fdm",
+     "laser",
+     "cutting"
+    ],
+    "extension_types": [
+     "cutter",
+     "laser",
+     "fan"
+    ]
    }
   }
  },
@@ -176,6 +223,62 @@
    "link": [
     "04-status-reporting.md#command-gating",
     "Command gating"
+   ]
+  },
+  {
+   "id": "limits",
+   "keys": [
+    "capabilities.limits"
+   ],
+   "title": "Material capacity",
+   "need": "Optional",
+   "reads": "The Slicer, to bound job materials and spool colours",
+   "html": "Optional limits: <code>max_job_filaments</code> is the maximum logical materials in a job (not spool colours, slots or <code>filament_index</code>), and <code>max_slot_colors</code> the maximum colours on one spool. A 32-colour capability implies 32 only when the actual job limit is 32, and false does not establish 16.",
+   "link": [
+    "06-filament.md#material-capacity",
+    "Material capacity"
+   ]
+  },
+  {
+   "id": "calibration",
+   "keys": [
+    "capabilities.calibration"
+   ],
+   "title": "Calibration",
+   "need": "Optional",
+   "reads": "The Slicer, for informational calibration method",
+   "html": "Optional calibration detail: <code>pa_auto_method</code> is <code>standard</code> or <code>slot_aware</code>, or <code>null</code> when unknown; it does not change <code>support_pa_calibration</code>.",
+   "link": [
+    "06-filament.md#material-capacity",
+    "Material capacity"
+   ]
+  },
+  {
+   "id": "device-modes",
+   "keys": [
+    "capabilities.device_modes"
+   ],
+   "title": "Device modes",
+   "need": "Optional",
+   "reads": "The Slicer, to know which operating modes the Printer supports",
+   "html": "Optional unique subset of <code>fdm</code>, <code>laser</code> and <code>cutting</code>, the modes the Printer can operate in. It does not define laser or cutting job execution or interlocks.",
+   "link": [
+    "04-status-reporting.md#device-modes-and-extension-modules",
+    "Device modes and extension modules"
+   ]
+  },
+  {
+   "id": "extension-types",
+   "keys": [
+    "capabilities.extension_types"
+   ],
+   "title": "Extension module types",
+   "need": "Optional",
+   "reads": "The Slicer, to know which extension module kinds the Printer supports",
+   "html": "Optional unique subset of <code>cutter</code>, <code>laser</code>, <code>fan</code> and <code>other</code>, the extension module kinds the Printer supports.",
+   "link": [
+    "04-status-reporting.md#device-modes-and-extension-modules",
+    "Device modes and extension modules"
    ]
   },
   {
@@ -261,6 +364,6 @@
   "The manifest lists no commands. A gated command goes out only when the flag its gate names is <code>true</code>; a client sends any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
   "Flags are tristate: <code>null</code> or absent is unknown, never <code>false</code>, and a client treats unknown as not supported. <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
   "A Printer should report the same values in the manifest and in <code>push_status</code>: a client may apply either. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
-  "Keys the specification does not define are allowed and ignored. The reply should validate against the message schema, <code>orca_printer_comm_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
+  "Keys the specification does not define are allowed; a client ignores the ones it does not recognise. The reply should validate against the message schema, <code>orca_printer_comm_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
  ]
 }

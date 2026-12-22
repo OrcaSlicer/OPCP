@@ -198,7 +198,7 @@ sequenceDiagram
 
 - A Printer MUST ignore request fields it does not know. The Slicer sends extra fields (`param: ""`, `led_on_time`, `mode`, `version`, `push_target`, …) that a Printer may not use.
 - The Slicer ignores reply and status fields it does not know, and a reply that lacks a field it would read is treated as "no data", not an error.
-- New fields and new commands are additive. A Printer says which optional features it has with the flags of its capability manifest. The Slicer sends a gated command only when the flag its gate names is `true`, and sends every other command without a gate; a Printer answers a command it does not implement with `-19` ([Command gating](04-status-reporting.md#command-gating)).
+- New fields and new commands extend the protocol within 1.x. A Printer says which optional features it has with the flags of its capability manifest. The Slicer sends a gated command only when the flag its gate names is `true`, and sends every other command without a gate; a Printer answers a command it does not implement with `-19` ([Command gating](04-status-reporting.md#command-gating)). Availability-only flags do not carry credentials, endpoints or new commands. Open objects and vendor `ext.{vendor}` data do not make forbidden vendor-specific camera transport or credential fields (tutk/agora/brtc/relay/auth/session) valid; they stay out of status ([Extension boundaries](12-versioning.md#extension-boundaries)).
 - Commands outside the Printer's list MUST still get a `-19` reply, never silence; `reason` is optional.
 
 ## Ordering and timeouts

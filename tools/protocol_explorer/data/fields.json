@@ -24,7 +24,8 @@
  "registry": {
   "intro": [
    "All fields live in the <code>print</code> object of <code>push_status</code>. The <strong>Required</strong> column uses three values:",
-   "Use exactly the types below: a receiver may stop reading a report at a field of the wrong type. In particular, fan speeds are decimal <strong>strings</strong> and layer numbers are <strong>integers</strong>."
+   "Use exactly the types below: a receiver may stop reading a report at a field of the wrong type. In particular, fan speeds are decimal <strong>strings</strong> and layer numbers are <strong>integers</strong>.",
+   "The registry defines named fields as part of OPCP 1.1. The job, stage, device-settings, airflow, device-mode, camera-transport and device-telemetry fields leave <code>protocol_version</code> and <code>schema_version</code> at <code>1.1.0</code>, add no requirement to existing fields, and do not change command gates. Use canonical named fields; put unrecognized vendor-specific telemetry in <code>print.ext.{vendor}</code> or <code>info.ext.{vendor}</code> (or behind vendor <code>support_{vendor}_{feature}</code> flags). Open objects accept unknown keys, which a receiver MUST ignore; senders MUST put vendor-specific fields in <code>ext.{vendor}</code> or behind vendor flags, except where a representation is forbidden (<a href=\"12-versioning.md#vendor-fields\">Vendor fields</a>, <a href=\"04-status-reporting.md#extension-boundaries\">Extension boundaries</a>)."
   ],
   "required": [
    "<strong>yes</strong>: a Printer MUST always send the field.",
@@ -58,7 +59,9 @@
    "chapter": "04",
    "section": "Status reporting and data model (04), Job and progress",
    "anchor": "04-status-reporting.md#job-and-progress",
-   "intro": []
+   "intro": [
+    "Job state is carried only by <code>gcode_state</code>, and job details are flat fields of <code>print</code>; there is no nested <code>job</code> object or <code>job_state</code> field."
+   ]
   },
   {
    "name": "Stage fields",
@@ -137,11 +140,54 @@
    "intro": []
   },
   {
+   "name": "Firmware module profiles",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Firmware module profiles",
+   "anchor": "04-status-reporting.md#firmware-module-profiles",
+   "intro": []
+  },
+  {
    "name": "Homed axes and print options",
    "chapter": "04",
    "section": "Status reporting and data model (04), Homed axes and print options",
    "anchor": "04-status-reporting.md#homed-axes-and-print-options",
    "intro": []
+  },
+  {
+   "name": "Device settings",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Device settings",
+   "anchor": "04-status-reporting.md#device-settings",
+   "intro": [
+    "<code>device.settings</code> is an optional open object with no required children. Each named field below is an optional readback of one Printer setting; a receiver ignores unknown settings beside them, and a sender puts vendor-specific settings in <code>print.ext.{vendor}</code> or behind vendor flags. A Printer that sends a field sends it in every full snapshot and in a diff when it changes."
+   ]
+  },
+  {
+   "name": "Device hardware, power and links",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "intro": [
+    "Optional named status fields report the print storage medium and removable storage state, upgrade kit, power supply, filament switches and their routes, component links, and firmware channel. They are telemetry and do not replace the existing storage, timelapse, filament-slot or command rules. <code>device.storage.print_medium</code> and <code>device.storage.removable_state</code> are separate from <code>sdcard</code>, <code>support_send_to_sd</code>, free space and timelapse storage; <code>sdcard</code> remains the authoritative LAN print/send usability gate (<a href=\"07-files-and-print-jobs.md#storage-state-in-printpush_status\">Storage state</a>). <code>device.filament_switches</code> and <code>device.links</code> are complete arrays and <code>[]</code> clears each."
+   ]
+  },
+  {
+   "name": "Device modes and extension modules",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Device modes and extension modules",
+   "anchor": "04-status-reporting.md#device-modes-and-extension-modules",
+   "intro": [
+    "Optional status fields report the current device mode and installed extension modules. The manifest advertises supported modes in <code>capabilities.device_modes[]</code> and extension kinds in <code>capabilities.extension_types[]</code>. The current mode does not define how laser or cutting jobs execute or which interlocks they require: OPCP leaves job execution and interlocks for non-FDM modes out of scope, and a non-FDM mode is not a promise of laser/cutting job support."
+   ]
+  },
+  {
+   "name": "Airflow",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "intro": [
+    "<code>device.airflow</code> is an optional open object reporting the effective airflow mode, cooling-filter selection and non-standard actuator inventory. A Printer that sends it sends the object in every full snapshot and in a diff when it changes; <code>modes</code> and <code>parts</code> are arrays and travel complete, replacing the stored arrays when present. The fixed fan indices <code>1</code>, <code>2</code> and <code>3</code>, <code>fan_gear</code>, the fan speed strings, <code>print.set_fan</code> and <code>print_options.air_purification</code> remain canonical for the existing fans and keep their meanings; <code>device.airflow.parts[]</code> describes non-standard actuators only and does not define those fans (<a href=\"04-status-reporting.md#fans-speed-and-lights\">Fans, speed and lights</a>, <a href=\"05-commands.md#printset_fan\"><code>print.set_fan</code></a>)."
+   ]
   },
   {
    "name": "Fields defined in other chapters",
@@ -165,7 +211,7 @@
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
    "intro": [
-    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command."
+    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is manifest-only and is not repeated as a status field, because it describes how the Printer is built and changes only with a new manifest. A client reads manifest-only flags from the latest manifest only. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command. Flags not listed in the table are vendor flags (<code>support_{vendor}_{feature}</code>); they follow the same tristate rules, and the Slicer ignores flags it does not know (<a href=\"12-versioning.md#vendor-capability-flags\">Vendor capability flags</a>)."
    ]
   },
   {
@@ -195,12 +241,21 @@
    ]
   },
   {
+   "name": "Drying zones",
+   "chapter": "06",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "intro": [
+    "Each entry of <code>ams.ams[].zone_info[]</code> reports one topology zone of its parent unit:"
+   ]
+  },
+  {
    "name": "Storage state in print.push_status",
    "chapter": "07",
    "section": "Files and print jobs (07), Storage state in print.push_status",
    "anchor": "07-files-and-print-jobs.md#storage-state-in-printpush_status",
    "intro": [
-    "The Slicer refuses to print or send over the LAN unless the Printer reports usable storage. Two <code>push_status</code> fields gate it. <strong>Required</strong> uses the values of the <a href=\"04-status-reporting.md#field-registry\">field registry</a>: <em>print</em> means the Slicer needs the field before it lets the user print or send."
+    "The Slicer refuses to print or send over the LAN unless the Printer reports usable storage. Two <code>push_status</code> fields gate it; <code>device.storage.removable_state</code> adds removable-storage diagnostics without gating it. <strong>Required</strong> uses the values of the <a href=\"04-status-reporting.md#field-registry\">field registry</a>: <em>print</em> means the Slicer needs the field before it lets the user print or send."
    ]
   },
   {
@@ -209,7 +264,7 @@
    "section": "Files and print jobs (07), Job status in print.push_status",
    "anchor": "07-files-and-print-jobs.md#job-status-in-printpush_status",
    "intro": [
-    "The status chapter owns the full <a href=\"04-status-reporting.md#field-registry\">field registry</a>. These fields are the ones that show a job's life:"
+    "The status chapter owns the full <a href=\"04-status-reporting.md#field-registry\">field registry</a>. Job state and details are flat fields of <code>print</code>: <code>gcode_state</code> is the only job-state representation, and fields such as <code>subtask_name</code>, <code>gcode_file</code>, <code>print_percent</code>, <code>print_remain_time</code>, <code>layer_num</code> and <code>total_layer_num</code> carry details. There is no nested <code>job</code> object or <code>job_state</code> field. These fields are the ones that show a job's life:"
    ]
   },
   {
@@ -243,7 +298,7 @@
    "section": "Camera (08), Camera AI modules (xcam)",
    "anchor": "08-camera.md#camera-ai-modules-xcam",
    "intro": [
-    "The Slicer sends <code>printing_monitor</code>, <code>first_layer_inspector</code> and <code>buildplate_marker_detector</code> to a Printer whose flags or status offer them (<a href=\"05-commands.md#summary\">Summary</a>); no OPCP signal offers the others.",
+    "The Slicer sends <code>printing_monitor</code>, <code>first_layer_inspector</code> and <code>buildplate_marker_detector</code> to a Printer whose flags or status offer them (<a href=\"05-commands.md#summary\">Summary</a>); it sends a <code>support_xcam_*</code> module only when its manifest flag is <code>true</code>. <code>spaghetti_detector</code> is an alias for <code>printing_monitor</code>, not a separate detector. The camera <code>clump_detector</code> and <code>airprint_detector</code> modules are distinct from the firmware <code>print_options.nozzle_blob_detect</code> and <code>print_options.air_print_detect</code> settings and their manifest flags; a Printer can report each independently.",
     "The Printer reports the module states in the <code>xcam</code> object of <code>push_status</code>. All fields are optional; the Slicer reads these:"
    ]
   }
@@ -1059,6 +1114,44 @@
    ]
   },
   {
+   "name": "stg_cd",
+   "names": [
+    "stg_cd"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Seconds remaining in the current stage, <code>0</code> when unknown",
+   "group": "Stage fields",
+   "section": "Status reporting and data model (04), Stage fields",
+   "anchor": "04-status-reporting.md#stage-fields",
+   "also": [],
+   "groups": [
+    "Stage fields"
+   ]
+  },
+  {
+   "name": "gcode_line_number",
+   "names": [
+    "gcode_line_number"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Current G-code line number, <code>0</code> when unknown",
+   "group": "Stage fields",
+   "section": "Status reporting and data model (04), Stage fields",
+   "anchor": "04-status-reporting.md#stage-fields",
+   "also": [],
+   "groups": [
+    "Stage fields"
+   ]
+  },
+  {
    "name": "nozzle_temper",
    "names": [
     "nozzle_temper"
@@ -1453,7 +1546,7 @@
    "type": "array of integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "<code>[]</code> or absent",
+   "html": "Empty-only field: <code>[]</code> or absent; refill candidates use <code>ams.backup_groups</code>",
    "group": "Tool status",
    "section": "Status reporting and data model (04), Tool status",
    "anchor": "04-status-reporting.md#tool-status",
@@ -1540,6 +1633,550 @@
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
    "html": "A four-character code such as <code>HS01</code>, whose second character is the flow (<code>S</code> standard, <code>H</code> high flow) and whose last two are the material (<code>00</code> stainless steel, <code>01</code> hardened steel, <code>05</code> tungsten carbide); the material's name, <code>\"brass\"</code>, <code>\"stainless_steel\"</code>, <code>\"hardened_steel\"</code> or <code>\"tungsten_carbide\"</code>, when the flow is not known; <code>\"N/A\"</code> when the Printer does not know the nozzle",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].p_t",
+   "names": [
+    "device.nozzle.info[].p_t"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Accumulated nozzle printing time in seconds, <code>0</code> to <code>2147483647</code>",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].c_t",
+   "names": [
+    "device.nozzle.info[].c_t"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Nozzle switch count, <code>0</code> to <code>2147483647</code>",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].home_position",
+   "names": [
+    "device.nozzle.info[].home_position"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The nozzle's home position in a rack, independent of whether that position is occupied now: <code>{rack_id, position_id}</code> referencing topology <code>nozzle_racks[]</code> (<a href=\"06-filament.md#nozzle-racks\">Nozzle racks</a>).",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].home_position.rack_id",
+   "names": [
+    "device.nozzle.info[].home_position.rack_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes in <code>home_position</code>",
+   "html": "Rack id, matching a topology rack and a reported rack when <code>racks[]</code> is present.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].home_position.position_id",
+   "names": [
+    "device.nozzle.info[].home_position.position_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "yes in <code>home_position</code>",
+   "html": "Position id, <code>0</code> or more, within that rack.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].metadata_reliable",
+   "names": [
+    "device.nozzle.info[].metadata_reliable"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Whether this nozzle's stored metadata is reliable.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].condition",
+   "names": [
+    "device.nozzle.info[].condition"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>normal</code>, <code>abnormal</code> or <code>unknown</code>; absent means unknown.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].thermal_state",
+   "names": [
+    "device.nozzle.info[].thermal_state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>idle</code>, <code>heating</code>, <code>holding</code> or <code>cooling</code>.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.info[].wear_percent",
+   "names": [
+    "device.nozzle.info[].wear_percent"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Normalized wear percentage, <code>0</code> to <code>100</code>, only when the adapter has a verified normalized scale; never convert raw vendor wear automatically (<a href=\"12-versioning.md#extension-boundaries\">Extension boundaries</a>).",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.reader_state",
+   "names": [
+    "device.nozzle.reader_state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Nozzle reader state: <code>idle</code> or <code>refreshing</code>",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+    }
+   ],
+   "groups": [
+    "Nozzle status",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "device.nozzle.reading_count",
+   "names": [
+    "device.nozzle.reading_count"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Nozzle reader count, <code>0</code> to <code>15</code>; <code>0</code> when the read has finished",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+    }
+   ],
+   "groups": [
+    "Nozzle status",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "device.nozzle.reading_index",
+   "names": [
+    "device.nozzle.reading_index"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Current nozzle reader position, <code>0</code> to <code>15</code>; this is the reader position, not a canonical nozzle id",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+    }
+   ],
+   "groups": [
+    "Nozzle status",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks",
+   "names": [
+    "device.nozzle.racks"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Live physical rack and position state, linked by id to topology <code>nozzle_racks[]</code> (<a href=\"06-filament.md#nozzle-racks\">Nozzle racks</a>). <code>[]</code> when no rack is present. Each rack has a unique id.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+    }
+   ],
+   "groups": [
+    "Nozzle status",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks[].id",
+   "names": [
+    "device.nozzle.racks[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes in a rack",
+   "html": "Rack id, non-empty; unique within <code>racks</code> and matching topology <code>nozzle_racks[].id</code>.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks[].position",
+   "names": [
+    "device.nozzle.racks[].position"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes in a rack",
+   "html": "Rack mechanism position: <code>center</code>, <code>a_top</code>, <code>b_top</code> or <code>unknown</code>.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks[].state",
+   "names": [
+    "device.nozzle.racks[].state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes in a rack",
+   "html": "<code>idle</code>, <code>centering_nozzle</code>, <code>centering_tool</code>, <code>calibrating</code>, <code>cutting</code>, <code>unlocking</code>, <code>lifting</code>, <code>placing</code>, <code>picking</code>, <code>locking</code> or <code>unknown</code>.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks[].calibrated",
+   "names": [
+    "device.nozzle.racks[].calibrated"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Whether the rack is calibrated; omit when unknown.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks[].positions",
+   "names": [
+    "device.nozzle.racks[].positions"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "yes",
+   "reqHtml": "yes in a rack",
+   "html": "Live rack positions; position ids unique within the rack.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks[].positions[].id",
+   "names": [
+    "device.nozzle.racks[].positions[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "yes in a position",
+   "html": "Position id, <code>0</code> or more, matching a topology position.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks[].positions[].occupied",
+   "names": [
+    "device.nozzle.racks[].positions[].occupied"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "yes",
+   "reqHtml": "yes in a position",
+   "html": "Whether a nozzle, identified or unidentified, occupies the dock.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks[].positions[].nozzle_id",
+   "names": [
+    "device.nozzle.racks[].positions[].nozzle_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Occupying nozzle id <code>0</code>–<code>63</code>, present only when occupied and identified, and naming an entry of the complete <code>info</code> list. Omit for an occupied unidentified dock and whenever empty.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.racks[].positions[].connected",
+   "names": [
+    "device.nozzle.racks[].positions[].connected"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Whether the dock is electrically connected; connection is not occupancy.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.exchange",
+   "names": [
+    "device.nozzle.exchange"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object or null",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Nozzle exchange in progress: <code>{tool_id, source_nozzle_id?, target_nozzle_id?}</code>, or <code>null</code> when none. Unresolved source or target references are omitted.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [
+    {
+     "group": "Required fields",
+     "section": "Status reporting and data model (04), Required fields",
+     "anchor": "04-status-reporting.md#required-fields",
+     "type": "object",
+     "reqHtml": "<strong>yes</strong>",
+     "html": "Each tool's state, and the Printer's nozzles, sent from the time the Printer knows its tools and has a diameter for every mounted nozzle, through a firmware restart too (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>, <a href=\"04-status-reporting.md#nozzle-status\">Nozzle status</a>): a full snapshot carries both or neither, and a diff may carry either"
+    }
+   ],
+   "groups": [
+    "Nozzle status",
+    "Required fields"
+   ]
+  },
+  {
+   "name": "device.nozzle.exchange.tool_id",
+   "names": [
+    "device.nozzle.exchange.tool_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes in an exchange",
+   "html": "Tool id <code>\"T0\"</code>, <code>\"T1\"</code>, … whose nozzle is being exchanged.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.exchange.source_nozzle_id",
+   "names": [
+    "device.nozzle.exchange.source_nozzle_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Source nozzle id <code>0</code>–<code>63</code> from complete <code>info</code>; omitted when unresolved.",
+   "group": "Nozzle status",
+   "section": "Status reporting and data model (04), Nozzle status",
+   "anchor": "04-status-reporting.md#nozzle-status",
+   "also": [],
+   "groups": [
+    "Nozzle status"
+   ]
+  },
+  {
+   "name": "device.nozzle.exchange.target_nozzle_id",
+   "names": [
+    "device.nozzle.exchange.target_nozzle_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Target nozzle id <code>0</code>–<code>63</code> from complete <code>info</code>; omitted when unresolved.",
    "group": "Nozzle status",
    "section": "Status reporting and data model (04), Nozzle status",
    "anchor": "04-status-reporting.md#nozzle-status",
@@ -1909,10 +2546,10 @@
    ],
    "label": "Other <code>support_*</code>",
    "alias": [],
-   "type": "boolean",
+   "type": "boolean, integer, object or null",
    "req": "no",
    "reqHtml": "no",
-   "html": "The flags of <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
+   "html": "Remaining protocol flags of <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a> and vendor flags (<a href=\"12-versioning.md#vendor-capability-flags\">Vendor capability flags</a>)",
    "group": "Storage and status-level capability flags",
    "section": "Status reporting and data model (04), Storage and status-level capability flags",
    "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
@@ -1931,7 +2568,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "Bit field. SHOULD be omitted",
+   "html": "Packed vendor bit field, not a canonical named status field; SHOULD be omitted. Use named fields or <code>ext.{vendor}</code> instead (<a href=\"04-status-reporting.md#extension-boundaries\">Extension boundaries</a>)",
    "group": "Storage and status-level capability flags",
    "section": "Status reporting and data model (04), Storage and status-level capability flags",
    "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
@@ -2093,7 +2730,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "no",
-   "html": "Values: <code>DOWNLOADING</code>, <code>FLASHING</code>, <code>UPGRADE_REQUEST</code>, <code>PRE_FLASH_START</code> and <code>PRE_FLASH_SUCCESS</code> (in progress: a client sends no print), and <code>UPGRADE_SUCCESS</code>, <code>DOWNLOAD_FAIL</code>, <code>FLASH_FAIL</code>, <code>PRE_FLASH_FAIL</code> and <code>UPGRADE_FAIL</code> (finished). Used only when <code>dis_state</code> is absent",
+   "html": "Values: <code>DOWNLOADING</code>, <code>FLASHING</code>, <code>UPGRADE_REQUEST</code>, <code>PRE_FLASH_START</code> and <code>PRE_FLASH_SUCCESS</code> (in progress: a client sends no print and the Printer refuses a print start with <code>result</code> <code>-19</code>), and <code>UPGRADE_SUCCESS</code>, <code>DOWNLOAD_FAIL</code>, <code>FLASH_FAIL</code>, <code>PRE_FLASH_FAIL</code> and <code>UPGRADE_FAIL</code> (finished). Used only when <code>dis_state</code> is absent",
    "group": "Firmware update state",
    "section": "Status reporting and data model (04), Firmware update state",
    "anchor": "04-status-reporting.md#firmware-update-state",
@@ -2112,7 +2749,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "0 none, 1 available, 2 in progress (a client sends no print), 3 finished (a client requests <code>info.get_version</code> again). A client may ignore <code>1</code> on the LAN, so a Printer that offers an update over the LAN SHOULD omit <code>dis_state</code> and use <code>new_version_state</code> (<a href=\"05-commands.md#firmware-and-upgrade\">Firmware and upgrade</a>)",
+   "html": "0 none, 1 available, 2 in progress (a client sends no print and the Printer refuses a print start with <code>result</code> <code>-19</code>), 3 finished (a client requests <code>info.get_version</code> again). A client may ignore <code>1</code> on the LAN, so a Printer that offers an update over the LAN SHOULD omit <code>dis_state</code> and use <code>new_version_state</code> (<a href=\"05-commands.md#firmware-and-upgrade\">Firmware and upgrade</a>)",
    "group": "Firmware update state",
    "section": "Status reporting and data model (04), Firmware update state",
    "anchor": "04-status-reporting.md#firmware-update-state",
@@ -2169,7 +2806,7 @@
    "type": "boolean",
    "req": "no",
    "reqHtml": "no",
-   "html": "<code>true</code>: the Printer needs an update before it prints. A client sends no print meanwhile, and sends <code>upgrade.upgrade_confirm</code> once its user agrees",
+   "html": "<code>true</code>: the Printer needs an update before it prints. A client sends no print meanwhile and the Printer refuses a print start with <code>result</code> <code>-19</code>; the client sends <code>upgrade.upgrade_confirm</code> once its user agrees",
    "group": "Firmware update state",
    "section": "Status reporting and data model (04), Firmware update state",
    "anchor": "04-status-reporting.md#firmware-update-state",
@@ -2238,6 +2875,206 @@
    ]
   },
   {
+   "name": "upgrade_state.consistency_request",
+   "names": [
+    "upgrade_state.consistency_request"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>true</code> means one or more components need repair before printing. A Printer MUST refuse <code>print.project_file</code> and <code>print.gcode_file</code> with <code>result</code> <code>-19</code> while it is <code>true</code>. It stays <code>true</code> while the request is outstanding, including during recovery and after a failure, and clears only after successful verification (in a <code>UPGRADE_SUCCESS</code> report when verification already completed, or a later report after success); see <a href=\"04-status-reporting.md#firmware-update-state\">Consistency recovery</a> (<a href=\"05-commands.md#firmware-and-upgrade\">Firmware and upgrade</a>)",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [],
+   "groups": [
+    "Firmware update state"
+   ]
+  },
+  {
+   "name": "upgrade_state.module_profiles",
+   "names": [
+    "upgrade_state.module_profiles"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Complete module profile inventory and selection; see <a href=\"04-status-reporting.md#firmware-module-profiles\">Firmware module profiles</a>",
+   "group": "Firmware update state",
+   "section": "Status reporting and data model (04), Firmware update state",
+   "anchor": "04-status-reporting.md#firmware-update-state",
+   "also": [
+    {
+     "group": "Firmware module profiles",
+     "section": "Status reporting and data model (04), Firmware module profiles",
+     "anchor": "04-status-reporting.md#firmware-module-profiles",
+     "type": "array",
+     "reqHtml": "no",
+     "html": "Complete list of selectable firmware profiles, with entries for the modules that report them; <code>[]</code> when none. In a diff the array is sent whole (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a>)"
+    }
+   ],
+   "groups": [
+    "Firmware update state",
+    "Firmware module profiles"
+   ]
+  },
+  {
+   "name": "upgrade_state.module_profiles[].module",
+   "names": [
+    "upgrade_state.module_profiles[].module"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Module id, matching an <code>info.get_version</code> <code>module[].name</code>; unique within the list.",
+   "group": "Firmware module profiles",
+   "section": "Status reporting and data model (04), Firmware module profiles",
+   "anchor": "04-status-reporting.md#firmware-module-profiles",
+   "also": [],
+   "groups": [
+    "Firmware module profiles"
+   ]
+  },
+  {
+   "name": "upgrade_state.module_profiles[].profiles",
+   "names": [
+    "upgrade_state.module_profiles[].profiles"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "The selectable profiles of this module, each <code>{id, name, version}</code>. Profile ids are unique within the module.",
+   "group": "Firmware module profiles",
+   "section": "Status reporting and data model (04), Firmware module profiles",
+   "anchor": "04-status-reporting.md#firmware-module-profiles",
+   "also": [],
+   "groups": [
+    "Firmware module profiles"
+   ]
+  },
+  {
+   "name": "upgrade_state.module_profiles[].profiles[].id",
+   "names": [
+    "upgrade_state.module_profiles[].profiles[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Profile id referenced by <code>selected_id</code> and <code>running_id</code>.",
+   "group": "Firmware module profiles",
+   "section": "Status reporting and data model (04), Firmware module profiles",
+   "anchor": "04-status-reporting.md#firmware-module-profiles",
+   "also": [],
+   "groups": [
+    "Firmware module profiles"
+   ]
+  },
+  {
+   "name": "upgrade_state.module_profiles[].profiles[].name",
+   "names": [
+    "upgrade_state.module_profiles[].profiles[].name"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Display name of the profile.",
+   "group": "Firmware module profiles",
+   "section": "Status reporting and data model (04), Firmware module profiles",
+   "anchor": "04-status-reporting.md#firmware-module-profiles",
+   "also": [],
+   "groups": [
+    "Firmware module profiles"
+   ]
+  },
+  {
+   "name": "upgrade_state.module_profiles[].profiles[].version",
+   "names": [
+    "upgrade_state.module_profiles[].profiles[].version"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Version string of the profile.",
+   "group": "Firmware module profiles",
+   "section": "Status reporting and data model (04), Firmware module profiles",
+   "anchor": "04-status-reporting.md#firmware-module-profiles",
+   "also": [],
+   "groups": [
+    "Firmware module profiles"
+   ]
+  },
+  {
+   "name": "upgrade_state.module_profiles[].selected_id",
+   "names": [
+    "upgrade_state.module_profiles[].selected_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string or null",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "The id of the selected profile in <code>profiles</code>, or <code>null</code> when none is selected. A non-null value MUST equal a <code>profiles[].id</code> in the same entry.",
+   "group": "Firmware module profiles",
+   "section": "Status reporting and data model (04), Firmware module profiles",
+   "anchor": "04-status-reporting.md#firmware-module-profiles",
+   "also": [],
+   "groups": [
+    "Firmware module profiles"
+   ]
+  },
+  {
+   "name": "upgrade_state.module_profiles[].running_id",
+   "names": [
+    "upgrade_state.module_profiles[].running_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string or null",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "The id of the profile running on the module, or <code>null</code> when no profile is running. A non-null value MUST equal a <code>profiles[].id</code> in the same entry.",
+   "group": "Firmware module profiles",
+   "section": "Status reporting and data model (04), Firmware module profiles",
+   "anchor": "04-status-reporting.md#firmware-module-profiles",
+   "also": [],
+   "groups": [
+    "Firmware module profiles"
+   ]
+  },
+  {
+   "name": "upgrade_state.module_profiles[].state",
+   "names": [
+    "upgrade_state.module_profiles[].state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>idle</code>, or <code>switching</code> while a selected profile is being activated.",
+   "group": "Firmware module profiles",
+   "section": "Status reporting and data model (04), Firmware module profiles",
+   "anchor": "04-status-reporting.md#firmware-module-profiles",
+   "also": [],
+   "groups": [
+    "Firmware module profiles"
+   ]
+  },
+  {
    "name": "homed_axes",
    "names": [
     "homed_axes"
@@ -2285,13 +3122,821 @@
    "type": "object",
    "req": "no",
    "reqHtml": "no",
-   "html": "The setting in effect of each print option the Printer offers and can read back, keyed by its <a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a> field: the booleans <code>auto_recovery</code>, <code>sound_enable</code>, <code>nozzle_blob_detect</code>, <code>filament_tangle_detect</code>, <code>auto_switch_filament</code> and <code>air_print_detect</code>, and <code>air_purification</code> as its integer <code>0</code> to <code>2</code>",
+   "html": "The setting in effect of each print option the Printer offers and can read back, keyed by its <a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a> field: the booleans <code>auto_recovery</code>, <code>sound_enable</code>, <code>nozzle_blob_detect</code>, <code>filament_tangle_detect</code>, <code>auto_switch_filament</code>, <code>air_print_detect</code> and <code>idle_heating_protection</code>, and <code>air_purification</code> as its integer <code>0</code> to <code>2</code>",
    "group": "Homed axes and print options",
    "section": "Status reporting and data model (04), Homed axes and print options",
    "anchor": "04-status-reporting.md#homed-axes-and-print-options",
    "also": [],
    "groups": [
     "Homed axes and print options"
+   ]
+  },
+  {
+   "name": "device.settings.save_remote_print_file_to_storage",
+   "names": [
+    "device.settings.save_remote_print_file_to_storage"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Whether files printed from a vendor's cloud service stay on the Printer's storage, the readback of <a href=\"05-commands.md#systemprint_cache_set\"><code>system.print_cache_set</code></a>",
+   "group": "Device settings",
+   "section": "Status reporting and data model (04), Device settings",
+   "anchor": "04-status-reporting.md#device-settings",
+   "also": [],
+   "groups": [
+    "Device settings"
+   ]
+  },
+  {
+   "name": "device.settings.door_open_check",
+   "names": [
+    "device.settings.door_open_check"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Door-open behaviour, the readback of <a href=\"05-commands.md#systemset_door_stat\"><code>system.set_door_stat</code></a>: <code>0</code> ignore, <code>1</code> warn, <code>2</code> pause the print",
+   "group": "Device settings",
+   "section": "Status reporting and data model (04), Device settings",
+   "anchor": "04-status-reporting.md#device-settings",
+   "also": [],
+   "groups": [
+    "Device settings"
+   ]
+  },
+  {
+   "name": "device.settings.lamp_close_recheck",
+   "names": [
+    "device.settings.lamp_close_recheck"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Whether turning the lamp off during a task risks disrupting AI monitoring, so the Printer warns before closing the lamp",
+   "group": "Device settings",
+   "section": "Status reporting and data model (04), Device settings",
+   "anchor": "04-status-reporting.md#device-settings",
+   "also": [],
+   "groups": [
+    "Device settings"
+   ]
+  },
+  {
+   "name": "device.storage.print_medium",
+   "names": [
+    "device.storage.print_medium"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Print medium: <code>internal</code>, <code>removable</code>, <code>other</code> or <code>unknown</code>. Pairs with manifest <code>support_internal_storage_print</code>; it does not replace <code>sdcard</code>, <code>support_send_to_sd</code>, free space or timelapse storage rules.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.storage.removable_state",
+   "names": [
+    "device.storage.removable_state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Removable storage diagnostic: <code>absent</code>, <code>ready</code>, <code>error</code>, <code>read_only</code> or <code>unknown</code>. Diagnostic only; it does not replace <code>sdcard</code>, <code>support_send_to_sd</code>, <code>device.storage.print_medium</code> or timelapse storage rules.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [
+    {
+     "group": "Storage state in print.push_status",
+     "section": "Files and print jobs (07), Storage state in print.push_status",
+     "anchor": "07-files-and-print-jobs.md#storage-state-in-printpush_status",
+     "type": "string",
+     "reqHtml": "no",
+     "html": "Removable storage diagnostic: <code>absent</code>, <code>ready</code>, <code>error</code>, <code>read_only</code> or <code>unknown</code>. Diagnostic only; never replaces <code>sdcard</code> as the authoritative LAN print/send usability gate."
+    }
+   ],
+   "groups": [
+    "Device hardware, power and links",
+    "Storage state in print.push_status"
+   ]
+  },
+  {
+   "name": "device.upgrade_kit_installed",
+   "names": [
+    "device.upgrade_kit_installed"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Whether an upgrade kit is installed; paired with manifest <code>support_upgrade_kit</code>.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.power",
+   "names": [
+    "device.power"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Open power object; <code>input_voltage_v</code> is optional, so a diff may carry only that child and merge with the stored object.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.power.input_voltage_v",
+   "names": [
+    "device.power.input_voltage_v"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "number",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Positive input voltage in volts, the canonical power measurement; omit when unknown.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.filament_switches",
+   "names": [
+    "device.filament_switches"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Complete list of physical filament switches present or known; <code>[]</code> clears. Each switch has a unique id.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.filament_switches[].id",
+   "names": [
+    "device.filament_switches[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Non-empty switch id, unique within the array.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.filament_switches[].installed",
+   "names": [
+    "device.filament_switches[].installed"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Whether the switch is installed.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.filament_switches[].calibration",
+   "names": [
+    "device.filament_switches[].calibration"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>idle</code>, <code>running</code> or <code>unknown</code>.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.filament_switches[].routes",
+   "names": [
+    "device.filament_switches[].routes"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Complete routes of the switch; <code>port</code> values are unique within the switch.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.filament_switches[].routes[].port",
+   "names": [
+    "device.filament_switches[].routes[].port"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Non-empty port name.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.filament_switches[].routes[].filament_present",
+   "names": [
+    "device.filament_switches[].routes[].filament_present"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Whether filament is present on the route when known.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.links",
+   "names": [
+    "device.links"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Complete list of link states; <code>[]</code> clears. Each <code>(kind, id)</code> pair is unique.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.links[].kind",
+   "names": [
+    "device.links[].kind"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>toolhead</code> or <code>material_unit</code>.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.links[].id",
+   "names": [
+    "device.links[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Non-empty link/component id.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.links[].state",
+   "names": [
+    "device.links[].state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>online</code>, <code>offline</code>, <code>fault</code> or <code>unknown</code>.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.firmware",
+   "names": [
+    "device.firmware"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Open firmware object; <code>build_channel</code> is optional.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.firmware.build_channel",
+   "names": [
+    "device.firmware.build_channel"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>engineering</code> or <code>production</code>, the canonical firmware channel; omit when unknown.",
+   "group": "Device hardware, power and links",
+   "section": "Status reporting and data model (04), Device hardware, power and links",
+   "anchor": "04-status-reporting.md#device-hardware-power-and-links",
+   "also": [],
+   "groups": [
+    "Device hardware, power and links"
+   ]
+  },
+  {
+   "name": "device.mode",
+   "names": [
+    "device.mode"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Current device mode: <code>fdm</code>, <code>laser</code>, <code>cutting</code> or <code>unknown</code>. <code>device.type</code> is not canonical status.",
+   "group": "Device modes and extension modules",
+   "section": "Status reporting and data model (04), Device modes and extension modules",
+   "anchor": "04-status-reporting.md#device-modes-and-extension-modules",
+   "also": [],
+   "groups": [
+    "Device modes and extension modules"
+   ]
+  },
+  {
+   "name": "device.extension_modules",
+   "names": [
+    "device.extension_modules"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Complete array of extension modules present or known; <code>[]</code> clears. Sending an array replaces the stored list whole. Each entry has a unique <code>id</code>.",
+   "group": "Device modes and extension modules",
+   "section": "Status reporting and data model (04), Device modes and extension modules",
+   "anchor": "04-status-reporting.md#device-modes-and-extension-modules",
+   "also": [],
+   "groups": [
+    "Device modes and extension modules"
+   ]
+  },
+  {
+   "name": "device.extension_modules[].id",
+   "names": [
+    "device.extension_modules[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Non-empty module id, unique within the array.",
+   "group": "Device modes and extension modules",
+   "section": "Status reporting and data model (04), Device modes and extension modules",
+   "anchor": "04-status-reporting.md#device-modes-and-extension-modules",
+   "also": [],
+   "groups": [
+    "Device modes and extension modules"
+   ]
+  },
+  {
+   "name": "device.extension_modules[].kind",
+   "names": [
+    "device.extension_modules[].kind"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>cutter</code>, <code>laser</code>, <code>fan</code> or <code>other</code>.",
+   "group": "Device modes and extension modules",
+   "section": "Status reporting and data model (04), Device modes and extension modules",
+   "anchor": "04-status-reporting.md#device-modes-and-extension-modules",
+   "also": [],
+   "groups": [
+    "Device modes and extension modules"
+   ]
+  },
+  {
+   "name": "device.extension_modules[].model",
+   "names": [
+    "device.extension_modules[].model"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Display model.",
+   "group": "Device modes and extension modules",
+   "section": "Status reporting and data model (04), Device modes and extension modules",
+   "anchor": "04-status-reporting.md#device-modes-and-extension-modules",
+   "also": [],
+   "groups": [
+    "Device modes and extension modules"
+   ]
+  },
+  {
+   "name": "device.extension_modules[].mount_state",
+   "names": [
+    "device.extension_modules[].mount_state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "<code>not_mounted</code>, <code>mounted</code>, <code>missing_module</code> or <code>missing_cable</code>.",
+   "group": "Device modes and extension modules",
+   "section": "Status reporting and data model (04), Device modes and extension modules",
+   "anchor": "04-status-reporting.md#device-modes-and-extension-modules",
+   "also": [],
+   "groups": [
+    "Device modes and extension modules"
+   ]
+  },
+  {
+   "name": "device.extension_modules[].calibration_state",
+   "names": [
+    "device.extension_modules[].calibration_state"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Calibration category: <code>none</code>, <code>initial</code> or <code>mount</code>. It names a category, not completion of calibration.",
+   "group": "Device modes and extension modules",
+   "section": "Status reporting and data model (04), Device modes and extension modules",
+   "anchor": "04-status-reporting.md#device-modes-and-extension-modules",
+   "also": [],
+   "groups": [
+    "Device modes and extension modules"
+   ]
+  },
+  {
+   "name": "device.airflow.mode",
+   "names": [
+    "device.airflow.mode"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Effective mode: <code>cooling</code>, <code>heating</code>, <code>exhaust</code>, <code>full_cooling</code> or <code>unknown</code>.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.cooling_filter_enabled",
+   "names": [
+    "device.airflow.cooling_filter_enabled"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Whether the cooling-mode filter is selected; only meaningful in <code>cooling</code> mode and under <code>support_cooling_filter</code>.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.modes",
+   "names": [
+    "device.airflow.modes"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Advertised modes available to <a href=\"05-commands.md#printset_airflow\"><code>print.set_airflow</code></a>, with <code>{mode, manual_parts, off_parts}</code>. <code>mode</code> values are unique; <code>manual_parts</code> and <code>off_parts</code> are unique arrays of <code>parts[].id</code> strings and MUST be disjoint; every listed id MUST name a part. Parts not listed in a mode are automatic.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.modes[].mode",
+   "names": [
+    "device.airflow.modes[].mode"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>cooling</code>, <code>heating</code>, <code>exhaust</code> or <code>full_cooling</code>.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.modes[].manual_parts",
+   "names": [
+    "device.airflow.modes[].manual_parts"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Part ids run manually in this mode; unique and disjoint from <code>off_parts</code>.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.modes[].off_parts",
+   "names": [
+    "device.airflow.modes[].off_parts"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Part ids forced off in this mode; unique and disjoint from <code>manual_parts</code>.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.parts",
+   "names": [
+    "device.airflow.parts"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Actuator parts; <code>id</code> values are unique within the array.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.parts[].id",
+   "names": [
+    "device.airflow.parts[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Non-empty part id referenced by mode policies.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.parts[].kind",
+   "names": [
+    "device.airflow.parts[].kind"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "<code>fan</code> or <code>damper</code>.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.parts[].function",
+   "names": [
+    "device.airflow.parts[].function"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Non-standard actuator function: <code>controller</code>, <code>recirculation</code>, <code>filter</code>, <code>chamber_damper</code>, <code>recirculation_damper</code>, <code>top_damper</code> or <code>other</code>. Standard fans are reported and controlled by the existing fixed fan fields and commands, not as airflow parts.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.parts[].tool_id",
+   "names": [
+    "device.airflow.parts[].tool_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Tool id <code>\"T0\"</code>, <code>\"T1\"</code>, … for a tool-specific part; must name a reported tool.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.parts[].state_percent",
+   "names": [
+    "device.airflow.parts[].state_percent"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Effective actuator percentage, <code>0</code> to <code>100</code>. <code>0</code> is off and may be below <code>min_percent</code>; the actuator does not run below its minimum.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.parts[].min_percent",
+   "names": [
+    "device.airflow.parts[].min_percent"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Lowest running percentage, <code>0</code> to <code>100</code>; no greater than <code>max_percent</code>.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
+   ]
+  },
+  {
+   "name": "device.airflow.parts[].max_percent",
+   "names": [
+    "device.airflow.parts[].max_percent"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Highest running percentage, <code>0</code> to <code>100</code>.",
+   "group": "Airflow",
+   "section": "Status reporting and data model (04), Airflow",
+   "anchor": "04-status-reporting.md#airflow",
+   "also": [],
+   "groups": [
+    "Airflow"
    ]
   },
   {
@@ -2305,7 +3950,7 @@
    "type": "object, array",
    "req": "no",
    "reqHtml": "no",
-   "html": "Level 5, the slot group (<a href=\"06-filament.md#the-slot-group\">The slot group</a>). <code>ams.ams[]</code> lists the units present with their trays, and <code>vir_slot[]</code> holds one spool holder per tool. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit",
+   "html": "Level 5, the slot group (<a href=\"06-filament.md#the-slot-group\">The slot group</a>). <code>ams.ams[]</code> lists the units present with their trays, including optional named drying-fan telemetry <code>dry_fan1_on</code> and <code>dry_fan2_on</code> (<a href=\"06-filament.md#units\">Units</a>) and optional zone telemetry in <code>zone_info[]</code> (<a href=\"06-filament.md#drying-zones\">Drying zones</a>), and <code>vir_slot[]</code> holds one spool holder per tool. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
@@ -2325,7 +3970,7 @@
    "type": "object",
    "req": "no",
    "reqHtml": "no",
-   "html": "Defined in <a href=\"08-camera.md#advertising-the-camera-in-status\">Advertising the camera in status</a> and <a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>",
+   "html": "Defined in <a href=\"08-camera.md#advertising-the-camera-in-status\">Advertising the camera in status</a> and <a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>. <code>ipcam.recording</code> reports recording active now, distinct from the configured <code>ipcam_record</code> policy; <code>ipcam.virtual_camera</code> reports whether virtual-camera mode is enabled. <code>xcam</code> carries the detector states and sensitivities; <code>spaghetti_detector</code> remains the alias of <code>printing_monitor</code>",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
@@ -2345,7 +3990,26 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "The free and the total room, in KiB, of the storage the Printer saves timelapse videos to, from a Printer that offers the timelapse storage check (<a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
+   "html": "The free and the total room, in KiB, of the storage the Printer saves timelapse videos to, from a Printer that offers the timelapse storage check (<a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>); when both are present, <code>tl_free_kb</code> is no greater than <code>tl_total_kb</code>",
+   "group": "Fields defined in other chapters",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "also": [],
+   "groups": [
+    "Fields defined in other chapters"
+   ]
+  },
+  {
+   "name": "device.cam.has_timelapse_kit",
+   "names": [
+    "device.cam.has_timelapse_kit"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The Printer has the timelapse hardware kit (<a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
@@ -2488,6 +4152,25 @@
    ]
   },
   {
+   "name": "support_manual_multicolor",
+   "names": [
+    "support_manual_multicolor"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "With <code>support_filament_slots</code> <code>true</code>, accepts <code>cols</code> and <code>ctype</code> manual multicolour metadata on <a href=\"06-filament.md#printams_filament_setting--write-a-slot-record\"><code>print.ams_filament_setting</code></a>, and promises the stored metadata is echoed and reported; <code>false</code> unsupported, absent or <code>null</code> unknown. Writes without <code>cols</code>/<code>ctype</code> do not require it",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
    "name": "support_fms",
    "names": [
     "support_fms"
@@ -2535,7 +4218,45 @@
    "type": "boolean, manifest",
    "req": "",
    "reqHtml": "",
-   "html": "Accepts <a href=\"06-filament.md#printams_filament_drying--dry-a-unit\"><code>print.ams_filament_drying</code></a> for every unit whose <code>material_units[]</code> entry has <code>dryer</code> <code>true</code>",
+   "html": "Accepts unit-wide <a href=\"06-filament.md#printams_filament_drying--dry-a-unit\"><code>print.ams_filament_drying</code></a> for every unit whose <code>material_units[]</code> entry has <code>dryer</code> <code>true</code>; it does not gate zone drying",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_zone_drying",
+   "names": [
+    "support_zone_drying"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <a href=\"06-filament.md#printams_zone_drying--dry-a-unit-zone\"><code>print.ams_zone_drying</code></a> for every topology zone with <code>dryer</code> <code>true</code>; manifest-only",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_consistency_recovery",
+   "names": [
+    "support_consistency_recovery"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <a href=\"05-commands.md#upgradeconsistency_confirm\"><code>upgrade.consistency_confirm</code></a> and reports <code>upgrade_state.consistency_request</code> truthfully; <code>true</code> promises control and the readback, <code>false</code> means unsupported, and absent or <code>null</code> is unknown. Manifest-only (<a href=\"05-commands.md#firmware-and-upgrade\">Firmware and upgrade</a>, <a href=\"04-status-reporting.md#firmware-update-state\">Firmware update state</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2555,6 +4276,44 @@
    "req": "",
    "reqHtml": "",
    "html": "<code>0</code> none. <code>1</code>: purifies the chamber air after a print by filtering it inside the build space, reporting <code>stg_cur</code> <code>66</code>; stops it on <a href=\"05-commands.md#printclose_air_filt\"><code>print.close_air_filt</code></a>; accepts <a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a> <code>air_purification</code> <code>0</code> and <code>1</code>. <code>2</code>: as <code>1</code>, and can also exhaust the air out of the Printer, <code>air_purification</code> <code>2</code>",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_airflow_control",
+   "names": [
+    "support_airflow_control"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <a href=\"05-commands.md#printset_airflow\"><code>print.set_airflow</code></a> for modes advertised in <code>device.airflow.modes[]</code> and reports effective <code>device.airflow</code> state; <code>true</code> promises control and readback, <code>false</code> unsupported, absent or <code>null</code> unknown (<a href=\"04-status-reporting.md#airflow\">Airflow</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_cooling_filter",
+   "names": [
+    "support_cooling_filter"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>cooling_filter_enabled</code> on <a href=\"05-commands.md#printset_airflow\"><code>print.set_airflow</code></a> with <code>mode</code> <code>cooling</code> and reports <code>device.airflow.cooling_filter_enabled</code>; <code>true</code> promises control and readback, <code>false</code> unsupported, absent or <code>null</code> unknown",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2679,6 +4438,120 @@
    ]
   },
   {
+   "name": "support_remote_liveview",
+   "names": [
+    "support_remote_liveview"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Availability of remote live view; informational only, carrying no credentials, endpoints or new command, and not gating <code>ipcam.streams</code> or weakening its security rules (<a href=\"08-camera.md#other-camera-signals\">Camera</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_remote_file_transfer",
+   "names": [
+    "support_remote_file_transfer"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Availability of remote file transfer; informational only, not credentials, endpoints or a new command; LAN transfers and their <code>X-Api-Key</code> rules are unchanged (<a href=\"07-files-and-print-jobs.md#file-commands-and-transfers\">Files and print jobs</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_model_download",
+   "names": [
+    "support_model_download"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Availability of model download; informational only, not credentials, endpoints or a new command",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_internal_storage_print",
+   "names": [
+    "support_internal_storage_print"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "The Printer can print from internal storage; pairs with <code>device.storage.print_medium</code>, stays separate from <code>sdcard</code>/free-space and timelapse storage rules (<a href=\"07-files-and-print-jobs.md#storage-state-in-printpush_status\">Storage state</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_upgrade_kit",
+   "names": [
+    "support_upgrade_kit"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "The Printer supports an upgrade kit and may report <code>device.upgrade_kit_installed</code>; informational, no new command",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_internal_timelapse",
+   "names": [
+    "support_internal_timelapse"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Has internal timelapse recording capability (<a href=\"08-camera.md#timelapse-storage\">Timelapse storage</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
    "name": "support_first_layer_inspect",
    "names": [
     "support_first_layer_inspect",
@@ -2691,6 +4564,120 @@
    "req": "",
    "reqHtml": "",
    "html": "Accepts <code>xcam.xcam_control_set</code> for <code>first_layer_inspector</code>, <code>printing_monitor</code> and <code>buildplate_marker_detector</code> respectively",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_xcam_pileup_detector",
+   "names": [
+    "support_xcam_pileup_detector"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>xcam.xcam_control_set</code> module <code>pileup_detector</code>; reports <code>xcam.pileup_detector</code> and <code>xcam.pileup_detector_sensitivity</code> (<a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_xcam_clump_detector",
+   "names": [
+    "support_xcam_clump_detector"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>xcam.xcam_control_set</code> module <code>clump_detector</code>; reports <code>xcam.clump_detector</code> and <code>xcam.clump_detector_sensitivity</code>; distinct from <code>support_nozzle_blob_detect</code> and <code>print_options.nozzle_blob_detect</code> (<a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_xcam_airprint_detector",
+   "names": [
+    "support_xcam_airprint_detector"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>xcam.xcam_control_set</code> module <code>airprint_detector</code>; reports <code>xcam.airprint_detector</code> and <code>xcam.airprint_detector_sensitivity</code>; distinct from <code>support_air_print_detect</code> and <code>print_options.air_print_detect</code> (<a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_xcam_plate_offset_switch",
+   "names": [
+    "support_xcam_plate_offset_switch"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>xcam.xcam_control_set</code> module <code>plate_offset_switch</code>; reports <code>xcam.plate_offset_switch</code> (<a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_xcam_fod_check",
+   "names": [
+    "support_xcam_fod_check"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>xcam.xcam_control_set</code> module <code>fod_check</code>; reports <code>xcam.fod_check</code> (<a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>)",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_xcam_model_movement_check",
+   "names": [
+    "support_xcam_model_movement_check"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <code>xcam.xcam_control_set</code> module <code>model_movement_check</code>; reports <code>xcam.model_movement_check</code> (<a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2729,7 +4716,7 @@
    "type": "boolean, manifest",
    "req": "",
    "reqHtml": "",
-   "html": "Accepts <code>print.print_option</code> <code>nozzle_blob_detect</code> and <code>air_print_detect</code> respectively",
+   "html": "Accepts the firmware <code>print.print_option</code> <code>nozzle_blob_detect</code> and <code>air_print_detect</code> respectively; these are distinct from the camera <code>xcam</code> <code>clump_detector</code> and <code>airprint_detector</code> states",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2752,6 +4739,25 @@
    "req": "",
    "reqHtml": "",
    "html": "Accepts <code>print.print_option</code> <code>auto_recovery</code>, <code>sound_enable</code>, <code>filament_tangle_detect</code> and <code>auto_switch_filament</code> respectively",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_idle_heating_protection",
+   "names": [
+    "support_idle_heating_protection"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a> <code>idle_heating_protection</code> <code>0</code> and <code>1</code> and promises the boolean readback in <code>print_options.idle_heating_protection</code>; unsupported, unavailable or invalid writes are refused with <code>result -19</code> (<a href=\"04-status-reporting.md#device-settings\">Device settings</a>)",
    "group": "Capability flags",
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
@@ -2953,6 +4959,44 @@
    ]
   },
   {
+   "name": "support_pa_profile_mode",
+   "names": [
+    "support_pa_profile_mode"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts the <code>pa_profile_mode</code> job option on <a href=\"07-files-and-print-jobs.md#printproject_file\"><code>print.project_file</code></a> and <a href=\"07-files-and-print-jobs.md#printgcode_file\"><code>print.gcode_file</code></a>; <code>shared</code> is scoped to tools with compatible material and nozzle type, and automatic flow-dynamics calibration takes precedence; <code>true</code> promises control, <code>false</code> unsupported, absent or <code>null</code> unknown",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
+   "name": "support_external_change_assist",
+   "names": [
+    "support_external_change_assist"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts the <code>external_change_assist</code> job option on <a href=\"07-files-and-print-jobs.md#printproject_file\"><code>print.project_file</code></a> and <a href=\"07-files-and-print-jobs.md#printgcode_file\"><code>print.gcode_file</code></a>; <code>true</code> promises control, <code>false</code> unsupported, absent or <code>null</code> unknown",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
    "name": "support_flow_ratio_calibration",
    "names": [
     "support_flow_ratio_calibration"
@@ -3108,6 +5152,101 @@
    "req": "no",
    "reqHtml": "no",
    "html": "The steps of a filament change that the Printer runs, in the order it runs them, each as its <code>sub</code> code from <code>0x02</code> to <code>0x08</code>, which a client lists; <code>ams_status</code> marks the one running (<a href=\"04-status-reporting.md#filament-change-progress\">Filament change progress</a>). A Printer without the corresponding hardware omits this and the two rows above.",
+   "group": "The ams object",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "also": [],
+   "groups": [
+    "The ams object"
+   ]
+  },
+  {
+   "name": "ams.backup_groups",
+   "names": [
+    "ams.backup_groups"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Interchangeable refill candidate groups, one per tool; <code>[]</code> clears all groups. Each group has at least two unique present, configured, reachable slots. Candidates are unordered hints, grant no commands and are not job mapping. The existing <code>support_filament_backup</code> flag and <code>auto_switch_filament</code> option control refill (<a href=\"06-filament.md#backup-groups\">Backup groups</a>).",
+   "group": "The ams object",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "also": [],
+   "groups": [
+    "The ams object"
+   ]
+  },
+  {
+   "name": "ams.backup_groups[].tool_id",
+   "names": [
+    "ams.backup_groups[].tool_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Tool id <code>\"T0\"</code>, <code>\"T1\"</code>, … that the candidate slots feed; unique within <code>backup_groups</code>.",
+   "group": "The ams object",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "also": [],
+   "groups": [
+    "The ams object"
+   ]
+  },
+  {
+   "name": "ams.backup_groups[].slots",
+   "names": [
+    "ams.backup_groups[].slots"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of SlotRef",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "At least two unique present, configured slots that can reach <code>tool_id</code>; order is not significant.",
+   "group": "The ams object",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "also": [],
+   "groups": [
+    "The ams object"
+   ]
+  },
+  {
+   "name": "ams.backup_groups[].slots[].ams_id",
+   "names": [
+    "ams.backup_groups[].slots[].ams_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Unit id <code>0</code>–<code>239</code>, or <code>255 − n</code> for tool <em>n</em>'s external slot.",
+   "group": "The ams object",
+   "section": "Filament system (06), The ams object",
+   "anchor": "06-filament.md#the-ams-object",
+   "also": [],
+   "groups": [
+    "The ams object"
+   ]
+  },
+  {
+   "name": "ams.backup_groups[].slots[].slot_id",
+   "names": [
+    "ams.backup_groups[].slots[].slot_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "Slot within the unit, below its <code>lane_count</code>; <code>0</code> for an external slot.",
    "group": "The ams object",
    "section": "Filament system (06), The ams object",
    "anchor": "06-filament.md#the-ams-object",
@@ -3323,6 +5462,234 @@
    "also": [],
    "groups": [
     "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_fan1_on",
+   "names": [
+    "ams.ams[].dry_fan1_on"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Drying fan 1: <code>true</code> when on, <code>false</code> when off; omit when the fan is unavailable or its state is unknown. <code>null</code> is not a valid value.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].dry_fan2_on",
+   "names": [
+    "ams.ams[].dry_fan2_on"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Drying fan 2: <code>true</code> when on, <code>false</code> when off; omit when the fan is unavailable or its state is unknown. <code>null</code> is not a valid value.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info",
+   "names": [
+    "ams.ams[].zone_info"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Per-zone status linked to the parent unit's topology <code>zones[]</code> by <code>zone_id</code> (<a href=\"06-filament.md#drying-zones\">Drying zones</a>). Each entry has required <code>zone_id</code> and the shared optional drying and sensor fields. The array is part of the unit and travels whole with the slot group; omitting a zone drops its state when the group is replaced. No packed zone <code>info</code> is allowed.",
+   "group": "Units",
+   "section": "Filament system (06), Units",
+   "anchor": "06-filament.md#units",
+   "also": [],
+   "groups": [
+    "Units"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info[].zone_id",
+   "names": [
+    "ams.ams[].zone_info[].zone_id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "yes",
+   "html": "The topology zone of the parent unit this entry describes. Each zone id appears at most once in the unit's <code>zone_info[]</code>.",
+   "group": "Drying zones",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "also": [],
+   "groups": [
+    "Drying zones"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info[].temp",
+   "names": [
+    "ams.ams[].zone_info[].temp"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string (decimal °C)",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Zone temperature.",
+   "group": "Drying zones",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "also": [],
+   "groups": [
+    "Drying zones"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info[].humidity",
+   "names": [
+    "ams.ams[].zone_info[].humidity"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Humidity level, <code>\"1\"</code> (wettest) to <code>\"5\"</code> (driest), as for the unit.",
+   "group": "Drying zones",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "also": [],
+   "groups": [
+    "Drying zones"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info[].humidity_raw",
+   "names": [
+    "ams.ams[].zone_info[].humidity_raw"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Relative humidity, percent.",
+   "group": "Drying zones",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "also": [],
+   "groups": [
+    "Drying zones"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info[].dry_time",
+   "names": [
+    "ams.ams[].zone_info[].dry_time"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Remaining drying time, minutes.",
+   "group": "Drying zones",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "also": [],
+   "groups": [
+    "Drying zones"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info[].dry_status",
+   "names": [
+    "ams.ams[].zone_info[].dry_status"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The zone's drying: <code>0</code> off, <code>1</code> checking, <code>2</code> drying, <code>3</code> cooling down after drying, <code>4</code> stopping, <code>5</code> failed, <code>6</code> the heater runs out of control and the zone cannot stop it.",
+   "group": "Drying zones",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "also": [],
+   "groups": [
+    "Drying zones"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info[].dry_sub_status",
+   "names": [
+    "ams.ams[].zone_info[].dry_sub_status"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "While <code>dry_status</code> is <code>2</code>: <code>1</code> heating, <code>2</code> dehumidifying. Absent means <code>0</code>, neither.",
+   "group": "Drying zones",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "also": [],
+   "groups": [
+    "Drying zones"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info[].dry_setting",
+   "names": [
+    "ams.ams[].zone_info[].dry_setting"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The drying that runs: <code>dry_filament</code> (string, the filament type), <code>dry_temperature</code> (integer, °C) and <code>dry_duration</code> (integer, hours).",
+   "group": "Drying zones",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "also": [],
+   "groups": [
+    "Drying zones"
+   ]
+  },
+  {
+   "name": "ams.ams[].zone_info[].dry_sf_reason",
+   "names": [
+    "ams.ams[].zone_info[].dry_sf_reason"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of integer",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "Why the zone cannot start drying now; the reasons are those of <a href=\"06-filament.md#printams_filament_drying--dry-a-unit\"><code>print.ams_filament_drying</code></a>. Absent or <code>[]</code> when it can.",
+   "group": "Drying zones",
+   "section": "Filament system (06), Drying zones",
+   "anchor": "06-filament.md#drying-zones",
+   "also": [],
+   "groups": [
+    "Drying zones"
    ]
   },
   {
@@ -3547,7 +5914,7 @@
    "type": "array of strings",
    "req": "no",
    "reqHtml": "no",
-   "html": "Multi-colour filament: one <code>RRGGBBAA</code> per colour.",
+   "html": "Manual multi-colour spool colours, one <code>RRGGBBAA</code> per colour. Status reads historical and unknown values permissively; new writes pair it with <code>ctype</code> under <code>support_manual_multicolor</code>.",
    "group": "Trays",
    "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
    "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
@@ -3568,7 +5935,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "Colour type of a multi-colour spool.",
+   "html": "Multi-colour type in status: <code>0</code> gradient, <code>1</code> segmented, <code>2</code> single. Historical or unknown values remain valid readback and do not invalidate the record. New writes use <code>0</code>, <code>1</code> or <code>2</code> and pair it with <code>cols</code>.",
    "group": "Trays",
    "section": "Filament system (06), Trays (ams.ams[].tray[] and vir_slot[])",
    "anchor": "06-filament.md#trays-amsamstray-and-vir_slot",
@@ -3746,7 +6113,45 @@
    "type": "string",
    "req": "no",
    "reqHtml": "Optional",
-   "html": "<code>enable</code> / <code>disable</code>: record video while printing.",
+   "html": "<code>enable</code> / <code>disable</code>: the configured policy for recording video while printing.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.recording",
+   "names": [
+    "ipcam.recording"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "Whether the camera is recording now. This is active state, distinct from the <code>ipcam_record</code> policy: it may be <code>true</code> while <code>ipcam_record</code> is <code>disable</code>.",
+   "group": "Advertising the camera in status",
+   "section": "Camera (08), Advertising the camera in status",
+   "anchor": "08-camera.md#advertising-the-camera-in-status",
+   "also": [],
+   "groups": [
+    "Advertising the camera in status"
+   ]
+  },
+  {
+   "name": "ipcam.virtual_camera",
+   "names": [
+    "ipcam.virtual_camera"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string",
+   "req": "no",
+   "reqHtml": "Optional",
+   "html": "<code>enabled</code> / <code>disabled</code>: whether the Printer's virtual camera mode is enabled. It does not replace <code>streams</code> as the playback advertisement.",
    "group": "Advertising the camera in status",
    "section": "Camera (08), Advertising the camera in status",
    "anchor": "08-camera.md#advertising-the-camera-in-status",
@@ -4011,7 +6416,7 @@
    "type": "boolean",
    "req": "no",
    "reqHtml": "No",
-   "html": "Legacy form of <code>printing_monitor</code>, read only when <code>printing_monitor</code> is absent",
+   "html": "Alias of <code>printing_monitor</code>, read only when <code>printing_monitor</code> is absent",
    "group": "Camera AI modules",
    "section": "Camera (08), Camera AI modules (xcam)",
    "anchor": "08-camera.md#camera-ai-modules-xcam",
@@ -4030,7 +6435,7 @@
    "type": "boolean",
    "req": "no",
    "reqHtml": "No",
-   "html": "Legacy: with <code>spaghetti_detector</code>, <code>true</code> shows the sensitivity as <code>medium</code>",
+   "html": "With <code>spaghetti_detector</code>, <code>true</code> shows the sensitivity as <code>medium</code>",
    "group": "Camera AI modules",
    "section": "Camera (08), Camera AI modules (xcam)",
    "anchor": "08-camera.md#camera-ai-modules-xcam",
@@ -4049,7 +6454,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "No",
-   "html": "<code>low</code>, <code>medium</code> or <code>high</code>",
+   "html": "<code>low</code>, <code>medium</code> or <code>high</code>; no <code>never_halt</code> value",
    "group": "Camera AI modules",
    "section": "Camera (08), Camera AI modules (xcam)",
    "anchor": "08-camera.md#camera-ai-modules-xcam",
@@ -4088,6 +6493,177 @@
    "req": "no",
    "reqHtml": "No",
    "html": "Build-plate marker detection on or off. Its presence also tells the Slicer the Printer has this detector: an <code>xcam</code> without it hides the option, so a Printer with the detector MUST send it in every <code>xcam</code> it sends",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.pileup_detector",
+   "names": [
+    "xcam.pileup_detector"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Purge-chute pile-up detection on or off",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.pileup_detector_sensitivity",
+   "names": [
+    "xcam.pileup_detector_sensitivity"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string or null",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "<code>low</code>, <code>medium</code> or <code>high</code>; <code>null</code> explicitly clears an unavailable sensitivity, omission retains in diffs",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.clump_detector",
+   "names": [
+    "xcam.clump_detector"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Camera nozzle-clumping detection on or off; distinct from <code>print_options.nozzle_blob_detect</code>",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.clump_detector_sensitivity",
+   "names": [
+    "xcam.clump_detector_sensitivity"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string or null",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "<code>low</code>, <code>medium</code> or <code>high</code>; <code>null</code> explicitly clears an unavailable sensitivity, omission retains in diffs",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.airprint_detector",
+   "names": [
+    "xcam.airprint_detector"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Camera air-printing detection on or off; distinct from <code>print_options.air_print_detect</code>",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.airprint_detector_sensitivity",
+   "names": [
+    "xcam.airprint_detector_sensitivity"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "string or null",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "<code>low</code>, <code>medium</code> or <code>high</code>; <code>null</code> explicitly clears an unavailable sensitivity, omission retains in diffs",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.plate_offset_switch",
+   "names": [
+    "xcam.plate_offset_switch"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Plate-offset switch detection on or off",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.fod_check",
+   "names": [
+    "xcam.fod_check"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Foreign-object debris check on or off",
+   "group": "Camera AI modules",
+   "section": "Camera (08), Camera AI modules (xcam)",
+   "anchor": "08-camera.md#camera-ai-modules-xcam",
+   "also": [],
+   "groups": [
+    "Camera AI modules"
+   ]
+  },
+  {
+   "name": "xcam.model_movement_check",
+   "names": [
+    "xcam.model_movement_check"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean",
+   "req": "no",
+   "reqHtml": "No",
+   "html": "Model-movement check on or off",
    "group": "Camera AI modules",
    "section": "Camera (08), Camera AI modules (xcam)",
    "anchor": "08-camera.md#camera-ai-modules-xcam",

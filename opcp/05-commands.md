@@ -7,9 +7,9 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 ## What a Printer must do
 
 1. MUST, for level 2, answer `pushing.pushall` with a full status frame, answer `info.get_version` and `info.get_capabilities`, and publish `print.push_status` ([Session and synchronisation](#session-and-synchronisation)).
-2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), and every gated level-3 command, such as a [`print.print_option`](#printprint_option) field, a [`print.set_fan`](#printset_fan) fan or an [update confirm](#upgradeupgrade_confirm), whose gate signal you report ([Summary](#summary)).
+2. MUST, for level 3, implement [print control](#print-control), [motion and temperature](#motion-and-temperature), [G-code passthrough](#g-code-passthrough), [fans, lights and speed](#fans-lights-and-speed) and the [error-dialog commands](#error-dialog), and every gated level-3 command, such as a [`print.print_option`](#printprint_option) field, a [`print.set_fan`](#printset_fan) fan, an [update confirm](#upgradeupgrade_confirm) or a [consistency confirm](#upgradeconsistency_confirm), whose gate signal you report ([Summary](#summary)).
 3. MUST, for level 4, implement [`print.project_file`](#printproject_file) and [`print.gcode_file`](#printgcode_file), the file commands `files.space`, `files.list`, `files.metadata` and `files.delete`, [`info.get_print_history`](#infoget_print_history), and the byte transfers: download, and uploads with their commit ([Files](#files)).
-4. MUST, for level 5, implement `print.ams_filament_setting` when you report `support_filament_slots`, the feeder commands when you report `support_fms`, `filament_mapping` on `print.project_file` and `print.gcode_file` when you report `support_filament_mapping`, and `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true` when you report `support_remote_dry` ([Filament](#filament)).
+4. MUST, for level 5, implement `print.ams_filament_setting` when you report `support_filament_slots` (including its `cols`/`ctype` manual multicolour metadata when you also report `support_manual_multicolor`), the feeder commands when you report `support_fms`, `filament_mapping` on `print.project_file` and `print.gcode_file` when you report `support_filament_mapping`, and `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true` when you report `support_remote_dry` ([Filament](#filament)).
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
 6. MUST answer `pushing.pushall`, `info.get_version` and `info.get_capabilities` from current state, never from a duplicate cache ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 7. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the commands OPCP does not define, with `result -19` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
@@ -24,6 +24,8 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 16. MUST answer `info.get_print_history` from all the history you keep, never from a cached copy, within 48 KiB, with its query fields `filter`, `status`, `since`, `until` and `offset` applied and `total` given ([`info.get_print_history`](#infoget_print_history)).
 17. MUST implement each command outside the levels whose gate you report: `print.skip_objects`, the pressure-advance and flow-ratio calibration commands and `system.set_door_stat` when you report their manifest flags `true`, and `print.extrusion_cali_sel` when you report `cali_version` ([Commands outside the levels](#commands-outside-the-levels)).
 18. MUST implement each optional level-4 request whose manifest flag you report `true`: `paths` on `files.delete` and `files.metadata` with `support_files_batch` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)), and [`info.delete_print_history`](#infodelete_print_history) with `support_print_history_delete`.
+19. MUST refuse `print.project_file` and `print.gcode_file` with `result` `-19` while `upgrade_state.consistency_request` is `true`, while `upgrade_state.force_upgrade` is `true`, or while an update is in progress (`dis_state` `2` or an in-progress `status`), even when `consistency_request` is absent or `false`, and when it reports `support_consistency_recovery` `true` MUST accept `upgrade.consistency_confirm` only for an outstanding request with no mandatory update or update in progress; a `result` `0` reply accepts the command and does not mean repaired, and the client refreshes versions through `info.get_version` ([Firmware and upgrade](#firmware-and-upgrade)).
+20. MUST, when it reports `support_airflow_control` `true`, implement `print.set_airflow` as its entry defines: accept only a mode advertised in `device.airflow.modes[]`, accept `cooling_filter_enabled` only with mode `cooling` when `support_cooling_filter` is `true`, refuse invalid or unsupported requests `-19`, and report the effective `device.airflow` state after the numeric ack; keep fixed fan indices, `fan_gear`, fan speed strings and air purification unchanged ([`print.set_airflow`](#printset_airflow)).
 
 ## Summary
 
@@ -55,8 +57,9 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.motors_off`](#printmotors_off) | 3 | S→P | Yes | — |
 | [`print.gcode_line`](#printgcode_line) | 3 | S→P | Yes | — |
 | [`print.print_speed`](#printprint_speed) | 3 | S→P | Yes | — |
-| [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field: `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup` (manifest or status); `nozzle_blob_detect` `support_nozzle_blob_detect`, `air_print_detect` `support_air_print_detect`, `air_purification` `support_air_purification` `1` or more (manifest) ([`print.print_option`](#printprint_option)) |
+| [`print.print_option`](#printprint_option) | 3 | S→P | Yes | one flag per field: `auto_recovery` `support_auto_recovery_step_loss`, `sound_enable` `support_prompt_sound`, `filament_tangle_detect` `support_filament_tangle_detect`, `auto_switch_filament` `support_filament_backup` (manifest or status); `nozzle_blob_detect` `support_nozzle_blob_detect`, `air_print_detect` `support_air_print_detect`, `idle_heating_protection` `support_idle_heating_protection`, `air_purification` `support_air_purification` `1` or more (manifest) ([`print.print_option`](#printprint_option)) |
 | [`print.set_fan`](#printset_fan) | 3 | S→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `topology.tools[]` is `false`; `2` and `3` with the manifest flags `support_aux_fan` and `support_chamber_fan` ([`print.set_fan`](#printset_fan)) |
+| [`print.set_airflow`](#printset_airflow) | 3 | S→P | Yes | manifest flag `support_airflow_control` `true`, for a mode advertised in status `device.airflow.modes[]`; `cooling_filter_enabled` additionally requires manifest flag `support_cooling_filter` `true` and mode `cooling` ([Airflow](04-status-reporting.md#airflow)) |
 | [`print.close_air_filt`](#printclose_air_filt) | 3 | S→P | Yes | manifest flag `support_air_purification` `1` or more, while status `stg_cur` is `66` ([`print.close_air_filt`](#printclose_air_filt)) |
 | [`system.ledctrl`](#systemledctrl) | 3 | S→P | Yes | — |
 | [`print.calibration`](#printcalibration) | 3 | S→P | Yes | — (each `option` bit has its own flag, [`print.calibration`](#printcalibration)) |
@@ -65,6 +68,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.extrusion_cali_get`](#printextrusion_cali_get) | 3 | S→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
 | [`print.refresh_nozzle`](#printrefresh_nozzle) | 3 | S→P | Yes | `support_refresh_nozzle` `true` (manifest or status) |
 | [`upgrade.upgrade_confirm`](#upgradeupgrade_confirm) | 3 | S→P | Yes | status `upgrade_state.force_upgrade` `true`, or status `upgrade_state.new_version_state` `1` without `dis_state` and with a `status` neither in progress nor finished ([Firmware and upgrade](#firmware-and-upgrade)) |
+| [`upgrade.consistency_confirm`](#upgradeconsistency_confirm) | 3 | S→P | Yes | manifest flag `support_consistency_recovery` `true`, status `upgrade_state.consistency_request` `true`, no update in progress, and the user agrees; `force_upgrade` takes precedence ([Firmware and upgrade](#firmware-and-upgrade)) |
 | [`system.print_cache_set`](#systemprint_cache_set) | 3 | S→P | Yes | `support_save_remote_print_file_to_storage` `true` (manifest or status) ([Capability flags](04-status-reporting.md#capability-flags)) |
 | [`print.project_file`](#printproject_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts; each job option by its flag ([Job options](07-files-and-print-jobs.md#job-options)) |
 | [`print.gcode_file`](#printgcode_file) | 4 | S→P | Yes | manifest flag `support_filament_mapping` `true` (level 5) for mapped starts; each job option by its flag ([Job options](07-files-and-print-jobs.md#job-options)) |
@@ -80,17 +84,18 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.ams_change_filament`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_control`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_user_setting`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
-| [`print.ams_filament_setting`](#filament) | 5 | S→P | Yes | manifest flag `support_filament_slots` `true` |
+| [`print.ams_filament_setting`](#filament) | 5 | S→P | Yes | manifest flag `support_filament_slots` `true`; `cols` and `ctype` additionally require manifest flag `support_manual_multicolor` `true` |
 | [`print.ams_get_rfid`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true`, for a slot of a unit whose topology entry has `rfid` `true` |
 | [`print.auto_stop_ams_dry`](#filament) | 5 | S→P | Yes | manifest flag `support_fms` `true` |
-| [`print.ams_filament_drying`](#filament) | 5 | S→P | Yes | manifest flag `support_remote_dry` `true`, for a unit whose topology entry has `dryer` `true` |
+| [`print.ams_filament_drying`](#filament) | 5 | S→P | Yes | manifest flag `support_remote_dry` `true`, for a unit whose topology entry has `dryer` `true` (unit-wide only) |
+| [`print.ams_zone_drying`](#filament) | 5 | S→P | Yes | manifest flag `support_zone_drying` `true`, for a topology zone whose parent unit has `zones[].dryer` `true` |
 | [`camera.ipcam_record_set`](#camera-and-ai-detection) | 6 | S→P | Yes | status `ipcam.ipcam_dev` `"1"` or absent, and status `sdcard` `true` |
 | [`camera.ipcam_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status) |
 | [`camera.ipcam_resolution_set`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_1080dpi` `true` (manifest or status) and more than one status `ipcam.resolution_supported` value |
 | [`camera.ipcam_cap_pic_set`](#camera-and-ai-detection) | 6 | S→P | Yes | status `ipcam.cap_pic` present |
 | [`camera.ipcam_get_media_info`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), before a print that records a timelapse |
 | [`camera.ipcam_delete_oldest_timelapse`](#camera-and-ai-detection) | 6 | S→P | Yes | `support_timelapse` `true` (manifest or status), before a print that records a timelapse |
-| [`xcam.xcam_control_set`](#camera-and-ai-detection) | 6 | S→P | Yes | per module (manifest or status): `printing_monitor` `support_ai_monitoring`, `first_layer_inspector` `support_first_layer_inspect`, `buildplate_marker_detector` `support_build_plate_marker_detect` or status `xcam.buildplate_marker_detector`; the other detectors have no OPCP signal |
+| [`xcam.xcam_control_set`](#camera-and-ai-detection) | 6 | S→P | Yes | per module (manifest or status): `printing_monitor` `support_ai_monitoring`, `first_layer_inspector` `support_first_layer_inspect`, `buildplate_marker_detector` `support_build_plate_marker_detect` or status `xcam.buildplate_marker_detector`; manifest-only: `pileup_detector` `support_xcam_pileup_detector`, `clump_detector` `support_xcam_clump_detector`, `airprint_detector` `support_xcam_airprint_detector`, `plate_offset_switch` `support_xcam_plate_offset_switch`, `fod_check` `support_xcam_fod_check`, `model_movement_check` `support_xcam_model_movement_check` |
 | [`print.skip_objects`](#printskip_objects) | — | S→P | Yes | manifest flag `support_skip_objects` `true`, while a `print.project_file` job whose plate labels its objects runs |
 | [`print.select_extruder`](#printselect_extruder) | — | S→P | Yes | manifest flag `support_tool_select` `true` |
 | [`print.extrusion_cali`](#printextrusion_cali) | — | S→P | Yes | manifest flag `support_pa_calibration` `1` or more |
@@ -579,8 +584,9 @@ Each field is a setting the Printer keeps for every job until it is changed agai
 | `sound_enable` | boolean | No | Prompt sounds. |
 | `nozzle_blob_detect` | boolean | No | Nozzle blob detection: the Printer watches for filament clumped on the nozzle. |
 | `filament_tangle_detect` | boolean | No | Tangle detection. |
-| `auto_switch_filament` | boolean | No | Feeder auto-refill. |
+| `auto_switch_filament` | boolean | No | Feeder auto-refill, using optional `ams.backup_groups` candidates when reported; backup groups themselves grant no commands ([Backup groups](06-filament.md#backup-groups)). |
 | `air_print_detect` | boolean | No | Air-printing detection: the Printer watches for a nozzle that extrudes nothing. |
+| `idle_heating_protection` | integer | No | Idle heating protection: `0` off, `1` on. The readback is the boolean `print_options.idle_heating_protection`; unsupported, unavailable or invalid writes are refused with `result -19`. |
 | `air_purification` | integer | No | Chamber-air purification at the end of a print: `0` off, `1` filtered inside the build space, `2` exhausted out of the Printer. |
 
 **Reply:** plain ack. **Errors:** `-19` for a request with no known option, a value of the wrong type or out of range, or an option the Printer does not offer.
@@ -595,9 +601,14 @@ The signal by which a Printer says it accepts each field:
 | `auto_switch_filament` | `support_filament_backup` `true` (manifest or status) |
 | `nozzle_blob_detect` | `support_nozzle_blob_detect` `true` (manifest) |
 | `air_print_detect` | `support_air_print_detect` `true` (manifest) |
+| `idle_heating_protection` | `support_idle_heating_protection` `true` (manifest) |
 | `air_purification` | `support_air_purification` `1` or more (manifest); `2` only when it is `2` |
 
-A client sends a field only when its signal offers it. A Printer reports the setting in effect of each option it offers in `print_options` ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
+The firmware options `nozzle_blob_detect` and `air_print_detect` are distinct from the camera XCAM detectors `clump_detector` and `airprint_detector`; reporting one does not report another ([Camera AI modules](08-camera.md#camera-ai-modules-xcam)).
+
+`idle_heating_protection` is a standing option like the fields above: a flag reported `true` promises control through this command and the boolean readback in `print_options.idle_heating_protection`; `false` means unsupported, and absent or `null` unknown. A Printer refuses with `result` `-19` an option it does not support or cannot write now, and any invalid or out-of-range value. A successful write keeps the usual numeric ack and is reflected in the next status readback; permissions and standing-option persistence follow the other fields of this command.
+
+A client sends a field only when its signal offers it. A Printer reports the setting in effect of each option it offers in `print_options` ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)), which holds the boolean option fields and `air_purification`; `idle_heating_protection` is read back there as a boolean.
 
 ```json
 {"print":{"command":"print_option","sequence_id":"20045","sound_enable":false}}
@@ -629,6 +640,30 @@ Two kinds of field say which fans a Printer has. The manifest flags `support_aux
 
 ```json
 {"print":{"command":"set_fan","sequence_id":"20049","result":0}}
+```
+
+### `print.set_airflow`
+
+Selects one of the Printer's advertised airflow modes and optionally the cooling-mode filter.\
+Slicer → Printer · Level 3, gated
+
+The manifest flag `support_airflow_control` `true` says whether the Printer accepts the command; `false` means unsupported and absent or `null` unknown. A client sends it only when the flag is `true` and only a `mode` that status `device.airflow.modes[]` advertises ([Airflow](04-status-reporting.md#airflow)). `cooling_filter_enabled` is accepted only with `mode` `cooling`, and only when manifest flag `support_cooling_filter` is `true`; `false` is unsupported and absent or `null` unknown.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `mode` | string | Yes | `cooling`, `heating`, `exhaust` or `full_cooling`; must be an advertised mode. |
+| `cooling_filter_enabled` | boolean | No | Selects or clears the cooling-mode filter. Only with `mode` `cooling` and `support_cooling_filter` `true`; absent keeps the existing selection. |
+
+**Reply:** plain ack, then status reports the effective `device.airflow` state, including the mode, optional filter selection and current part states. **Errors:** `result` `-19` when `support_airflow_control` is not `true`, for a mode the Printer does not advertise, for `cooling_filter_enabled` outside mode `cooling`, when `support_cooling_filter` is not `true`, or for an invalid value or unsupported mode.
+
+The fixed fan indices of [`print.set_fan`](#printset_fan), `fan_gear`, the fan speed strings and `print_options.air_purification` remain canonical controls and keep their meanings; this command does not replace them, and `device.airflow.parts[]` describes non-standard actuators only, not those existing fans. Do not translate raw vendor airflow mode numbers or submodes blindly: their sub-mode polarity is unverified, and only a verified adapter translation may map them to a canonical mode and part policy. Raw mode numbers, packed ids and `255` sentinels are not canonical values.
+
+```json
+{"print":{"command":"set_airflow","sequence_id":"20050","mode":"cooling","cooling_filter_enabled":true}}
+```
+
+```json
+{"print":{"command":"set_airflow","sequence_id":"20050","result":0}}
 ```
 
 ### `print.close_air_filt`
@@ -864,17 +899,17 @@ No request fields. **Reply:** plain ack.
 
 ## Firmware and upgrade
 
-A Slicer sends no firmware image or URL. The Printer finds and fetches its own update, offers it in status, and starts it on `upgrade.upgrade_confirm`. The sequence, as far as version 1.1 defines it ([Firmware update state](04-status-reporting.md#firmware-update-state) gives the fields):
+A Slicer sends no firmware image or URL. The Printer finds and fetches its own update, offers it in status, and starts it on `upgrade.upgrade_confirm`. Consistency recovery likewise uses no firmware URL, image or rollback: the Printer carries out the repair and starts it on `upgrade.consistency_confirm`. The update sequence, as far as version 1.1 defines it ([Firmware update state](04-status-reporting.md#firmware-update-state) gives the fields):
 
 1. The Printer learns of a new version by its own means and reports it in `upgrade_state`: `new_version_state` `1`, no `dis_state`, a `status` that is neither in progress nor finished (for example `"IDLE"`), and `new_ver_list` with `{"name": "ota", "cur_ver": …, "new_ver": …}`, so that the version reads `cur_ver->new_ver`. A client can then offer the update.
 2. When the user agrees, a client sends `upgrade.upgrade_confirm` `{"src_id": 1}`.
-3. The Printer acks and reports `status` `DOWNLOADING`, then `FLASHING`, with `progress` as a decimal string. While `status` is an in-progress value the Slicer refuses to send a print; the Printer SHOULD refuse a print start meanwhile with `-19`.
+3. The Printer acks and reports `status` `DOWNLOADING`, then `FLASHING`, with `progress` as a decimal string. While `upgrade_state` reports an update in progress (`dis_state` `2` or an in-progress `status`), the Slicer refuses to send a print and the Printer MUST refuse a print start with `-19`.
 4. It reports the outcome: `UPGRADE_SUCCESS`, or `UPGRADE_FAIL`, which it SHOULD use for every failure: a client may show any other finished value as a success. Once the new firmware runs, it clears `new_version_state` and `new_ver_list` and reports a `status` that is neither in progress nor finished.
 5. It reports the new `sw_ver` in `info.get_version`. The Slicer asks again at its next connection, when `online.version` changes and when `dis_state` becomes 3, so a Printer that keeps the LAN session through the update SHOULD change `online.version`.
 
-A mandatory update sets `force_upgrade` `true`. It tells a client to send no print and to ask its user to update now; on the user's yes it sends `upgrade.upgrade_confirm`, and the sequence then continues at step 3.
+A mandatory update sets `force_upgrade` `true`. It tells a client to send no print and the Printer MUST refuse a print start with `-19` while `force_upgrade` is `true`; the client asks its user to update now, sends `upgrade.upgrade_confirm` on the user's yes, and the sequence then continues at step 3.
 
-Version 1.1 leaves undefined how the Printer finds, fetches and verifies an update, how a single module or accessory is offered, and rollback.
+**Consistency recovery.** A Printer may find that components need repair before printing, separately from a version offer. It reports `upgrade_state.consistency_request` `true` while that request is outstanding and MUST refuse `print.project_file` and `print.gcode_file` with `result` `-19` until it has successfully verified the repair. A client offers recovery only when the manifest flag `support_consistency_recovery` is `true`, status `upgrade_state.consistency_request` is `true`, no update is in progress (neither an in-progress `upgrade_state.status` nor `dis_state` `2`), and the user agrees. A mandatory update takes precedence: while `upgrade_state.force_upgrade` is `true`, the client offers and sends `upgrade.upgrade_confirm` instead, and consistency recovery stays outstanding if it is still needed after the update. When the user agrees to consistency recovery, the client sends `upgrade.consistency_confirm` `{"src_id": 1}`. The Printer's plain `result` `0` reply accepts the command; it does not mean the components are repaired. Recovery reuses the update `status`, `progress` and `err_code` semantics: in-progress values while it runs, decimal-string `progress`, and `UPGRADE_FAIL` with `err_code` on failure. A report with `status` `UPGRADE_SUCCESS` may clear `consistency_request` in the same report when verification has already completed, or `consistency_request` may stay `true` in that report and clear in a later verification report; it MUST stay `true` and MUST NOT clear while an update is in progress (`dis_state` `2` or an in-progress `status`), after a failure, or while `force_upgrade` is `true`, and it is retained or reasserted on failure until verification succeeds. A Printer MUST refuse `print.project_file` and `print.gcode_file` with `result` `-19` while `consistency_request` is `true`, while `force_upgrade` is `true`, or while an update is in progress, even when `consistency_request` is absent or `false`. After recovery finishes and is verified, the client refreshes the module versions through `info.get_version`. Version 1.1 defines no firmware URL or image, no rollback, and leaves the recovery and flash mechanics private to the Printer.
 
 ```mermaid
 sequenceDiagram
@@ -889,6 +924,24 @@ sequenceDiagram
     Printer-->>Slicer: push_status upgrade_state.status "UPGRADE_SUCCESS"
     Slicer->>Printer: info.get_version (next connection, or online.version changed)
     Printer-->>Slicer: module list with the new sw_ver
+```
+
+Consistency recovery uses the same status fields:
+
+```mermaid
+sequenceDiagram
+    participant Slicer
+    participant Printer
+    Printer-->>Slicer: manifest support_consistency_recovery true
+    Printer-->>Slicer: push_status upgrade_state {consistency_request true, status "IDLE"}
+    Note over Slicer: no print start is sent while consistency_request is true
+    Slicer->>Printer: upgrade.consistency_confirm {src_id:1}
+    Printer-->>Slicer: ack result 0 (accepted, not repaired)
+    Printer-->>Slicer: push_status upgrade_state.status progress consistency_request true
+    Printer-->>Slicer: push_status upgrade_state.status "UPGRADE_FAIL", err_code, consistency_request true
+    Note over Slicer,Printer: on success, consistency_request clears only after verification
+    Slicer->>Printer: info.get_version
+    Printer-->>Slicer: module list with the verified sw_ver
 ```
 
 ### `upgrade.upgrade_confirm`
@@ -912,6 +965,27 @@ A client sends `upgrade_confirm` after its user agrees to an update the Printer 
 {"upgrade":{"command":"upgrade_confirm","sequence_id":"20081","result":0}}
 ```
 
+### `upgrade.consistency_confirm`
+
+Confirms that the Printer may repair components that need consistency recovery.\
+Slicer → Printer · Level 3, gated
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `src_id` | integer | Yes | `1` = Slicer. |
+
+A client sends `consistency_confirm` only after its user agrees to recovery, when the manifest flag `support_consistency_recovery` is `true`, status `upgrade_state.consistency_request` is `true`, no update is in progress, and no mandatory update takes precedence ([Firmware and upgrade](#firmware-and-upgrade)). A mandatory update (`force_upgrade` `true`) takes precedence: the client sends `upgrade.upgrade_confirm` first and leaves consistency recovery outstanding if it remains after the update.
+
+**Reply:** plain ack, `result` `0` once the Printer accepts the request; it does not mean that components are repaired. **Errors:** `-19` when the Printer does not report `support_consistency_recovery` `true`, no consistency request is outstanding, an update is in progress, a mandatory update is pending, or `src_id` is not `1`. Progress and outcome use the update fields and values; `upgrade_state.consistency_request` stays `true` until successful verification and is retained or reasserted on failure ([Firmware update state](04-status-reporting.md#firmware-update-state)).
+
+```json
+{"upgrade":{"command":"consistency_confirm","sequence_id":"20082","src_id":1}}
+```
+
+```json
+{"upgrade":{"command":"consistency_confirm","sequence_id":"20082","result":0}}
+```
+
 ## System and settings
 
 ### `system.print_cache_set`
@@ -919,7 +993,7 @@ A client sends `upgrade_confirm` after its user agrees to an update the Printer 
 Sets whether files printed from a vendor's cloud service stay on the printer's storage.\
 Slicer → Printer · Level 3, gated
 
-Sent to a Printer that reports `support_save_remote_print_file_to_storage` `true`. No OPCP status field reports the setting.
+Sent to a Printer that reports `support_save_remote_print_file_to_storage` `true`. When reported, status `device.settings.save_remote_print_file_to_storage` is the readback of this setting ([Device settings](04-status-reporting.md#device-settings)).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -949,7 +1023,7 @@ Slicer → Printer · Level 4
 | `param` | string | Yes | The plate, named by its G-code in the archive: `"Metadata/plate_2.gcode"`. |
 | `file` | string | Yes | Path of the `.gcode.3mf` relative to the Printer's G-code root (`"Cube.gcode.3mf"`, `"sub/part.gcode.3mf"`). |
 | `filament_mapping` | array of object | No | As on `print.gcode_file`. |
-| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | No | Job options, each sent only when its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)). |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali`, `pa_profile_mode`, `external_change_assist` | boolean, integer, string | No | Job options, each sent only when its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)). |
 
 **Reply:** plain ack, and the plate's `N` in status `plate_idx` while the job runs. **Errors:** as `print.gcode_file`, and `-19` for a file that is not a `.gcode.3mf` or a plate the archive holds no G-code for ([Reply](07-files-and-print-jobs.md#reply)).
 
@@ -972,7 +1046,7 @@ Slicer → Printer · Level 4
 |---|---|---|---|
 | `param` | string | Yes | File path relative to the Printer's G-code root (`"benchy.gcode"`, `"sub/part.gcode"`). |
 | `filament_mapping` | array of object | No | Per-print assignment `{filament_index, ams_id, slot_id}` (integers), with `extruder_id`, the tool that prints the filament, required when the slot reaches more than one tool. Absent or empty means no mapping. |
-| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | No | Job options, each sent only when its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)). |
+| `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali`, `pa_profile_mode`, `external_change_assist` | boolean, integer, string | No | Job options, each sent only when its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)). |
 
 **Reply:** plain ack. **Errors:** `-19` missing, unsafe or absent file, a `.gcode.3mf`, printer already printing or paused, invalid mapping (a slot that cannot reach the entry's `extruder_id` included), mapping not configured, a job option the Printer does not offer; `-4` print state unknown, or a mapping that could not be applied ([Reply](07-files-and-print-jobs.md#reply)).
 
@@ -1142,10 +1216,11 @@ It is an Action ([Retries, duplicates and idempotency](03-message-envelope.md#re
 | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | `ams_id`, `slot_id`, `extruder_id`, `curr_temp`, `tar_temp` | Load the slot `(ams_id, slot_id)` into the tool `extruder_id`, refused with `-19` when the slot cannot reach that tool; or unload the tool `extruder_id`, with `slot_id` `255`, where `ams_id` carries no meaning. `target` is ignored. A related chamber or feeder condition MAY be returned independently of `result` ([Error model](03-message-envelope.md#error-model)). |
 | [`print.ams_control`](06-filament.md#box-control-and-maintenance-commands) | `param` (or `action`): `resume`, `reset`, `pause`, `done`, `abort` | Control a filament change in progress; `done` confirms that the filament came out of the nozzle (`ams_status` `sub` `0x06`). |
 | [`print.ams_user_setting`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `startup_read_option`, `tray_read_option`, `calibrate_remain_flag` | Feeder detection options; the Slicer sends `ams_id: -1` for all units. |
-| [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | `ams_id`, `slot_id`, `tray_type`, `tray_info_idx`, `tray_color`, `nozzle_temp_min`, `nozzle_temp_max` | Record the filament in the slot `(ams_id, slot_id)`. `tray_id` is ignored. |
+| [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | `ams_id`, `slot_id`, `tray_type`, `tray_info_idx`, `tray_color`, `cols`, `ctype`, `nozzle_temp_min`, `nozzle_temp_max` | Record the filament in the slot `(ams_id, slot_id)`. `tray_id` is ignored. `cols` and `ctype` are paired manual multicolour metadata requiring `support_manual_multicolor`; without them a write is single-colour and removes previous multicolour metadata. |
 | [`print.ams_get_rfid`](06-filament.md#box-control-and-maintenance-commands) | `ams_id`, `slot_id` | Re-read the spool tag of the slot `(ams_id, slot_id)` of a unit whose topology entry has `rfid` `true`. `tray_id` is ignored. |
 | [`print.auto_stop_ams_dry`](06-filament.md#box-control-and-maintenance-commands) | — | Stop the drying of every unit. |
-| [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) | `ams_id`, `mode`, `filament`, `temp`, `duration` | Start or stop drying one unit whose topology entry has `dryer` `true`, within its `dry_temp_min` to `dry_temp_max`. Gate: `support_remote_dry`. |
+| [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) | `ams_id`, `mode`, `filament`, `temp`, `duration` | Start or stop unit-wide drying of one unit whose topology entry has `dryer` `true`, within its `dry_temp_min` to `dry_temp_max`. Gate: `support_remote_dry`; unchanged by zone drying. |
+| [`print.ams_zone_drying`](06-filament.md#printams_zone_drying--dry-a-unit-zone) | `ams_id`, `zone_id`, `mode`, `filament`, `temp`, `duration` | Start or stop drying one topology zone of a unit, within that zone's `dry_temp_min` to `dry_temp_max`. Gate: `support_zone_drying`; stop addresses only that zone. |
 
 ```json
 {"print":{"command":"ams_control","sequence_id":"20047","param":"resume"}}
@@ -1167,7 +1242,7 @@ It is an Action ([Retries, duplicates and idempotency](03-message-envelope.md#re
 | [`camera.ipcam_cap_pic_set`](08-camera.md#camera-control-commands) | `control`: `"enable"` / `"disable"` | Print snapshots sent to a vendor's cloud service. Gate: status `ipcam.cap_pic` present. |
 | [`camera.ipcam_get_media_info`](08-camera.md#cameraipcam_get_media_info) | `sub_command`: `"is_timelapse_storage_enough"`, `total_layer` | Whether the timelapse storage has room for a print's video. Gate: `support_timelapse`, before a print that records a timelapse. |
 | [`camera.ipcam_delete_oldest_timelapse`](08-camera.md#cameraipcam_delete_oldest_timelapse) | `total_layer` | Delete the oldest timelapse videos until a print's video fits. Gate: `support_timelapse`, before a print that records a timelapse. |
-| `xcam.xcam_control_set` | `module_name` (required), `control` (boolean), `enable` (boolean, same value), `print_halt` (boolean), `halt_print_sensitivity` (string) | Enable an AI-detection module. |
+| `xcam.xcam_control_set` | `module_name` (required), `control` (boolean), `enable` (boolean, same value), `print_halt` (boolean), `halt_print_sensitivity` (string: `low`, `medium` or `high`) | Enable an AI-detection module; gated per module by the capability flags in [Summary](#summary). A `support_xcam_*` flag `true` accepts its module and promises the state is reported in `xcam`; `halt_print_sensitivity` accepts `low`, `medium` or `high` with no `never_halt` value ([Camera AI modules](08-camera.md#camera-ai-modules-xcam)). |
 
 ```json
 {"camera":{"command":"ipcam_timelapse","sequence_id":"20070","control":"enable"}}
@@ -1371,7 +1446,7 @@ Gated, like [`print.flowrate_cali`](#printflowrate_cali), on the manifest flag `
 Sets the door-open behaviour.\
 Slicer → Printer · outside the levels
 
-The manifest flag `support_door_check` says whether the Printer accepts it ([Capability flags](04-status-reporting.md#capability-flags)).
+The manifest flag `support_door_check` says whether the Printer accepts it ([Capability flags](04-status-reporting.md#capability-flags)). When reported, status `device.settings.door_open_check` reads back the same setting ([Device settings](04-status-reporting.md#device-settings)).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1391,6 +1466,8 @@ The manifest flag `support_door_check` says whether the Printer accepts it ([Cap
 
 A Slicer may send commands that OPCP does not define. A Printer answers them `result -19`, optionally with `reason`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do)).
 
+A vendor command uses the vendor-prefixed name `{namespace}.{vendor}_{name}`, such as `print.acme_purge_nozzle` ([Vendor commands](12-versioning.md#vendor-commands)), MUST NOT reuse a canonical command name, and follows the normal command and reply rules: one reply, echoed `command` and digit-string `sequence_id`, and an integer `result` on the standard numeric contract (`0` success, negative failure, any unknown nonzero failure). String outcomes such as `"success"` or `"fail"` are not OPCP. Vendor request and reply fields are direct fields of the namespace object; the canonical schema does not validate vendor commands, so validate them with a schema of your own. Vendor-defined command aliases or packed structures are not standardized; canonical commands in the [summary](#summary) stay authoritative ([Extension boundaries](12-versioning.md#extension-boundaries)). On a print start, `filament_mapping` is the only canonical mapping field, and no mapping is reported in status.
+
 ## Implementation checklist
 
 - [ ] Implement the commands of every level you claim, from the Level column of the [summary](#summary): at least level 2 (`pushing.pushall`, `info.get_version`, `info.get_capabilities`, the outbound `print.push_status`) and, for a usable printer, level 3 (`print.pause`, `print.resume`, `print.stop`, `print.emergency_stop`, `print.set_bed_temp`, `print.set_nozzle_temp`, `print.xyz_ctrl`, `print.home`, `print.set_extrusion_length`, `print.motors_off`, `print.gcode_line`, `print.set_fan`, …) and level 4 (`print.gcode_file`, the [file commands](#files) `files.space`, `files.list`, `files.metadata` and `files.delete`, and the download and upload transfers).
@@ -1402,17 +1479,23 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `re
 - [ ] Refuse `print.home` while a job is preparing or printing, and for `z` while it is paused; answer once the command was successfully sent to the firmware, and report how it ends in `home_state`.
 - [ ] Refuse `print.set_extrusion_length` when the tool it names is not the current one, and while a job is preparing or printing; refuse `print.motors_off` while a job is preparing, printing or paused.
 - [ ] Leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused.
-- [ ] Report a gate signal (a `support_*` flag, `cali_version`, `upgrade_state`) only for a command you implement; [Capability flags](04-status-reporting.md#capability-flags) gives each flag's meaning.
+- [ ] Report a gate signal (a `support_*` flag, `cali_version`, `upgrade_state`) only for a command you implement; [Capability flags](04-status-reporting.md#capability-flags) gives each flag's meaning. Availability-only flags (`support_remote_liveview`, `support_remote_file_transfer`, `support_model_download`, `support_internal_storage_print`, `support_upgrade_kit`) gate no command and carry no credentials, endpoints or new commands.
+- [ ] If you report `support_consistency_recovery` `true`: report `upgrade_state.consistency_request` truthfully, refuse print starts (`print.project_file`, `print.gcode_file`) with `result -19` while it is `true`, while `force_upgrade` is `true`, or while an update is in progress (`dis_state` `2` or an in-progress `status`), accept `upgrade.consistency_confirm` `{src_id: 1}` only for an outstanding request with no mandatory update or update in progress, keep `result 0` an acceptance rather than a repair, clear `consistency_request` only after successful verification (a `UPGRADE_SUCCESS` report may clear it when verification already completed, or a later report may clear it after success) and retain or reassert it on failure, and refresh versions through `info.get_version`; send no URL or image and define no rollback. Report `module_profiles` with `selected_id` and `running_id` referencing `profiles` or `null`.
 - [ ] Treat `print.emergency_stop`, and any `gcode_line` containing `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running.
 - [ ] Pass every other `gcode_line` script to the firmware unchanged.
 - [ ] Implement `print.set_fan` for `fan_index` `1`, the active tool's part-cooling fan, `2` auxiliary and `3` chamber, rounding `speed`, a percentage, to your fan's steps; report `support_aux_fan` and `support_chamber_fan` in the manifest, set each tool's `part_fan`, and answer `-19` for a fan you do not have.
+- [ ] If you report `support_airflow_control`, implement `print.set_airflow`: accept only a mode advertised in `device.airflow.modes[]`, accept `cooling_filter_enabled` only with mode `cooling` and `support_cooling_filter` `true`, refuse invalid or unsupported requests `-19`, and report effective `device.airflow` state after the numeric ack. Report only non-standard actuators in `device.airflow.parts[]`, keep fixed fan indices, `fan_gear`, fan speed strings, `print.set_fan` and `print_options.air_purification` canonical and unchanged, validate unique part ids, mode policy refs, disjoint manual/off sets and `min_percent` no greater than `max_percent`, and allow off `0` below minimum. Never publish raw vendor airflow numbers, submodes, packed ids or `255`; require verified adapter translation of unverified submode polarity.
 - [ ] If you purify the chamber air after a print and report `support_air_purification` `1` or more: report `stg_cur` `66` while you purify, stop on the command, and change nothing when it arrives outside stage `66`.
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
+- [ ] If you report `support_idle_heating_protection` `true`, accept `print.print_option` `idle_heating_protection` `0`/`1`, refuse unsupported, unavailable or invalid values with `result -19`, and report the boolean readback in `print_options.idle_heating_protection` after the numeric ack.
 - [ ] Choose the `result` of `set_ctt` and `ams_change_filament` independently of related condition notifications.
-- [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `result -19`.
+- [ ] Answer with `result -19` every command you do not implement, including a gated command whose gate you do not meet and any [vendor command](12-versioning.md#vendor-commands) or other command outside the catalogue you do not implement. Vendor command replies use the standard integer `result` contract, not string outcomes; vendor-defined aliases, packed vendor fields and mapping in status are not canonical ([Extension boundaries](12-versioning.md#extension-boundaries)).
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to.
 - [ ] With more than 15 tools: report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.
 - [ ] Address every slot in a command, a reply or a calibration entry by `ams_id` and `slot_id`, ignore `tray_id` and `target`, and keep `extruder_id` and `nozzle_id` where an entry carries them.
+- [ ] If you report `support_zone_drying` `true`: accept `print.ams_zone_drying` for each dryable topology zone, validate parent-unit ownership, zone dryability, temperature range with unit-range inheritance when omitted, duration, state and conflicts with `-19`, let stop address only that zone, and report zone state as in [Drying zones](06-filament.md#drying-zones); keep `support_remote_dry` unit-wide only.
+- [ ] If you report `support_manual_multicolor` `true`, accept `cols`/`ctype` as a pair on `print.ams_filament_setting` under `support_filament_slots`: gradient `0` and segmented `1` at least two colours, single `2` exactly one, `tray_color` matching the first, colour count within `max_slot_colors`, malformed pairs/colours/capacity refused `-19` with no partial write, success reply echoes stored metadata, single-colour writes remove prior metadata, and empty material/id clear semantics take precedence; keep status `ctype` permissive for historical/unknown values.
+- [ ] Carry out `pa_profile_mode` (`shared`/`per_nozzle`, with `shared` scoped to compatible material and nozzle types and automatic flow-dynamics calibration taking precedence) and `external_change_assist` on both print starts only under `support_pa_profile_mode` and `support_external_change_assist`; refuse unsupported options `-19` before side effects, keep absent options at existing behavior, and leave closed `filament_mapping` entries unchanged.
 - [ ] Answer `info.get_print_history` from all the history you keep, never from a cached copy, also while the firmware is disconnected: apply `filter`, `status`, `since`, `until` and `offset`, give `total` in every success reply, the matching jobs newest first, at most `limit`, `stats` over every finished job you keep or deleted with `info.delete_print_history`, whatever the query leaves out, and the `info` object within 48 KiB, with `jobs` ended and `truncated` set when over. Keep each job's id, 1 to 64 characters, stable and never reuse it. Refuse an invalid `filter`, `status`, `since`, `until` or `offset`, including a `status` list longer than 6 entries or a numeric string for `since`, `until` or `offset`, with `-19`. Without jobs, answer with `jobs` `[]` and `total` `0`, and every total in `stats` `0` unless deleted jobs are still counted there.
 - [ ] If you report `support_files_batch` `true`: accept `paths` on `files.delete` and `files.metadata`, and handle the entries in order under the rules of a single file, except that a delete counts a file that does not exist as deleted. List every entry a delete does not know it deleted in `failed`; reply within the 10 s reply time, starting no entry once too little of it is left, answering `-4`, or the `result` of an earlier entry that failed, with every entry not finished in `failed`, and start no entry after you reply. Give a metadata read's files in `results[]`, each with its own `result`, and the ones it did not reach in `deferred`, also when the reply's `result` is the first failure's code. Refuse a request with both `path` and `paths`, too many `paths`, or `paths` over 48 KiB (`"paths too long"`), with `-19` and nothing done.
 - [ ] If you report `support_print_history_delete` `true`: implement `info.delete_print_history` by `ids`, a range or `all`; never delete a job that is printing or paused, and keep counting the finished jobs you delete in `stats`; answer an id you do not hold, or would not return to the sender, as deleted; list the ids not known to be deleted in `failed`, and give `deleted`, the jobs you know you deleted, for a range or `all`. Reply within the 10 s reply time, starting no deletion once too little of it is left, answer `-4` or the `result` of an earlier id that failed, and start no deletion after you reply. Refuse none or more than one of the three forms, an `ids` outside 1 to 50 entries or with an invalid id, a non-integer `since` or `until`, or an `all` other than `true`, with `-19` and nothing deleted.

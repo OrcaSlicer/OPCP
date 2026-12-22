@@ -715,10 +715,10 @@
      "result": 0
     }
    },
-   "notes": "Each field is a setting the Printer keeps for every job until it is changed again, offered by its own flag. The Slicer sends one option per request; a Printer reports each setting back in <code>print_options</code>.",
+   "notes": "Each field is a setting the Printer keeps for every job until it is changed again, offered by its own flag. The Slicer sends one option per request; a Printer reports each setting back in <code>print_options</code>. <code>idle_heating_protection</code> (<code>0</code>/<code>1</code>) is controlled here with the boolean readback <code>print_options.idle_heating_protection</code>; a true manifest flag promises control and readback, and unsupported, unavailable or invalid writes answer <code>-19</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "one flag per field: <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code> (manifest or status); <code>nozzle_blob_detect</code> <code>support_nozzle_blob_detect</code>, <code>air_print_detect</code> <code>support_air_print_detect</code>, <code>air_purification</code> <code>support_air_purification</code> <code>1</code> or more (manifest) (<code>print.print_option</code>)",
+   "gate": "one flag per field: <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code> (manifest or status); <code>nozzle_blob_detect</code> <code>support_nozzle_blob_detect</code>, <code>air_print_detect</code> <code>support_air_print_detect</code>, <code>idle_heating_protection</code> <code>support_idle_heating_protection</code>, <code>air_purification</code> <code>support_air_purification</code> <code>1</code> or more (manifest) (<code>print.print_option</code>)",
    "anchor": "05-commands.md#printprint_option",
    "gateNote": ""
   },
@@ -747,6 +747,33 @@
    "levelName": "3 · Controllable",
    "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> with the manifest flags <code>support_aux_fan</code> and <code>support_chamber_fan</code> (<code>print.set_fan</code>)",
    "anchor": "05-commands.md#printset_fan",
+   "gateNote": ""
+  },
+  {
+   "name": "print.set_airflow",
+   "group": "Fans and lights",
+   "dir": "Slicer → Printer",
+   "purpose": "Selects an advertised airflow mode and optionally the cooling-mode filter",
+   "req": {
+    "print": {
+     "command": "set_airflow",
+     "sequence_id": "20050",
+     "mode": "cooling",
+     "cooling_filter_enabled": true
+    }
+   },
+   "res": {
+    "print": {
+     "command": "set_airflow",
+     "sequence_id": "20050",
+     "result": 0
+    }
+   },
+   "notes": "<code>mode</code> must be advertised in status <code>device.airflow.modes[]</code>; <code>cooling_filter_enabled</code> is accepted only with mode <code>cooling</code> and manifest flag <code>support_cooling_filter</code> true. Plain ack, then report effective <code>device.airflow</code>; invalid or unsupported requests answer -19. <code>device.airflow.parts[]</code> describes non-standard actuators only; fixed fan indices, <code>fan_gear</code>, fan speed strings, <code>print.set_fan</code> and <code>print_options.air_purification</code> remain canonical and unchanged; raw vendor airflow numbers and unverified submode polarity are not canonical.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "manifest flag <code>support_airflow_control</code> <code>true</code>, for a mode advertised in status <code>device.airflow.modes[]</code>; <code>cooling_filter_enabled</code> additionally requires manifest flag <code>support_cooling_filter</code> <code>true</code> and mode <code>cooling</code> (Airflow)",
+   "anchor": "05-commands.md#printset_airflow",
    "gateNote": ""
   },
   {
@@ -966,7 +993,7 @@
      "result": 0
     }
    },
-   "notes": "",
+   "notes": "Re-reads nozzle information after a nozzle change; <code>support_refresh_nozzle</code> is its own gate and remains independent of rack reporting.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "<code>support_refresh_nozzle</code> <code>true</code> (manifest or status)",
@@ -1000,6 +1027,32 @@
    "gateNote": ""
   },
   {
+   "name": "upgrade.consistency_confirm",
+   "group": "Firmware",
+   "dir": "Slicer → Printer",
+   "purpose": "Confirms that the printer may repair components that need consistency recovery",
+   "req": {
+    "upgrade": {
+     "command": "consistency_confirm",
+     "sequence_id": "20082",
+     "src_id": 1
+    }
+   },
+   "res": {
+    "upgrade": {
+     "command": "consistency_confirm",
+     "sequence_id": "20082",
+     "result": 0
+    }
+   },
+   "notes": "Sent after the user agrees to repair components when status <code>upgrade_state.consistency_request</code> is <code>true</code>, no update is in progress and <code>force_upgrade</code> does not take precedence. A <code>result</code> <code>0</code> acknowledgment accepts the command; it does not mean repaired.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "manifest flag <code>support_consistency_recovery</code> <code>true</code>, status <code>upgrade_state.consistency_request</code> <code>true</code>, no update in progress, and the user agrees; <code>force_upgrade</code> takes precedence (Firmware and upgrade)",
+   "anchor": "05-commands.md#upgradeconsistency_confirm",
+   "gateNote": ""
+  },
+  {
    "name": "system.print_cache_set",
    "group": "System",
    "dir": "Slicer → Printer",
@@ -1018,7 +1071,7 @@
      "result": 0
     }
    },
-   "notes": "",
+   "notes": "<code>device.settings.save_remote_print_file_to_storage</code> is the status readback when reported.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "<code>support_save_remote_print_file_to_storage</code> <code>true</code> (manifest or status) (Capability flags)",
@@ -1056,7 +1109,7 @@
      "result": 0
     }
    },
-   "notes": "How the Slicer starts its jobs. <code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>; a project sent for one plate keeps that plate's number. <code>file</code> is the archive's path relative to the <code>gcodes</code> root. The Printer refuses a file that is not a <code>.gcode.3mf</code> and a plate the archive holds no G-code for, and reports the plate's N as <code>plate_idx</code> while the job runs. <code>filament_mapping</code> works as on <code>print.gcode_file</code>. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
+   "notes": "How the Slicer starts its jobs. <code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>; a project sent for one plate keeps that plate's number. <code>file</code> is the archive's path relative to the <code>gcodes</code> root. The Printer refuses a file that is not a <code>.gcode.3mf</code> and a plate the archive holds no G-code for, and reports the plate's N as <code>plate_idx</code> while the job runs. <code>filament_mapping</code> works as on <code>print.gcode_file</code>. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code>, <code>nozzle_offset_cali</code>, <code>pa_profile_mode</code> and <code>external_change_assist</code>; one the Printer does not offer is refused with <code>-19</code>.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
@@ -1092,7 +1145,7 @@
      "result": 0
     }
    },
-   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and <code>print.gcode_file</code> refuses one with -19. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
+   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and <code>print.gcode_file</code> refuses one with -19. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code>, <code>nozzle_offset_cali</code>, <code>pa_profile_mode</code> and <code>external_change_assist</code>; one the Printer does not offer is refused with <code>-19</code>.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
@@ -1535,10 +1588,10 @@
      "nozzle_temp_max": 270
     }
    },
-   "notes": "Address by <code>ams_id</code>/<code>slot_id</code> and ignore <code>tray_id</code>. Reply (SHOULD) with the complete slot as stored; a failure reply carries no slot fields. Then publish the new <code>ams</code> or <code>vir_slot</code>.",
+   "notes": "Address by <code>ams_id</code>/<code>slot_id</code> and ignore <code>tray_id</code>. Reply (SHOULD) with the complete slot as stored, including paired <code>cols</code>/<code>ctype</code> when present; a failure reply carries no slot fields. Then publish the new <code>ams</code> or <code>vir_slot</code>. With <code>support_manual_multicolor</code>, <code>cols</code> and <code>ctype</code> are a pair: gradient 0 or segmented 1 need at least two colours, single 2 exactly one, <code>tray_color</code> matches the first, and a single-colour write removes previous multicolour metadata.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "manifest flag <code>support_filament_slots</code> <code>true</code>",
+   "gate": "manifest flag <code>support_filament_slots</code> <code>true</code>; <code>cols</code> and <code>ctype</code> additionally require manifest flag <code>support_manual_multicolor</code> <code>true</code>",
    "anchor": "05-commands.md#filament",
    "gateNote": ""
   },
@@ -1621,10 +1674,43 @@
      "result": 0
     }
    },
-   "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours, 1 to 24; <code>mode</code> <code>0</code> stops. The unit reports <code>dry_status</code>, <code>dry_sub_status</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code> in <code>ams.ams[]</code>.",
+   "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours, 1 to 24; <code>mode</code> <code>0</code> stops. The unit reports <code>dry_status</code>, <code>dry_sub_status</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code> in <code>ams.ams[]</code>. Units report <code>dry_fan1_on</code> and <code>dry_fan2_on</code> once at unit scope as booleans when known, omitting unavailable or unknown fans.",
    "level": "5",
    "levelName": "5 · Multi-material",
-   "gate": "manifest flag <code>support_remote_dry</code> <code>true</code>, for a unit whose topology entry has <code>dryer</code> <code>true</code>",
+   "gate": "manifest flag <code>support_remote_dry</code> <code>true</code>, for a unit whose topology entry has <code>dryer</code> <code>true</code> (unit-wide only)",
+   "gateNote": "",
+   "anchor": "05-commands.md#filament"
+  },
+  {
+   "name": "print.ams_zone_drying",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Starts or stops drying one zone of a unit",
+   "req": {
+    "print": {
+     "command": "ams_zone_drying",
+     "sequence_id": "20099",
+     "ams_id": 0,
+     "zone_id": 1,
+     "mode": 1,
+     "filament": "PLA",
+     "temp": 55,
+     "duration": 8,
+     "rotate_tray": false,
+     "cooling_temp": 45
+    }
+   },
+   "res": {
+    "print": {
+     "command": "ams_zone_drying",
+     "sequence_id": "20099",
+     "result": 0
+    }
+   },
+   "notes": "<code>mode</code> <code>1</code> dries the addressed topology zone for <code>duration</code> hours, 1 to 24, within the zone's effective range (its optional <code>dry_temp_min</code>/<code>dry_temp_max</code> overrides, else the parent unit's); <code>mode</code> <code>0</code> stops only that zone. The zone must belong to <code>ams_id</code>, and starts refuse non-dryable or unavailable zones, invalid values and conflicts with <code>-19</code>. The unit reports <code>zone_info[]</code> with the whole slot group without averages, and drying fans once at unit scope.",
+   "level": "5",
+   "levelName": "5 · Multi-material",
+   "gate": "manifest flag <code>support_zone_drying</code> <code>true</code>, for a topology zone whose parent unit has <code>zones[].dryer</code> <code>true</code>",
    "gateNote": "",
    "anchor": "05-commands.md#filament"
   },
@@ -1811,10 +1897,10 @@
      "result": 0
     }
    },
-   "notes": "Accept the aliases, and report canonical module names in the <code>xcam</code> status object.",
+   "notes": "Accept the module names in the table and report each supported module's state and sensitivity in the <code>xcam</code> status object. <code>spaghetti_detector</code> remains the alias of <code>printing_monitor</code>, and <code>halt_print_sensitivity</code> accepts <code>low</code>/<code>medium</code>/<code>high</code> with no <code>never_halt</code> value.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "per module (manifest or status): <code>printing_monitor</code> <code>support_ai_monitoring</code>, <code>first_layer_inspector</code> <code>support_first_layer_inspect</code>, <code>buildplate_marker_detector</code> <code>support_build_plate_marker_detect</code> or status <code>xcam.buildplate_marker_detector</code>; the other detectors have no OPCP signal",
+   "gate": "per module (manifest or status): <code>printing_monitor</code> <code>support_ai_monitoring</code>, <code>first_layer_inspector</code> <code>support_first_layer_inspect</code>, <code>buildplate_marker_detector</code> <code>support_build_plate_marker_detect</code> or status <code>xcam.buildplate_marker_detector</code>; manifest-only: <code>pileup_detector</code> <code>support_xcam_pileup_detector</code>, <code>clump_detector</code> <code>support_xcam_clump_detector</code>, <code>airprint_detector</code> <code>support_xcam_airprint_detector</code>, <code>plate_offset_switch</code> <code>support_xcam_plate_offset_switch</code>, <code>fod_check</code> <code>support_xcam_fod_check</code>, <code>model_movement_check</code> <code>support_xcam_model_movement_check</code>",
    "anchor": "05-commands.md#camera-and-ai-detection",
    "gateNote": ""
   },
@@ -2078,7 +2164,7 @@
      "result": 0
     }
    },
-   "notes": "<code>config</code>: 0 ignore, 1 warn, 2 pause the print.",
+   "notes": "<code>config</code>: 0 ignore, 1 warn, 2 pause the print. <code>device.settings.door_open_check</code> is the status readback when reported.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_door_check</code> <code>true</code>",

@@ -87,6 +87,15 @@ EXAMPLES = [
           "flags": trace("negative/09_more_than_15_tools.jsonl", 1, path=MANIFEST),
           "topology": trace("negative/09_more_than_15_tools.jsonl", 1, path=TOPOLOGY),
           "status": trace("negative/09_more_than_15_tools.jsonl", 2, 15, path=PRINT)}]},
+    {"id": "nozzle-racks", "title": "Two tools and a shared nozzle rack",
+     "summary": [trace("golden/27_nozzle_racks.jsonl", 2), trace("golden/27_nozzle_racks.jsonl", 3)],
+     "states": [
+         {"label": "Nozzle 2 docked", "summary": [trace("golden/27_nozzle_racks.jsonl", 3)],
+          "topology": trace("golden/27_nozzle_racks.jsonl", 2, path=TOPOLOGY),
+          "status": trace("golden/27_nozzle_racks.jsonl", 3, path=PRINT)},
+         {"label": "After exchange", "summary": [trace("golden/27_nozzle_racks.jsonl", 5)],
+          "topology": trace("golden/27_nozzle_racks.jsonl", 2, path=TOPOLOGY),
+          "status": trace("golden/27_nozzle_racks.jsonl", 3, 5, path=PRINT)}]},
 ]
 
 # The rules a reader needs to read a drawing, each with the sections that state it.
@@ -120,6 +129,10 @@ RULES = [
      "<code>device.nozzle</code>, one <code>vir_slot</code> entry, <code>\"255\"</code>, and only the units with a lane that reaches tool 0. "
      "Its topology still lists every tool and unit, and a client offers only the lanes that reach T0.",
      ["04-status-reporting.md#tool-status", "06-filament.md#slot-identity"]),
+    ("Nozzle racks are static hardware in <code>capabilities.topology.nozzle_racks</code>, with their positions and tools, free of installed nozzle identities; "
+     "slot reachability stays in unit <code>feeds</code>/<code>lane_feeds</code>. Live occupancy, exchange state, home positions and per-nozzle metadata are in "
+     "<code>device.nozzle</code>, and rack presence grants no permission to move or exchange a nozzle; <code>support_refresh_nozzle</code> stays separate.",
+     ["04-status-reporting.md#nozzle-status", "06-filament.md#nozzle-racks"]),
 ]
 
 
