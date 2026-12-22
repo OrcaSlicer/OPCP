@@ -4,7 +4,7 @@
 
   window.OPCP = {
     version: (G.facts && G.facts.version) || 'OPCP 1.1',
-    lede: 'OPCP, the Orca Printing Communication Protocol, is how a slicer finds a printer on the local network, sends it commands and print jobs, and follows what it is doing. Take the eight stops in order the first time, then keep the reference open while you build. Click any field, command or term in code type for its full explanation.',
+    lede: 'OPCP, the Orca Printing Communication Protocol, is how a slicer finds a printer on the local network, sends it commands and print jobs, and follows what it is doing. Take the nine stops in order the first time, then keep the reference open while you build. Click any field, command or term in code type for its full explanation.',
     // The learning route: each stop is a section, in the order a newcomer needs it; idea is its one-sentence takeaway.
     path: {
       stops: [
@@ -24,6 +24,8 @@
           idea: 'The topology says what the tools and units are; status says what is in them now, by id. The slot group and each device block are sent whole whenever any part of them changes.' },
         { id: 'errors', title: 'Error codes', short: 'One 32-bit number: module, box, level and condition; a catalogue gives the words.',
           idea: 'A reply says in `result` whether a command was accepted; status says in `print_error` and `hms` what is wrong now. Each code is one 32-bit number in Bambu’s layout, and it names the box, and in a health item the slot, by id. A client blanks those bytes to find the words in a catalogue, then fills the names back in.' },
+        { id: 'extensions', title: 'Extensions', short: 'What a maker or a plugin adds, under its own name in `extensions`.',
+          idea: 'Everything an extension adds stands under its own name: its capabilities in the manifest’s `extensions`, its state in the `extensions` of status, and its commands in `system.ext_cmd`. A client ignores the names it does not know.' },
       ],
       reference: [
         { id: 'fields', title: 'Every status field', short: 'Types, meanings and bit decoders.' },
@@ -262,6 +264,8 @@
       ],
     },
     catalogue: G.catalogue,
+
+    extensions: G.extensions,
 
     glossary: G.glossary,
     commands: G.commands,

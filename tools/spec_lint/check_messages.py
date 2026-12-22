@@ -258,6 +258,9 @@ def explorer():
     if isinstance(manifest.get("example"), dict):
         message("manifest.json example", manifest["example"])
         count += 1
+    for item in load("extensions.json")["messages"]:
+        message(f"extensions.json {item['title']}", item["payload"])
+        count += 1
     # The printer lab's starting states are a client's copy, not messages: only the agreement checks apply.
     for e, ex in enumerate(load("topology.json")["examples"]):
         for n, st in enumerate(ex.get("states", []), 1):
