@@ -128,7 +128,7 @@
    },
    {
     "id": "controllable-10",
-    "text": "Answer a firmware command as soon as it was successfully sent to the firmware, and with a failure only when it was not sent and never will be. Status shows what the command did; no second message follows the reply."
+    "text": "Except for print.project_file and print.gcode_file, answer a firmware command as soon as it was successfully sent to the firmware, and with a failure only when it was not sent and never will be. Status shows what the command did; no second message follows the reply."
    },
    {
     "id": "controllable-11",
@@ -163,7 +163,7 @@
    },
    {
     "id": "printable-5",
-    "text": "On <code>print.project_file</code>, confine <code>file</code> to <code>gcodes</code>, refuse while printing or paused, start the plate <code>param</code> names, then reply; on <code>print.gcode_file</code>, the legacy form, do the same for a plain <code>.gcode</code> and refuse a <code>.gcode.3mf</code>."
+    "text": "On <code>print.project_file</code>, confine <code>file</code> to <code>gcodes</code>, refuse while printing or paused, when the firmware cannot begin the start immediately because it is already executing other G-code, or when its readiness cannot be verified, never queue a start, start the plate <code>param</code> names, then reply; on <code>print.gcode_file</code>, the legacy form, do the same for a plain <code>.gcode</code> and refuse a <code>.gcode.3mf</code>."
    },
    {
     "id": "printable-6",

@@ -89,7 +89,7 @@
     },
     "Result": {
       "type": "integer",
-      "description": "0 when the Printer carried the command out or successfully sent it to the printer firmware. Known failure outcomes are negative; receivers treat any unknown nonzero value as failure (OPCP, Message envelope: Reply fields, Error model, Firmware commands)."
+      "description": "0 for success under the command's reply rules. A print start may be acknowledged on transmission or firmware acceptance. For print.project_file and print.gcode_file, -4 includes a firmware refusal or an unknown start outcome and does not prove no job started. Known failure outcomes are negative; receivers treat any unknown nonzero value as failure (OPCP, Message envelope: Reply fields, Error model, Firmware commands; Files and print jobs: Reply)."
     },
     "Code32": {
       "type": "integer",

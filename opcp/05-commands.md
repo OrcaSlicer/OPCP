@@ -107,7 +107,7 @@ The columns:
 - **Gate**: the wire signal by which the Printer says it accepts the command, and where it is reported: "manifest" is `capabilities.flags` of the capability manifest and "status" is `push_status`. [Capability flags](04-status-reporting.md#capability-flags) defines each flag.
 - **Schema**: whether the message schema defines the command ([Conformance artifacts](13-conformance.md#conformance-artifacts)). `Yes`, it does, so a request can be validated against it. `—`, it does not, and this specification is the command's only definition. A command without a schema definition is checked by hand ([Limits of the artifacts](13-conformance.md#limits-of-the-artifacts)).
 
-A command that the Printer sends on to the printer firmware is answered as soon as it was successfully sent to the firmware, so its plain ack, a reply with `result` `0` and no data, does not say that the command has ended ([Firmware commands](03-message-envelope.md#firmware-commands)). Every such command can also be answered `-6020` (firmware not connected) or `-4` (the Printer could not send it to the firmware), and status shows what it did ([Outcome after the reply](03-message-envelope.md#outcome-after-the-reply)); entries below list only the extra cases. Each entry gives what the command does; its direction and level; the request fields; the reply and any extra errors; and a request and a reply example.
+A command that the Printer sends on to the printer firmware is answered as soon as it was successfully sent, except that a Printer may wait for the firmware to accept or refuse `print.project_file` and `print.gcode_file` ([Firmware commands](03-message-envelope.md#firmware-commands)). A plain ack, a reply with `result` `0` and no data, does not mean that the command has ended. A disconnection that prevented delivery gives `-6020`; a failure to send or to check whether the command may be sent gives `-4`. The [print start replies](07-files-and-print-jobs.md#reply) give the additional cases for those two commands. Status shows what the command did ([Outcome after the reply](03-message-envelope.md#outcome-after-the-reply)). Each entry gives what the command does; its direction and level; the request fields; the reply and any extra errors; and a request and a reply example.
 
 ## Session and synchronisation
 
@@ -951,7 +951,7 @@ Slicer → Printer · Level 4
 | `filament_mapping` | array of object | No | As on `print.gcode_file`. |
 | `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | No | Job options, each sent only when its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)). |
 
-**Reply:** plain ack, and the plate's `N` in status `plate_idx` while the job runs. **Errors:** as `print.gcode_file`, and `-19` for a file that is not a `.gcode.3mf` or a plate the archive holds no G-code for ([Reply](07-files-and-print-jobs.md#reply)).
+**Reply:** plain ack on transmission or firmware acceptance as for `print.gcode_file`, and the plate's `N` in status `plate_idx` while the job runs. **Errors:** as `print.gcode_file`, and `-19` for a file that is not a `.gcode.3mf` or a plate the archive holds no G-code for ([Reply](07-files-and-print-jobs.md#reply)).
 
 ```json
 {"print":{"command":"project_file","sequence_id":"20054","param":"Metadata/plate_2.gcode","file":"Cube.gcode.3mf","filament_mapping":[{"filament_index":0,"ams_id":0,"slot_id":2,"extruder_id":0}]}}
@@ -974,7 +974,7 @@ Slicer → Printer · Level 4
 | `filament_mapping` | array of object | No | Per-print assignment `{filament_index, ams_id, slot_id}` (integers), with `extruder_id`, the tool that prints the filament, required when the slot reaches more than one tool. Absent or empty means no mapping. |
 | `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | No | Job options, each sent only when its flag offers it ([Job options](07-files-and-print-jobs.md#job-options)). |
 
-**Reply:** plain ack. **Errors:** `-19` missing, unsafe or absent file, a `.gcode.3mf`, printer already printing or paused, invalid mapping (a slot that cannot reach the entry's `extruder_id` included), mapping not configured, a job option the Printer does not offer; `-4` print state unknown, or a mapping that could not be applied ([Reply](07-files-and-print-jobs.md#reply)).
+**Reply:** plain ack on transmission or, when the Printer waits, on firmware acceptance. **Errors:** `-19` missing, unsafe or absent file, a `.gcode.3mf`, printer already printing or paused, other G-code would delay the start or firmware readiness cannot be verified, invalid mapping (a slot that cannot reach the entry's `extruder_id` included), mapping not configured, a job option the Printer does not offer; `-4` print state unknown, mapping could not be applied, firmware refusal or error, or start outcome unknown; `-6020` disconnected before delivery ([Reply](07-files-and-print-jobs.md#reply)).
 
 ```json
 {"print":{"command":"gcode_file","sequence_id":"20055","param":"benchy.gcode","filament_mapping":[{"filament_index":0,"ams_id":0,"slot_id":2,"extruder_id":0}]}}

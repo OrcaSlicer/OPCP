@@ -126,7 +126,7 @@
    "keys": [
     "firmware command"
    ],
-   "html": "A command that the Printer sends on to the printer firmware to carry out, such as a move or a print start. It is answered once it was successfully sent to the firmware, not once it has ended (<a href=\"03-message-envelope.md#firmware-commands\">Firmware commands</a>)."
+   "html": "A command that the Printer sends on to the printer firmware to carry out, such as a move or a print start. It is answered on transmission, except that the Printer may wait for the firmware to accept or refuse a print start (<a href=\"03-message-envelope.md#firmware-commands\">Firmware commands</a>)."
   },
   {
    "term": "File command",
