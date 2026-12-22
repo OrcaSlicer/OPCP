@@ -58,7 +58,7 @@ The schema, traces and checklist are published in this specification's repositor
 | Artifact | Path | Kind | Content |
 |---|---|---|---|
 | Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`, and the capability manifest, its `topology` included, in a successful `info.get_capabilities` reply or push; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
-| Golden traces (17 files) | `golden/` | JSON Lines | Expected-valid flows |
+| Golden traces (18 files) | `golden/` | JSON Lines | Expected-valid flows |
 | Negative traces (8 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
 | Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 4](#step-4-fill-in-the-conformance-checklist)) |
 
@@ -83,6 +83,7 @@ The schema, traces and checklist are published in this specification's repositor
 | `golden/16_error_contract` | Temperature notices in replies, then a condition and health items in status | Each notice rides in `err_code` beside its own `result`; the box sits in the unit byte, and a health item names its box and slot; the Printer's text clears with its `print_error`; a cancel is `FAILED` with `0x0300400C`; `0` and `[]` clear |
 | `golden/17_batch_files_and_history` | A manifest with `support_files_batch` and `support_print_history_delete`; a `files.delete` of several files that succeeds, and one that fails for a loaded job; a `files.metadata` of several files with a missing file and one it defers, then the deferred file asked for again in another request; a history search; `delete_print_history` by `ids` with a running job, by a range and with `all`; the history read again | The client sends `paths` and `delete_print_history` only under their flags; a delete of several files that removes them all answers `result` `0` alone, and one that fails names the file left in `failed`; the metadata reply gives a `results` entry per file it handled, the missing file failing with `-19`, and the file it did not reach in `deferred`, which the client asks for again in another request and receives in `results`; the search answers the matching jobs with `total`; the running job stays and is named in `failed`; a range or `all` answers `deleted`; the history read again keeps the running job alone and the same `stats` |
 | `golden/18_commands_while_busy` | A `gcode_line` that waits for heat, a `set_bed_temp` sent behind it, and a `home` that fails | Every command is answered at once with `result` `0`; the bed's target and the homing's failure show in status, and no second message follows for a command |
+| `golden/19_extensions` | A manifest and status with two extensions; `system.ext_cmd` with an action one of them has, one it does not have, and one for an extension the Printer does not have; then one extension is removed | Each extension's capabilities and state are under its name and not among the flags; a diff carries only the extension and the key that changed; every reply repeats the extension's `name` and the `action`; both refused commands are answered `-19` and change nothing; the new manifest without the removed extension is pushed before the next status |
 | `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `result` `-19` |
 | `negative/02_unsupported_command` | Unknown command; an inbound `print.push_status` | Reply `result` `-19`, `"unsupported command"`, not retried; `-19` `"push_status is outbound-only"` |
 | `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |
@@ -121,6 +122,7 @@ Reading the example: step 5 is the Slicer's request as published on `device/{dev
 - The message schema uses the presence of `result` to distinguish a reply from a request. Because a fieldless request can have the same shape as an incomplete reply, validate message direction separately; the schema alone cannot require `result` on every reply. It checks only some command-specific reply data; the [Command reference](05-commands.md) gives the rest.
 - The message schema requires `msg` for a status report, but not all fields a full snapshot carries, and it does not type `nozzle_temper`, `nozzle_target_temper`, `bed_temper` and `bed_target_temper`. [Status reporting](04-status-reporting.md#required-fields) gives both which fields a report carries and their types.
 - The message schema defines the file commands; the byte transfers are HTTP, not messages, and no schema covers them ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)).
+- The message schema checks the names of extensions, that an entry of `extensions` is an object, and that a `system.ext_cmd` has a `name` and an `action`. What else is in an entry or a command is the extension's own, and the schema does not check it. Because it allows unknown fields and flags, it also does not notice a field or a flag that an extension puts anywhere else; it does reject a command name OPCP does not define ([Extensions](12-versioning.md#extensions)).
 - The schema checks the shape of the slot group, the topology and a filament map, not whether they agree: that every unit in `ams.ams[]` has a topology entry with its `ams_id`, that `lane_feeds` has one entry per lane, that ids are unique, or that a slot reaches the tool an entry names. Check these against [Filament system](06-filament.md).
 
 ## Validating an implementation
@@ -248,7 +250,7 @@ The checklist records the outcome. What to build is in the implementation checkl
 - [ ] Send `protocol_version` `"1.1.0"` and `schema_version` in the manifest only; add no top-level keys of your own to messages.
 - [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `result` `-19`; `reason` is optional.
 - [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
-- [ ] Put custom fields in a `custom` object inside the namespace object, use existing namespaces for custom commands, and advertise custom features as `support_` flags; the schema accepts them.
+- [ ] List every extension in the manifest's `extensions`, put everything an extension adds under its name there and in status, take commands for extensions in `system.ext_cmd` only, repeat `name` and `action` in the reply, and define no namespace, command name, event, flag or field of your own anywhere else.
 
 **Conformance and testing**
 

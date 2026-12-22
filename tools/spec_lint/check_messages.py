@@ -29,6 +29,8 @@ NONE = 0xFFFF
 # Trace steps that a receiver must reject: the negative traces' malformed and unsupported messages.
 TRACE_STEPS_MEANT_TO_FAIL = {
     ("negative/01_malformed_sequence_id.jsonl", 1),
+    ("negative/02_unsupported_command.jsonl", 1),
+    ("negative/02_unsupported_command.jsonl", 2),
     ("negative/06_filament_mapping_errors.jsonl", 3),
     ("negative/08_slot_tool_reach.jsonl", 9),
     ("negative/11_batch_requests.jsonl", 1),
@@ -50,13 +52,7 @@ NOT_SCHEMA_MESSAGES = [
     ("07-files-and-print-jobs.md", '"upload_id"', "an HTTP response body"),
 ]
 # The explorer flow that shows malformed requests: its steps by number, and whether each must pass.
-MALFORMED_FLOW = ("malformed-requests", {1: False, 2: True, 3: True, 4: True, 5: False, 6: False})
-
-# Canonical command names, from the schema's list of names a custom command may not reuse.
-CANONICAL_COMMANDS = frozenset(SCHEMA["$defs"]["CustomCommandName"]["not"]["enum"])
-# Intentional custom command names in the specification and fixtures.
-ALLOWED_CUSTOM_COMMANDS = frozenset({"my_custom_command", "teleport_head"})
-NAMESPACES = ("pushing", "info", "print", "system", "camera", "xcam", "upgrade", "files", "event")
+MALFORMED_FLOW = ("malformed-requests", {1: False, 2: True, 3: False, 4: False, 5: False, 6: False})
 
 problems = []
 
@@ -149,16 +145,8 @@ def agree(where, p, sent=True):
 
 def message(where, m, valid=True):
     expect(where, errors(MESSAGE, m), valid)
-    if isinstance(m, dict):
-        for namespace in NAMESPACES:
-            body = m.get(namespace)
-            if isinstance(body, dict) and isinstance(body.get("command"), str):
-                command = body["command"]
-                if command and command not in CANONICAL_COMMANDS and command not in ALLOWED_CUSTOM_COMMANDS:
-                    problems.append(f"{where}: unknown command name {command!r} is not a canonical command or an allowed custom command")
-        p = m.get("print")
-        if valid and isinstance(p, dict) and p.get("command") == "push_status" and "msg" in p:
-            agree(where, p)
+    if valid and isinstance(m, dict):
+        agree(where, m.get("print"))
 
 
 def traces():

@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This chapter explains how OPCP evolves without breaking deployed Slicers and Printers: which version identifiers exist on the wire, how each side learns what the other supports, and how a Printer adds data, commands or flags of its own without colliding with protocol additions. A Printer implementer needs it before adding anything that is not in the command and field catalogues.
+This chapter explains how OPCP evolves without breaking deployed Slicers and Printers: which version identifiers exist on the wire, how each side learns what the other supports, and how extensions add data, capabilities and commands of their own without colliding with each other or with protocol additions. A Printer implementer needs it before adding anything that is not in the command and field catalogues.
 
 ## In brief
 
@@ -12,8 +12,8 @@ This chapter explains how OPCP evolves without breaking deployed Slicers and Pri
 - Send capability flags as a tristate, with `null` or an absent key for unknown, never `false` ([Compatibility within 1.x](#compatibility-within-1x)).
 - Advertise your optional features as flags in the capability manifest ([Feature negotiation](#feature-negotiation)).
 - Keep a replaced field, command or route accepted for at least two minor protocol versions ([Deprecation](#deprecation)).
-- Put custom fields in a `custom` object inside the namespace object, send custom commands in an existing namespace, and advertise custom features as `support_` flags ([Custom extensions](#custom-extensions)).
-- Never define a new namespace or reuse a protocol command or flag name ([Reserved](#reserved)).
+- Put the state and the capabilities of an extension under its own name in the `extensions` object of status and of the capability manifest, and send it commands with `system.ext_cmd` ([Extensions](#extensions)).
+- Never define a namespace, a command name, an event, a flag or a field of your own anywhere else ([Reserved](#reserved)).
 
 ## Version identifiers
 
@@ -74,52 +74,66 @@ sequenceDiagram
 
 From the first public release, a replaced field, command or route MUST stay accepted for at least two minor protocol versions after its replacement is published, and the replacement MUST be documented together with the deprecation. During that window both forms work; clients, for example, read both manifest locations. A Printer SHOULD emit the new form as soon as it implements it, and MAY keep emitting the old form until the window ends.
 
-## Custom extensions
+## Extensions
 
-A Printer MAY add data, commands and flags of its own. The rules below keep extensions schema-valid and separate from protocol additions; the client and the Printer coordinate custom names and meanings.
+An **extension** adds something to a Printer that OPCP does not define: data, capabilities or commands. A manufacturer can write one, and so can the author of a plugin, so a Printer may have several. Each has a name of its own: its state and its capabilities stand under that name in one object, `extensions`, and a command reaches it by that name. OPCP never defines a key inside an extension's entry, and only two in its commands, so nothing an extension adds can collide with a later version of the protocol.
 
-### Custom fields
+### The `extensions` object
 
-Custom fields are fields added to a protocol-defined message. Put them inside the namespace object, in one object named `custom` that is a freeform JSON object. Never add them at the top level of a message. A custom command defines its own direct request and reply fields instead ([Custom commands](#custom-commands)).
+`extensions` holds one entry per extension: the key is the extension's name, and the value is an object that belongs to the extension alone.
 
-```json
-{"print":{"command":"push_status","sequence_id":"31002","msg":1,"print_percent":42,"custom":{"enclosure_door":"closed","filter_hours":118}}}
-```
+| Where `extensions` stands | What an entry holds |
+|---|---|
+| In the `print` object of [`print.push_status`](04-status-reporting.md#printpush_status) | The extension's live state |
+| In the capability manifest, beside `capabilities` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)) | The extension's capabilities, and what else describes it |
 
-The message schema accepts any object in `custom`. The Slicer may read these fields but is not guaranteed to; the client and the Printer coordinate their meaning.
-
-### Custom commands
-
-A custom command runs in an existing namespace and MUST NOT reuse a protocol command name ([Reserved](#reserved)). The message schema accepts it with its own fields. It follows the normal command and reply rules ([Reply fields](03-message-envelope.md#reply-fields)); in a namespace it knows, a Printer that does not implement it answers `-19` ([Compatibility within 1.x](#compatibility-within-1x), [Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)).
-
-```json
-{"print":{"command":"my_custom_command","sequence_id":"20031","length_mm":40}}
-```
-
-```json
-{"print":{"command":"my_custom_command","sequence_id":"20031","result":0,"reason":""}}
-```
-
-The Slicer may read and understand these commands but is not guaranteed to; it is up to the client and the Printer to coordinate their fields and meaning.
-
-### Custom capability flags
-
-A custom flag follows the same `support_` naming pattern and tristate values as a protocol flag ([Capability flags](04-status-reporting.md#capability-flags)). The message schema accepts any matching `support_*` key with a boolean, integer, object or `null` value, and it defines no custom flags. The Slicer ignores flags it does not know; the client and the Printer coordinate a custom flag's meaning.
-
-A manifest that advertises custom flags alongside protocol flags:
+The manifest of a Printer with two extensions:
 
 ```json
 {
   "protocol_version": "1.1.0",
   "schema_version": "1.1.0",
   "capabilities": {
-    "flags": { "support_send_to_sd": true, "support_chamber": null, "support_custom_purge_nozzle": true, "support_enclosure": true }
+    "flags": { "support_send_to_sd": true, "support_chamber": null }
+  },
+  "extensions": {
+    "acme": { "format": "acme.v1", "custom_capabilities": { "support_purge_nozzle": true, "purge_length_max_mm": 100 } },
+    "spool_scale": {}
   }
 }
 ```
 
+Its status:
+
+```json
+{"print":{"command":"push_status","sequence_id":"31002","msg":1,"print_percent":42,"extensions":{"acme":{"filter_hours":118},"spool_scale":{"weight_g":812}}}}
+```
+
+- A name is made of the lower-case letters `a`–`z`, digits, `_`, `-` and `.`, and begins with a letter or a digit. No two extensions of a Printer have the same name, and an extension keeps its name.
+- What is inside an entry, its keys, their types and their meaning, is the extension's own. Every key inside `acme` and `spool_scale` in these examples is one their authors chose, not a name OPCP defines.
+- The manifest lists every extension the Printer has, with `{}` for one that has nothing to say there. When an extension is added or removed, the manifest changes, so the Printer pushes the new one ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)), and a client drops the state of an extension that the new manifest does not list.
+- A client reads the extensions it knows by name and ignores every other one.
+- A capability of an extension goes in its entry, never in `capabilities.flags` or among the `support_*` fields of status, which hold only the flags OPCP defines ([Capability flags](04-status-reporting.md#capability-flags)).
+- An extension never changes the type or the meaning of a field OPCP defines. It puts its variant of the value in its own entry.
+- In status, `extensions` merges like any other object: a diff may carry only the extension, and only the keys in it, that changed. A key left out keeps its last value, so clear one by sending it empty or `false` ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
+- `extensions` counts towards the size limit of the message it is in ([Size limits](03-message-envelope.md#size-limits)), and every connected client can read it, so it never holds a secret ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)).
+
+### Extension commands
+
+A command for an extension is a [`system.ext_cmd`](05-commands.md#systemext_cmd) request. Everything in it that concerns the extension is in one object, `extension`: `name` says which extension it is for, `action` says what the extension is to do, and every other field is the extension's own:
+
+```json
+{"system":{"command":"ext_cmd","sequence_id":"20031","extension":{"name":"acme","action":"purge_nozzle","length_mm":40}}}
+```
+
+```json
+{"system":{"command":"ext_cmd","sequence_id":"20031","result":0,"extension":{"name":"acme","action":"purge_nozzle","purged_mm":40}}}
+```
+
+The reply repeats `name` and `action`, so every client that receives it knows what it answers. These two are the only keys OPCP defines in `extension`, so an extension gives no field of its own either name.
+
+A command name of an extension's own, such as `print.purge_nozzle`, is not allowed, and the message schema rejects it.
+
 ### Reserved
 
-New namespaces are reserved for the protocol: a Printer drops a request in a namespace it does not know without a reply ([Malformed requests](03-message-envelope.md#malformed-requests)), and the schema knows no other namespace. A Printer MUST NOT define one.
-
-Command names defined in the [Command reference](05-commands.md) and flag names defined in the [Capability flags](04-status-reporting.md#capability-flags) table are reserved. A custom command MUST NOT reuse a protocol command name, and a custom flag MUST NOT reuse a defined protocol flag name.
+Namespaces, command names, event names, capability flags and every other field outside an extension's entry and the `extension` object of its commands are reserved for the protocol. An extension MUST NOT define one of its own. A namespace of its own would not work anyway: Printers drop requests in a namespace they do not know without a reply ([Malformed requests](03-message-envelope.md#malformed-requests)), and the message schema knows no other namespace.

@@ -128,7 +128,7 @@ A printer engineer keeps the [Implementation guide](implementation-guide.md) ope
 | 7 | [Files and print jobs](07-files-and-print-jobs.md) | Upload, print start, job control, the file browser |
 | 8 | [Camera](08-camera.md) | Stream URLs on the LAN, camera commands |
 | 11 | [Security](11-security.md) | Trust model, credentials, transport security, what an implementation must protect |
-| 12 | [Versioning and extensions](12-versioning.md) | Version numbers, compatibility rules, custom extensions |
+| 12 | [Versioning and extensions](12-versioning.md) | Version numbers, compatibility rules, extensions |
 | 13 | [Conformance and testing](13-conformance.md) | Conformance levels, schemas, reference traces, how to validate an implementation |
 | 14 | [Error identifiers](14-error-identifiers.md) | Device conditions and HMS health items: Bambu's code layouts, boxes and slots in a code, and the OPCP catalogue |
 | | [Glossary](glossary.md) | Every term the specification uses, with a link to the section that defines it |

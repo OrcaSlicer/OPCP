@@ -2084,6 +2084,41 @@
    "gate": "manifest flag <code>support_door_check</code> <code>true</code>",
    "anchor": "05-commands.md#systemset_door_stat",
    "gateNote": ""
+  },
+  {
+   "name": "system.ext_cmd",
+   "group": "System",
+   "dir": "Slicer → Printer",
+   "purpose": "Carries a command for one of the Printer's extensions",
+   "req": {
+    "system": {
+     "command": "ext_cmd",
+     "sequence_id": "20091",
+     "extension": {
+      "name": "acme",
+      "action": "purge_nozzle",
+      "length_mm": 40
+     }
+    }
+   },
+   "res": {
+    "system": {
+     "command": "ext_cmd",
+     "sequence_id": "20091",
+     "result": 0,
+     "extension": {
+      "name": "acme",
+      "action": "purge_nozzle",
+      "purged_mm": 40
+     }
+    }
+   },
+   "notes": "In <code>extension</code>, <code>name</code> is the extension the command is for, as the manifest lists it, and <code>action</code> is what it is to do; the other fields are the extension's own. The reply repeats both. A Printer without that extension, or an extension without that action, answers <code>-19</code>.",
+   "level": "",
+   "levelName": "Outside the levels",
+   "gate": "manifest <code>extensions</code> lists the extension",
+   "gateNote": "",
+   "anchor": "05-commands.md#systemext_cmd"
   }
  ]
 }

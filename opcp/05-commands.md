@@ -2,7 +2,7 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This chapter is the catalogue of commands: every command the protocol defines, and the custom and unimplemented commands a Printer may receive and how it answers them. A Printer needs it from level 2 on. Find a command in the [summary](#summary) and follow its link. The sections hold the commands of levels 2 to 6 in level order, then the [commands outside the levels](#commands-outside-the-levels) and the [commands outside the protocol](#commands-outside-the-protocol); what else each level needs is in the [Implementation guide](implementation-guide.md). The filament, file and camera commands are specified in [Filament system](06-filament.md), [Files and print jobs](07-files-and-print-jobs.md#file-commands-and-transfers) and [Camera](08-camera.md#camera-control-commands); this chapter only summarises them.
+This chapter is the catalogue of commands: every command the protocol defines, and the commands outside it that a Printer may receive and refuses. A Printer needs it from level 2 on. Find a command in the [summary](#summary) and follow its link. The sections hold the commands of levels 2 to 6 in level order, then the [commands outside the levels](#commands-outside-the-levels) and the [commands outside the protocol](#commands-outside-the-protocol); what else each level needs is in the [Implementation guide](implementation-guide.md). The filament, file and camera commands are specified in [Filament system](06-filament.md), [Files and print jobs](07-files-and-print-jobs.md#file-commands-and-transfers) and [Camera](08-camera.md#camera-control-commands); this chapter only summarises them.
 
 ## What a Printer must do
 
@@ -12,7 +12,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 4. MUST, for level 5, implement `print.ams_filament_setting` when you report `support_filament_slots`, the feeder commands when you report `support_fms`, `filament_mapping` on `print.project_file` and `print.gcode_file` when you report `support_filament_mapping`, and `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true` when you report `support_remote_dry` ([Filament](#filament)).
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
 6. MUST answer `pushing.pushall`, `info.get_version` and `info.get_capabilities` from current state, never from a duplicate cache ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
-7. MUST answer with `result -19` every command you do not implement, including a gated command whose gate you do not meet and a [custom command](12-versioning.md#custom-commands) or other command outside the catalogue that you do not implement ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
+7. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the commands OPCP does not define, with `result -19` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
 8. SHOULD treat `print.emergency_stop`, and a `print.gcode_line` script that contains `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running ([`print.emergency_stop`](#printemergency_stop), [`print.gcode_line`](#printgcode_line)).
 9. SHOULD report which fans `print.set_fan` sets: the printer-wide ones, `fan_index` `2` and `3`, with the manifest flags `support_aux_fan` and `support_chamber_fan`, and whether each tool has a part-cooling fan, `fan_index` `1`, in its topology entry's `part_fan` ([`print.set_fan`](#printset_fan)).
 10. MUST, when you report `support_air_purification` `1` or more, implement [`print.close_air_filt`](#printclose_air_filt): report `stg_cur` `66` while you purify the chamber air after a print and stop the purification on that command, and change nothing when it arrives outside stage `66`.
@@ -22,7 +22,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 14. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
 15. MUST, with more than 15 tools, report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `result -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
 16. MUST answer `info.get_print_history` from all the history you keep, never from a cached copy, within 48 KiB, with its query fields `filter`, `status`, `since`, `until` and `offset` applied and `total` given ([`info.get_print_history`](#infoget_print_history)).
-17. MUST implement each command outside the levels whose gate you report: `print.skip_objects`, the pressure-advance and flow-ratio calibration commands and `system.set_door_stat` when you report their manifest flags `true`, and `print.extrusion_cali_sel` when you report `cali_version` ([Commands outside the levels](#commands-outside-the-levels)).
+17. MUST implement each command outside the levels whose gate you report: `print.skip_objects`, the pressure-advance and flow-ratio calibration commands and `system.set_door_stat` when you report their manifest flags `true`, `print.extrusion_cali_sel` when you report `cali_version`, and `system.ext_cmd` when your manifest lists an extension that takes commands ([Commands outside the levels](#commands-outside-the-levels)).
 18. MUST implement each optional level-4 request whose manifest flag you report `true`: `paths` on `files.delete` and `files.metadata` with `support_files_batch` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)), and [`info.delete_print_history`](#infodelete_print_history) with `support_print_history_delete`.
 
 ## Summary
@@ -99,6 +99,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.flowrate_cali`](#printflowrate_cali) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`print.flowrate_get_result`](#printflowrate_get_result) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`system.set_door_stat`](#systemset_door_stat) | — | S→P | Yes | manifest flag `support_door_check` `true` |
+| [`system.ext_cmd`](#systemext_cmd) | — | S→P | Yes | manifest `extensions` lists the extension |
 
 The columns:
 
@@ -1179,7 +1180,7 @@ It is an Action ([Retries, duplicates and idempotency](03-message-envelope.md#re
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19`, optionally with `reason` ([What a Printer must do](#what-a-printer-must-do)).
+These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table, or for `system.ext_cmd` the entry of the extension in the manifest's `extensions` ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19`, optionally with `reason` ([What a Printer must do](#what-a-printer-must-do)).
 
 ### `print.skip_objects`
 
@@ -1387,9 +1388,33 @@ The manifest flag `support_door_check` says whether the Printer accepts it ([Cap
 {"system":{"command":"set_door_stat","sequence_id":"20090","result":0}}
 ```
 
+### `system.ext_cmd`
+
+Carries a command for one of the Printer's extensions.\
+Slicer → Printer · outside the levels
+
+The manifest lists the Printer's extensions by name ([The `extensions` object](12-versioning.md#the-extensions-object)). A client MUST send the command only for an extension that the manifest lists and that the client knows, because only the extension defines what the command does.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `extension` | object | Yes | Everything that concerns the extension, as below. |
+| `extension.name` | string | Yes | The name of the extension the command is for, as the manifest lists it. |
+| `extension.action` | string | Yes | What the extension is to do, one of the actions it defines: lower-case letters `a`–`z`, digits, `_`, `-` and `.`, beginning with a letter or a digit. |
+| other fields of `extension` | any | As the extension defines | The parameters of the action. OPCP defines none. |
+
+**Reply:** `result` as for every command, and an `extension` object that repeats the request's `name` and `action`, because every client receives the reply, and holds the fields the extension answers with. **Errors:** `-19` when the Printer has no extension of that name, when the extension does not have the action, or when `name` or `action` is missing or invalid; the Printer then does nothing. An error reply carries `extension` with `name` and `action` too, unless the request gave no usable ones.
+
+```json
+{"system":{"command":"ext_cmd","sequence_id":"20091","extension":{"name":"acme","action":"purge_nozzle","length_mm":40}}}
+```
+
+```json
+{"system":{"command":"ext_cmd","sequence_id":"20091","result":0,"extension":{"name":"acme","action":"purge_nozzle","purged_mm":40}}}
+```
+
 ## Commands outside the protocol
 
-A Slicer may send commands outside this catalogue. They may be [custom commands](12-versioning.md#custom-commands) agreed between the client and the Printer, or commands the Printer does not implement. A Printer answers any command it does not implement, custom or otherwise, with `result -19`, optionally with `reason` ([What a Printer must do](#what-a-printer-must-do)).
+A Slicer may send commands that OPCP does not define. A Printer answers them `result -19`, optionally with `reason`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do)). A command for an extension is not one of them: it goes in [`system.ext_cmd`](#systemext_cmd).
 
 ## Implementation checklist
 
@@ -1409,7 +1434,7 @@ A Slicer may send commands outside this catalogue. They may be [custom commands]
 - [ ] If you purify the chamber air after a print and report `support_air_purification` `1` or more: report `stg_cur` `66` while you purify, stop on the command, and change nothing when it arrives outside stage `66`.
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
 - [ ] Choose the `result` of `set_ctt` and `ams_change_filament` independently of related condition notifications.
-- [ ] Answer with `result -19` every command you do not implement, including a gated command whose gate you do not meet and any [custom command](12-versioning.md#custom-commands) or other command outside the catalogue you do not implement.
+- [ ] Answer every command you do not implement, including the [commands outside the protocol](#commands-outside-the-protocol), with `result -19`.
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to.
 - [ ] With more than 15 tools: report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.
 - [ ] Address every slot in a command, a reply or a calibration entry by `ams_id` and `slot_id`, ignore `tray_id` and `target`, and keep `extruder_id` and `nozzle_id` where an entry carries them.

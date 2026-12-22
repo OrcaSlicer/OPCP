@@ -165,7 +165,7 @@
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
    "intro": [
-    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command. Flags not listed in the table are custom; they follow the same <code>support_</code> naming and tristate rules, and the Slicer ignores flags it does not know (<a href=\"12-versioning.md#custom-capability-flags\">Custom capability flags</a>)."
+    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command. The table lists every flag: a capability of an extension goes in the <code>extensions</code> object instead (<a href=\"12-versioning.md#extensions\">Extensions</a>)."
    ]
   },
   {
@@ -1909,10 +1909,10 @@
    ],
    "label": "Other <code>support_*</code>",
    "alias": [],
-   "type": "boolean, integer, object or null",
+   "type": "boolean",
    "req": "no",
    "reqHtml": "no",
-   "html": "Remaining protocol flags of <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a> and custom flags (<a href=\"12-versioning.md#custom-capability-flags\">Custom capability flags</a>)",
+   "html": "The flags of <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
    "group": "Storage and status-level capability flags",
    "section": "Status reporting and data model (04), Storage and status-level capability flags",
    "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
@@ -2384,6 +2384,25 @@
    "req": "no",
    "reqHtml": "no",
    "html": "Version of the Printer's pressure-advance table, at the top level of the <code>print</code> object, changed whenever the table changes. <code>0</code> or more: the Printer keeps a table and accepts <code>print.extrusion_cali_get</code>, <code>print.extrusion_cali_set</code> and <code>print.extrusion_cali_del</code>; a client reads the whole table again on each change. Absent means no table (<a href=\"05-commands.md#calibration\">Calibration</a>)",
+   "group": "Fields defined in other chapters",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "also": [],
+   "groups": [
+    "Fields defined in other chapters"
+   ]
+  },
+  {
+   "name": "extensions",
+   "names": [
+    "extensions"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The live state of the Printer's extensions, one object per extension under its name (<a href=\"12-versioning.md#the-extensions-object\">The <code>extensions</code> object</a>). OPCP defines no key inside an extension",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",

@@ -49,7 +49,7 @@ Rules:
 | `pushing` | Slicer → Printer | the request for a full snapshot (`pushall`) |
 | `info` | Slicer → Printer, reply | `get_version`, `get_capabilities`, `get_print_history`, `delete_print_history` |
 | `print` | both | job control, motion, temperature, fans, filament, calibration, and the outbound `push_status` stream |
-| `system` | Slicer → Printer | lights and printer options |
+| `system` | Slicer → Printer | lights, printer options and commands for extensions (`ext_cmd`) |
 | `camera` | Slicer → Printer | recording, timelapse, resolution, print snapshots, timelapse storage |
 | `xcam` | Slicer → Printer | AI-detection modules |
 | `upgrade` | Slicer → Printer | firmware update |
@@ -282,7 +282,7 @@ The command classes:
 |---|---|---|
 | Read | `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `info.get_print_history`, `files.space`, `files.list`, `files.metadata` | Yes |
 | Set-point | `set_bed_temp`, `set_nozzle_temp`, `set_ctt`, `print_speed`, `print_option`, `ledctrl`, `camera.*`, `xcam.*`, `system.set_*` | Yes, by target value |
-| Action | `pause`, `resume`, `stop`, `xyz_ctrl`, `home`, `set_extrusion_length`, `motors_off`, `gcode_line`, `ams_change_filament`, `skip_objects`, `info.delete_print_history` | No |
+| Action | `pause`, `resume`, `stop`, `xyz_ctrl`, `home`, `set_extrusion_length`, `motors_off`, `gcode_line`, `ams_change_filament`, `skip_objects`, `info.delete_print_history`, `system.ext_cmd` | No |
 | Job start | `project_file`, `gcode_file` | No |
 
 ## Value conventions

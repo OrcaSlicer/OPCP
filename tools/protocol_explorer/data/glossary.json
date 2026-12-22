@@ -101,6 +101,13 @@
    "html": "A message the Printer publishes on its own initiative, with an <code>event</code> key instead of <code>command</code> and no <code>sequence_id</code>, such as <code>client.disconnected</code> (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>)."
   },
   {
+   "term": "Extension",
+   "keys": [
+    "extension"
+   ],
+   "html": "Something added to a Printer that OPCP does not define, by its manufacturer or by a plugin's author. It has a name of its own, under which its state and its capabilities stand in the <code>extensions</code> object of status and of the capability manifest, and by which <code>system.ext_cmd</code> addresses it (<a href=\"12-versioning.md#extensions\">Extensions</a>)."
+  },
+  {
    "term": "External slot",
    "keys": [
     "external slot"
