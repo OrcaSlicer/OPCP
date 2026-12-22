@@ -1,0 +1,172 @@
+{
+ "lede": "An extension adds something to a printer that OPCP does not define, such as a maker's nozzle purge or a plugin's spool scale. A printer can have several, and each has a name of its own. Everything it adds stands under that name, so extensions never get in each other's way or in the protocol's.",
+ "note": "This printer has two extensions. Choose which of them the client was written to work with, and see what it reads in each message and what it can show. The rest of every message is plain OPCP, which every client reads.",
+ "list": [
+  {
+   "name": "acme",
+   "from": "from the printer's maker",
+   "known": true,
+   "shows": [
+    "Filter used for 118 h",
+    "A button that purges up to 100 mm"
+   ]
+  },
+  {
+   "name": "spool_scale",
+   "from": "from a plugin",
+   "known": false,
+   "shows": [
+    "812 g left on the spool"
+   ]
+  }
+ ],
+ "always": [
+  "Printing, 42 %"
+ ],
+ "messages": [
+  {
+   "title": "Manifest",
+   "sub": "Printer to every client, at connect and whenever it changes",
+   "payload": {
+    "info": {
+     "command": "get_capabilities",
+     "sequence_id": "20004",
+     "result": 0,
+     "protocol_version": "1.1.0",
+     "schema_version": "1.1.0",
+     "capabilities": {
+      "flags": {
+       "support_send_to_sd": true
+      }
+     },
+     "extensions": {
+      "acme": {
+       "format": "acme.v1",
+       "custom_capabilities": {
+        "support_purge_nozzle": true,
+        "purge_length_max_mm": 100
+       }
+      },
+      "spool_scale": {}
+     }
+    }
+   }
+  },
+  {
+   "title": "Status",
+   "sub": "Printer to every client",
+   "payload": {
+    "print": {
+     "command": "push_status",
+     "sequence_id": "31030",
+     "msg": 1,
+     "print_percent": 42,
+     "extensions": {
+      "acme": {
+       "filter_hours": 118
+      },
+      "spool_scale": {
+       "weight_g": 812
+      }
+     }
+    }
+   }
+  },
+  {
+   "title": "Command",
+   "sub": "Client to Printer",
+   "needs": "acme",
+   "off": "Not sent: this client does not know acme.",
+   "payload": {
+    "system": {
+     "command": "ext_cmd",
+     "sequence_id": "20026",
+     "extension": {
+      "name": "acme",
+      "action": "purge_nozzle",
+      "length_mm": 40
+     }
+    }
+   }
+  },
+  {
+   "title": "Reply",
+   "sub": "Printer to every client",
+   "needs": "acme",
+   "off": "Another client's command: this one ignores the reply.",
+   "payload": {
+    "system": {
+     "command": "ext_cmd",
+     "sequence_id": "20026",
+     "result": 0,
+     "extension": {
+      "name": "acme",
+      "action": "purge_nozzle",
+      "purged_mm": 40
+     }
+    }
+   }
+  }
+ ],
+ "where": {
+  "cols": [
+   "An extension wants to",
+   "It uses",
+   "It never defines"
+  ],
+  "rows": [
+   [
+    "Say what it can do",
+    "Its entry in the manifest's <code>extensions</code>, <code>{}</code> when it has nothing to say",
+    "A flag in <code>capabilities.flags</code>, or a <code>support_*</code> field in status"
+   ],
+   [
+    "Report its state, or that something happened",
+    "Its entry in the <code>extensions</code> of <code>push_status</code>",
+    "A status field outside its entry, or an event"
+   ],
+   [
+    "Take a command",
+    "<code>system.ext_cmd</code>, with its <code>name</code>, an <code>action</code> and fields of its own in <code>extension</code>",
+    "A command name or a namespace"
+   ],
+   [
+    "Answer a command",
+    "The reply's <code>extension</code>, which repeats <code>name</code> and <code>action</code> and adds its own fields",
+    "A field of the reply outside <code>extension</code>"
+   ]
+  ]
+ },
+ "rules": [
+  {
+   "html": "The manifest lists every extension the printer has. When one is added or removed, the Printer pushes the new manifest, and a client drops the state of one that is no longer listed.",
+   "href": "12-versioning.md#the-extensions-object",
+   "link": "The extensions object"
+  },
+  {
+   "html": "A client reads the extensions it knows by name and ignores every other one.",
+   "href": "12-versioning.md#the-extensions-object",
+   "link": "The extensions object"
+  },
+  {
+   "html": "A name is made of the lower-case letters a–z, digits, <code>_</code>, <code>-</code> and <code>.</code>, begins with a letter or a digit, and is unique on the printer.",
+   "href": "12-versioning.md#the-extensions-object",
+   "link": "The extensions object"
+  },
+  {
+   "html": "In status, <code>extensions</code> merges like any other object: a diff may carry one extension, and only the keys in it that changed.",
+   "href": "04-status-reporting.md#full-snapshots-and-diffs",
+   "link": "Full snapshots and diffs"
+  },
+  {
+   "html": "An extension or an action the Printer does not have is answered <code>-19</code>, and nothing changes.",
+   "href": "05-commands.md#systemext_cmd",
+   "link": "system.ext_cmd"
+  },
+  {
+   "html": "Every connected client can read an extension's entry, so it never holds a secret.",
+   "href": "11-security.md#secrets-in-logs-and-reports",
+   "link": "Secrets in logs and reports"
+  }
+ ]
+}

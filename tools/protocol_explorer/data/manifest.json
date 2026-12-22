@@ -207,7 +207,32 @@
    ]
   }
  ],
- "extras": [],
+ "extras": [
+  {
+   "id": "extensions",
+   "path": "extensions",
+   "title": "The Printer's extensions",
+   "need": "Optional",
+   "reads": "Clients that know an extension by its name",
+   "html": "One entry beside <code>capabilities</code> for each extension the Printer has, under the extension's own name, <code>{}</code> when it has nothing to say here. OPCP defines no key inside an entry, and a client ignores an extension it does not know. Status carries the state of each extension the same way, and <code>system.ext_cmd</code> carries a command for one of them.",
+   "snippet": {
+    "extensions": {
+     "acme": {
+      "format": "acme.v1",
+      "custom_capabilities": {
+       "support_purge_nozzle": true,
+       "purge_length_max_mm": 100
+      }
+     },
+     "spool_scale": {}
+    }
+   },
+   "link": [
+    "12-versioning.md#the-extensions-object",
+    "The extensions object"
+   ]
+  }
+ ],
  "lab": {
   "lede": "The Slicer's controls for the example printer above. Switch an entry of the manifest, or what status says right now, and see which controls the Slicer offers and why. Gates that status alone decides are left out."
  },

@@ -637,6 +637,7 @@ A diff after homing, from a Printer whose prompt sound was just turned off:
 | `device.cam.tl_free_kb`, `device.cam.tl_total_kb` | integer | no | The free and the total room, in KiB, of the storage the Printer saves timelapse videos to, from a Printer that offers the timelapse storage check ([Timelapse storage](08-camera.md#timelapse-storage)) |
 | `s_obj` | array of integer | no | The objects of the current job that the Printer skips, by their `identify_id` in the job's project, which [`print.skip_objects`](05-commands.md#printskip_objects) takes ([Objects of a job](07-files-and-print-jobs.md#objects-of-a-job)), the whole list each time; `[]` when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped |
 | `cali_version` | integer | no | Version of the Printer's pressure-advance table, at the top level of the `print` object, changed whenever the table changes. `0` or more: the Printer keeps a table and accepts `print.extrusion_cali_get`, `print.extrusion_cali_set` and `print.extrusion_cali_del`; a client reads the whole table again on each change. Absent means no table ([Calibration](05-commands.md#calibration)) |
+| `extensions` | object | no | The live state of the Printer's extensions, one object per extension under its name ([The `extensions` object](12-versioning.md#the-extensions-object)). OPCP defines no key inside an extension |
 
 ### Additional job and motion fields (optional)
 
@@ -740,6 +741,7 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
 | `capabilities.flags` | object | no | Feature flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag, and [Command gating](#command-gating) gives the commands they gate |
 | `capabilities.topology` | object | for level 5 | The hardware: the tools, the units and which tools each unit can feed ([Topology](06-filament.md#topology)). A Printer that implements level 5 MUST send it; status names units and tools only by id |
 | `capabilities.machine_model` | object | no | `{name, model_id}`, the printer's model as its operator declared it. A client takes the Printer's model from a non-empty `model_id`, which follows the rules for `model_id` in [Device identity](01-discovery.md#device-identity) and SHOULD equal the one discovery carries: it looks the value up among the models it knows, and one it does not recognise leaves the Printer's model unknown, even when discovery named a known one, so the client makes no model check before a print. An absent or empty `model_id` leaves the model as it was. `name` is informational |
+| `extensions` | object | no | Every extension the Printer has, one object per extension under its name, with the extension's capabilities ([The `extensions` object](12-versioning.md#the-extensions-object)). OPCP defines no key inside an extension |
 
 Flags follow a tristate contract. `true`, `false`, an integer or an object is authoritative. `null` or an absent key means unknown. In status, whose diffs leave keys out, a receiver keeps what it knew. A manifest is always sent whole, so a flag that is unknown in the newest manifest opens no gate, unless the gate also accepts the flag's status value ([Command gating](#command-gating)), as each gate that the [command summary](05-commands.md#summary) marks *manifest or status* does. A Printer MUST NOT send `false` to mean "unknown".
 
@@ -764,6 +766,7 @@ A client gates these commands on the manifest:
 | `print.extrusion_cali`, `print.extrusion_cali_get_result` | `support_pa_calibration` is `1` or more |
 | `print.flowrate_cali`, `print.flowrate_get_result` | `support_flow_ratio_calibration` is `true` |
 | `system.set_door_stat` | `support_door_check` is `true` |
+| `system.ext_cmd` | the manifest's `extensions` lists the extension the command is for |
 
 Other flags gate other commands, as the [Capability flags](#capability-flags) table and the [command summary](05-commands.md#summary) give them. A client may send every other command without a gate, so a Printer answers a command it does not implement `-19` ([What a Printer must do](05-commands.md#what-a-printer-must-do), item 7).
 
@@ -781,7 +784,7 @@ A client replaces its manifest with every usable one it receives, a reply or not
 
 ### Capability flags
 
-Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in `push_status` and repeats it, with the same value, in the manifest's `capabilities.flags`; a flag the table marks *manifest* is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends `true` only for a feature it implements and `false` when it knows it lacks it, and leaves the flag out, or sends `null`, while it does not know. A client treats an absent or `null` flag as not supported until it learns otherwise. The [command summary](05-commands.md#summary) names the gate of each command.
+Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in `push_status` and repeats it, with the same value, in the manifest's `capabilities.flags`; a flag the table marks *manifest* is reported in the manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends `true` only for a feature it implements and `false` when it knows it lacks it, and leaves the flag out, or sends `null`, while it does not know. A client treats an absent or `null` flag as not supported until it learns otherwise. The [command summary](05-commands.md#summary) names the gate of each command. The table lists every flag: a capability of an extension goes in the `extensions` object instead ([Extensions](12-versioning.md#extensions)).
 
 | Flag | Type | What it says about the Printer |
 |---|---|---|

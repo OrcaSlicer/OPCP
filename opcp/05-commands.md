@@ -22,7 +22,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 14. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
 15. MUST, with more than 15 tools, report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `result -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
 16. MUST answer `info.get_print_history` from all the history you keep, never from a cached copy, within 48 KiB, with its query fields `filter`, `status`, `since`, `until` and `offset` applied and `total` given ([`info.get_print_history`](#infoget_print_history)).
-17. MUST implement each command outside the levels whose gate you report: `print.skip_objects`, the pressure-advance and flow-ratio calibration commands and `system.set_door_stat` when you report their manifest flags `true`, and `print.extrusion_cali_sel` when you report `cali_version` ([Commands outside the levels](#commands-outside-the-levels)).
+17. MUST implement each command outside the levels whose gate you report: `print.skip_objects`, the pressure-advance and flow-ratio calibration commands and `system.set_door_stat` when you report their manifest flags `true`, `print.extrusion_cali_sel` when you report `cali_version`, and `system.ext_cmd` when your manifest lists an extension that takes commands ([Commands outside the levels](#commands-outside-the-levels)).
 18. MUST implement each optional level-4 request whose manifest flag you report `true`: `paths` on `files.delete` and `files.metadata` with `support_files_batch` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)), and [`info.delete_print_history`](#infodelete_print_history) with `support_print_history_delete`.
 
 ## Summary
@@ -99,6 +99,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.flowrate_cali`](#printflowrate_cali) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`print.flowrate_get_result`](#printflowrate_get_result) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`system.set_door_stat`](#systemset_door_stat) | — | S→P | Yes | manifest flag `support_door_check` `true` |
+| [`system.ext_cmd`](#systemext_cmd) | — | S→P | Yes | manifest `extensions` lists the extension |
 
 The columns:
 
@@ -1179,7 +1180,7 @@ It is an Action ([Retries, duplicates and idempotency](03-message-envelope.md#re
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19`, optionally with `reason` ([What a Printer must do](#what-a-printer-must-do)).
+These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table, or for `system.ext_cmd` the entry of the extension in the manifest's `extensions` ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19`, optionally with `reason` ([What a Printer must do](#what-a-printer-must-do)).
 
 ### `print.skip_objects`
 
@@ -1387,9 +1388,33 @@ The manifest flag `support_door_check` says whether the Printer accepts it ([Cap
 {"system":{"command":"set_door_stat","sequence_id":"20090","result":0}}
 ```
 
+### `system.ext_cmd`
+
+Carries a command for one of the Printer's extensions.\
+Slicer → Printer · outside the levels
+
+The manifest lists the Printer's extensions by name ([The `extensions` object](12-versioning.md#the-extensions-object)). A client MUST send the command only for an extension that the manifest lists and that the client knows, because only the extension defines what the command does.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `extension` | object | Yes | Everything that concerns the extension, as below. |
+| `extension.name` | string | Yes | The name of the extension the command is for, as the manifest lists it. |
+| `extension.action` | string | Yes | What the extension is to do, one of the actions it defines: lower-case letters `a`–`z`, digits, `_`, `-` and `.`, beginning with a letter or a digit. |
+| other fields of `extension` | any | As the extension defines | The parameters of the action. OPCP defines none. |
+
+**Reply:** `result` as for every command, and an `extension` object that repeats the request's `name` and `action`, because every client receives the reply, and holds the fields the extension answers with. **Errors:** `-19` when the Printer has no extension of that name, when the extension does not have the action, or when `name` or `action` is missing or invalid; the Printer then does nothing. An error reply carries `extension` with `name` and `action` too, unless the request gave no usable ones.
+
+```json
+{"system":{"command":"ext_cmd","sequence_id":"20091","extension":{"name":"acme","action":"purge_nozzle","length_mm":40}}}
+```
+
+```json
+{"system":{"command":"ext_cmd","sequence_id":"20091","result":0,"extension":{"name":"acme","action":"purge_nozzle","purged_mm":40}}}
+```
+
 ## Commands outside the protocol
 
-A Slicer may send commands that OPCP does not define. A Printer answers them `result -19`, optionally with `reason`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do)).
+A Slicer may send commands that OPCP does not define. A Printer answers them `result -19`, optionally with `reason`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do)). A command for an extension is not one of them: it goes in [`system.ext_cmd`](#systemext_cmd).
 
 ## Implementation checklist
 

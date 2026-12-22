@@ -50,7 +50,6 @@ TRACE_STEPS_MEANT_TO_FAIL = {
 # JSON examples in the chapters that are not messages the schema defines, found by a string the block holds.
 NOT_SCHEMA_MESSAGES = [
     ("07-files-and-print-jobs.md", '"upload_id"', "an HTTP response body"),
-    ("12-versioning.md", '"acme_purge_nozzle"', "a vendor command, which the schema does not define"),
 ]
 # The explorer flow that shows malformed requests: its steps by number, and whether each must pass.
 MALFORMED_FLOW = ("malformed-requests", {1: False, 2: True, 3: False, 4: False, 5: False, 6: False})
@@ -258,6 +257,9 @@ def explorer():
             count += 1
     if isinstance(manifest.get("example"), dict):
         message("manifest.json example", manifest["example"])
+        count += 1
+    for item in load("extensions.json")["messages"]:
+        message(f"extensions.json {item['title']}", item["payload"])
         count += 1
     # The printer lab's starting states are a client's copy, not messages: only the agreement checks apply.
     for e, ex in enumerate(load("topology.json")["examples"]):

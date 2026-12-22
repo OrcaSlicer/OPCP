@@ -54,6 +54,7 @@
     { "$ref": "#/$defs/SystemSetDoorStat" },
     { "$ref": "#/$defs/SystemPrintCacheSet" },
     { "$ref": "#/$defs/SystemUiop" },
+    { "$ref": "#/$defs/SystemExtCmd" },
     { "$ref": "#/$defs/CameraRecordSet" },
     { "$ref": "#/$defs/CameraTimelapse" },
     { "$ref": "#/$defs/CameraResolutionSet" },
@@ -182,6 +183,17 @@
       },
       "additionalProperties": true
     },
+    "ExtensionName": {
+      "description": "The name of an extension (OPCP, Versioning and extensions: The extensions object).",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.-]*$"
+    },
+    "Extensions": {
+      "description": "The Printer's extensions, one entry each under the extension's own name: live state in print.push_status, capabilities in the manifest. OPCP defines no key in an entry (OPCP, Versioning and extensions: The extensions object).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/ExtensionName" },
+      "additionalProperties": { "type": "object" }
+    },
     "PushingPushall": {
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
@@ -234,6 +246,7 @@
         "protocol_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
         "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
         "agent_id": { "type": "string" },
+        "extensions": { "$ref": "#/$defs/Extensions" },
         "capabilities": {
           "description": "Optional (additive, v1.1.x). The capability block served by info.get_capabilities. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
           "type": "object",
@@ -558,6 +571,7 @@
               ]
             },
             "print_error": { "$ref": "#/$defs/Code32" },
+            "extensions": { "$ref": "#/$defs/Extensions" },
             "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by their identify_id in the job's project, as print.skip_objects takes them, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
             "device": {
               "type": "object",
@@ -1742,6 +1756,36 @@
                 { "type": "boolean" },
                 { "type": "integer", "enum": [0, 1, 2] }
               ]
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "SystemExtCmd": {
+      "description": "system.ext_cmd: a command for the extension that extension.name gives. The reply repeats name and action; only an error reply may lack extension, when the request gave no usable name and action (OPCP, Command reference: system.ext_cmd).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["system"],
+      "properties": {
+        "system": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"], "properties": { "result": { "not": { "const": 0 } } } },
+          "else": { "required": ["extension"] },
+          "properties": {
+            "command": { "const": "ext_cmd" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "extension": {
+              "type": "object",
+              "required": ["name", "action"],
+              "properties": {
+                "name": { "$ref": "#/$defs/ExtensionName" },
+                "action": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" }
+              },
+              "additionalProperties": true
             }
           },
           "additionalProperties": true
