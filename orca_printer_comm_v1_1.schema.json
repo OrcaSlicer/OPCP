@@ -541,16 +541,7 @@
       "required": ["print"],
       "properties": {
         "print": {
-          "allOf": [
-            { "$ref": "#/$defs/AckErrorFields" },
-            {
-              "$comment": "A diff with console carries new lines and nothing else. OPCP, Status reporting: Console output.",
-              "if": { "required": ["console"], "properties": { "msg": { "const": 1 } } },
-              "then": {
-                "propertyNames": { "enum": ["command", "msg", "sequence_id", "console"] }
-              }
-            }
-          ],
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command"],
           "if": { "required": ["result"] },
