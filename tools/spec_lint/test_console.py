@@ -1,4 +1,4 @@
-"""Schema checks for status `console`: the lines a Printer reports, and the diff that carries nothing else (OPCP,
+"""Schema checks for status `console`: the lines a Printer reports, and the reports that carry them (OPCP,
 Status reporting: Console output)."""
 
 import json
@@ -45,9 +45,10 @@ class ConsoleTests(unittest.TestCase):
             with self.subTest(src=src):
                 self.assertFalse(valid(DIFF, [{**LINE, "src": src}]))
 
-    def test_a_diff_with_console_carries_nothing_else(self):
-        self.assertFalse(valid(DIFF, [LINE], nozzle_temper=210.3))
-        self.assertFalse(valid(DIFF, [LINE], extensions={"acme": {}}))
+    def test_a_diff_carries_console_alone_or_beside_the_state(self):
+        for fields in ({}, {"nozzle_temper": 210.3}, {"gcode_state": "RUNNING", "extensions": {"acme": {}}}):
+            with self.subTest(fields=fields):
+                self.assertTrue(valid(DIFF, [LINE], **fields))
 
     def test_a_full_snapshot_carries_console_beside_the_state(self):
         for console in ([LINE], [LINE] * 100):

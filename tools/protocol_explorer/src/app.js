@@ -499,40 +499,39 @@
     const fmt = (v) => (typeof v === 'string' ? `"${v}"` : String(v));
 
     function send(kind, body, lost) { log.push({ kind, body, lost }); }
-    function report(keys, full) {
+    function report(keys, full, line) {
       const body = Object.assign({ command: 'push_status' }, full ? S.fullMark : S.diffMark);
       for (const k of keys) body[k] = printer[k];
       body.sequence_id = String(++seq);
       if (full && printed.length) body.console = latest();
+      if (line) body.console = [line];
       const lost = !full && dropNext;
       send('down', { print: body }, lost);
       if (lost) { dropNext = false; return; }
       if (mirror == null) { if (!full) return; mirror = {}; }
       for (const k of keys) { mirror[k] = printer[k]; flashM.add(k); }
-      if (body.console) { shown = body.console.slice(); shown.forEach((l) => flashM.add(l)); }
+      if (!body.console) return;
+      shown = full ? body.console.slice() : shown.concat(body.console);
+      body.console.forEach((l) => flashM.add(l));
     }
     const latest = () => printed.slice(-S.console.latest);
     function printLine(line) {
       const l = { t: S.console.start + S.console.step * printed.length, ...line };
       printed.push(l); flashP.add(l);
-      if (mirror == null) { send('note', S.text.unheardLine); return; }
-      const lost = dropNext;
-      send('down', { print: { command: 'push_status', ...S.diffMark, sequence_id: String(++seq), console: [l] } }, lost);
-      dropNext = false;
-      if (!lost) { shown.push(l); flashM.add(l); }
+      return l;
     }
     function pushall() {
       send('up', S.pushall);
       report(S.fields.map((f) => f.key), true);
     }
     function act(a) {
-      if (a.print) { printLine(a.print(printer)); return; }
       const changed = [];
-      const next = typeof a.set === 'function' ? a.set(printer) : a.set;
+      const next = (typeof a.set === 'function' ? a.set(printer) : a.set) || {};
       for (const [k, v] of Object.entries(next)) if (printer[k] !== v) { printer[k] = v; changed.push(k); flashP.add(k); }
-      if (!changed.length) return;
-      if (mirror == null) { send('note', S.text.unheard); return; }
-      report(changed, false);
+      if (a.set && !changed.length) return;
+      const line = a.print && printLine(a.print(printer));
+      if (mirror == null) { send('note', changed.length ? S.text.unheard : S.text.unheardLine); return; }
+      report(changed, false, line);
     }
     function stateBox(obj, flashes, cmp) {
       if (obj == null) return h('div', { class: 'state' }, h('div', {}, h('span', { text: 'not connected' }), h('span', { text: '—' })));

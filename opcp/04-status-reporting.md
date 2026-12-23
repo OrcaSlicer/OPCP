@@ -23,7 +23,7 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 15. SHOULD report its homed axes in `homed_axes`, and the setting of each print option it offers and can read back in `print_options`, and MUST report `home_state` if it accepts `print.home`, each in every full snapshot and in a diff when it changes ([Homed axes and print options](#homed-axes-and-print-options)).
 16. MUST report every tool, numbered 0 to n − 1, in `device.extruder`, and every nozzle it knows in `device.nozzle`, each tool's `hnow` naming the nozzle mounted on it, a single-tool Printer included, both blocks in every full snapshot or neither, keep both through a firmware restart, and with more than 15 tools report tool 0 and its nozzle, if any, alone ([Tool status](#tool-status), [Nozzle status](#nozzle-status)).
 17. MUST, when anything in the manifest changes, its topology included, publish the whole new manifest on the report topic, without a `sequence_id`, before the first status report that reflects the change ([Manifest lifetime](#manifest-lifetime), [Topology changes](06-filament.md#topology-changes)).
-18. SHOULD report what its firmware and its own service print in `console`: the latest lines in a full snapshot, and only the new ones in diffs that carry nothing else ([Console output](#console-output)).
+18. SHOULD report what its firmware and its own service print in `console`: the latest lines in a full snapshot, and only the new ones in a diff ([Console output](#console-output)).
 
 The [Minimal conforming Printer](#minimal-conforming-printer) gives the three connect-time answers of a single-tool printer in full. Start from it.
 
@@ -81,7 +81,7 @@ A Printer MUST send a full snapshot:
 | In answer to every `pushing.pushall` | The Slicer depends on it for readiness and diff recovery |
 | As its first report after it starts | No receiver has a base for its diffs |
 | As its first report after its own state source was reset (for example, a firmware reconnect) | The previous base is invalid |
-| After it failed to deliver a diff it produced, for example one dropped from an internal queue (a QoS 0 delivery the Printer cannot observe does not count, nor does a diff with `console`) | Receivers missed a change and cannot detect it |
+| After it failed to deliver a diff it produced, for example one dropped from an internal queue (a QoS 0 delivery the Printer cannot observe does not count, nor does a diff that carries only `console`) | Receivers missed a change and cannot detect it |
 
 A Printer SHOULD also send a full snapshot after any change that removes a field, and send an explicit empty value for each field it clears: a receiver may keep the last value of a field that a report leaves out.
 
@@ -646,15 +646,16 @@ A Printer SHOULD report what its firmware and its own service print, for clients
 For the Printer:
 
 - A full snapshot SHOULD carry the latest lines, so that a client that connects shows what was printed before. The latest 100 are enough.
-- A diff with `console` MUST carry nothing else in `print` beside `command`, `msg` and `sequence_id`. A change of state travels in a diff of its own, so a client can add the lines and leave its copy of the state alone.
+- A diff MAY carry `console` beside changed fields or on its own.
 - A diff carries only lines printed after those of the reports before it, a full snapshot included.
-- New lines SHOULD go out at once, those printed together in one diff. Ten such diffs a second are enough.
-- A Printer keeps a report within its [size limit](03-message-envelope.md#size-limits) by leaving lines out of it: the oldest ones in a full snapshot, and in a diff the newest ones, which follow in the next diff.
-- A lost diff with `console` needs no full snapshot. The lines return with the next one, if they are still among the latest.
+- New lines SHOULD go out at once, without waiting for a change of state, those printed together in one diff. Ten diffs a second are enough for them.
+- A Printer keeps a report within its [size limit](03-message-envelope.md#size-limits) by leaving lines out of it, never state: the oldest ones in a full snapshot, and in a diff the newest ones, which follow in the next diff.
+- A lost diff that carried only `console` needs no full snapshot. The lines return with the next one, if they are still among the latest. A lost diff that also carried changed fields needs one, as any other does.
 
 For the client:
 
-- A client takes `console` from the report itself and never from its merged copy, in which the last lines would seem to be printed again with every later diff.
+- A client takes `console` out of a report before it merges the rest, and never reads it from its merged copy, in which the last lines would seem to be printed again with every later diff.
+- A diff that carries only `console` says nothing about the state, not even that it is unchanged. It does not count among the reports through which a client holds a value it has just set, such as a slot's colour ([`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record)).
 - The lines of a full snapshot replace those the client has; it MAY keep the ones older than the snapshot's first line. A full snapshot without `console` changes none of them. The lines of a diff go after those it has. The order is that of the list, because lines that the firmware printed together have the same `t`.
 - `txt` and `src` are for people. A client shows them as plain text, never as markup. It MAY filter the lines it shows by them, for example to hide temperature reports, and decides nothing else by them. A `lvl` it does not know counts as `info`.
 - A line names no command, and the commands that clients send are not in the list. A line at `error` does not say that a job stopped: `gcode_state` and `print_error` do ([Print state machine](#print-state-machine), [Errors](#errors)).
@@ -877,7 +878,7 @@ Printer health items may be reported in `hms` as defined above. An HTTP, socket 
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.
 - [ ] Omit the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`).
 - [ ] Report `homed_axes`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
-- [ ] Report what your firmware and your service print in `console`: the latest lines in a full snapshot, and only the new ones in a diff that carries nothing else.
+- [ ] Report what your firmware and your service print in `console`: the latest lines in a full snapshot, and only the new ones in a diff, alone or beside changed fields.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
 - [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the message schema. Report each flag you know truthfully, the manifest-only ones such as `support_fms`, `support_filament_slots` and `support_filament_mapping` included. Use `null`, never `false`, for unknown flags. Report your printer-wide fans with `support_aux_fan` and `support_chamber_fan`.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.
