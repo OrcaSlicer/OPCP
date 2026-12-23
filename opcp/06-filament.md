@@ -217,7 +217,7 @@ Each unit in `ams.ams[]`:
 
 `dry_fan1_on` and `dry_fan2_on` are named telemetry fields for the unit's drying fans, not bits packed into a unit `info` object: `true` means on, `false` means off, and absent means the fan is unavailable or its state is unknown. The AMS mask and unit `info` prohibitions remain in force ([Canonical status fields](04-status-reporting.md#canonical-status-fields)), and zone telemetry is reported in named `zone_info[]` fields rather than packed zone `info`. Additional extension state belongs under `print.extensions.<name>`, not in unit `info` or packed vendor fields ([Extensions](12-versioning.md#extensions)).
 
-Vendor-private AMS and controller aliases such as `ams_new_version_number`, `ahb_new_version_number`, `mc_print_stage`, `mc_print_sub_stage`, `hw_switch_state`, `link_th_state`, `link_ams_state`, `mess_production_state` and top-level backup filament are not canonical status fields. Their canonical homes, where they exist, are `info.get_version` modules, the stage fields, tool `device.extruder.info[].info` bits 16/1 for `hw_switch_state`, `device.links[]` for toolhead and material-unit link states, `device.firmware.build_channel` for the firmware channel and the empty-only `device.extruder.info[].filam_bak`; manual multi-colour metadata uses `cols` and `ctype` on slot records under `support_manual_multicolor`, material capacity uses `capabilities.limits`, and backup candidates use `ams.backup_groups` ([Canonical status fields](04-status-reporting.md#canonical-status-fields)).
+Vendor-private AMS and controller aliases such as `ams_new_version_number`, `ahb_new_version_number`, `mc_print_stage`, `mc_print_sub_stage`, `hw_switch_state`, `link_th_state`, `link_ams_state`, `mess_production_state` and top-level backup filament are not canonical status fields. Their canonical homes, where they exist, are `info.get_version` modules, the stage fields, tool `device.extruder.info[].info` bits 16/1 for `hw_switch_state`, `device.links[]` for toolhead and material-unit link states, `device.firmware.build_channel` for the firmware channel and the empty-only `device.extruder.info[].filam_bak`; manual multi-colour metadata uses `cols` and `ctype` on slot records under `support_manual_multicolor`, and backup candidates use `ams.backup_groups` ([Canonical status fields](04-status-reporting.md#canonical-status-fields)).
 
 A unit or tray listed here is present now. A configured slot stays listed while it is empty, not only while a spool is physically present; emptiness is expressed by the tray's own fields (see [Empty, unknown and unconfigured slots](#empty-unknown-and-unconfigured-slots)).
 
@@ -556,17 +556,13 @@ These are mostly independent: a Printer with only external spools typically repo
 
 The example carries only the flags this chapter is about. The rest of the reply, the versions, the other flags and the `topology` that describes the units ([Topology](#topology)), is described in [Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities).
 
-### Material capacity
+### Calibration capability
 
-Optional manifest fields under `capabilities` state material capacity separately from slot counts and colour lists ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)).
+Optional manifest calibration capability under `capabilities` states the portable automatic pressure-advance calibration method ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)).
 
 | Field | Type | Meaning |
 |---|---|---|
-| `capabilities.limits.max_job_filaments` | integer, 1 or more | Maximum logical materials or filament entries a job may use. It is not a spool colour count, a slot count or a `filament_index` range. A vendor 32-colour capability `true` implies 32 only when this actual limit is 32; `false` does not establish 16. |
-| `capabilities.limits.max_slot_colors` | integer, 1 or more | Maximum colours describing one spool. |
 | `capabilities.calibration.pa_auto_method` | `standard`, `slot_aware` or null | Portable automatic pressure-advance calibration method: `standard` or `slot_aware`; absent or `null` means unknown. Informational; it does not replace `support_pa_calibration`. |
-
-A client reads these limits from the manifest rather than inferring them from `support_filament_32_colors` or from the number of slots or colours present.
 
 ## Slot editing
 
@@ -586,7 +582,7 @@ Records what is loaded in one slot. It changes stored metadata only; it never mo
 | `tray_info_idx` | string | yes | Filament id; `""` together with an empty `tray_type` clears the slot. |
 | `tray_type` | string | yes | Material type. |
 | `tray_color` | string | yes | `RRGGBBAA`, 8 hex digits. The Slicer sends uppercase, normally with alpha `FF`. On a clear it sends `"FFFFFF00"` when the user clears the slot, and `"FFFFFFFF"` when it clears by itself a slot whose `tray_info_idx` names a user preset it no longer has. With `cols`, matches the first colour. |
-| `cols` | array of strings | with `ctype` | Manual multicolour spool colours, each `RRGGBBAA`, paired with `ctype`; requires `support_manual_multicolor` `true`. Gradient `0` and segmented `1` need at least two colours; single `2` needs exactly one. The array length MUST NOT exceed `capabilities.limits.max_slot_colors`. |
+| `cols` | array of strings | with `ctype` | Manual multicolour spool colours, each `RRGGBBAA`, paired with `ctype`; requires `support_manual_multicolor` `true`. Gradient `0` and segmented `1` need at least two colours; single `2` needs exactly one. |
 | `ctype` | integer | with `cols` | Manual multicolour type: `0` gradient, `1` segmented, `2` single. Paired with `cols`; a pair is required when either is present. |
 | `nozzle_temp_min` | integer | yes | °C (a JSON number here, unlike in status). `0` on a clear. |
 | `nozzle_temp_max` | integer | yes | °C. `0` on a clear. |
@@ -596,9 +592,9 @@ Semantics:
 
 - An empty `tray_type` and an empty `tray_info_idx` clear the slot, whatever the other fields carry: afterwards the slot reports as "configured, nothing loaded", with `tray_color` `"00000000"` and temperatures `"0"`, and previous multicolour `cols`/`ctype` are removed. The colour, multicolour metadata and temperatures of a clearing request are not stored. Clear semantics take precedence over replacement; explicit malformed input fields are still refused before any write.
 - Any other write replaces the slot's material, colour, id and temperatures with the request's values.
-- A write carrying `cols` or `ctype` MUST carry both and requires `support_manual_multicolor` `true`; a missing pair, `ctype` outside `0`, `1`, `2`, fewer than two colours for gradient/segmented, more than one for single, an invalid `RRGGBBAA`, a `tray_color` that does not match `cols[0]`, or a colour count above `max_slot_colors` is refused with `result` `-19` and no partial write.
+- A write carrying `cols` or `ctype` MUST carry both and requires `support_manual_multicolor` `true`; a missing pair, `ctype` outside `0`, `1`, `2`, fewer than two colours for gradient/segmented, anything other than one colour for single, an invalid `RRGGBBAA`, or a `tray_color` that does not match `cols[0]` is refused with `result` `-19` and no partial write.
 - A write without `cols` and `ctype` is a single-colour replacement and removes any previous multicolour metadata from the slot.
-- Box slots and external slots follow the same multicolour rules and limits. The stored metadata persists atomically with the rest of the slot record.
+- Box slots and external slots follow the same multicolour rules. The stored metadata persists atomically with the rest of the slot record.
 - The record MUST persist across Printer restarts and SHOULD be accepted while the motion firmware is busy or disconnected — it is metadata.
 - A Printer MUST accept a `tray_type`, `tray_info_idx` or `setting_id` of up to 32 characters made of ASCII letters, digits, space, `-`, `_`, `.` and `+`, and MAY refuse a longer one. It MUST refuse a string holding a control character rather than store it.
 - On success the Printer SHOULD reply with the complete slot as it is now stored, in the shape of an echo of the request: `ams_id` and `slot_id` of the stored address, which name the slot alone, so the reply need not echo `tray_id`; and `tray_type`, `tray_info_idx`, `setting_id`, `tray_color`, `nozzle_temp_min` and `nozzle_temp_max` with the values the slot now holds, so a cleared slot replies with empty strings, `"00000000"` and `0`. When the stored slot carries multicolour metadata, the complete reply echoes `cols` and `ctype` as stored; a single-colour or cleared slot omits them. The temperatures are JSON numbers, as in the request. The Printer then publishes the updated `ams` (box slot) or `vir_slot` (external slot) when the record changed.
@@ -611,7 +607,7 @@ Semantics:
 | `ams_id` or `slot_id` missing or not an integer | `result` −19 |
 | Address resolves to no configured slot | `result` −19 |
 | `cols` or `ctype` without the other, or unsupported `ctype`, wrong colour count for the type, invalid colour, or `tray_color` not matching `cols[0]` | `result` −19 |
-| A multicolour write while `support_manual_multicolor` is not `true`, or a colour count above `capabilities.limits.max_slot_colors` | `result` −19 |
+| A multicolour write while `support_manual_multicolor` is not `true` | `result` −19 |
 | `tray_color` not 8 hex digits; a temperature not an integer; a string field not a string | `result` −19 |
 | A string field longer than the Printer accepts, or containing a control character (U+0000–U+001F, U+007F) | `result` −19 |
 | The record could not be stored | `result` −4; the slot keeps its previous content |
@@ -1155,9 +1151,9 @@ What counts as a change to the topology is the Printer's to decide, for example 
 - [ ] Store and echo back `tray_info_idx` verbatim; report Orca `filament_id`s (or an empty id plus `tray_type`) for materials learned on the Printer.
 - [ ] Report `support_filament_slots`, `support_fms`, `support_filament_mapping` and `support_remote_dry` truthfully in `info.get_capabilities`.
 - [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour, and remove multicolour metadata), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `result` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
-- [ ] With `support_manual_multicolor` `true`, handle `cols`/`ctype` as a pair: `ctype` `0` gradient and `1` segmented require at least two colours, `2` single exactly one, `tray_color` matches `cols[0]`, gradient/segmented/single capacity respects `capabilities.limits.max_slot_colors`, malformed pairs/colours/capacity are refused `-19` with no partial write, a successful reply echoes stored multicolour metadata, a single-colour replacement without them removes previous metadata, and status `ctype` remains permissive for historical and unknown values.
+- [ ] With `support_manual_multicolor` `true`, handle `cols`/`ctype` as a pair: `ctype` `0` gradient and `1` segmented require at least two colours, `2` single exactly one, `tray_color` matches `cols[0]`, malformed pairs/colours are refused `-19` with no partial write, a successful reply echoes stored multicolour metadata, a single-colour replacement without them removes previous metadata, and status `ctype` remains permissive for historical and unknown values.
 - [ ] Report optional `ams.backup_groups` with one group per tool, each at least two unique present, configured, reachable `SlotRef` addresses; `[]` clears all groups; candidates are unordered hints that grant no commands and are never job mapping, and `support_filament_backup` with `auto_switch_filament` still controls refill.
-- [ ] Report `capabilities.limits.max_job_filaments` and `max_slot_colors` as 1 or more when known, keeping job material capacity distinct from spool colours, slots and `filament_index`, and report `capabilities.calibration.pa_auto_method` as `standard`, `slot_aware` or `null` without changing the `support_pa_calibration` gate.
+- [ ] Report `capabilities.calibration.pa_auto_method` as `standard`, `slot_aware` or `null` without changing the `support_pa_calibration` gate.
 - [ ] If you report `support_filament_mapping` `true`: validate every entry, refuse one whose slot cannot reach its `extruder_id` or that names no tool for a slot that reaches several, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped. Never report the map in status as `print.mapping`, `print.filament_mapping` or `print.ams_mapping`.
 - [ ] If you implement loading: accept `print.ams_change_filament` with `extruder_id` (`slot_id` 255 = unload of that tool; `ams_id` 255 − *n* + `slot_id` 0 = tool *n*'s external spool), refuse a slot that cannot reach the tool, never rely on `curr_temp` and `tar_temp` for safety, report any related temperature condition independently of `result`, and keep each tool's `snow`, `star` and `spre` in `device.extruder` current.
 - [ ] If you report `support_remote_dry` `true`: accept `print.ams_filament_drying` for every unit with `dryer` `true`; refuse with −19 a unit without a dryer, a `temp` outside its range, a `duration` outside 1 to 24 and a start the unit cannot make; ignore `humidity` and `close_power_conflict`; report `dry_status` for each such unit, and `dry_sub_status`, `dry_setting` and `dry_sf_reason` while they hold anything.

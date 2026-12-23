@@ -166,8 +166,6 @@ TRACE_STEPS_MEANT_TO_FAIL = {
     ("negative/19_multicolor_material_capacity.jsonl", 11),
     ("negative/19_multicolor_material_capacity.jsonl", 12),
     ("negative/19_multicolor_material_capacity.jsonl", 13),
-    ("negative/19_multicolor_material_capacity.jsonl", 14),
-    ("negative/19_multicolor_material_capacity.jsonl", 15),
     ("negative/20_nozzle_racks.jsonl", 1),
     ("negative/20_nozzle_racks.jsonl", 2),
     ("negative/20_nozzle_racks.jsonl", 3),
@@ -250,10 +248,9 @@ TRACE_RULES_MEANT_TO_FAIL = {
     ("negative/18_consistency_recovery.jsonl", 16),
     ("negative/18_consistency_recovery.jsonl", 19),
     ("negative/18_consistency_recovery.jsonl", 23),
+    ("negative/19_multicolor_material_capacity.jsonl", 15),
     ("negative/19_multicolor_material_capacity.jsonl", 17),
     ("negative/19_multicolor_material_capacity.jsonl", 19),
-    ("negative/19_multicolor_material_capacity.jsonl", 21),
-    ("negative/19_multicolor_material_capacity.jsonl", 23),
     ("negative/20_nozzle_racks.jsonl", 15),
     ("negative/21_airflow.jsonl", 12),
     ("negative/21_airflow.jsonl", 14),
@@ -302,10 +299,9 @@ TRACE_SEMANTIC_EXPECTATIONS = {
     ("negative/18_consistency_recovery.jsonl", 16): "mandatory update takes precedence",
     ("negative/18_consistency_recovery.jsonl", 19): "update is in progress",
     ("negative/18_consistency_recovery.jsonl", 23): "no outstanding consistency recovery request",
-    ("negative/19_multicolor_material_capacity.jsonl", 17): "above max_slot_colors",
-    ("negative/19_multicolor_material_capacity.jsonl", 19): "does not match the first cols colour",
-    ("negative/19_multicolor_material_capacity.jsonl", 21): "requires support_pa_profile_mode true",
-    ("negative/19_multicolor_material_capacity.jsonl", 23): "requires support_external_change_assist true",
+    ("negative/19_multicolor_material_capacity.jsonl", 15): "does not match the first cols colour",
+    ("negative/19_multicolor_material_capacity.jsonl", 17): "requires support_pa_profile_mode true",
+    ("negative/19_multicolor_material_capacity.jsonl", 19): "requires support_external_change_assist true",
     ("negative/20_nozzle_racks.jsonl", 15): "mounted on a tool and also occupies",
     ("negative/21_airflow.jsonl", 12): "is not advertised",
     ("negative/21_airflow.jsonl", 14): "only accepted with mode cooling",
@@ -466,7 +462,7 @@ def manifest_capabilities(manifest):
         manifest = manifest["info"]
     if isinstance(manifest.get("capabilities"), dict):
         return manifest["capabilities"]
-    if "flags" in manifest or "topology" in manifest or "limits" in manifest:
+    if "flags" in manifest or "topology" in manifest:
         return manifest
     if "protocol_version" in manifest or "schema_version" in manifest:
         return {}
@@ -1382,7 +1378,6 @@ def check_command_context(where, body, manifest, status, namespace=None, replay=
     caps = manifest_capabilities(manifest)
     has_manifest = caps is not None
     flags = caps.get("flags") if isinstance(caps, dict) and isinstance(caps.get("flags"), dict) else {}
-    limits = caps.get("limits") if isinstance(caps, dict) and isinstance(caps.get("limits"), dict) else None
     topology = manifest_topology(manifest)
     multi_tool = multi_tool_omission(topology)
     status = status if isinstance(status, dict) else None
@@ -1423,10 +1418,6 @@ def check_command_context(where, body, manifest, status, namespace=None, replay=
         if "cols" in body or "ctype" in body:
             if has_manifest and not gate("support_manual_multicolor", manifest_only=True):
                 problems.append(f"{where}: multicolour write requires support_manual_multicolor true")
-            cols = body.get("cols")
-            max_colors = limits.get("max_slot_colors") if limits is not None else None
-            if isinstance(cols, list) and is_int(max_colors) and len(cols) > max_colors:
-                problems.append(f"{where}: cols has {len(cols)} colours, above max_slot_colors {max_colors}")
     elif command in ("project_file", "gcode_file"):
         if has_manifest:
             option_checks = (

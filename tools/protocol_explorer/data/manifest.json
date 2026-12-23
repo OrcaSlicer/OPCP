@@ -145,10 +145,6 @@
      "name": "Example Printer",
      "model_id": "Example-P1"
     },
-    "limits": {
-     "max_job_filaments": 32,
-     "max_slot_colors": 4
-    },
     "calibration": {
      "pa_auto_method": "standard"
     },
@@ -226,20 +222,6 @@
    ]
   },
   {
-   "id": "limits",
-   "keys": [
-    "capabilities.limits"
-   ],
-   "title": "Material capacity",
-   "need": "Optional",
-   "reads": "The Slicer, to bound job materials and spool colours",
-   "html": "Optional limits: <code>max_job_filaments</code> is the maximum logical materials in a job (not spool colours, slots or <code>filament_index</code>), and <code>max_slot_colors</code> the maximum colours on one spool. A 32-colour capability implies 32 only when the actual job limit is 32, and false does not establish 16.",
-   "link": [
-    "06-filament.md#material-capacity",
-    "Material capacity"
-   ]
-  },
-  {
    "id": "calibration",
    "keys": [
     "capabilities.calibration"
@@ -249,8 +231,8 @@
    "reads": "The Slicer, for informational calibration method",
    "html": "Optional calibration detail: <code>pa_auto_method</code> is <code>standard</code> or <code>slot_aware</code>, or <code>null</code> when unknown; it does not change <code>support_pa_calibration</code>.",
    "link": [
-    "06-filament.md#material-capacity",
-    "Material capacity"
+    "06-filament.md#calibration-capability",
+    "Calibration capability"
    ]
   },
   {

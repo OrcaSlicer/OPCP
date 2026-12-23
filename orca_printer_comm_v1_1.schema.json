@@ -269,15 +269,6 @@
           "type": "object",
           "properties": {
             "source": { "type": "string" },
-            "limits": {
-              "description": "Optional material capacity limits in the manifest (OPCP, Filament system: Material capacity).",
-              "type": "object",
-              "properties": {
-                "max_job_filaments": { "type": "integer", "minimum": 1, "description": "Maximum logical materials or filament entries in a job; 1 or more. It is not a spool colour count, slot count or filament_index range. A 32-colour capability implies 32 only when this actual limit is 32, and false does not establish 16." },
-                "max_slot_colors": { "type": "integer", "minimum": 1, "description": "Maximum colours describing one spool; 1 or more." }
-              },
-              "additionalProperties": true
-            },
             "calibration": {
               "description": "Optional calibration capabilities in the manifest (OPCP, Filament system: Capability advertisement, Command reference: Calibration).",
               "type": "object",

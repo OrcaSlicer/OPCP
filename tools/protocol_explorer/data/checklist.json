@@ -258,7 +258,7 @@
    },
    {
     "id": "multi-material-8",
-    "text": "Report <code>support_filament_slots</code>, <code>support_manual_multicolor</code>, <code>support_fms</code>, <code>support_filament_mapping</code> and <code>support_remote_dry</code> truthfully in the manifest; report <code>capabilities.limits.max_job_filaments</code> and <code>max_slot_colors</code> truthfully when known, distinct from spool colours, slots and <code>filament_index</code>."
+    "text": "Report <code>support_filament_slots</code>, <code>support_manual_multicolor</code>, <code>support_fms</code>, <code>support_filament_mapping</code> and <code>support_remote_dry</code> truthfully in the manifest."
    },
    {
     "id": "multi-material-9",
@@ -274,7 +274,7 @@
    },
    {
     "id": "multi-material-12",
-    "text": "With <code>support_filament_slots</code> and <code>support_manual_multicolor</code>, accept paired <code>cols</code>/<code>ctype</code> on <code>print.ams_filament_setting</code>: gradient 0 and segmented 1 at least two colours, single 2 exactly one, <code>tray_color</code> matches the first, colour count within <code>max_slot_colors</code>, malformed or over-capacity input refused <code>-19</code> with no partial write, success reply echoes stored metadata, single-colour replacement and empty material/id clears remove previous metadata, and status <code>ctype</code> stays permissive. Report <code>ams.backup_groups[]</code> as unique per-tool groups of at least two unique present configured reachable slots, <code>[]</code> clearing, unordered candidates granting no commands and never job mapping; keep refill controlled by <code>support_filament_backup</code>/<code>auto_switch_filament</code>."
+    "text": "With <code>support_filament_slots</code> and <code>support_manual_multicolor</code>, accept paired <code>cols</code>/<code>ctype</code> on <code>print.ams_filament_setting</code>: gradient 0 and segmented 1 at least two colours, single 2 exactly one, <code>tray_color</code> matches the first, malformed input refused <code>-19</code> with no partial write, success reply echoes stored metadata, single-colour replacement and empty material/id clears remove previous metadata, and status <code>ctype</code> stays permissive. Report <code>ams.backup_groups[]</code> as unique per-tool groups of at least two unique present configured reachable slots, <code>[]</code> clearing, unordered candidates granting no commands and never job mapping; keep refill controlled by <code>support_filament_backup</code>/<code>auto_switch_filament</code>."
    },
    {
     "id": "multi-material-13",

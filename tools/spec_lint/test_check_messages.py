@@ -665,19 +665,18 @@ class CheckMessagesTests(unittest.TestCase):
                             for p in check_messages.problems),
                         check_messages.problems)
 
-    def test_manual_multicolor_material_capacity_and_backup_groups(self):
+    def test_manual_multicolor_metadata_and_backup_groups(self):
         manifest = {"info": {
             "command": "get_capabilities", "sequence_id": "1", "result": 0,
             "protocol_version": "1.1.0", "schema_version": "1.1.0",
             "capabilities": {
                 "flags": {"support_filament_slots": True, "support_manual_multicolor": True,
                           "support_pa_profile_mode": True, "support_external_change_assist": True},
-                "limits": {"max_job_filaments": 32, "max_slot_colors": 4},
                 "calibration": {"pa_auto_method": "standard"},
             },
         }}
         check_messages.problems.clear()
-        check_messages.message("valid capacity manifest", manifest)
+        check_messages.message("valid multicolor manifest", manifest)
         self.assertEqual(check_messages.problems, [])
 
         for message in (
@@ -706,12 +705,6 @@ class CheckMessagesTests(unittest.TestCase):
             self.assertEqual(check_messages.problems, [])
 
         invalid = (
-            {"info": {"command": "get_capabilities", "sequence_id": "1", "result": 0,
-                      "protocol_version": "1.1.0", "schema_version": "1.1.0",
-                      "capabilities": {"limits": {"max_job_filaments": 0}}}},
-            {"info": {"command": "get_capabilities", "sequence_id": "1", "result": 0,
-                      "protocol_version": "1.1.0", "schema_version": "1.1.0",
-                      "capabilities": {"limits": {"max_slot_colors": 0}}}},
             {"info": {"command": "get_capabilities", "sequence_id": "1", "result": 0,
                       "protocol_version": "1.1.0", "schema_version": "1.1.0",
                       "capabilities": {"flags": {"support_manual_multicolor": "yes"}}}},
@@ -1642,7 +1635,7 @@ class CheckMessagesTests(unittest.TestCase):
                 self.assertTrue(any(fragment in p for p in check_messages.problems),
                                 check_messages.problems)
 
-    def test_command_context_capacity_options_airflow_and_zone_drying(self):
+    def test_command_context_options_airflow_and_zone_drying(self):
         manifest = {"info": {
             "command": "get_capabilities", "result": 0,
             "protocol_version": "1.1.0", "schema_version": "1.1.0",
@@ -1654,7 +1647,6 @@ class CheckMessagesTests(unittest.TestCase):
                     "support_cooling_filter": False, "support_zone_drying": True,
                     "support_remote_dry": True,
                 },
-                "limits": {"max_slot_colors": 2},
                 "topology": {
                     "tools": [{"id": "T0"}],
                     "material_units": [{
@@ -1674,7 +1666,7 @@ class CheckMessagesTests(unittest.TestCase):
                         "ams_id": 0, "slot_id": 0, "tray_color": "FF0000FF",
                         "cols": ["FF0000FF", "00FF00FF", "0000FFFF"], "ctype": 0,
                         "nozzle_temp_min": 190, "nozzle_temp_max": 230}},
-             ("requires support_manual_multicolor true", "above max_slot_colors 2")),
+             ("requires support_manual_multicolor true",)),
             ({"print": {"command": "project_file", "sequence_id": "1",
                         "param": "Metadata/plate_1.gcode", "file": "Cube.gcode.3mf",
                         "pa_profile_mode": "per_nozzle", "auto_bed_leveling": 2,
