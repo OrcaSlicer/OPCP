@@ -663,7 +663,7 @@
      "result": 0
     }
    },
-   "notes": "Pass the script to the firmware unchanged and answer once it was successfully sent; no message reports its end or its output. A client sends every standard control as its own command. A script with <code>M112</code> is an emergency stop that skips the queue and any command rate limit; a client that offers an emergency stop sends <code>print.emergency_stop</code>.",
+   "notes": "Pass the script to the firmware unchanged and answer once it was successfully sent; no message reports its end. What the firmware prints shows in status <code>console</code>. A client sends every standard control as its own command. A script with <code>M112</code> is an emergency stop that skips the queue and any command rate limit; a client that offers an emergency stop sends <code>print.emergency_stop</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
