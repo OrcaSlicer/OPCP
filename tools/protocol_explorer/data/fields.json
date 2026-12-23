@@ -2371,7 +2371,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "no",
-   "html": "<code>error</code> or <code>warning</code> for an entry in which the firmware or the service marks any line as an error or a warning; <code>error</code> when it has both. <code>info</code>, or no <code>lvl</code>, for every other entry",
+   "html": "The level of the entry: <code>error</code>, <code>warning</code> or <code>info</code>. No <code>lvl</code> means <code>info</code>",
    "group": "Console output",
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",

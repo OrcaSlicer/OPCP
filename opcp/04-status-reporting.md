@@ -640,7 +640,7 @@ A Printer SHOULD report what its firmware and its own service print, for clients
 | `console` | array of object | no | In a full snapshot the latest entries, in a diff the new entries only. It has at least one entry, and is left out when there is none |
 | `console[].t` | integer | **yes** | The time the Printer received the entry from the firmware, or printed it itself, in UTC milliseconds. An entry keeps its time when a later full snapshot carries it again |
 | `console[].txt` | string | **yes** | The text of the entry, with `\n` between its lines and none at the end, and without `\r`. A mark that the firmware puts in front of a line to tell its kind or its level is left out, in every line of the entry; the rest is as printed, without the credentials and host paths that the rules below keep out |
-| `console[].lvl` | string | no | `error` or `warning` for an entry in which the firmware or the service marks any line as an error or a warning; `error` when it has both. `info`, or no `lvl`, for every other entry |
+| `console[].lvl` | string | no | The level of the entry: `error`, `warning` or `info`. No `lvl` means `info` |
 | `console[].src` | string | no | Who printed the entry: `service` for the Printer's own service; `firmware`, or no `src`, for the printer firmware |
 
 For the Printer:
