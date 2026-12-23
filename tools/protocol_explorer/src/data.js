@@ -15,7 +15,7 @@
         { id: 'anatomy', title: 'One message on the wire', short: 'One JSON object with one namespace key, inside an MQTT PUBLISH.',
           idea: 'On the wire a message is one JSON object with a single namespace key, such as `print` or `info`, carried in an MQTT PUBLISH inside a WebSocket frame. Inside it, `command` names the operation.' },
         { id: 'sync', title: 'Snapshots and diffs', short: 'One full snapshot, then only what changed, at least every 10 seconds.',
-          idea: 'The Printer sends a full snapshot first, then diffs that carry only what changed, and at least one report every 10 seconds. A Slicer that falls out of step asks for a full snapshot again with `pushing.pushall`.' },
+          idea: 'The Printer sends a full snapshot first, then diffs that carry only what changed, and at least one report every 10 seconds. A Slicer that falls out of step asks for a full snapshot again with `pushing.pushall`. Console lines are a history and not a state: new ones travel in a diff of their own, and the Slicer adds them to those it has.' },
         { id: 'states', title: 'The print state machine', short: '`gcode_state` carries a job from `IDLE` to `FINISH` or `FAILED`.',
           idea: 'One field, `gcode_state`, carries the job. A command or a printer event moves it, and every move shows in status.' },
         { id: 'manifest', title: 'The capability manifest', short: '`support_*` flags and the hardware topology, pushed again when they change.',
@@ -117,7 +117,7 @@
     },
 
     sync: {
-      lede: 'The Printer sends one full snapshot when asked, then only what changed. The Slicer merges every diff into its own copy. Change the printer, lose a report, and watch the two sides drift apart until the next full snapshot.',
+      lede: 'The Printer sends one full snapshot when asked, then only what changed. The Slicer merges every diff into its own copy, except console lines, which it adds to those it has. Change the printer, print a line, lose a report, and watch the two sides drift apart until the next full snapshot.',
       seqStart: 30000,
       pushall: { pushing: { command: 'pushall', sequence_id: '20002', version: 1, push_target: 1 } },
       fullMark: { msg: 0 },
@@ -139,15 +139,22 @@
         { label: 'Pause', set: (p) => (p.gcode_state === 'RUNNING' ? { gcode_state: 'PAUSE' } : {}) },
         { label: 'Resume', set: (p) => (p.gcode_state === 'PAUSE' ? { gcode_state: 'RUNNING' } : {}) },
         { label: 'Finish and cool down', set: (p) => (p.gcode_state === 'IDLE' ? {} : { gcode_state: 'FINISH', print_percent: 100, nozzle_target_temper: 0, nozzle_temper: 25, bed_target_temper: 0, bed_temper: 25 }) },
+        { label: 'Print the temperatures (M105)', print: (p) => ({ txt: `B:${p.bed_temper.toFixed(1)} /${p.bed_target_temper.toFixed(1)} T0:${p.nozzle_temper.toFixed(1)} /${p.nozzle_target_temper.toFixed(1)}` }) },
+        { label: 'Send a move the firmware refuses', print: () => ({ txt: 'Move out of range: 500.000 10.000 5.000 [0.000]', lvl: 'error' }) },
       ],
+      // Lines get made-up times, start plus a step for each line; a full snapshot carries the latest ones.
+      console: { start: 1763020800120, step: 4270, latest: 100 },
       text: {
         idle: 'Not connected. The Slicer has no copy of the printer state yet.',
         ok: 'In sync. Every field matches the printer.',
         stale: 'Out of date: {keys}. The Slicer cannot tell that a report was lost. It catches up when those fields change again, or when a full snapshot arrives.',
+        missed: 'Every field matches the printer, but a console line was lost. The Printer does not send it again for that: the line returns with the next full snapshot.',
         unheard: 'No Slicer is connected, so nobody receives this change.',
+        unheardLine: 'No Slicer is connected. The Printer keeps the line, and the next full snapshot carries it.',
+        noLines: 'no line',
         wireSub: 'device/{id}/report',
-        printerNote: 'Each button changes the printer. A connected Slicer receives a diff that carries only the fields that changed.',
-        slicerNote: 'A full snapshot (msg 0) is the new base of this copy. A diff (msg 1) is merged into it key by key.',
+        printerNote: 'Each button changes the printer. A connected Slicer receives a diff that carries only the fields that changed. The last two make the firmware print a line, which goes out in a diff that carries nothing else.',
+        slicerNote: 'A full snapshot (msg 0) is the new base of this copy. A diff (msg 1) is merged into it key by key. Lines in console are never merged: those of a diff are added, and those of a full snapshot replace them.',
       },
     },
 

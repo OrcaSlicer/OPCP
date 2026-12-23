@@ -1,7 +1,7 @@
 {
   "groups": [
     {"name": "LAN", "ids": ["minimum-viable-printer-session", "discovery", "manual-add-by-ip", "lan-connect", "lan-auth-failure", "lan-keepalive-and-loss", "lan-disconnect"]},
-    {"name": "Messages", "ids": ["command-roundtrip", "commands-while-busy", "steady-state-diffs", "stale-diff-recovery", "malformed-requests", "duplicate-replay", "capability-gating", "use-an-extension"]},
+    {"name": "Messages", "ids": ["command-roundtrip", "commands-while-busy", "console-output", "steady-state-diffs", "stale-diff-recovery", "malformed-requests", "duplicate-replay", "capability-gating", "use-an-extension"]},
     {"name": "Printing", "ids": ["lan-print", "job-control", "mapped-print-start", "slot-edit", "sync-from-printer", "file-browser-lan", "lan-mjpeg-playback"]},
     {"name": "Hardware", "ids": ["multi-tool-status", "unit-change", "load-into-tool"]}
   ],
@@ -104,6 +104,21 @@
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status msg=1 with the new target", "detail": "The Slicer reads the new state from the status report, not from the ack.", "payload": {"print":{"command":"push_status","msg":1,"sequence_id":"31010","bed_target_temper":60}}},
         {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.xyz_ctrl while printing (20013)", "detail": "A request the Printer refuses in its current state.", "payload": {"print":{"command":"xyz_ctrl","sequence_id":"20013","axis":"Z","dir":1,"distance":10}}},
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "Error reply, result -19", "detail": "A negative result and a human-readable reason.", "payload": {"print":{"command":"xyz_ctrl","sequence_id":"20013","result":-19,"reason":"xyz_ctrl is not allowed while printing"}}}
+      ]
+    },
+    "console-output": {
+      "title": "Console output",
+      "summary": "What the firmware prints reaches every client in status. A diff carries only the new lines, and a client adds them to those it has.",
+      "steps": [
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status msg=0 with console", "detail": "A full snapshot carries the latest lines, here one. Without any line to report, console is left out. Its state fields are left out here.", "payload": {"print": {"command": "push_status", "msg": 0, "sequence_id": "31050", "console": [{"t": 1763020800120, "txt": "Printer is ready"}]}}},
+        {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.gcode_line M105 (20030)", "detail": "The user types M105 in the console.", "payload": {"print": {"command": "gcode_line", "sequence_id": "20030", "param": "M105\n"}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "gcode_line ack", "detail": "The script was successfully sent to the firmware. The reply carries no output.", "payload": {"print": {"command": "gcode_line", "sequence_id": "20030", "result": 0}}},
+        {"from": "firmware", "to": "printer", "channel": "internal", "label": "B:24.5 /0.0 T0:25.4 /0.0", "detail": "The firmware prints a line. The Printer notes the time and keeps the text as printed."},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status with one new line", "detail": "Sent at once. A diff with console carries nothing else, so the Slicer adds the line and leaves its copy of the state alone.", "payload": {"print": {"command": "push_status", "msg": 1, "sequence_id": "31051", "console": [{"t": 1763020805210, "txt": "B:24.5 /0.0 T0:25.4 /0.0"}]}}},
+        {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "print.gcode_line G1 X10 (20031)", "detail": "A move before homing. The Printer accepts it for the firmware, with a reply like the one before.", "payload": {"print": {"command": "gcode_line", "sequence_id": "20031", "param": "G1 X10\n"}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status: a line at error", "detail": "The firmware refuses the move. The line names no command, and gcode_state and print_error stay as they were: no job stopped.", "payload": {"print": {"command": "push_status", "msg": 1, "sequence_id": "31052", "console": [{"t": 1763020809480, "txt": "Must home axis first", "lvl": "error"}]}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status: a change of state", "detail": "A diff of its own. The Slicer merges it as usual and prints no line again, because it takes console only from the report that carries it.", "payload": {"print": {"command": "push_status", "msg": 1, "sequence_id": "31053", "nozzle_temper": 25.6}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status: a line of the service", "detail": "src marks a line of the Printer's own service. The lines before have no src, because the firmware printed them.", "payload": {"print": {"command": "push_status", "msg": 1, "sequence_id": "31054", "console": [{"t": 1763020821050, "txt": "timelapse saved", "src": "service"}]}}}
       ]
     },
     "steady-state-diffs": {

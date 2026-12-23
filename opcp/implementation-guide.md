@@ -87,7 +87,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | Field or message | Type | Keyword | Specified in |
 |---|---|---|---|
 | `print.push_status` full snapshot, `msg` `0`: the first report after start-up, after a reset of the state source and after a lost diff | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
-| Diffs, `msg` `1`: absolute values, arrays complete, a value cleared by sending it empty | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
+| Diffs, `msg` `1`: absolute values, arrays but `console` complete, a value cleared by sending it empty | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
 | `result` in a report | — | MUST NOT | [`print.push_status`](04-status-reporting.md#printpush_status) |
 | `sequence_id` of a report of state: Printer band `30000`–`999999999`, normally one value per report from one counter. Of the idle keep-alive: none | string of digits | SHOULD | [`sequence_id`](03-message-envelope.md#sequence_id) |
 | Every reply and every status report under 64 KiB serialized | — | MUST | [Size limits](03-message-envelope.md#size-limits) |
@@ -107,6 +107,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `ipcam.recording`, `ipcam.virtual_camera`, `device.cam.has_timelapse_kit` and the `device.cam.tl_free_kb`/`tl_total_kb` pair, when reported | boolean, string, integer | optional | [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status), [Timelapse storage](08-camera.md#timelapse-storage) |
 | `device.mode` and complete `device.extension_modules[]` with unique ids, canonical kinds and mount/calibration categories when reported | string, array of object | optional | [Device modes and extension modules](04-status-reporting.md#device-modes-and-extension-modules) |
 | `device.storage.print_medium`, `device.storage.removable_state`, `device.upgrade_kit_installed`, open `device.power` with optional positive `input_voltage_v`, complete `device.filament_switches[]` and `device.links[]`, and optional `device.firmware.build_channel` when reported | string, boolean, object, array | optional | [Device hardware, power and links](04-status-reporting.md#device-hardware-power-and-links) |
+| `console`: the latest lines in a full snapshot, and new lines alone in a diff; left out when there is no line | array of object | SHOULD | [Console output](04-status-reporting.md#console-output) |
 | `wifi_signal` (`"-52dBm"`) | string | optional | [Connectivity](04-status-reporting.md#connectivity) |
 | `{"event":{"event":"client.disconnected"}}` before an orderly shutdown | event | SHOULD | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 

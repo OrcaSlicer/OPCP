@@ -73,6 +73,13 @@
    "html": "The upload of a 16-byte <code>verify_job.gcode</code> with which the Slicer tests the LAN upload path before a LAN print or a send, and when the user re-enters a Printer's address after a failed send (<a href=\"07-files-and-print-jobs.md#connectivity-check-upload\">Connectivity check upload</a>)."
   },
   {
+   "term": "Console output",
+   "keys": [
+    "console output"
+   ],
+   "html": "The lines that the printer firmware and the Printer's own service print, reported in status <code>console</code> for clients that show a console (<a href=\"04-status-reporting.md#console-output\">Console output</a>)."
+  },
+  {
    "term": "Device id",
    "keys": [
     "device id"

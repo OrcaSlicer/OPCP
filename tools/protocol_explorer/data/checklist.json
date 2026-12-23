@@ -77,7 +77,7 @@
    },
    {
     "id": "connected-9",
-    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, and publish on the report topic at least every 10 s."
+    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, <code>console</code> excepted, and publish on the report topic at least every 10 s."
    },
    {
     "id": "connected-10",
@@ -98,6 +98,10 @@
    {
     "id": "connected-14",
     "text": "Report <code>support_internal_storage_print</code> and <code>support_upgrade_kit</code> as manifest booleans or <code>null</code>, with no credentials, endpoints or new commands. Report <code>device.storage.print_medium</code> and diagnostic <code>device.storage.removable_state</code> (<code>absent</code>, <code>ready</code>, <code>error</code>, <code>read_only</code>, <code>unknown</code>) separately from <code>sdcard</code>/free-space/timelapse storage with <code>sdcard</code> still the authoritative usability gate, optional <code>device.upgrade_kit_installed</code> and open <code>device.power</code> with optional positive <code>input_voltage_v</code>, complete <code>device.filament_switches[]</code>/<code>device.links[]</code> (<code>[]</code> clears) with unique switch ids, route ports and link pairs and optional route presence sensors, optional <code>device.firmware.build_channel</code> and optional <code>topology.tools[].material_support</code>; map or omit vendor-defined duplicates/aliases and validity markers."
+   },
+   {
+    "id": "connected-15",
+    "text": "Report what your firmware and your service print in <code>console</code> (SHOULD): the latest lines in a full snapshot, and each new line in a diff that carries nothing else."
    }
   ]
  },
