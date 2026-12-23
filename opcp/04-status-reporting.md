@@ -647,8 +647,7 @@ For the Printer:
 
 - A full snapshot SHOULD carry the latest entries, so that a client that connects shows what came before. The latest 100 are enough.
 - A diff MAY carry `console` beside changed fields or on its own.
-- A command is listed as the firmware received it, one entry for one script, before what the firmware prints in answer. It has `src` `client` when a client asked for it, with a script or with another command that the Printer turns into G-code, and `src` `service` when the service sent it by itself.
-- The lines of a print file are not listed, nor the queries by which the service keeps status up to date, nor a command that the firmware receives in another form than text.
+- A command is listed as it was sent to the firmware, before its answer. The lines of a print file are not listed.
 - An entry never changes: a later full snapshot that carries it again has it with the same `t`, `txt`, `lvl` and `src`.
 - A diff carries only entries newer than those of the reports before it. After a full snapshot, that means only what is newer than the snapshot: an entry the snapshot left out does not follow in a diff.
 - New entries SHOULD go out at once, without waiting for a change of state, those printed together in one diff. Ten diffs a second are enough for them.

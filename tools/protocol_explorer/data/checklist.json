@@ -112,7 +112,7 @@
    },
    {
     "id": "controllable-5",
-    "text": "Implement <code>print.emergency_stop</code>, which bypasses queued work and any command rate limit, and treat an <code>M112</code> line in a <code>print.gcode_line</code> script the same way."
+    "text": "Implement <code>print.emergency_stop</code>, which bypasses queued work and any command rate limit."
    },
    {
     "id": "controllable-6",

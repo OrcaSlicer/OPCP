@@ -74,7 +74,7 @@ Treat every `push_status` and every reply as visible to every connected client: 
 
 | Party | Limit | On excess |
 |---|---|---|
-| Printer, LAN commands | A Printer SHOULD bound the commands it queues per client and the commands it executes per second. An emergency stop (`print.emergency_stop`, or `print.gcode_line` containing `M112`) SHOULD bypass any queue and any command rate limit; a Printer MAY bound emergency stops separately ([`print.emergency_stop`](05-commands.md#printemergency_stop)) | Implementation-defined. The Slicer cannot tell a dropped command from a lost one: it simply gets no reply |
+| Printer, LAN commands | A Printer SHOULD bound the commands it queues per client and the commands it executes per second. An emergency stop (`print.emergency_stop`) SHOULD bypass any queue and any command rate limit; a Printer MAY bound emergency stops separately ([`print.emergency_stop`](05-commands.md#printemergency_stop)) | Implementation-defined. The Slicer cannot tell a dropped command from a lost one: it simply gets no reply |
 
 ## Input validation and path confinement
 
