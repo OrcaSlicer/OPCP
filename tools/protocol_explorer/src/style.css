@@ -350,11 +350,17 @@ kbd { font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; 
 .state { font: 400 12.5px/1.7 var(--font-mono); border: 1px solid var(--line-2); border-radius: var(--r); padding: 8px 10px; background: var(--surface); }
 .state div { display: flex; justify-content: space-between; gap: 10px; border-radius: 3px; padding: 0 4px; }
 .state div span:first-child { color: var(--tok-key); }
-.state div.flash { animation: flash 1.1s ease-out; }
+.state div.flash, .con li.flash { animation: flash 1.1s ease-out; }
 .state div.stale { background: color-mix(in srgb, var(--bad) 16%, transparent); }
 .state div.stale span:last-child { color: var(--bad); text-decoration: line-through; }
 @keyframes flash { from { background: color-mix(in srgb, var(--accent) 38%, transparent); } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .state div.flash { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .state div.flash, .con li.flash { animation: none; } }
+.con ol { list-style: none; margin: 0; padding: 0; max-height: 132px; overflow-y: auto; }
+.con ol:empty { display: none; }
+.con li { display: flex; gap: 10px; padding: 0 4px; border-radius: 3px; font-size: 12px; line-height: 1.6; }
+.con li time { color: var(--ink-3); flex: none; }
+.con li span { min-width: 0; overflow-wrap: anywhere; }
+.con li b { color: var(--bad); font-weight: 600; margin-right: 6px; }
 .wirelog { flex: 1; min-height: 240px; max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line-2); border-radius: var(--r); padding: 8px; background: var(--surface); }
 .wmsg { border-left: 3px solid var(--c, var(--ch-mqtt)); padding: 4px 8px; font: 400 12px/1.5 var(--font-mono); background: color-mix(in srgb, var(--c, var(--ch-mqtt)) 6%, var(--surface)); border-radius: 0 4px 4px 0; overflow-wrap: anywhere; }
 .wmsg b { font-weight: 600; }

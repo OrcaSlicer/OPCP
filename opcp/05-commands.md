@@ -533,7 +533,7 @@ The Printer passes a client's script to the firmware unchanged. OPCP gives no pa
 
 A script that contains an `M112` line (optionally `N`-numbered, `;` comments stripped) is an emergency stop: the Printer SHOULD stop the firmware immediately, ahead of queued commands and of the rest of the script, and past any command rate limit; it MAY bound emergency stops separately ([Rate limiting](11-security.md#rate-limiting)). A client that offers an emergency stop sends [`print.emergency_stop`](#printemergency_stop); `M112` keeps its meaning for a user who types it in a console.
 
-**Reply:** plain ack once the script was successfully sent to the firmware, before it has run. No message says when the script ends, whether it succeeded or what the firmware printed ([Outcome after the reply](03-message-envelope.md#outcome-after-the-reply)).
+**Reply:** plain ack once the script was successfully sent to the firmware, before it has run. No message says when the script ends or whether it succeeded ([Outcome after the reply](03-message-envelope.md#outcome-after-the-reply)). What the firmware prints shows in status `console`, without the command that caused it ([Console output](04-status-reporting.md#console-output)).
 
 ```json
 {"print":{"command":"gcode_line","sequence_id":"20011","param":"M105\n"}}

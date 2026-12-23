@@ -491,9 +491,11 @@
   D.sync && (function sync() {
     const S = D.sync;
     $('#sync-lede').textContent = S.lede;
-    let printer = {}, mirror = null, dropNext = false, seq = 0, log = [];
+    // printed holds the lines the Printer keeps, shown those the Slicer has. They are apart from the two copies of the
+    // state, because console is not merged.
+    let printer = {}, mirror = null, printed = [], shown = [], dropNext = false, seq = 0, log = [];
     const flashP = new Set(), flashM = new Set();
-    const init = () => { printer = {}; for (const f of S.fields) printer[f.key] = f.init; mirror = null; dropNext = false; log = []; seq = S.seqStart || 0; flashP.clear(); flashM.clear(); };
+    const init = () => { printer = {}; for (const f of S.fields) printer[f.key] = f.init; mirror = null; printed = []; shown = []; dropNext = false; log = []; seq = S.seqStart || 0; flashP.clear(); flashM.clear(); };
     const fmt = (v) => (typeof v === 'string' ? `"${v}"` : String(v));
 
     function send(kind, body, lost) { log.push({ kind, body, lost }); }
@@ -501,17 +503,30 @@
       const body = Object.assign({ command: 'push_status' }, full ? S.fullMark : S.diffMark);
       for (const k of keys) body[k] = printer[k];
       body.sequence_id = String(++seq);
+      if (full && printed.length) body.console = latest();
       const lost = !full && dropNext;
       send('down', { print: body }, lost);
       if (lost) { dropNext = false; return; }
       if (mirror == null) { if (!full) return; mirror = {}; }
       for (const k of keys) { mirror[k] = printer[k]; flashM.add(k); }
+      if (body.console) { shown = body.console.slice(); shown.forEach((l) => flashM.add(l)); }
+    }
+    const latest = () => printed.slice(-S.console.latest);
+    function printLine(line) {
+      const l = { t: S.console.start + S.console.step * printed.length, ...line };
+      printed.push(l); flashP.add(l);
+      if (mirror == null) { send('note', S.text.unheardLine); return; }
+      const lost = dropNext;
+      send('down', { print: { command: 'push_status', ...S.diffMark, sequence_id: String(++seq), console: [l] } }, lost);
+      dropNext = false;
+      if (!lost) { shown.push(l); flashM.add(l); }
     }
     function pushall() {
       send('up', S.pushall);
       report(S.fields.map((f) => f.key), true);
     }
     function act(a) {
+      if (a.print) { printLine(a.print(printer)); return; }
       const changed = [];
       const next = typeof a.set === 'function' ? a.set(printer) : a.set;
       for (const [k, v] of Object.entries(next)) if (printer[k] !== v) { printer[k] = v; changed.push(k); flashP.add(k); }
@@ -528,7 +543,13 @@
         return row;
       }));
     }
+    const consoleBox = (lines, flashes) => h('div', { class: 'state con' },
+      h('div', {}, h('span', { text: 'console' }), lines.length ? null : h('span', { text: S.text.noLines })),
+      h('ol', { tabindex: 0, 'aria-label': 'console' }, lines.map((l) => h('li', { class: flashes.has(l) ? 'flash' : '' },
+        h('time', { text: new Date(l.t).toISOString().slice(11, 19) }),
+        h('span', {}, l.lvl ? h('b', { text: l.lvl }) : null, l.txt)))));
     function render() {
+      const missed = mirror ? latest().filter((l) => !shown.includes(l)) : [];
       const stale = mirror ? S.fields.filter((f) => mirror[f.key] !== printer[f.key]).map((f) => f.key) : [];
       const logBox = h('div', { class: 'wirelog' }, log.length ? log.map((m) => {
         if (m.kind === 'note') return h('div', { class: 'wmsg', style: '--c: var(--ink-3)', text: m.body });
@@ -540,11 +561,13 @@
         ? h('div', { class: 'lab-status', text: S.text.idle })
         : stale.length
           ? h('div', { class: 'lab-status bad', text: S.text.stale.replace('{keys}', stale.join(', ')) })
-          : h('div', { class: 'lab-status ok', text: S.text.ok });
+          : missed.length
+            ? h('div', { class: 'lab-status', text: S.text.missed })
+            : h('div', { class: 'lab-status ok', text: S.text.ok });
       $('#lab').replaceChildren(
         h('div', { class: 'card lab-col' },
           h('h3', {}, 'Printer', h('small', { text: 'source of truth' })),
-          stateBox(printer, flashP),
+          stateBox(printer, flashP), consoleBox(printed, flashP),
           h('div', { class: 'lab-acts' }, S.actions.map((a) => h('button', { class: 'btn', type: 'button', text: a.label, onclick: () => { act(a); render(); } }))),
           h('p', { class: 'note', text: S.text.printerNote })),
         h('div', { class: 'card lab-col' },
@@ -556,10 +579,9 @@
           logBox),
         h('div', { class: 'card lab-col' },
           h('h3', {}, 'Slicer', h('small', { text: 'mirror' })),
-          stateBox(mirror, flashM, printer), status,
+          stateBox(mirror, flashM, printer), mirror && consoleBox(shown, flashM), status,
           h('p', { class: 'note', text: S.text.slicerNote })));
-      const box = $('#lab .wirelog');
-      box.scrollTop = box.scrollHeight;
+      for (const box of $('#lab').querySelectorAll('.wirelog, .con ol')) box.scrollTop = box.scrollHeight;
       flashP.clear(); flashM.clear();
     }
     init(); render();

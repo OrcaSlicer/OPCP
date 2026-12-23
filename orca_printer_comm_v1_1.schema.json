@@ -541,7 +541,16 @@
       "required": ["print"],
       "properties": {
         "print": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "allOf": [
+            { "$ref": "#/$defs/AckErrorFields" },
+            {
+              "$comment": "A diff with console carries new lines and nothing else. OPCP, Status reporting: Console output.",
+              "if": { "required": ["console"], "properties": { "msg": { "const": 1 } } },
+              "then": {
+                "propertyNames": { "enum": ["command", "msg", "sequence_id", "console"] }
+              }
+            }
+          ],
           "type": "object",
           "required": ["command"],
           "if": { "required": ["result"] },
@@ -669,6 +678,22 @@
                   "attr": { "$ref": "#/$defs/Code32" },
                   "code": { "$ref": "#/$defs/Code32" },
                   "message": { "type": "string" }
+                },
+                "additionalProperties": true
+              }
+            },
+            "console": {
+              "type": "array",
+              "minItems": 1,
+              "description": "Lines the printer firmware and the Printer's own service print, oldest first: the latest ones in a full snapshot, only the new ones in a diff; left out when there is none. OPCP, Status reporting: Console output.",
+              "items": {
+                "type": "object",
+                "required": ["t", "txt"],
+                "properties": {
+                  "t": { "type": "integer", "minimum": 0, "description": "UTC milliseconds." },
+                  "txt": { "type": "string", "pattern": "^[^\\r\\n]*$", "description": "One line, without a line break." },
+                  "lvl": { "type": "string", "enum": ["error", "warning", "info"], "description": "info when absent." },
+                  "src": { "type": "string", "enum": ["firmware", "service"], "description": "Who printed the line: the Printer's own service, or the printer firmware. firmware when absent." }
                 },
                 "additionalProperties": true
               }
