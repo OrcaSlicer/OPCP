@@ -23,7 +23,7 @@ This part of the protocol tells the Slicer what the Printer is doing: job state,
 15. SHOULD report its homed axes in `homed_axes`, and the setting of each print option it offers and can read back in `print_options`, and MUST report `home_state` if it accepts `print.home`, each in every full snapshot and in a diff when it changes ([Homed axes and print options](#homed-axes-and-print-options)).
 16. MUST report every tool, numbered 0 to n − 1, in `device.extruder`, and every nozzle it knows in `device.nozzle`, each tool's `hnow` naming the nozzle mounted on it, a single-tool Printer included, both blocks in every full snapshot or neither, keep both through a firmware restart, and with more than 15 tools report tool 0 and its nozzle, if any, alone ([Tool status](#tool-status), [Nozzle status](#nozzle-status)).
 17. MUST, when anything in the manifest changes, its topology included, publish the whole new manifest on the report topic, without a `sequence_id`, before the first status report that reflects the change ([Manifest lifetime](#manifest-lifetime), [Topology changes](06-filament.md#topology-changes)).
-18. SHOULD report what its firmware and its own service print in `console`: the latest entries in a full snapshot, and only the new ones in a diff ([Console output](#console-output)).
+18. SHOULD report what its firmware and its own service print, and the commands sent to the firmware, in `console`: the latest entries in a full snapshot, and only the new ones in a diff ([Console output](#console-output)).
 
 The [Minimal conforming Printer](#minimal-conforming-printer) gives the three connect-time answers of a single-tool printer in full. Start from it.
 
@@ -631,24 +631,26 @@ A diff after homing, from a Printer whose prompt sound was just turned off:
 
 ### Console output
 
-A Printer SHOULD report what its firmware and its own service print, for clients that show a console. `console` lists it in entries, the oldest first. An entry is what was printed in one go, one line or an answer of several lines, with one time, one level and one source for all of it. The entries are a history and not a state, so `console` follows rules of its own: a diff carries only the new entries, and a client adds them to those it has.
+A Printer SHOULD report what its firmware and its own service print, and the commands sent to the firmware, for clients that show a console. `console` lists them in entries, the oldest first. An entry is what was printed or sent in one go, one line or several, with one time, one level and one source for all of it. The entries are a history and not a state, so `console` follows rules of its own: a diff carries only the new entries, and a client adds them to those it has.
 
 `console` is an optional part of a report. A report without it has no entry to report, and says nothing else. No flag tells whether a Printer reports its console: a client offers one for every Printer.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `console` | array of object | no | In a full snapshot the latest entries, in a diff the new entries only. It has at least one entry, and is left out when there is none |
-| `console[].t` | integer | **yes** | The time the Printer received the entry from the firmware, or printed it itself, in UTC milliseconds |
+| `console[].t` | integer | **yes** | The time the Printer received the entry from the firmware, printed it itself or sent the command, in UTC milliseconds |
 | `console[].txt` | string | **yes** | The text of the entry, with `\n` between its lines and none at the end, and without `\r`. A mark that the firmware puts in front of a line to tell its kind or its level is left out, in every line of the entry; the rest is as printed, without the credentials and host paths that the rules below keep out |
 | `console[].lvl` | string | no | The level of the entry: `error`, `warning` or `info`. No `lvl` means `info` |
-| `console[].src` | string | no | Who printed the entry: `service` for the Printer's own service; `firmware`, or no `src`, for the printer firmware |
+| `console[].src` | string | no | Who the entry comes from: `client` for a command that a client sent; `service` for the Printer's own service; `firmware`, or no `src`, for what the printer firmware printed |
 
 For the Printer:
 
-- A full snapshot SHOULD carry the latest entries, so that a client that connects shows what was printed before. The latest 100 are enough.
+- A full snapshot SHOULD carry the latest entries, so that a client that connects shows what came before. The latest 100 are enough.
 - A diff MAY carry `console` beside changed fields or on its own.
+- A command is listed as the firmware received it, one entry for one script, before what the firmware prints in answer. It has `src` `client` when a client asked for it, with a script or with another command that the Printer turns into G-code, and `src` `service` when the service sent it by itself.
+- The lines of a print file are not listed, nor the queries by which the service keeps status up to date, nor a command that the firmware receives in another form than text.
 - An entry never changes: a later full snapshot that carries it again has it with the same `t`, `txt`, `lvl` and `src`.
-- A diff carries only entries printed after those of the reports before it. After a full snapshot, that means only what was printed after the snapshot: an entry the snapshot left out does not follow in a diff.
+- A diff carries only entries newer than those of the reports before it. After a full snapshot, that means only what is newer than the snapshot: an entry the snapshot left out does not follow in a diff.
 - New entries SHOULD go out at once, without waiting for a change of state, those printed together in one diff. Ten diffs a second are enough for them.
 - An entry is atomic: a report carries it whole or not at all. A Printer MUST NOT split an entry over several entries or reports, nor shorten its `txt` to make it fit.
 - A Printer keeps a report within its [size limit](03-message-envelope.md#size-limits) by leaving entries out of it, never state: the oldest ones in a full snapshot, and in a diff the newest ones, which follow in the next diff.
@@ -660,15 +662,15 @@ For the client:
 
 - A client takes `console` out of a report before it merges the rest, and never reads it from its merged copy, in which the last entries would seem to be printed again with every later diff.
 - A diff that carries only `console` says nothing about the state, not even that it is unchanged. It does not count among the reports through which a client holds a value it has just set, such as a slot's colour ([`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record)).
-- A full snapshot is only the new base for the diffs after it. It says nothing about the entries a client already has: one that the snapshot does not carry was still printed, and one that it carries again is the same entry, not a new one. How much history a client keeps, and how it merges the snapshot's entries into it, is up to the client.
+- A full snapshot is only the new base for the diffs after it. It says nothing about the entries a client already has: one that the snapshot does not carry was still printed or sent, and one that it carries again is the same entry, not a new one. How much history a client keeps, and how it merges the snapshot's entries into it, is up to the client.
 - The entries of a diff follow those of the reports before it. The order is that of the list, because entries printed together can have the same `t`.
 - `txt` and `src` are for people. A client shows them as plain text, never as markup, and keeps the line breaks of `txt`. It MAY filter the entries it shows by them, for example to hide temperature reports, and decides nothing else by them. A `lvl` it does not know counts as `info`.
-- An entry names no command, and the commands that clients send are not in the list. An entry at `error` does not say that a job stopped: `gcode_state` and `print_error` do ([Print state machine](#print-state-machine), [Errors](#errors)).
+- Every client receives the commands of every client, its own included. An answer does not say which command it belongs to. An entry at `error` does not say that a job stopped: `gcode_state` and `print_error` do ([Print state machine](#print-state-machine), [Errors](#errors)).
 
-A diff with a temperature report, an answer of three lines, a move that the firmware refused, and an entry of the Printer's own service:
+A diff with a command and its answer, an answer of three lines, a move that the firmware refused, and an entry of the Printer's own service:
 
 ```json
-{"print":{"command":"push_status","msg":1,"sequence_id":"31005","console":[{"t":1763020804120,"txt":"B:24.5 /0.0 T0:25.4 /0.0"},{"t":1763020804300,"txt":"x: homed\ny: homed\nz: not homed"},{"t":1763020804480,"txt":"Must home axis first","lvl":"error"},{"t":1763020804910,"txt":"drying did not start: the unit is busy","lvl":"error","src":"service"}]}}
+{"print":{"command":"push_status","msg":1,"sequence_id":"31005","console":[{"t":1763020804090,"txt":"M105","src":"client"},{"t":1763020804120,"txt":"B:24.5 /0.0 T0:25.4 /0.0"},{"t":1763020804300,"txt":"x: homed\ny: homed\nz: not homed"},{"t":1763020804480,"txt":"Must home axis first","lvl":"error"},{"t":1763020804910,"txt":"drying did not start: the unit is busy","lvl":"error","src":"service"}]}}
 ```
 
 ### Fields defined in other chapters
@@ -883,7 +885,7 @@ Printer health items may be reported in `hms` as defined above. An HTTP, socket 
 - [ ] Use the exact JSON types in the field registry: fan strings on the 0–15 scale, or `fan_gear`; integer layers; string `upgrade_state.progress`.
 - [ ] Omit the fields the registry marks for omission (`job_id`, the task ids of a vendor's cloud service, `net`).
 - [ ] Report `homed_axes`, `home_state` if you accept `print.home`, and `print_options` for each option whose setting you can read back, in every full snapshot and in a diff when they change.
-- [ ] Report what your firmware and your service print in `console`: the latest entries in a full snapshot, and only the new ones in a diff, alone or beside changed fields. Send an answer of several lines as one entry, whole or not at all.
+- [ ] Report what your firmware and your service print, and the commands sent to the firmware, in `console`: the latest entries in a full snapshot, and only the new ones in a diff, alone or beside changed fields. Send an answer of several lines as one entry, whole or not at all.
 - [ ] Answer `info.get_version` with at least one module: `ota` holding the firmware version, a non-empty `sw_ver` on every module, and an `sn` on every module other than `ota` and `xm`.
 - [ ] Answer `info.get_capabilities` with a manifest that carries every required key and validates against the message schema. Report each flag you know truthfully, the manifest-only ones such as `support_fms`, `support_filament_slots` and `support_filament_mapping` included. Use `null`, never `false`, for unknown flags. Report your printer-wide fans with `support_aux_fan` and `support_chamber_fan`.
 - [ ] Report each `support_*` flag in `push_status` and repeat it, with the same value, in the manifest.

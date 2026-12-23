@@ -499,12 +499,12 @@
     const fmt = (v) => (typeof v === 'string' ? `"${v}"` : String(v));
 
     function send(kind, body, lost) { log.push({ kind, body, lost }); }
-    function report(keys, full, entry) {
+    function report(keys, full, entries) {
       const body = Object.assign({ command: 'push_status' }, full ? S.fullMark : S.diffMark);
       for (const k of keys) body[k] = printer[k];
       body.sequence_id = String(++seq);
       if (full && printed.length) body.console = latest();
-      if (entry) body.console = [entry];
+      if (entries) body.console = entries;
       const lost = !full && dropNext;
       send('down', { print: body }, lost);
       if (lost) { dropNext = false; return; }
@@ -529,9 +529,9 @@
       const next = (typeof a.set === 'function' ? a.set(printer) : a.set) || {};
       for (const [k, v] of Object.entries(next)) if (printer[k] !== v) { printer[k] = v; changed.push(k); flashP.add(k); }
       if (a.set && !changed.length) return;
-      const entry = a.print && printEntry(a.print(printer));
+      const entries = a.print && a.print(printer).map(printEntry);
       if (mirror == null) { send('note', changed.length ? S.text.unheard : S.text.unheardEntry); return; }
-      report(changed, false, entry);
+      report(changed, false, entries);
     }
     function stateBox(obj, flashes, cmp) {
       if (obj == null) return h('div', { class: 'state' }, h('div', {}, h('span', { text: 'not connected' }), h('span', { text: '—' })));
@@ -546,7 +546,7 @@
       h('div', {}, h('span', { text: 'console' }), entries.length ? null : h('span', { text: S.text.noEntries })),
       h('ol', { tabindex: 0, 'aria-label': 'console' }, entries.map((e) => h('li', { class: flashes.has(e) ? 'flash' : '' },
         h('time', { text: new Date(e.t).toISOString().slice(11, 19) }),
-        h('span', {}, e.lvl ? h('b', { text: e.lvl }) : null, e.txt)))));
+        h('span', { class: e.src || '' }, e.lvl ? h('b', { text: e.lvl }) : null, e.src === 'client' ? `> ${e.txt}` : e.txt)))));
     function render() {
       const missed = mirror ? latest().filter((e) => !shown.includes(e)) : [];
       const stale = mirror ? S.fields.filter((f) => mirror[f.key] !== printer[f.key]).map((f) => f.key) : [];

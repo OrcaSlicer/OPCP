@@ -248,7 +248,7 @@ A command gets one reply, and no message reports how a firmware command ended af
 - What the command changes shows in status: `gcode_state` for a pause, a resume, a stop or a print start, `home_state` and `homed_axes` for a homing, the reported target for a temperature.
 - A fault of the printer shows in `print_error` and `hms` ([Errors](04-status-reporting.md#errors)). It names no command.
 
-A command that the firmware refuses or fails after the reply, and that neither changes status nor raises such a fault, shows at most as text in the Printer's [console output](04-status-reporting.md#console-output), which names no command either: a move the firmware refuses, for example, or a script with a wrong line. A Printer therefore checks what it can before it sends a command, so that the client still gets a failure with a `reason`.
+A command that the firmware refuses or fails after the reply, and that neither changes status nor raises such a fault, shows at most as text in the Printer's [console output](04-status-reporting.md#console-output), which does not say which command it answers either: a move the firmware refuses, for example, or a script with a wrong line. A Printer therefore checks what it can before it sends a command, so that the client still gets a failure with a `reason`.
 
 Two commands sent while the firmware is busy:
 

@@ -45,8 +45,8 @@ class ConsoleTests(unittest.TestCase):
             with self.subTest(lvl=lvl):
                 self.assertFalse(valid(DIFF, [{**ENTRY, "lvl": lvl}]))
 
-    def test_source_is_the_firmware_or_the_service(self):
-        for src in ("firmware", "service"):
+    def test_source_is_the_firmware_the_service_or_a_client(self):
+        for src in ("firmware", "service", "client"):
             with self.subTest(src=src):
                 self.assertTrue(valid(DIFF, [{**ENTRY, "src": src}]))
         for src in ("", "Firmware", "klipper", 1, None):
