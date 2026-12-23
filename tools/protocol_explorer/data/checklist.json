@@ -85,7 +85,7 @@
    },
    {
     "id": "connected-11",
-    "text": "Report what your firmware and your service print in <code>console</code> (SHOULD): the latest entries in a full snapshot, and only the new ones in a diff, alone or beside changed fields. Send an answer of several lines as one entry, whole or not at all."
+    "text": "Report what your firmware and your service print, and the commands sent to the firmware, in <code>console</code> (SHOULD): the latest entries in a full snapshot, and only the new ones in a diff, alone or beside changed fields. Send an answer of several lines as one entry, whole or not at all."
    }
   ]
  },
@@ -112,7 +112,7 @@
    },
    {
     "id": "controllable-5",
-    "text": "Implement <code>print.emergency_stop</code>, which bypasses queued work and any command rate limit, and treat an <code>M112</code> line in a <code>print.gcode_line</code> script the same way."
+    "text": "Implement <code>print.emergency_stop</code>, which bypasses queued work and any command rate limit."
    },
    {
     "id": "controllable-6",

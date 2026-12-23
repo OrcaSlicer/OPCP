@@ -204,7 +204,7 @@ sequenceDiagram
 ## Ordering and timeouts
 
 - A Printer SHOULD execute commands from one client in arrival order.
-- `print.emergency_stop`, and `print.gcode_line` containing `M112`, are emergency stops: each SHOULD bypass any queue and any command rate limit, and a Printer MAY bound emergency stops separately (see [`print.emergency_stop`](05-commands.md#printemergency_stop), [`print.gcode_line`](05-commands.md#printgcode_line), [Rate limiting](11-security.md#rate-limiting)).
+- `print.emergency_stop` SHOULD bypass any queue and any command rate limit, and a Printer MAY bound emergency stops separately (see [`print.emergency_stop`](05-commands.md#printemergency_stop), [Rate limiting](11-security.md#rate-limiting)).
 - A reply SHOULD be sent within 10 s, the reply time.
 - `files.delete` with `paths` and `info.delete_print_history` reply within the reply time with every entry they cannot confirm as deleted in `failed`, or with the count they can confirm in `deleted` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [`info.delete_print_history`](05-commands.md#infodelete_print_history)), and `files.metadata` with `paths` defers the files it does not reach ([Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)).
 - A Printer MAY answer a `camera.ipcam_delete_oldest_timelapse` with `result` `0` before its deletions have ended, when they would outlast the reply time. A client sends its print on that reply, so the Printer finishes the deletions before that print records its timelapse; `device.cam.tl_free_kb` reports the room they free ([Timelapse storage](08-camera.md#timelapse-storage)).
@@ -248,7 +248,7 @@ A command gets one reply, and no message reports how a firmware command ended af
 - What the command changes shows in status: `gcode_state` for a pause, a resume, a stop or a print start, `home_state` and `homed_axes` for a homing, the reported target for a temperature.
 - A fault of the printer shows in `print_error` and `hms` ([Errors](04-status-reporting.md#errors)). It names no command.
 
-A command that the firmware refuses or fails after the reply, and that neither changes status nor raises such a fault, shows at most as text in the Printer's [console output](04-status-reporting.md#console-output), which names no command either: a move the firmware refuses, for example, or a script with a wrong line. A Printer therefore checks what it can before it sends a command, so that the client still gets a failure with a `reason`.
+A command that the firmware refuses or fails after the reply, and that neither changes status nor raises such a fault, shows at most as text in the Printer's [console output](04-status-reporting.md#console-output), which does not say which command it answers either: a move the firmware refuses, for example, or a script with a wrong line. A Printer therefore checks what it can before it sends a command, so that the client still gets a failure with a `reason`.
 
 Two commands sent while the firmware is busy:
 
@@ -335,7 +335,7 @@ On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger 
 - [ ] Use `-19` for rejected requests, `-4` for firmware or storage failures, `-1` for unavailable subsystems, and `-6020` when the firmware is disconnected. Send a related device condition in `err_code`, and never let it choose the `result`.
 - [ ] Answer unknown commands and inbound `push_status` with `result -19`.
 - [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans except where a field takes only JSON integers or another value.
-- [ ] Execute one client's commands in arrival order, let `print.emergency_stop` and `M112` bypass any queue and any command rate limit, and reply within 10 s.
+- [ ] Execute one client's commands in arrival order, let `print.emergency_stop` bypass any queue and any command rate limit, and reply within 10 s.
 - [ ] Answer a firmware command with `result` `0` as soon as it was successfully sent to the firmware, without waiting for the firmware's result, and with a failure only when it was not sent and never will be.
 - [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` or `info.get_print_history` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s).
 - [ ] If you send `t_utc` (milliseconds, an integer), put it at the top level of a status report, beside `print`.

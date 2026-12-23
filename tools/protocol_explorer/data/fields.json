@@ -149,7 +149,7 @@
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",
    "intro": [
-    "A Printer SHOULD report what its firmware and its own service print, for clients that show a console. <code>console</code> lists it in entries, the oldest first. An entry is what was printed in one go, one line or an answer of several lines, with one time, one level and one source for all of it. The entries are a history and not a state, so <code>console</code> follows rules of its own: a diff carries only the new entries, and a client adds them to those it has.",
+    "A Printer SHOULD report what its firmware and its own service print, and the commands sent to the firmware, for clients that show a console. <code>console</code> lists them in entries, the oldest first. An entry is what was printed or sent in one go, one line or several, with one time, one level and one source for all of it. The entries are a history and not a state, so <code>console</code> follows rules of its own: a diff carries only the new entries, and a client adds them to those it has.",
     "<code>console</code> is an optional part of a report. A report without it has no entry to report, and says nothing else. No flag tells whether a Printer reports its console: a client offers one for every Printer."
    ]
   },
@@ -2333,7 +2333,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "The time the Printer received the entry from the firmware, or printed it itself, in UTC milliseconds",
+   "html": "The time the Printer received the entry from the firmware, printed it itself or sent the command, in UTC milliseconds",
    "group": "Console output",
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",
@@ -2390,7 +2390,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "no",
-   "html": "Who printed the entry: <code>service</code> for the Printer's own service; <code>firmware</code>, or no <code>src</code>, for the printer firmware",
+   "html": "Who the entry comes from: <code>client</code> for a command that a client sent; <code>service</code> for the Printer's own service; <code>firmware</code>, or no <code>src</code>, for what the printer firmware printed",
    "group": "Console output",
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",
