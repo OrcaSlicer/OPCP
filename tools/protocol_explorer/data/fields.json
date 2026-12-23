@@ -2333,7 +2333,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "The time the Printer received the entry from the firmware, or printed it itself, in UTC milliseconds. An entry keeps its time when a later full snapshot carries it again",
+   "html": "The time the Printer received the entry from the firmware, or printed it itself, in UTC milliseconds",
    "group": "Console output",
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",

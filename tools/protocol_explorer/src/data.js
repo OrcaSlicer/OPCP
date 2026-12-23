@@ -155,7 +155,7 @@
         noEntries: 'no entry',
         wireSub: 'device/{id}/report',
         printerNote: 'Each button changes the printer. A connected Slicer receives a diff that carries only what is new: the fields that changed, a printed entry, or both. The last three print an entry and change no field, and “Start print” does both.',
-        slicerNote: 'A full snapshot (msg 0) is the new base of this copy. A diff (msg 1) is merged into it key by key. Entries in console are never merged: those of a diff are added, and those of a full snapshot replace them.',
+        slicerNote: 'A full snapshot (msg 0) is the new base of this copy. A diff (msg 1) is merged into it key by key. Entries in console stay out of it: the Slicer adds the ones it does not have to its own list, and how much history it keeps is up to the Slicer.',
       },
     },
 

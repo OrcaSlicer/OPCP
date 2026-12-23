@@ -511,7 +511,7 @@
       if (mirror == null) { if (!full) return; mirror = {}; }
       for (const k of keys) { mirror[k] = printer[k]; flashM.add(k); }
       if (!body.console) return;
-      shown = full ? body.console.slice() : shown.concat(body.console);
+      shown = shown.filter((e) => !body.console.includes(e)).concat(body.console);
       body.console.forEach((e) => flashM.add(e));
     }
     const latest = () => printed.slice(-S.console.latest);
