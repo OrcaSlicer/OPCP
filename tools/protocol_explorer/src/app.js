@@ -491,7 +491,7 @@
   D.sync && (function sync() {
     const S = D.sync;
     $('#sync-lede').textContent = S.lede;
-    // printed holds the lines the Printer keeps, shown those the Slicer has. They are apart from the two copies of the
+    // printed holds the entries the Printer keeps, shown those the Slicer has. They are apart from the two copies of the
     // state, because console is not merged.
     let printer = {}, mirror = null, printed = [], shown = [], dropNext = false, seq = 0, log = [];
     const flashP = new Set(), flashM = new Set();
@@ -499,12 +499,12 @@
     const fmt = (v) => (typeof v === 'string' ? `"${v}"` : String(v));
 
     function send(kind, body, lost) { log.push({ kind, body, lost }); }
-    function report(keys, full, line) {
+    function report(keys, full, entry) {
       const body = Object.assign({ command: 'push_status' }, full ? S.fullMark : S.diffMark);
       for (const k of keys) body[k] = printer[k];
       body.sequence_id = String(++seq);
       if (full && printed.length) body.console = latest();
-      if (line) body.console = [line];
+      if (entry) body.console = [entry];
       const lost = !full && dropNext;
       send('down', { print: body }, lost);
       if (lost) { dropNext = false; return; }
@@ -512,13 +512,13 @@
       for (const k of keys) { mirror[k] = printer[k]; flashM.add(k); }
       if (!body.console) return;
       shown = full ? body.console.slice() : shown.concat(body.console);
-      body.console.forEach((l) => flashM.add(l));
+      body.console.forEach((e) => flashM.add(e));
     }
     const latest = () => printed.slice(-S.console.latest);
-    function printLine(line) {
-      const l = { t: S.console.start + S.console.step * printed.length, ...line };
-      printed.push(l); flashP.add(l);
-      return l;
+    function printEntry(content) {
+      const entry = { t: S.console.start + S.console.step * printed.length, ...content };
+      printed.push(entry); flashP.add(entry);
+      return entry;
     }
     function pushall() {
       send('up', S.pushall);
@@ -529,9 +529,9 @@
       const next = (typeof a.set === 'function' ? a.set(printer) : a.set) || {};
       for (const [k, v] of Object.entries(next)) if (printer[k] !== v) { printer[k] = v; changed.push(k); flashP.add(k); }
       if (a.set && !changed.length) return;
-      const line = a.print && printLine(a.print(printer));
-      if (mirror == null) { send('note', changed.length ? S.text.unheard : S.text.unheardLine); return; }
-      report(changed, false, line);
+      const entry = a.print && printEntry(a.print(printer));
+      if (mirror == null) { send('note', changed.length ? S.text.unheard : S.text.unheardEntry); return; }
+      report(changed, false, entry);
     }
     function stateBox(obj, flashes, cmp) {
       if (obj == null) return h('div', { class: 'state' }, h('div', {}, h('span', { text: 'not connected' }), h('span', { text: '—' })));
@@ -542,13 +542,13 @@
         return row;
       }));
     }
-    const consoleBox = (lines, flashes) => h('div', { class: 'state con' },
-      h('div', {}, h('span', { text: 'console' }), lines.length ? null : h('span', { text: S.text.noLines })),
-      h('ol', { tabindex: 0, 'aria-label': 'console' }, lines.map((l) => h('li', { class: flashes.has(l) ? 'flash' : '' },
-        h('time', { text: new Date(l.t).toISOString().slice(11, 19) }),
-        h('span', {}, l.lvl ? h('b', { text: l.lvl }) : null, l.txt)))));
+    const consoleBox = (entries, flashes) => h('div', { class: 'state con' },
+      h('div', {}, h('span', { text: 'console' }), entries.length ? null : h('span', { text: S.text.noEntries })),
+      h('ol', { tabindex: 0, 'aria-label': 'console' }, entries.map((e) => h('li', { class: flashes.has(e) ? 'flash' : '' },
+        h('time', { text: new Date(e.t).toISOString().slice(11, 19) }),
+        h('span', {}, e.lvl ? h('b', { text: e.lvl }) : null, e.txt)))));
     function render() {
-      const missed = mirror ? latest().filter((l) => !shown.includes(l)) : [];
+      const missed = mirror ? latest().filter((e) => !shown.includes(e)) : [];
       const stale = mirror ? S.fields.filter((f) => mirror[f.key] !== printer[f.key]).map((f) => f.key) : [];
       const logBox = h('div', { class: 'wirelog' }, log.length ? log.map((m) => {
         if (m.kind === 'note') return h('div', { class: 'wmsg', style: '--c: var(--ink-3)', text: m.body });

@@ -86,7 +86,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 
 | Field or message | Type | Keyword | Specified in |
 |---|---|---|---|
-| `print.push_status` full snapshot, `msg` `0`: the first report after start-up, after a reset of the state source and after a lost diff | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
+| `print.push_status` full snapshot, `msg` `0`: the first report after start-up, after a reset of the state source and after a lost diff that carried more than `console` | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
 | Diffs, `msg` `1`: absolute values, arrays but `console` complete, a value cleared by sending it empty | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
 | `result` in a report | — | MUST NOT | [`print.push_status`](04-status-reporting.md#printpush_status) |
 | `sequence_id` of a report of state: Printer band `30000`–`999999999`, normally one value per report from one counter. Of the idle keep-alive: none | string of digits | SHOULD | [`sequence_id`](03-message-envelope.md#sequence_id) |
@@ -102,7 +102,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `device.extruder` with every tool, numbered 0 to n − 1, and `device.nozzle` with every nozzle the Printer knows, each tool's `hnow` naming the one mounted on it, a diameter above 0 and `type` `"N/A"` for a nozzle the Printer does not know, a single tool included; both blocks whole in every full snapshot, or neither, through a firmware restart too, and each in every diff that changes it; tool 0 and its nozzle, if any, alone above 15 tools | object | MUST | [Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status) |
 | `job_id`; `task_id`, `subtask_id`, `project_id` and `profile_id`, the task ids of a vendor's cloud service; `net` | — | SHOULD NOT | [Field registry](04-status-reporting.md#field-registry) |
 | `homed_axes`, and `print_options` for each option whose setting the Printer can read back, in every full snapshot and in a diff when they change | string, object | SHOULD | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
-| `console`: the latest lines in a full snapshot, and only the new ones in a diff; left out when there is no line | array of object | SHOULD | [Console output](04-status-reporting.md#console-output) |
+| `console`: the latest entries in a full snapshot, and only the new ones in a diff; left out when there is no entry | array of object | SHOULD | [Console output](04-status-reporting.md#console-output) |
 | `wifi_signal` (`"-52dBm"`) | string | optional | [Connectivity](04-status-reporting.md#connectivity) |
 | `{"event":{"event":"client.disconnected"}}` before an orderly shutdown | event | SHOULD | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 

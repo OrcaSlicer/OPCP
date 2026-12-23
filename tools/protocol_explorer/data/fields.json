@@ -149,8 +149,8 @@
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",
    "intro": [
-    "A Printer SHOULD report what its firmware and its own service print, for clients that show a console. The lines travel in <code>console</code>, the oldest first. They are a history and not a state, so <code>console</code> follows rules of its own: a diff carries only the new lines, and a client adds them to those it has.",
-    "<code>console</code> is an optional part of a report. A report without it has no line to report, and says nothing else. No flag tells whether a Printer reports its console: a client offers one for every Printer."
+    "A Printer SHOULD report what its firmware and its own service print, for clients that show a console. <code>console</code> lists it in entries, the oldest first. An entry is what was printed in one go, one line or an answer of several lines, with one time, one level and one source for all of it. The entries are a history and not a state, so <code>console</code> follows rules of its own: a diff carries only the new entries, and a client adds them to those it has.",
+    "<code>console</code> is an optional part of a report. A report without it has no entry to report, and says nothing else. No flag tells whether a Printer reports its console: a client offers one for every Printer."
    ]
   },
   {
@@ -2314,7 +2314,7 @@
    "type": "array of object",
    "req": "no",
    "reqHtml": "no",
-   "html": "In a full snapshot the latest lines, in a diff the new lines only. It has at least one line, and is left out when there is none",
+   "html": "In a full snapshot the latest entries, in a diff the new entries only. It has at least one entry, and is left out when there is none",
    "group": "Console output",
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",
@@ -2333,7 +2333,7 @@
    "type": "integer",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "The time the Printer received the line from the firmware, or printed it itself, in UTC milliseconds. A line keeps its time when a later full snapshot carries it again",
+   "html": "The time the Printer received the entry from the firmware, or printed it itself, in UTC milliseconds. An entry keeps its time when a later full snapshot carries it again",
    "group": "Console output",
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",
@@ -2352,7 +2352,7 @@
    "type": "string",
    "req": "yes",
    "reqHtml": "<strong>yes</strong>",
-   "html": "The text of one line, without a line break. A mark that the firmware puts in front of a line to tell its kind or its level is left out; the rest is as printed",
+   "html": "The text of the entry, with <code>\\n</code> between its lines and none at the end, and without <code>\\r</code>. A mark that the firmware puts in front of a line to tell its kind or its level is left out, in every line of the entry; the rest is as printed, without the credentials and host paths that the rules below keep out",
    "group": "Console output",
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",
@@ -2371,7 +2371,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "no",
-   "html": "<code>error</code> or <code>warning</code> for a line that the firmware or the service prints as one. <code>info</code>, or no <code>lvl</code>, for every other line",
+   "html": "<code>error</code> or <code>warning</code> for an entry that the firmware or the service prints as one, or that has such a line in it; <code>error</code> when it has both. <code>info</code>, or no <code>lvl</code>, for every other entry",
    "group": "Console output",
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",
@@ -2390,7 +2390,7 @@
    "type": "string",
    "req": "no",
    "reqHtml": "no",
-   "html": "Who printed the line: <code>service</code> for the Printer's own service; <code>firmware</code>, or no <code>src</code>, for the printer firmware",
+   "html": "Who printed the entry: <code>service</code> for the Printer's own service; <code>firmware</code>, or no <code>src</code>, for the printer firmware",
    "group": "Console output",
    "section": "Status reporting and data model (04), Console output",
    "anchor": "04-status-reporting.md#console-output",
