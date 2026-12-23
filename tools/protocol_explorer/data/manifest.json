@@ -219,7 +219,7 @@
    "title": "Feature flags",
    "need": "Optional",
    "reads": "The Slicer, to decide which optional commands to send",
-   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature. The flags are the gates: a gated command goes out only when the flag its gate names is <code>true</code>, and the manifest lists no commands. Here <code>support_filament_slots</code>, <code>support_fms</code> and <code>support_filament_mapping</code> open slot editing, loading and unloading, and the mapping field of a print; <code>support_remote_dry</code> opens drying for a unit with a dryer; <code>support_air_purification</code> the skip of the purification in stage 66; <code>support_timelapse</code> the timelapse room check before a print; <code>support_chamber_temp_edit</code> <code>{min, max}</code> the chamber temperature within that range; <code>support_aux_fan</code> and <code>support_chamber_fan</code> the auxiliary and chamber fan controls. Flags that describe how the Printer is built, such as <code>support_fms</code>, are sent in the manifest only; the others also in <code>push_status</code>, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
+   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature. The flags are the gates for flag-gated commands: a command with a documented gate goes out only when every condition that gate names holds, including the flag value or the manifest&apos;s <code>extensions</code> membership, and the manifest lists no commands. Here <code>support_filament_slots</code>, <code>support_fms</code> and <code>support_filament_mapping</code> open slot editing, loading and unloading, and the mapping field of a print; <code>support_remote_dry</code> opens drying for a unit with a dryer; <code>support_air_purification</code> the skip of the purification in stage 66; <code>support_timelapse</code> the timelapse room check before a print; <code>support_chamber_temp_edit</code> <code>{min, max}</code> the chamber temperature within that range; <code>support_aux_fan</code> and <code>support_chamber_fan</code> the auxiliary and chamber fan controls. Flags that describe how the Printer is built, such as <code>support_fms</code>, are manifest-only: they are not repeated in <code>push_status</code>, and a client reads them from the latest manifest only; the others also in <code>push_status</code>, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
    "link": [
     "04-status-reporting.md#command-gating",
     "Command gating"
@@ -310,7 +310,32 @@
    ]
   }
  ],
- "extras": [],
+ "extras": [
+  {
+   "id": "extensions",
+   "path": "extensions",
+   "title": "The Printer's extensions",
+   "need": "Optional",
+   "reads": "Clients that know an extension by its name",
+   "html": "One entry beside <code>capabilities</code> for each extension the Printer has, under the extension's own name, <code>{}</code> when it has nothing to say here. OPCP defines no key inside an entry, and a client ignores an extension it does not know. Status carries the state of each extension the same way, and <code>system.ext_cmd</code> carries a command for one of them.",
+   "snippet": {
+    "extensions": {
+     "acme": {
+      "format": "acme.v1",
+      "custom_capabilities": {
+       "support_purge_nozzle": true,
+       "purge_length_max_mm": 100
+      }
+     },
+     "spool_scale": {}
+    }
+   },
+   "link": [
+    "12-versioning.md#the-extensions-object",
+    "The extensions object"
+   ]
+  }
+ ],
  "lab": {
   "lede": "The Slicer's controls for the example printer above. Switch an entry of the manifest, or what status says right now, and see which controls the Slicer offers and why. Gates that status alone decides are left out."
  },
@@ -361,9 +386,9 @@
  "rules": [
   "The Slicer asks at every connect and keeps asking, every 10 s, until a reply carries <code>result</code> <code>0</code>. Until then it sends no gated command. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
   "The manifest holds until the Printer sends another. Whenever anything in it changes, its topology or a flag, the Printer pushes the whole new manifest, without a <code>sequence_id</code>, before any status that reflects the change. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
-  "The manifest lists no commands. A gated command goes out only when the flag its gate names is <code>true</code>; a client sends any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
+  "The manifest lists no commands. A command with a documented gate goes out only when every condition that gate names holds, including the flag value or the manifest&apos;s <code>extensions</code> membership; a client sends any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
   "Flags are tristate: <code>null</code> or absent is unknown, never <code>false</code>, and a client treats unknown as not supported. <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
-  "A Printer should report the same values in the manifest and in <code>push_status</code>: a client may apply either. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
+  "A Printer should report the same values in the manifest and in <code>push_status</code>; manifest-only flags are reported only in the manifest, not repeated in <code>push_status</code>, and a client reads them from the latest manifest only. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
   "Keys the specification does not define are allowed; a client ignores the ones it does not recognise. The reply should validate against the message schema, <code>orca_printer_comm_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
  ]
 }

@@ -22,7 +22,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 14. SHOULD leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused ([`print.xyz_ctrl`](#printxyz_ctrl)).
 15. MUST, with more than 15 tools, report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `result -19` every command that names a tool other than 0 in `extruder_index` or `extruder_id`, and every `filament_mapping` entry whose slot cannot reach tool 0, whether or not it names a tool ([Tool status](04-status-reporting.md#tool-status), [Mapping rules](06-filament.md#mapping-rules)).
 16. MUST answer `info.get_print_history` from all the history you keep, never from a cached copy, within 48 KiB, with its query fields `filter`, `status`, `since`, `until` and `offset` applied and `total` given ([`info.get_print_history`](#infoget_print_history)).
-17. MUST implement each command outside the levels whose gate you report: `print.skip_objects`, the pressure-advance and flow-ratio calibration commands and `system.set_door_stat` when you report their manifest flags `true`, and `print.extrusion_cali_sel` when you report `cali_version` ([Commands outside the levels](#commands-outside-the-levels)).
+17. MUST implement each command outside the levels whose gate you report: `print.skip_objects`, the pressure-advance and flow-ratio calibration commands and `system.set_door_stat` when you report their manifest flags `true`, `print.extrusion_cali_sel` when you report `cali_version`, and `system.ext_cmd` when your manifest lists an extension that takes commands ([Commands outside the levels](#commands-outside-the-levels)).
 18. MUST implement each optional level-4 request whose manifest flag you report `true`: `paths` on `files.delete` and `files.metadata` with `support_files_batch` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)), and [`info.delete_print_history`](#infodelete_print_history) with `support_print_history_delete`.
 19. MUST refuse `print.project_file` and `print.gcode_file` with `result` `-19` while `upgrade_state.consistency_request` is `true`, while `upgrade_state.force_upgrade` is `true`, or while an update is in progress (`dis_state` `2` or an in-progress `status`), even when `consistency_request` is absent or `false`, and when it reports `support_consistency_recovery` `true` MUST accept `upgrade.consistency_confirm` only for an outstanding request with no mandatory update or update in progress; a `result` `0` reply accepts the command and does not mean repaired, and the client refreshes versions through `info.get_version` ([Firmware and upgrade](#firmware-and-upgrade)).
 20. MUST, when it reports `support_airflow_control` `true`, implement `print.set_airflow` as its entry defines: accept only a mode advertised in `device.airflow.modes[]`, accept `cooling_filter_enabled` only with mode `cooling` when `support_cooling_filter` is `true`, refuse invalid or unsupported requests `-19`, and report the effective `device.airflow` state after the numeric ack; keep fixed fan indices, `fan_gear`, fan speed strings and air purification unchanged ([`print.set_airflow`](#printset_airflow)).
@@ -104,12 +104,13 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.flowrate_cali`](#printflowrate_cali) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`print.flowrate_get_result`](#printflowrate_get_result) | — | S→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`system.set_door_stat`](#systemset_door_stat) | — | S→P | Yes | manifest flag `support_door_check` `true` |
+| [`system.ext_cmd`](#systemext_cmd) | — | S→P | Yes | manifest `extensions` lists the extension |
 
 The columns:
 
 - **Level**: the implementation level of the [overview](README.md#what-a-printer-has-to-implement) the command belongs to: 2 Connected, 3 Controllable, 4 Printable, 5 Multi-material, 6 Camera (level 1, Visible, has no commands). A Printer that implements a level answers that level's commands; a command for hardware the Printer does not have (a chamber heater, a light, a buzzer, a calibration routine) it answers with `result -19`. `—` marks the [commands outside the levels](#commands-outside-the-levels): commands the protocol defines that no level requires. This is the only level vocabulary of the specification. The [Implementation guide](implementation-guide.md) lists the same levels with everything else each one needs.
 - **Direction**: S = Slicer, P = Printer.
-- **Gate**: the wire signal by which the Printer says it accepts the command, and where it is reported: "manifest" is `capabilities.flags` of the capability manifest and "status" is `push_status`. [Capability flags](04-status-reporting.md#capability-flags) defines each flag.
+- **Gate**: the wire signal by which the Printer says it accepts the command, and where it is reported: "manifest" is `capabilities.flags` or the manifest's `extensions` object, and "status" is `push_status`. [Capability flags](04-status-reporting.md#capability-flags) defines each flag, and [Extensions](12-versioning.md#extensions) the named extension entries.
 - **Schema**: whether the message schema defines the command ([Conformance artifacts](13-conformance.md#conformance-artifacts)). `Yes`, it does, so a request can be validated against it. `—`, it does not, and this specification is the command's only definition. A command without a schema definition is checked by hand ([Limits of the artifacts](13-conformance.md#limits-of-the-artifacts)).
 
 A command that the Printer sends on to the printer firmware is answered as soon as it was successfully sent to the firmware, so its plain ack, a reply with `result` `0` and no data, does not say that the command has ended ([Firmware commands](03-message-envelope.md#firmware-commands)). Every such command can also be answered `-6020` (firmware not connected) or `-4` (the Printer could not send it to the firmware), and status shows what it did ([Outcome after the reply](03-message-envelope.md#outcome-after-the-reply)); entries below list only the extra cases. Each entry gives what the command does; its direction and level; the request fields; the reply and any extra errors; and a request and a reply example.
@@ -1254,7 +1255,7 @@ It is an Action ([Retries, duplicates and idempotency](03-message-envelope.md#re
 
 ## Commands outside the levels
 
-These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, or for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19`, optionally with `reason` ([What a Printer must do](#what-a-printer-must-do)).
+These commands belong to no level: the protocol defines them, but no level requires them. Each command a client sends has a gate, which says whether the Printer implements it: a manifest flag, for `print.extrusion_cali_sel` the status field `cali_version` of the pressure-advance table, or for `system.ext_cmd` the entry of the extension in the manifest's `extensions` ([Summary](#summary)). A Printer that implements one reports its gate and follows its entry below; a Printer that does not answers it `result -19`, optionally with `reason` ([What a Printer must do](#what-a-printer-must-do)).
 
 ### `print.skip_objects`
 
@@ -1462,11 +1463,34 @@ The manifest flag `support_door_check` says whether the Printer accepts it ([Cap
 {"system":{"command":"set_door_stat","sequence_id":"20090","result":0}}
 ```
 
+### `system.ext_cmd`
+
+Carries a command for one of the Printer's extensions.\
+Slicer → Printer · outside the levels
+
+The manifest lists the Printer's extensions by name ([The `extensions` object](12-versioning.md#the-extensions-object)). A client MUST send the command only for an extension that the manifest lists and that the client knows, because only the extension defines what the command does.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `extension` | object | Yes | Everything that concerns the extension, as below. |
+| `extension.name` | string | Yes | The name of the extension the command is for, as the manifest lists it. |
+| `extension.action` | string | Yes | What the extension is to do, one of the actions it defines: lower-case letters `a`–`z`, digits, `_`, `-` and `.`, beginning with a letter or a digit. |
+| other fields of `extension` | any | As the extension defines | The parameters of the action. OPCP defines none. |
+
+**Reply:** `result` as for every command, and an `extension` object that repeats the request's `name` and `action`, because every client receives the reply, and holds the fields the extension answers with. **Errors:** `-19` when the Printer has no extension of that name, when the extension does not have the action, or when `name` or `action` is missing or invalid; the Printer then does nothing. An error reply carries `extension` with `name` and `action` too, unless the request gave no usable ones.
+
+```json
+{"system":{"command":"ext_cmd","sequence_id":"20091","extension":{"name":"acme","action":"purge_nozzle","length_mm":40}}}
+```
+
+```json
+{"system":{"command":"ext_cmd","sequence_id":"20091","result":0,"extension":{"name":"acme","action":"purge_nozzle","purged_mm":40}}}
+```
+
 ## Commands outside the protocol
 
-A Slicer may send commands that OPCP does not define. A Printer answers them `result -19`, optionally with `reason`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do)).
+A Slicer may send commands that OPCP does not define. A Printer answers them `result -19`, optionally with `reason`, as it answers every command it does not implement ([What a Printer must do](#what-a-printer-must-do)). A command for an extension is not one of them: it goes in [`system.ext_cmd`](#systemext_cmd).
 
-A vendor command uses the vendor-prefixed name `{namespace}.{vendor}_{name}`, such as `print.acme_purge_nozzle` ([Vendor commands](12-versioning.md#vendor-commands)), MUST NOT reuse a canonical command name, and follows the normal command and reply rules: one reply, echoed `command` and digit-string `sequence_id`, and an integer `result` on the standard numeric contract (`0` success, negative failure, any unknown nonzero failure). String outcomes such as `"success"` or `"fail"` are not OPCP. Vendor request and reply fields are direct fields of the namespace object; the canonical schema does not validate vendor commands, so validate them with a schema of your own. Vendor-defined command aliases or packed structures are not standardized; canonical commands in the [summary](#summary) stay authoritative ([Extension boundaries](12-versioning.md#extension-boundaries)). On a print start, `filament_mapping` is the only canonical mapping field, and no mapping is reported in status.
 
 ## Implementation checklist
 
@@ -1489,7 +1513,7 @@ A vendor command uses the vendor-prefixed name `{namespace}.{vendor}_{name}`, su
 - [ ] Answer `system.ledctrl` for `toolhead_light` with the active tool's light, and a node without a light, such as `work_light` on a Printer without one, with `-19`.
 - [ ] If you report `support_idle_heating_protection` `true`, accept `print.print_option` `idle_heating_protection` `0`/`1`, refuse unsupported, unavailable or invalid values with `result -19`, and report the boolean readback in `print_options.idle_heating_protection` after the numeric ack.
 - [ ] Choose the `result` of `set_ctt` and `ams_change_filament` independently of related condition notifications.
-- [ ] Answer with `result -19` every command you do not implement, including a gated command whose gate you do not meet and any [vendor command](12-versioning.md#vendor-commands) or other command outside the catalogue you do not implement. Vendor command replies use the standard integer `result` contract, not string outcomes; vendor-defined aliases, packed vendor fields and mapping in status are not canonical ([Extension boundaries](12-versioning.md#extension-boundaries)).
+- [ ] Answer every command you do not implement, including a gated command whose gate you do not meet and the [commands outside the protocol](#commands-outside-the-protocol), with `result -19`.
 - [ ] If you implement `print.select_extruder`: refuse it with `-19` while a job is in progress (`PREPARE`, `SLICING`, `RUNNING` or `PAUSE`) and for a tool you cannot switch to.
 - [ ] With more than 15 tools: report `support_tool_select` `false`, refuse `print.select_extruder` for every tool, and refuse with `-19` every `extruder_index` or `extruder_id` other than 0 and every `filament_mapping` entry whose slot cannot reach tool 0.
 - [ ] Address every slot in a command, a reply or a calibration entry by `ams_id` and `slot_id`, ignore `tray_id` and `target`, and keep `extruder_id` and `nozzle_id` where an entry carries them.

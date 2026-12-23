@@ -49,7 +49,7 @@ Rules:
 | `pushing` | Slicer → Printer | the request for a full snapshot (`pushall`) |
 | `info` | Slicer → Printer, reply | `get_version`, `get_capabilities`, `get_print_history`, `delete_print_history` |
 | `print` | both | job control, motion, temperature, fans, filament, calibration, and the outbound `push_status` stream |
-| `system` | Slicer → Printer | lights and printer options |
+| `system` | Slicer → Printer | lights, printer options and commands for extensions (`ext_cmd`) |
 | `camera` | Slicer → Printer | recording, timelapse, resolution, print snapshots, timelapse storage |
 | `xcam` | Slicer → Printer | AI-detection modules |
 | `upgrade` | Slicer → Printer | firmware update |
@@ -131,7 +131,7 @@ A rejected chamber request with an applicable OPCP condition, without explanator
 
 Rules:
 
-- A reply carries the reply fields its command defines (for example `nozzle_diameter` in the `print.extrusion_cali_get` reply) and otherwise SHOULD NOT echo the request's parameters: a client may take echoed parameters as the new state, and a partial or early echo can then show wrong values until the next status report. Two commands are exceptions. The success reply of `print.ams_filament_setting` SHOULD carry the complete slot as stored, which a client shows the edit from ([Slot editing](06-filament.md#slot-editing)). The reply of a `camera.*` command MAY echo `control` or `resolution`, which a client then takes as the new value ([Camera control commands](08-camera.md#camera-control-commands)). For every other command a plain ack is always safe.
+- A reply carries the reply fields its command defines (for example `nozzle_diameter` in the `print.extrusion_cali_get` reply) and otherwise SHOULD NOT echo the request's parameters: a client may take echoed parameters as the new state, and a partial or early echo can then show wrong values until the next status report. Two commands are exceptions. The success reply of `print.ams_filament_setting` SHOULD carry the complete slot as stored, which a client shows the edit from ([Slot editing](06-filament.md#slot-editing)). The reply of a `camera.*` command MAY echo `control` or `resolution`, which a client then takes as the new value ([Camera control commands](08-camera.md#camera-control-commands)). For every other command a plain ack is always safe, except that a `system.ext_cmd` reply repeats the `name` and `action` of a usable request ([`system.ext_cmd`](05-commands.md#systemext_cmd)).
 - A success reply to a firmware command says that the command was successfully sent to the firmware, not that it has ended ([Firmware commands](#firmware-commands)).
 - Replies to different requests MAY arrive in any order. The Slicer never waits on one reply before sending the next request.
 
@@ -198,7 +198,7 @@ sequenceDiagram
 
 - A Printer MUST ignore request fields it does not know. The Slicer sends extra fields (`param: ""`, `led_on_time`, `mode`, `version`, `push_target`, …) that a Printer may not use.
 - The Slicer ignores reply and status fields it does not know, and a reply that lacks a field it would read is treated as "no data", not an error.
-- New fields and new commands extend the protocol within 1.x. A Printer says which optional features it has with the flags of its capability manifest. The Slicer sends a gated command only when the flag its gate names is `true`, and sends every other command without a gate; a Printer answers a command it does not implement with `-19` ([Command gating](04-status-reporting.md#command-gating)). Availability-only flags do not carry credentials, endpoints or new commands. Open objects and vendor `ext.{vendor}` data do not make forbidden vendor-specific camera transport or credential fields (tutk/agora/brtc/relay/auth/session) valid; they stay out of status ([Extension boundaries](12-versioning.md#extension-boundaries)).
+- New fields and new commands extend the protocol within 1.x. A Printer says which optional features it has with the documented flags of its capability manifest and the named extensions in its `extensions` object ([Extensions](12-versioning.md#extensions)). A client sends a command with a documented gate only when every condition that gate names holds, including a flag value or the manifest's extension membership; it sends every other command without a gate, and a Printer answers a command it does not implement with `-19` ([Command gating](04-status-reporting.md#command-gating)). Availability-only flags do not carry credentials, endpoints or new commands. Vendor-specific camera transport or credential fields (tutk/agora/brtc/relay/auth/session) are never published in canonical status, and extension entries are no place for secrets ([Other camera signals](08-camera.md#other-camera-signals), [Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)).
 - Commands outside the Printer's list MUST still get a `-19` reply, never silence; `reason` is optional.
 
 ## Ordering and timeouts
@@ -282,7 +282,7 @@ The command classes:
 |---|---|---|
 | Read | `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `info.get_print_history`, `files.space`, `files.list`, `files.metadata` | Yes |
 | Set-point | `set_bed_temp`, `set_nozzle_temp`, `set_ctt`, `print_speed`, `print_option`, `ledctrl`, `camera.*`, `xcam.*`, `system.set_*` | Yes, by target value |
-| Action | `pause`, `resume`, `stop`, `xyz_ctrl`, `home`, `set_extrusion_length`, `motors_off`, `gcode_line`, `ams_change_filament`, `skip_objects`, `info.delete_print_history` | No |
+| Action | `pause`, `resume`, `stop`, `xyz_ctrl`, `home`, `set_extrusion_length`, `motors_off`, `gcode_line`, `ams_change_filament`, `skip_objects`, `info.delete_print_history`, `system.ext_cmd` | No |
 | Job start | `project_file`, `gcode_file` | No |
 
 ## Value conventions

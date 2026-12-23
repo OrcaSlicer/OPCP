@@ -1,7 +1,7 @@
 {
   "groups": [
     {"name": "LAN", "ids": ["minimum-viable-printer-session", "discovery", "manual-add-by-ip", "lan-connect", "lan-auth-failure", "lan-keepalive-and-loss", "lan-disconnect"]},
-    {"name": "Messages", "ids": ["command-roundtrip", "commands-while-busy", "steady-state-diffs", "stale-diff-recovery", "malformed-requests", "duplicate-replay", "capability-gating"]},
+    {"name": "Messages", "ids": ["command-roundtrip", "commands-while-busy", "steady-state-diffs", "stale-diff-recovery", "malformed-requests", "duplicate-replay", "capability-gating", "use-an-extension"]},
     {"name": "Printing", "ids": ["lan-print", "job-control", "mapped-print-start", "slot-edit", "sync-from-printer", "file-browser-lan", "lan-mjpeg-playback"]},
     {"name": "Hardware", "ids": ["multi-tool-status", "unit-change", "load-into-tool"]}
   ],
@@ -165,6 +165,22 @@
         {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status with the slot group", "detail": "The slot group carries the spool holder. The nozzle is reported live in device.nozzle, never in the manifest. Other fields trimmed.", "payload": {"print":{"command":"push_status","msg":0,"sequence_id":"30001","device":{"extruder":{"state":1,"info":[{"id":0,"temp":25,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"HS01"}]}},"ams":{"ams":[]},"vir_slot":[{"id":"255","tray_type":"PETG","tray_info_idx":"OFYPdQJh","tray_color":"161616FF","nozzle_temp_min":"230","nozzle_temp_max":"260","tag_uid":"0000000000000000"}]}}},
         {"from": "user", "to": "slicer", "channel": "UI", "label": "Edit a slot (print.ams_filament_setting)", "detail": "Allowed because support_filament_slots is true, so the request is sent."},
         {"from": "user", "to": "slicer", "channel": "UI", "label": "Load filament (print.ams_change_filament)", "detail": "Not sent, because support_fms is false: nothing reaches the Printer."}
+      ]
+    },
+    "use-an-extension": {
+      "title": "Use an extension",
+      "summary": "A client that knows the extension acme purges the nozzle with it. A client that does not know it works as usual and ignores its entry.",
+      "steps": [
+        {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "info.get_capabilities (20004)", "detail": "Asked at connect, as always. Extensions need no request of their own.", "payload": {"info": {"command": "get_capabilities", "sequence_id": "20004"}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "Manifest with two extensions", "detail": "extensions stands beside capabilities and lists every extension the Printer has. What acme can do is in its entry, not among the flags.", "payload": {"info": {"command": "get_capabilities", "sequence_id": "20004", "result": 0, "protocol_version": "1.1.0", "schema_version": "1.1.0", "capabilities": {"flags": {"support_send_to_sd": true, "support_fms": false}}, "extensions": {"acme": {"format": "acme.v1", "custom_capabilities": {"support_purge_nozzle": true, "purge_length_max_mm": 100}}, "spool_scale": {}}}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status with their state", "detail": "Each extension's live state is under its name. This Slicer knows acme, so it shows the filter hours, and it ignores spool_scale.", "payload": {"print": {"command": "push_status", "sequence_id": "31030", "msg": 1, "extensions": {"acme": {"filter_hours": 118, "purged_mm": 0}, "spool_scale": {"weight_g": 812}}}}},
+        {"from": "user", "to": "slicer", "channel": "UI", "label": "Purge the nozzle", "detail": "The Slicer offers this because the manifest lists acme and the Slicer was written to work with it."},
+        {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "system.ext_cmd acme: purge_nozzle (20026)", "detail": "One command serves every extension. name says which one it is for and action what it is to do; length_mm is acme's own.", "payload": {"system": {"command": "ext_cmd", "sequence_id": "20026", "extension": {"name": "acme", "action": "purge_nozzle", "length_mm": 40}}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "reply: result 0", "detail": "An ordinary reply. It repeats name and action, because every connected client receives it.", "payload": {"system": {"command": "ext_cmd", "sequence_id": "20026", "result": 0, "extension": {"name": "acme", "action": "purge_nozzle", "purged_mm": 40}}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "push_status, only what changed", "detail": "A diff carries the one key that changed. filter_hours and spool_scale keep their last values.", "payload": {"print": {"command": "push_status", "sequence_id": "31031", "msg": 1, "extensions": {"acme": {"purged_mm": 40}}}}},
+        {"from": "slicer", "to": "printer", "channel": "MQTT", "label": "system.ext_cmd acme: wipe_plate (20027)", "detail": "An action this version of the extension does not have.", "payload": {"system": {"command": "ext_cmd", "sequence_id": "20027", "extension": {"name": "acme", "action": "wipe_plate"}}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "reply: result -19", "detail": "Refused, and nothing changes. The Printer answers the same way for an extension it does not have.", "payload": {"system": {"command": "ext_cmd", "sequence_id": "20027", "result": -19, "reason": "unknown action", "extension": {"name": "acme", "action": "wipe_plate"}}}},
+        {"from": "printer", "to": "slicer", "channel": "MQTT", "label": "Manifest without spool_scale", "detail": "The plugin was removed, so the manifest changed and the Printer pushes the whole new one, unasked. A client that knew spool_scale drops its state.", "payload": {"info": {"command": "get_capabilities", "result": 0, "protocol_version": "1.1.0", "schema_version": "1.1.0", "capabilities": {"flags": {"support_send_to_sd": true, "support_fms": false}}, "extensions": {"acme": {"format": "acme.v1", "custom_capabilities": {"support_purge_nozzle": true, "purge_length_max_mm": 100}}}}}}
       ]
     },
     "lan-print": {

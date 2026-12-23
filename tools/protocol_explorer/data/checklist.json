@@ -93,7 +93,7 @@
    },
    {
     "id": "connected-13",
-    "text": "Report <code>support_remote_liveview</code>, <code>support_remote_file_transfer</code> and <code>support_model_download</code> only as manifest availability flags, with no credentials, endpoints or new commands. Map only verified usable LAN <code>stream_url</code> values to <code>ipcam.streams</code> (<code>rtsp</code>, <code>http</code>, <code>http_snapshot</code>), best first, omit unknown/opaque/credential-bearing URLs, and never publish vendor tutk/agora/brtc/relay/auth/session fields even in <code>ext</code>; <code>rtsp_url</code> is display-only."
+    "text": "Report <code>support_remote_liveview</code>, <code>support_remote_file_transfer</code> and <code>support_model_download</code> only as manifest availability flags, with no credentials, endpoints or new commands. Map only verified usable LAN <code>stream_url</code> values to <code>ipcam.streams</code> (<code>rtsp</code>, <code>http</code>, <code>http_snapshot</code>), best first, omit unknown/opaque/credential-bearing URLs, and never publish vendor tutk/agora/brtc/relay/auth/session fields in canonical <code>ipcam</code> or anywhere else in reports, with secrets kept out of reports including extension entries; <code>rtsp_url</code> is display-only."
    },
    {
     "id": "connected-14",

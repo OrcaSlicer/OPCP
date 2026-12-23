@@ -131,7 +131,7 @@ button, select, input { font: inherit; color: inherit; }
 .route-end circle, .route-end rect, .route-end path { fill: var(--surface); stroke: var(--route); stroke-width: 2.5; }
 .route-end .hub { fill: var(--route); }
 .route-end .wind { fill: none; stroke-width: 1.5; opacity: .6; }
-.route ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; }
+.route ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 12px; }
 /* The strand: a round filament, lit along its middle, drawn once when the page opens. */
 .route ol::before {
   content: ""; position: absolute; left: -12px; right: -12px; top: 15px; height: 5px; border-radius: 3px; z-index: 0;
@@ -732,3 +732,29 @@ code.doc-link { color: var(--ink); }
 @media (max-width: 980px) {
   .err-tool, .err-two { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- extensions ---------- */
+/* Each extension has a hue of its own; a line without one is the protocol's. */
+.ext-lab { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 3.2fr); gap: 18px; align-items: start; }
+.ext-side { padding: 14px 16px 16px; display: grid; gap: 18px; position: sticky; top: 64px; }
+.ext-side .grp { display: grid; gap: 8px; }
+.ext-side h4 { font: 600 var(--fs-small)/1.35 var(--font-body); color: var(--ink-2); }
+.ext-pick { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; cursor: pointer; }
+.ext-pick input { accent-color: var(--c); margin: 0; transform: translateY(2px); }
+.ext-pick code { color: var(--c); font-weight: 600; background: color-mix(in srgb, var(--c) 12%, var(--surface)); }
+.ext-shows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.ext-shows li { border-left: 3px solid var(--c, var(--line)); padding-left: 9px; }
+.ext-msgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.ext-msg { padding: 12px 0 0; min-width: 0; }
+.ext-msg h4 { font-size: 17px; padding: 0 14px; }
+.ext-msg .note { padding: 0 14px 8px; }
+.ext-msg pre.code { border: 0; border-radius: 0 0 var(--r) var(--r); padding: 8px 0; margin: 0; overflow-x: auto; }
+.ext-off { margin: 0 14px 10px; padding: 6px 9px; font-size: 13.5px; border-radius: 4px; background: var(--surface-2); color: var(--ink); }
+.ext-line { display: block; white-space: pre; min-width: max-content; padding: 0 14px 0 11px; border-left: 3px solid transparent; }
+.ext-line.own { border-left-color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--surface)); }
+.ext-line.skip { background: none; border-left-style: dotted; }
+.ext-line.skip, .ext-line.skip span { color: var(--ink-3); }
+.ext-skip { display: none; margin-left: 12px; font: 500 11.5px var(--font-body); }
+.ext-line.skip .ext-skip { display: inline; }
+@media (max-width: 1080px) { .ext-lab { grid-template-columns: minmax(0, 1fr); } .ext-side { position: static; } }
+@media (max-width: 680px) { .ext-msgs { grid-template-columns: minmax(0, 1fr); } }

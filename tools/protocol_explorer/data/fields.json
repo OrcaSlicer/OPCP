@@ -25,7 +25,7 @@
   "intro": [
    "All fields live in the <code>print</code> object of <code>push_status</code>. The <strong>Required</strong> column uses three values:",
    "Use exactly the types below: a receiver may stop reading a report at a field of the wrong type. In particular, fan speeds are decimal <strong>strings</strong> and layer numbers are <strong>integers</strong>.",
-   "The registry defines named fields as part of OPCP 1.1. The job, stage, device-settings, airflow, device-mode, camera-transport and device-telemetry fields leave <code>protocol_version</code> and <code>schema_version</code> at <code>1.1.0</code>, add no requirement to existing fields, and do not change command gates. Use canonical named fields; put unrecognized vendor-specific telemetry in <code>print.ext.{vendor}</code> or <code>info.ext.{vendor}</code> (or behind vendor <code>support_{vendor}_{feature}</code> flags). Open objects accept unknown keys, which a receiver MUST ignore; senders MUST put vendor-specific fields in <code>ext.{vendor}</code> or behind vendor flags, except where a representation is forbidden (<a href=\"12-versioning.md#vendor-fields\">Vendor fields</a>, <a href=\"04-status-reporting.md#extension-boundaries\">Extension boundaries</a>)."
+   "The registry defines named fields as part of OPCP 1.1. The job, stage, device-settings, airflow, device-mode, camera-transport and device-telemetry fields leave <code>protocol_version</code> and <code>schema_version</code> at <code>1.1.0</code>, add no requirement to existing fields, and do not change command gates. Use canonical named fields; a receiver MUST ignore unknown keys in open objects, and a sender puts extension state and capabilities only under <code>print.extensions.&lt;name&gt;</code> and the manifest's <code>extensions.&lt;name&gt;</code> (<a href=\"12-versioning.md#extensions\">Extensions</a>), never using an unknown key to redefine a canonical field (<a href=\"04-status-reporting.md#canonical-status-fields\">Canonical status fields</a>)."
   ],
   "required": [
    "<strong>yes</strong>: a Printer MUST always send the field.",
@@ -159,7 +159,7 @@
    "section": "Status reporting and data model (04), Device settings",
    "anchor": "04-status-reporting.md#device-settings",
    "intro": [
-    "<code>device.settings</code> is an optional open object with no required children. Each named field below is an optional readback of one Printer setting; a receiver ignores unknown settings beside them, and a sender puts vendor-specific settings in <code>print.ext.{vendor}</code> or behind vendor flags. A Printer that sends a field sends it in every full snapshot and in a diff when it changes."
+    "<code>device.settings</code> is an optional open object with no required children. Each named field below is an optional readback of one Printer setting; a receiver ignores unknown settings beside them, and a sender puts extension-owned settings under <code>print.extensions.&lt;name&gt;</code> (<a href=\"12-versioning.md#extensions\">Extensions</a>). A Printer that sends a field sends it in every full snapshot and in a diff when it changes."
    ]
   },
   {
@@ -211,7 +211,7 @@
    "section": "Status reporting and data model (04), Capability flags",
    "anchor": "04-status-reporting.md#capability-flags",
    "intro": [
-    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is manifest-only and is not repeated as a status field, because it describes how the Printer is built and changes only with a new manifest. A client reads manifest-only flags from the latest manifest only. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command. Flags not listed in the table are vendor flags (<code>support_{vendor}_{feature}</code>); they follow the same tristate rules, and the Slicer ignores flags it does not know (<a href=\"12-versioning.md#vendor-capability-flags\">Vendor capability flags</a>)."
+    "Each flag says the Printer has a feature, and for most of them which command or field it then accepts. A Printer reports each flag it knows in <code>push_status</code> and repeats it, with the same value, in the manifest's <code>capabilities.flags</code>; a flag the table marks <em>manifest</em> is reported in the manifest only and is not repeated as a status field, and a client reads it from the latest manifest only, because it describes how the Printer is built and changes only with a new manifest. It sends <code>true</code> only for a feature it implements and <code>false</code> when it knows it lacks it, and leaves the flag out, or sends <code>null</code>, while it does not know. A client treats an absent or <code>null</code> flag as not supported until it learns otherwise. The <a href=\"05-commands.md#summary\">command summary</a> names the gate of each command. The table lists every flag: a capability of an extension goes in the <code>extensions</code> object instead (<a href=\"12-versioning.md#extensions\">Extensions</a>)."
    ]
   },
   {
@@ -1803,7 +1803,7 @@
    "type": "number",
    "req": "no",
    "reqHtml": "no",
-   "html": "Normalized wear percentage, <code>0</code> to <code>100</code>, only when the adapter has a verified normalized scale; never convert raw vendor wear automatically (<a href=\"12-versioning.md#extension-boundaries\">Extension boundaries</a>).",
+   "html": "Normalized wear percentage, <code>0</code> to <code>100</code>, only when the adapter has a verified normalized scale; never convert raw vendor wear automatically (<a href=\"04-status-reporting.md#canonical-status-fields\">Canonical status fields</a>).",
    "group": "Nozzle status",
    "section": "Status reporting and data model (04), Nozzle status",
    "anchor": "04-status-reporting.md#nozzle-status",
@@ -2549,7 +2549,7 @@
    "type": "boolean, integer, object or null",
    "req": "no",
    "reqHtml": "no",
-   "html": "Remaining protocol flags of <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a> and vendor flags (<a href=\"12-versioning.md#vendor-capability-flags\">Vendor capability flags</a>)",
+   "html": "Remaining documented OPCP flags of <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a> that are not marked manifest-only",
    "group": "Storage and status-level capability flags",
    "section": "Status reporting and data model (04), Storage and status-level capability flags",
    "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
@@ -2568,7 +2568,7 @@
    "type": "integer",
    "req": "no",
    "reqHtml": "no",
-   "html": "Packed vendor bit field, not a canonical named status field; SHOULD be omitted. Use named fields or <code>ext.{vendor}</code> instead (<a href=\"04-status-reporting.md#extension-boundaries\">Extension boundaries</a>)",
+   "html": "Packed vendor bit field, not a canonical named status field; SHOULD be omitted. Use canonical named fields instead (<a href=\"04-status-reporting.md#canonical-status-fields\">Canonical status fields</a>)",
    "group": "Storage and status-level capability flags",
    "section": "Status reporting and data model (04), Storage and status-level capability flags",
    "anchor": "04-status-reporting.md#storage-and-status-level-capability-flags",
@@ -4048,6 +4048,25 @@
    "req": "no",
    "reqHtml": "no",
    "html": "Version of the Printer's pressure-advance table, at the top level of the <code>print</code> object, changed whenever the table changes. <code>0</code> or more: the Printer keeps a table and accepts <code>print.extrusion_cali_get</code>, <code>print.extrusion_cali_set</code> and <code>print.extrusion_cali_del</code>; a client reads the whole table again on each change. Absent means no table (<a href=\"05-commands.md#calibration\">Calibration</a>)",
+   "group": "Fields defined in other chapters",
+   "section": "Status reporting and data model (04), Fields defined in other chapters",
+   "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",
+   "also": [],
+   "groups": [
+    "Fields defined in other chapters"
+   ]
+  },
+  {
+   "name": "extensions",
+   "names": [
+    "extensions"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "The live state of the Printer's extensions, one object per extension under its name (<a href=\"12-versioning.md#the-extensions-object\">The <code>extensions</code> object</a>). OPCP defines no key inside an extension",
    "group": "Fields defined in other chapters",
    "section": "Status reporting and data model (04), Fields defined in other chapters",
    "anchor": "04-status-reporting.md#fields-defined-in-other-chapters",

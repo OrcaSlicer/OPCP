@@ -56,6 +56,7 @@
     { "$ref": "#/$defs/SystemSetDoorStat" },
     { "$ref": "#/$defs/SystemPrintCacheSet" },
     { "$ref": "#/$defs/SystemUiop" },
+    { "$ref": "#/$defs/SystemExtCmd" },
     { "$ref": "#/$defs/CameraRecordSet" },
     { "$ref": "#/$defs/CameraTimelapse" },
     { "$ref": "#/$defs/CameraResolutionSet" },
@@ -199,6 +200,17 @@
       },
       "additionalProperties": true
     },
+    "ExtensionName": {
+      "description": "The name of an extension (OPCP, Versioning and extensions: The extensions object).",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.-]*$"
+    },
+    "Extensions": {
+      "description": "The Printer's extensions, one entry each under the extension's own name: live state in print.push_status, capabilities in the manifest. OPCP defines no key in an entry (OPCP, Versioning and extensions: The extensions object).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/ExtensionName" },
+      "additionalProperties": { "type": "object" }
+    },
     "PushingPushall": {
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
@@ -251,6 +263,7 @@
         "protocol_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
         "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
         "agent_id": { "type": "string" },
+        "extensions": { "$ref": "#/$defs/Extensions" },
         "capabilities": {
           "description": "Optional. The capability block served by info.get_capabilities. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
           "type": "object",
@@ -286,7 +299,7 @@
               "description": "Optional extension module kinds the Printer supports, unique (OPCP, Status reporting: Device modes and extension modules)."
             },
             "flags": {
-              "description": "Feature flags. A gated command is sent only when the flag its gate names is true (OPCP, Status reporting: Command gating). The flags listed here are reported in the manifest only; the others also in push_status, with the same value.",
+              "description": "Feature flags. A command with a documented gate is sent only when every condition that gate names holds, including the flag value or the manifest's extension membership (OPCP, Status reporting: Command gating). The flags listed here are reported in the manifest only; the others also in push_status, with the same value.",
               "type": "object",
               "propertyNames": { "pattern": "^support_[a-z0-9_]+$" },
               "properties": {
@@ -336,9 +349,9 @@
                 "support_files_batch": { "type": ["boolean", "null"], "description": "Accepts paths on files.delete and files.metadata." },
                 "support_print_history_delete": { "type": ["boolean", "null"], "description": "Accepts info.delete_print_history." },
                 "support_internal_timelapse": { "type": ["boolean", "null"], "description": "Manifest-only. Has internal timelapse recording capability (OPCP, Camera: Timelapse storage)." },
-                "support_remote_liveview": { "type": ["boolean", "null"], "description": "Manifest-only availability flag: remote live view is available on this Printer. Informational only, not credentials, endpoints or a new command; does not gate ipcam.streams playback (OPCP, Camera: Other camera signals, Extension boundaries)." },
-                "support_remote_file_transfer": { "type": ["boolean", "null"], "description": "Manifest-only availability flag: remote file transfer is available. Informational only, not credentials, endpoints or a new command (OPCP, Files and print jobs: File commands and transfers, Extension boundaries)." },
-                "support_model_download": { "type": ["boolean", "null"], "description": "Manifest-only availability flag: model download is available. Informational only, not credentials, endpoints or a new command (OPCP, Files and print jobs: File commands and transfers, Extension boundaries)." },
+                "support_remote_liveview": { "type": ["boolean", "null"], "description": "Manifest-only availability flag: remote live view is available on this Printer. Informational only, not credentials, endpoints or a new command; does not gate ipcam.streams playback (OPCP, Camera: Other camera signals)." },
+                "support_remote_file_transfer": { "type": ["boolean", "null"], "description": "Manifest-only availability flag: remote file transfer is available. Informational only, not credentials, endpoints or a new command (OPCP, Files and print jobs: File commands and transfers)." },
+                "support_model_download": { "type": ["boolean", "null"], "description": "Manifest-only availability flag: model download is available. Informational only, not credentials, endpoints or a new command (OPCP, Files and print jobs: File commands and transfers)." },
                 "support_internal_storage_print": { "type": ["boolean", "null"], "description": "Manifest-only flag: the Printer can print from internal storage; pairs with device.storage.print_medium and stays separate from sdcard/free-space and timelapse storage rules (OPCP, Files and print jobs: Storage state, Status reporting: Device hardware, power and links)." },
                 "support_upgrade_kit": { "type": ["boolean", "null"], "description": "Manifest-only flag: the Printer supports an upgrade kit and may report device.upgrade_kit_installed; informational, no new command (OPCP, Status reporting: Device hardware, power and links)." },
                 "support_idle_heating_protection": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts print.print_option idle_heating_protection 0 and 1 and promises the boolean readback in print_options.idle_heating_protection; unsupported, unavailable or invalid writes are refused with result -19 (OPCP, Command reference: print.print_option, Status reporting: Homed axes and print options)." },
@@ -662,6 +675,7 @@
               "description": "Current G-code line number, 0 when unknown (OPCP, Status reporting: Stage fields)."
             },
             "print_error": { "$ref": "#/$defs/Code32" },
+            "extensions": { "$ref": "#/$defs/Extensions" },
             "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by their identify_id in the job's project, as print.skip_objects takes them, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
             "device": {
               "type": "object",
@@ -2267,6 +2281,36 @@
                 { "type": "boolean" },
                 { "type": "integer", "enum": [0, 1, 2] }
               ]
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "SystemExtCmd": {
+      "description": "system.ext_cmd: a command for the extension that extension.name gives. The reply repeats name and action; only an error reply may lack extension, when the request gave no usable name and action (OPCP, Command reference: system.ext_cmd).",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["system"],
+      "properties": {
+        "system": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"], "properties": { "result": { "not": { "const": 0 } } } },
+          "else": { "required": ["extension"] },
+          "properties": {
+            "command": { "const": "ext_cmd" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "extension": {
+              "type": "object",
+              "required": ["name", "action"],
+              "properties": {
+                "name": { "$ref": "#/$defs/ExtensionName" },
+                "action": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" }
+              },
+              "additionalProperties": true
             }
           },
           "additionalProperties": true

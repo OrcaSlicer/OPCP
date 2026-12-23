@@ -34,26 +34,17 @@ SCHEMA = json.loads((ROOT / "orca_printer_comm_v1_1.schema.json").read_text(enco
 NONE = 0xFFFF
 
 # Known non-canonical packed or vendor-private status representations that are not OPCP and
-# must not be sent as status, even though open-object schemas tolerate unknown keys. Job mapping is
-# also forbidden inside vendor extension objects.
+# must not be sent as status, even though open-object schemas tolerate unknown keys.
 FORBIDDEN_STATUS_TOP = ("mapping", "filament_mapping", "ams_mapping", "job", "job_state",
                         "home_flag", "cfg", "fun", "fun2", "aux", "stat", "bambu_additive")
 FORBIDDEN_STATUS_DEVICE = ("bed_temp", "ctc", "holder", "airduct", "type", "ext_tool", "fila_switch")
 FORBIDDEN_STATUS_NOZZLE = ("state", "src_id", "tar_id", "exist", "hc", "snow", "bind_ams", "pos", "stat", "entries")
 FORBIDDEN_STATUS_NOZZLE_ENTRY = ("stat", "wear", "addr_id", "snow", "bind_ams", "exist", "hc")
-FORBIDDEN_EXT_MAPPING = ("mapping", "filament_mapping", "ams_mapping")
-FORBIDDEN_EXT_AMS_MASKS = ("ams_exist_bits", "tray_exist_bits", "tray_read_done_bits",
-                              "tray_reading_bits", "tray_is_bbl_bits", "tray_now", "tray_tar")
 FORBIDDEN_IPCAM_FIELDS = frozenset({"liveview", "file", "tutk_server", "stream_url",
                                     "agora", "brtc", "relay", "auth", "session"})
 CAMERA_TRANSPORT_WORDS = frozenset({"tutk", "agora", "brtc", "relay", "session", "auth",
                                     "credential", "credentials", "password", "liveview"})
 CAMERA_TRANSPORT_EXACT = frozenset(FORBIDDEN_IPCAM_FIELDS | {"streamurl", "credentials", "password"})
-# Outside a camera context in print.ext.<vendor>, generic names such as file, relay, session, auth or
-# password are allowed; only names that unambiguously identify vendor camera transport are rejected.
-CAMERA_UNAMBIGUOUS_WORDS = frozenset({"tutk", "agora", "brtc", "liveview"})
-CAMERA_UNAMBIGUOUS_EXACT = frozenset({"tutk_server", "stream_url", "streamurl", "agora", "brtc", "liveview"})
-CAMERA_CONTEXT_WORDS = frozenset({"camera", "cam", "ipcam", "liveview", "stream", "streams", "video"})
 CREDENTIAL_QUERY_KEYS = frozenset({
     "token", "apitoken", "accesstoken", "authtoken", "key", "apikey", "authkey",
     "accesskey", "pass", "pwd", "password", "passwd", "secret", "auth", "code",
@@ -137,6 +128,8 @@ TRACE_STEPS_MEANT_TO_FAIL = {
     ("negative/15_extension_boundaries.jsonl", 7),
     ("negative/15_extension_boundaries.jsonl", 8),
     ("negative/15_extension_boundaries.jsonl", 9),
+    ("negative/15_extension_boundaries.jsonl", 10),
+    ("negative/15_extension_boundaries.jsonl", 11),
     ("negative/16_safety_controls.jsonl", 1),
     ("negative/16_safety_controls.jsonl", 2),
     ("negative/16_safety_controls.jsonl", 3),
@@ -249,8 +242,6 @@ TRACE_RULES_MEANT_TO_FAIL = {
     ("negative/11_batch_requests.jsonl", 9),
     ("negative/11_batch_requests.jsonl", 16),
     ("negative/11_batch_requests.jsonl", 26),
-    ("negative/15_extension_boundaries.jsonl", 10),
-    ("negative/15_extension_boundaries.jsonl", 11),
     ("negative/16_safety_controls.jsonl", 5),
     ("negative/17_drying_zones.jsonl", 12),
     ("negative/17_drying_zones.jsonl", 14),
@@ -303,8 +294,6 @@ TRACE_SEMANTIC_EXPECTATIONS = {
     ("negative/11_batch_requests.jsonl", 9): "delete_print_history requires support_print_history_delete true",
     ("negative/11_batch_requests.jsonl", 16): "paths too long",
     ("negative/11_batch_requests.jsonl", 26): "invalid filter",
-    ("negative/15_extension_boundaries.jsonl", 10): "job mapping is forbidden in status, including print.ext.acme.mapping",
-    ("negative/15_extension_boundaries.jsonl", 11): "forbidden AMS mask or slot index in status, including print.ext.acme.ams_exist_bits",
     ("negative/16_safety_controls.jsonl", 5): "requires support_idle_heating_protection true",
     ("negative/17_drying_zones.jsonl", 12): "is not dryable",
     ("negative/17_drying_zones.jsonl", 14): "outside zone range",
@@ -327,8 +316,8 @@ TRACE_SEMANTIC_EXPECTATIONS = {
     ("negative/23_camera_transport.jsonl", 6): "loopback or unspecified host",
     ("negative/23_camera_transport.jsonl", 7): "credential-shaped query parameter",
     ("negative/23_camera_transport.jsonl", 8): "forbidden vendor camera transport field ipcam.stream_url",
-    ("negative/23_camera_transport.jsonl", 9): "print.ext.acme.tutk_server",
-    ("negative/23_camera_transport.jsonl", 10): "print.ext.acme.agora_channel",
+    ("negative/23_camera_transport.jsonl", 9): "ipcam.tutk_server",
+    ("negative/23_camera_transport.jsonl", 10): "ipcam.vendor.agora_channel",
     ("negative/23_camera_transport.jsonl", 11): "rtsp_url URL carries credentials",
     ("negative/23_camera_transport.jsonl", 12): "not ordered best first",
     ("negative/24_telemetry_routing_power_links.jsonl", 13): "filament_switches repeats id",
@@ -339,7 +328,6 @@ TRACE_SEMANTIC_EXPECTATIONS = {
 # JSON examples in the chapters that are not messages the schema defines, found by a string the block holds.
 NOT_SCHEMA_MESSAGES = [
     ("07-files-and-print-jobs.md", '"upload_id"', "an HTTP response body"),
-    ("12-versioning.md", '"acme_purge_nozzle"', "a vendor command, which the schema does not define"),
 ]
 # The explorer flow that shows malformed requests: its steps by number, and whether each must pass.
 MALFORMED_FLOW = ("malformed-requests", {1: False, 2: True, 3: False, 4: False, 5: False, 6: False})
@@ -381,33 +369,17 @@ def tool_number(value):
     return None
 
 
-def camera_key_forbidden(key, camera_context=True):
-    """A vendor camera transport/credential key, matched by exact name or whole token, never substring.
-
-    In non-camera vendor extension data only unambiguous vendor camera names are forbidden; ambiguous
-    generic names such as file, relay, session, auth or password need a camera context.
-    """
+def camera_key_forbidden(key):
+    """A vendor camera transport/credential key, matched by exact name or whole token, never substring."""
     if not isinstance(key, str):
         return False
     normalized = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key).lower()
     segments = [seg for seg in re.split(r"[^a-z0-9]+", normalized) if seg]
-    if not camera_context:
-        if normalized in CAMERA_UNAMBIGUOUS_EXACT:
-            return True
-        return any(seg in CAMERA_UNAMBIGUOUS_WORDS for seg in segments)
     if normalized in CAMERA_TRANSPORT_EXACT:
         return True
     if any(seg in CAMERA_TRANSPORT_WORDS for seg in segments):
         return True
     return len(segments) >= 2 and "stream" in segments and "url" in segments
-
-
-def camera_context_key(key):
-    if not isinstance(key, str):
-        return False
-    normalized = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key).lower()
-    segments = [seg for seg in re.split(r"[^a-z0-9]+", normalized) if seg]
-    return any(seg in CAMERA_CONTEXT_WORDS for seg in segments)
 
 
 _RE2_BINARY = None
@@ -566,35 +538,6 @@ def merge_status(base, diff):
 
 def full_status(p):
     return {k: copy.deepcopy(v) for k, v in p.items() if k not in ("command", "msg", "sequence_id")}
-
-
-def scan_vendor_extension(where, value, path="print.ext", camera_context=False, status=True):
-    """Targeted prohibition checks on vendor extension data, leaving unrelated vendor data alone.
-
-    Status extensions enforce status-only mapping and AMS prohibitions as well as camera prohibitions.
-    Manifest extensions enforce only the camera and credential prohibition; job-mapping and AMS names
-    have no status-only meaning there.
-    """
-    if isinstance(value, dict):
-        for key, child in value.items():
-            here = f"{path}.{key}"
-            in_camera = camera_context or camera_context_key(key)
-            if status:
-                if key in FORBIDDEN_EXT_MAPPING:
-                    problems.append(f"{where}: job mapping is forbidden in status, including {here}")
-                if key in FORBIDDEN_EXT_AMS_MASKS:
-                    problems.append(f"{where}: forbidden AMS mask or slot index in status, including {here}")
-            if camera_key_forbidden(key, camera_context=in_camera):
-                scope = "status" if status else "manifest extensions"
-                problems.append(f"{where}: vendor camera transport or credential field is forbidden in {scope}, including {here}")
-            if status and key == "ams" and isinstance(child, dict) and isinstance(child.get("ams"), list):
-                for i, unit in enumerate(child["ams"]):
-                    if isinstance(unit, dict) and "info" in unit:
-                        problems.append(f"{where}: forbidden packed unit info in status, including {here}.ams[{i}].info")
-            scan_vendor_extension(where, child, here, in_camera, status=status)
-    elif isinstance(value, list):
-        for i, child in enumerate(value):
-            scan_vendor_extension(where, child, f"{path}[{i}]", camera_context, status=status)
 
 
 def check_humidity_conversion(where, label, item):
@@ -1297,9 +1240,6 @@ def agree(where, p, sent=True, manifest=None):
         if key in p:
             problems.append(f"{where}: manifest-only flag {key} is not reported in status")
     check_upgrade_state(where, p.get("upgrade_state"))
-    ext = p.get("ext")
-    if isinstance(ext, dict):
-        scan_vendor_extension(where, ext)
     check_camera_transport(where, p.get("ipcam"))
     device = p.get("device") if isinstance(p.get("device"), dict) else {}
     for key in FORBIDDEN_STATUS_DEVICE:
@@ -1756,8 +1696,6 @@ def message(where, m, valid=True, rules=True, manifest=None, status=None, replay
     if isinstance(m, dict):
         info = m.get("info")
         if valid and rules and isinstance(info, dict):
-            if isinstance(info.get("ext"), dict):
-                scan_vendor_extension(where, info["ext"], path="info.ext", status=False)
             caps = info.get("capabilities")
             if isinstance(caps, dict):
                 if isinstance(caps.get("topology"), dict):
@@ -1785,6 +1723,12 @@ def update_replay_state(state, name, n, rec):
         # Every usable manifest reply/push replaces the old manifest whole, even when it carries
         # only protocol_version and schema_version and therefore drops all old permissions.
         state["manifest"] = copy.deepcopy(info)
+        status_state = state.get("status")
+        if isinstance(status_state, dict) and isinstance(status_state.get("extensions"), dict):
+            listed = info.get("extensions") if isinstance(info.get("extensions"), dict) else {}
+            status_state["extensions"] = {
+                key: value for key, value in status_state["extensions"].items() if key in listed
+            }
     files = rec["message"].get("files")
     if (rec.get("direction") == "printer_to_client" and isinstance(files, dict)
             and files.get("command") == "metadata" and files.get("result") == 0):
@@ -1967,6 +1911,9 @@ def explorer():
             count += 1
     if isinstance(manifest.get("example"), dict):
         message("manifest.json example", manifest["example"])
+        count += 1
+    for item in load("extensions.json")["messages"]:
+        message(f"extensions.json {item['title']}", item["payload"])
         count += 1
     # The printer lab's starting states are a client's copy, not messages: only the agreement checks apply.
     for e, ex in enumerate(load("topology.json")["examples"]):

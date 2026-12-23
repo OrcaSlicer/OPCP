@@ -40,25 +40,25 @@ class CheckMessagesTests(unittest.TestCase):
                 self.assertTrue(any("does not match the schema" in p for p in check_messages.problems),
                                 check_messages.problems)
 
-    def test_vendor_extension_with_weird_fields_does_not_crash(self):
+    def test_named_extension_with_weird_fields_does_not_crash(self):
         weird = {"print": {"command": "push_status", "msg": 1,
-                           "ext": {"acme": {
+                           "extensions": {"acme": {
                                "ams": {"ams": [{"id": "not-an-int"}]},
                                "vir_slot": "not-a-list",
                                "device": {"extruder": {"state": "weird", "info": "none"}}}}}}
         check_messages.message("weird", weird)
         self.assertEqual(check_messages.problems, [])
 
-    def test_vendor_flags_are_accepted(self):
+    def test_extension_capabilities_are_accepted_beside_protocol_flags(self):
         reply = {"info": {"command": "get_capabilities", "sequence_id": "1", "result": 0,
                           "protocol_version": "1.1.0", "schema_version": "1.1.0",
-                          "capabilities": {"flags": {
-                              "support_send_to_sd": True,
-                              "support_acme_purge_nozzle": True,
-                              "support_acme_level": 2,
-                              "support_acme_config": {"mode": "fast"},
-                              "support_acme_unknown": None}}}}
-        check_messages.message("vendor flags", reply)
+                          "capabilities": {"flags": {"support_send_to_sd": True}},
+                          "extensions": {"acme": {"custom_capabilities": {
+                              "support_purge_nozzle": True,
+                              "purge_level": 2,
+                              "config": {"mode": "fast"},
+                              "unknown": None}}}}}
+        check_messages.message("named extension capabilities", reply)
         self.assertEqual(check_messages.problems, [])
 
     def test_storage_free_must_not_exceed_matching_total(self):
@@ -107,16 +107,15 @@ class CheckMessagesTests(unittest.TestCase):
         self.assertTrue(any("does not match the schema" in p
                             for p in check_messages.problems), check_messages.problems)
 
-    def test_unknown_open_object_and_vendor_extension_keys_are_accepted(self):
+    def test_unknown_open_object_and_named_extension_keys_are_accepted(self):
         message = {"print": {
             "command": "push_status", "msg": 1,
             "device": {
-                "settings": {"door_open_check": 2, "vendor_setting": {"mode": "fast"}},
-                "cam": {"tl_free_kb": 1, "tl_total_kb": 2, "vendor_cam": "x"},
+                "settings": {"door_open_check": 2, "future_setting": {"mode": "fast"}},
+                "cam": {"tl_free_kb": 1, "tl_total_kb": 2, "future_cam": "x"},
             },
-            "ipcam": {"recording": True, "vendor_cam_field": {"x": 1}},
-            "ext": {"acme": {"anything": [1, 2], "nested": {"ok": True}}},
-            "support_acme_status": True,
+            "ipcam": {"recording": True, "future_cam_field": {"x": 1}},
+            "extensions": {"acme": {"anything": [1, 2], "nested": {"ok": True}}},
         }}
         check_messages.message("extensions", message)
         self.assertEqual(check_messages.problems, [])
@@ -157,7 +156,7 @@ class CheckMessagesTests(unittest.TestCase):
         check_messages.message("old manifest", manifest)
         self.assertEqual(check_messages.problems, [])
 
-    def test_xcam_capability_flags_accept_true_false_null_and_vendor(self):
+    def test_xcam_capability_flags_accept_true_false_null(self):
         flags = {
             "support_internal_timelapse": True,
             "support_idle_heating_protection": False,
@@ -167,7 +166,6 @@ class CheckMessagesTests(unittest.TestCase):
             "support_xcam_plate_offset_switch": False,
             "support_xcam_fod_check": None,
             "support_xcam_model_movement_check": True,
-            "support_acme_vendor_detector": True,
         }
         manifest = {"info": {"command": "get_capabilities", "sequence_id": "1", "result": 0,
                              "protocol_version": "1.1.0", "schema_version": "1.1.0",
@@ -299,58 +297,42 @@ class CheckMessagesTests(unittest.TestCase):
                                     for p in check_messages.problems),
                                 check_messages.problems)
 
-    def test_vendor_extensions_vendor_flags_and_vendor_command_schema(self):
+    def test_named_extensions_and_protocol_flag_schema(self):
         manifest = {"info": {
             "command": "get_capabilities", "sequence_id": "1", "result": 0,
             "protocol_version": "1.1.0", "schema_version": "1.1.0",
-            "ext": {"acme": {"vendor_site": "lab-a"}},
-            "capabilities": {"flags": {"support_send_to_sd": True,
-                                       "support_acme_enclosure": True}},
+            "extensions": {"acme": {"vendor_site": "lab-a",
+                                    "custom_capabilities": {"support_enclosure": True}}},
+            "capabilities": {"flags": {"support_send_to_sd": True}},
         }}
-        check_messages.message("vendor manifest", manifest)
+        check_messages.message("named extension manifest", manifest)
         self.assertEqual(check_messages.problems, [])
         manifest_with_status_names = {"info": {
             "command": "get_capabilities", "sequence_id": "1", "result": 0,
             "protocol_version": "1.1.0", "schema_version": "1.1.0",
             "capabilities": {"flags": {"support_send_to_sd": True}},
-            "ext": {"acme": {
+            "extensions": {"acme": {
                 "mapping": {"0": 1}, "ams_exist_bits": "1",
                 "ams": {"ams": [{"id": "0", "info": "0100"}]},
             }},
         }}
         check_messages.message("manifest extension status-like names", manifest_with_status_names)
         self.assertEqual(check_messages.problems, [])
-        for extension, fragment in (
-            ({"tutk_server": "relay.example"}, "info.ext.acme.tutk_server"),
-            ({"camera": {"relay_session": "abc"}}, "info.ext.acme.camera.relay_session"),
-        ):
-            with self.subTest(extension=extension):
-                bad_manifest = {"info": {
-                    "command": "get_capabilities", "sequence_id": "1", "result": 0,
-                    "protocol_version": "1.1.0", "schema_version": "1.1.0",
-                    "capabilities": {"flags": {"support_send_to_sd": True}},
-                    "ext": {"acme": extension},
-                }}
-                check_messages.problems.clear()
-                check_messages.message("manifest vendor camera transport", bad_manifest)
-                self.assertTrue(any("vendor camera transport or credential field is forbidden in manifest extensions" in p
-                                    and fragment in p for p in check_messages.problems),
-                                check_messages.problems)
         check_messages.problems.clear()
         status = {"print": {
             "command": "push_status", "msg": 1, "sequence_id": "31000",
             "print_options": {"sound_enable": False},
-            "ext": {"acme": {"vendor_enclosure": {"door": "closed"}}},
+            "extensions": {"acme": {"vendor_enclosure": {"door": "closed"}}},
         }}
-        check_messages.message("vendor status", status)
+        check_messages.message("named extension status", status)
         self.assertEqual(check_messages.problems, [])
         for name, bad in (
-            ("vendor command outside schema", {"print": {
+            ("print.acme_purge_nozzle outside schema", {"print": {
                 "command": "acme_purge_nozzle", "sequence_id": "20001", "length_mm": 40}}),
-            ("bad flag name", {"info": {"command": "get_capabilities", "sequence_id": "1",
-                                        "result": 0, "protocol_version": "1.1.0",
-                                        "schema_version": "1.1.0",
-                                        "capabilities": {"flags": {"vendor_flag": True}}}}),
+            ("malformed protocol flag", {"info": {"command": "get_capabilities", "sequence_id": "1",
+                                                  "result": 0, "protocol_version": "1.1.0",
+                                                  "schema_version": "1.1.0",
+                                                  "capabilities": {"flags": {"vendor_flag": True}}}}),
         ):
             with self.subTest(name=name):
                 check_messages.problems.clear()
@@ -374,24 +356,16 @@ class CheckMessagesTests(unittest.TestCase):
                           {"filament_mapping": []},
                           {"ams_mapping": [0]},
                           {"vendor": {"filament_mapping": []}},
-                          {"vendor": [{"deep": {"ams_mapping": [0]}}]}):
-            with self.subTest(extension=extension):
-                check_messages.problems.clear()
-                check_messages.message("vendor extension mapping", {"print": {
-                    "command": "push_status", "msg": 1, "ext": {"acme": extension}}})
-                self.assertTrue(any("job mapping is forbidden in status" in p
-                                    for p in check_messages.problems),
-                                check_messages.problems)
-        for extension in ({"ams_exist_bits": "1"},
+                          {"vendor": [{"deep": {"ams_mapping": [0]}}]},
+                          {"ams_exist_bits": "1"},
                           {"vendor": {"tray_now": 1}},
                           {"vendor": {"ams": {"ams": [{"id": "0", "info": "0100"}]}}}):
             with self.subTest(extension=extension):
                 check_messages.problems.clear()
-                check_messages.message("vendor extension AMS mask", {"print": {
-                    "command": "push_status", "msg": 1, "ext": {"acme": extension}}})
-                self.assertTrue(any("forbidden AMS mask" in p or "forbidden packed unit info" in p
-                                    for p in check_messages.problems),
-                                check_messages.problems)
+                check_messages.message("arbitrary named extension data", {"print": {
+                    "command": "push_status", "msg": 1,
+                    "extensions": {"acme": extension}}})
+                self.assertEqual(check_messages.problems, [])
         for flag in ("support_internal_timelapse", "support_xcam_pileup_detector",
                      "support_filament_slots", "support_aux_fan"):
             with self.subTest(flag=flag):
@@ -406,11 +380,11 @@ class CheckMessagesTests(unittest.TestCase):
         check_messages.message("non-canonical flag3", {"print": {
             "command": "push_status", "msg": 1, "flag3": 1}})
         self.assertEqual(check_messages.problems, [])
-        # Unrelated nested vendor extension data remains allowed.
+        # Unrelated nested named extension data remains allowed.
         check_messages.problems.clear()
-        check_messages.message("unrelated vendor extension", {"print": {
+        check_messages.message("unrelated named extension", {"print": {
             "command": "push_status", "msg": 1,
-            "ext": {"acme": {"vendor": {"note": "mapping notes", "info": {"ok": True}}}}}})
+            "extensions": {"acme": {"vendor": {"note": "mapping notes", "info": {"ok": True}}}}}})
         self.assertEqual(check_messages.problems, [])
         non_canonical_top = {key: 1 for key in check_messages.FORBIDDEN_STATUS_TOP if key != "flag3"}
         check_messages.problems.clear()
@@ -439,7 +413,7 @@ class CheckMessagesTests(unittest.TestCase):
             self.assertTrue(any(f"device.nozzle.info[].{key}" in p
                                 for p in check_messages.problems),
                             check_messages.problems)
-        # Canonical fields and vendor extension data still pass together.
+        # Canonical fields and named extension data still pass together.
         check_messages.problems.clear()
         check_messages.message("canonical plus vendor extension", {"print": {
             "command": "push_status", "msg": 1,
@@ -450,7 +424,7 @@ class CheckMessagesTests(unittest.TestCase):
                 "nozzle": {"reader_state": "idle", "info": [{
                     "id": 0, "diameter": 0.4, "type": "HS01", "p_t": 1, "c_t": 1}]},
             },
-            "ext": {"acme": {"vendor_sensor": {"ok": True}}},
+            "extensions": {"acme": {"vendor_sensor": {"ok": True}}},
         }})
         self.assertEqual(check_messages.problems, [])
 
@@ -1277,11 +1251,11 @@ class CheckMessagesTests(unittest.TestCase):
                                     for p in check_messages.problems), check_messages.problems)
 
         check_messages.problems.clear()
-        check_messages.message("unrelated vendor extension keys with author are accepted", {"print": {
+        check_messages.message("unrelated named extension keys with author are accepted", {"print": {
             "command": "push_status", "msg": 1,
-            "ext": {"acme": {"author": "someone", "authentication_mode": "local", "profile": "x",
-                             "diagnostics": {"file": "boot.log"}, "heater_relay": True,
-                             "relay_session": "generic"}}}})
+            "extensions": {"acme": {"author": "someone", "authentication_mode": "local",
+                                    "profile": "x", "diagnostics": {"file": "boot.log"},
+                                    "heater_relay": True, "relay_session": "generic"}}}})
         self.assertEqual(check_messages.problems, [])
 
         for ipcam, fragment in (
@@ -1305,16 +1279,16 @@ class CheckMessagesTests(unittest.TestCase):
                 self.assertTrue(any(fragment in p for p in check_messages.problems),
                                 check_messages.problems)
 
-        for extension in ({"tutk_server": "relay.example"}, {"agora_channel": "session-7"},
-                          {"vendor": {"brtc_token": "x"}},
-                          {"camera": {"relay_session": "abc"}},
-                          {"vendor": {"camera": {"file": "capture.jpg"}}},
-                          {"camera": {"tutkServer": "relay.example"}}):
-            with self.subTest(extension=extension):
+        for ipcam in ({"tutk_server": "relay.example"}, {"agora_channel": "session-7"},
+                      {"vendor": {"brtc_token": "x"}},
+                      {"camera": {"relay_session": "abc"}},
+                      {"vendor": {"camera": {"file": "capture.jpg"}}},
+                      {"camera": {"tutkServer": "relay.example"}}):
+            with self.subTest(ipcam=ipcam):
                 check_messages.problems.clear()
                 check_messages.message("bad vendor camera transport", {"print": {
-                    "command": "push_status", "msg": 1, "ext": {"acme": extension}}})
-                self.assertTrue(any("vendor camera transport or credential field is forbidden" in p
+                    "command": "push_status", "msg": 1, "ipcam": ipcam}})
+                self.assertTrue(any("forbidden vendor camera transport field" in p
                                     for p in check_messages.problems), check_messages.problems)
 
         check_messages.problems.clear()
@@ -1476,16 +1450,20 @@ class CheckMessagesTests(unittest.TestCase):
     def test_trace_replay_manifest_replacement_status_merge_and_slot_group(self):
         state = {"manifest": None, "status": None}
 
-        def manifest(flag):
-            return {"info": {
+        def manifest(flag, extensions=None):
+            info = {
                 "command": "get_capabilities", "result": 0,
                 "protocol_version": "1.1.0", "schema_version": "1.1.0",
                 "capabilities": {"flags": {"support_airflow_control": flag},
                                  "topology": {"tools": [{"id": "T0"}], "material_units": []}},
-            }}
+            }
+            if extensions is not None:
+                info["extensions"] = extensions
+            return {"info": info}
 
         check_messages.update_replay_state(state, "trace:1", 1,
-                                           {"direction": "printer_to_client", "message": manifest(True)})
+                                           {"direction": "printer_to_client",
+                                            "message": manifest(True, {"acme": {}, "spool_scale": {}})})
         self.assertTrue(state["manifest"]["capabilities"]["flags"]["support_airflow_control"])
         full = {"print": {
             "command": "push_status", "msg": 0, "sequence_id": "1",
@@ -1497,6 +1475,7 @@ class CheckMessagesTests(unittest.TestCase):
             },
             "ams": {"ams": [{"id": "0", "tray": [{"id": "0"}]}], "cfs": [2, 3]},
             "vir_slot": [{"id": "255"}],
+            "extensions": {"acme": {"filter_hours": 118}, "spool_scale": {"weight_g": 812}},
         }}
         check_messages.update_replay_state(state, "trace:2", 2,
                                            {"direction": "printer_to_client", "message": full})
@@ -1508,28 +1487,40 @@ class CheckMessagesTests(unittest.TestCase):
         self.assertEqual(check_messages.problems, [])
         self.assertEqual(state["status"]["ams"], {"ams": []})
         self.assertEqual(state["status"]["vir_slot"], [{"id": "255"}])
-        # A pushed manifest is a wholesale replacement, never merged with the earlier one.
-        replacement = manifest(False); replacement["info"]["capabilities"]["flags"]["support_new"] = True
+        # A nested extension diff keeps the other keys of its entry and the other extension.
+        ext_diff = {"print": {"command": "push_status", "msg": 1,
+                              "extensions": {"acme": {"purged_mm": 40}}}}
         check_messages.update_replay_state(state, "trace:4", 4,
+                                           {"direction": "printer_to_client", "message": ext_diff})
+        self.assertEqual(state["status"]["extensions"],
+                         {"acme": {"filter_hours": 118, "purged_mm": 40},
+                          "spool_scale": {"weight_g": 812}})
+        # A pushed manifest is a wholesale replacement, never merged with the earlier one; it also
+        # discards the state of an extension it no longer lists.
+        replacement = manifest(False, {"acme": {}})
+        replacement["info"]["capabilities"]["flags"]["support_cooling_filter"] = True
+        check_messages.update_replay_state(state, "trace:5", 5,
                                            {"direction": "printer_to_client", "message": replacement})
         self.assertFalse(state["manifest"]["capabilities"]["flags"]["support_airflow_control"])
-        self.assertTrue(state["manifest"]["capabilities"]["flags"]["support_new"])
+        self.assertTrue(state["manifest"]["capabilities"]["flags"]["support_cooling_filter"])
+        self.assertEqual(state["status"]["extensions"],
+                         {"acme": {"filter_hours": 118, "purged_mm": 40}})
         # A diff fills one storage child against the reconstructed total from the base.
         cam_total = {"print": {"command": "push_status", "msg": 1,
                                "device": {"cam": {"tl_free_kb": 10, "tl_total_kb": 20}}}}
-        check_messages.update_replay_state(state, "trace:5", 5,
+        check_messages.update_replay_state(state, "trace:6", 6,
                                            {"direction": "printer_to_client", "message": cam_total})
         self.assertEqual(check_messages.problems, [])
         cam_bad = {"print": {"command": "push_status", "msg": 1,
                              "device": {"cam": {"tl_free_kb": 30}}}}
-        check_messages.update_replay_state(state, "trace:6", 6,
+        check_messages.update_replay_state(state, "trace:7", 7,
                                            {"direction": "printer_to_client", "message": cam_bad})
         self.assertTrue(any("tl_free_kb 30 exceeds tl_total_kb 20" in p
                             for p in check_messages.problems), check_messages.problems)
 
         check_messages.problems.clear()
         no_base = {"manifest": None, "status": None, "files": {}}
-        check_messages.update_replay_state(no_base, "trace:7", 7,
+        check_messages.update_replay_state(no_base, "trace:8", 8,
                                            {"direction": "printer_to_client", "message": {"print": {
                                                "command": "push_status", "msg": 1,
                                                "print_percent": 44}}})
@@ -1538,7 +1529,7 @@ class CheckMessagesTests(unittest.TestCase):
         # A version-only manifest reply replaces the earlier manifest and drops all earlier permissions.
         version_only = {"info": {"command": "get_capabilities", "result": 0,
                                  "protocol_version": "1.1.0", "schema_version": "1.1.0"}}
-        check_messages.update_replay_state(state, "trace:8", 8,
+        check_messages.update_replay_state(state, "trace:9", 9,
                                            {"direction": "printer_to_client", "message": version_only})
         self.assertNotIn("capabilities", state["manifest"])
         self.assertEqual(check_messages.manifest_capabilities(state["manifest"]), {})
@@ -1547,7 +1538,7 @@ class CheckMessagesTests(unittest.TestCase):
         state["status"] = {"device": {"power": {"input_voltage_v": 230},
                                       "nozzle": {"reader_state": "idle",
                                                  "info": [{"id": 0}, {"id": 1}]}}}
-        check_messages.update_replay_state(state, "trace:9", 9, {"direction": "printer_to_client", "message": {
+        check_messages.update_replay_state(state, "trace:10", 10, {"direction": "printer_to_client", "message": {
             "print": {"command": "push_status", "msg": 1,
                       "device": {"power": {"input_voltage_v": 121},
                                  "nozzle": {"info": [{"id": 1}]}}}}})

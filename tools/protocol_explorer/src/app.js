@@ -2265,6 +2265,79 @@
     render();
   })();
 
+  /* ---------------- extensions ----------------
+     One printer with two extensions. The reader chooses which of them the client knows, and each message shows whose
+     every line is and whether that client reads it. */
+  D.extensions && (function extensions() {
+    const X = D.extensions;
+    const known = new Set(X.list.filter((x) => x.known).map((x) => x.name));
+    const HUES = ['--ch-ssdp', '--ch-ws'];
+    const hue = Object.fromEntries(X.list.map((x, i) => [x.name, `var(${HUES[i % HUES.length]})`]));
+    const tinted = (el, name) => { el.style.setProperty('--c', hue[name]); return el; };
+    $('#ext-lede').textContent = X.lede;
+    $('#ext-note').textContent = X.note;
+
+    // The message as lines of JSON, each with the extension it belongs to, if any. An object that holds no extension
+    // and fits stays on one line.
+    const spaced = (v) => JSON.stringify(v, null, 1).replace(/\n\s*/g, ' ');
+    function lines(value, key, indent, owner, end, out) {
+      const lead = '  '.repeat(indent) + (key === null ? '' : JSON.stringify(key) + ': ');
+      const own = key === 'extension' ? value.name : owner;
+      const text = spaced(value);
+      if (typeof value !== 'object' || value === null || (!/"extensions?":/.test(text) && key !== 'extension' && lead.length + text.length <= 52)) {
+        out.push([lead + (text === '{ }' ? '{}' : text) + end, own]);
+        return out;
+      }
+      out.push([lead + '{', own]);
+      const entries = Object.entries(value);
+      entries.forEach(([k, v], i) => lines(v, k, indent + 1, key === 'extensions' ? k : own, i < entries.length - 1 ? ',' : '', out));
+      out.push(['  '.repeat(indent) + '}' + end, own]);
+      return out;
+    }
+
+    const cards = X.messages.map((m) => {
+      const rows = lines(m.payload, null, 0, null, '', []).map(([text, owner], i, all) => {
+        const el = h('span', { class: 'ext-line' + (owner ? ' own' : ''), html: hlJSON(text) });
+        if (owner) {
+          tinted(el, owner);
+          if (!i || all[i - 1][1] !== owner) el.append(h('span', { class: 'ext-skip', text: 'ignored' }));
+        }
+        return { el, owner };
+      });
+      const off = m.off && h('p', { class: 'ext-off', text: m.off });
+      const card = h('div', { class: 'card ext-msg' }, h('h4', { text: m.title }), h('p', { class: 'note', text: m.sub }),
+        off, h('pre', { class: 'code', tabindex: 0, 'aria-label': m.title }, rows.map((r) => r.el)));
+      return { m, card, off, rows };
+    });
+    $('#ext-msgs').replaceChildren(...cards.map((c) => c.card));
+
+    const shows = h('ul', { class: 'ext-shows', 'aria-live': 'polite' });
+    $('#ext-side').replaceChildren(
+      h('div', { class: 'grp' }, h('h4', { text: 'The client knows' }), X.list.map((x) => {
+        const box = h('input', { type: 'checkbox', onchange: () => { known[box.checked ? 'add' : 'delete'](x.name); paint(); } });
+        box.checked = known.has(x.name);
+        return tinted(h('label', { class: 'ext-pick' }, box, h('span', {}, h('code', { class: 'nolink', text: x.name }), ' ', x.from)), x.name);
+      })),
+      h('div', { class: 'grp' }, h('h4', { text: 'So it can show' }), shows),
+      D.flows['use-an-extension'] ? h('button', { class: 'btn primary', type: 'button', text: `Play “${D.flows['use-an-extension'].title}”`, onclick: () => playFlow('use-an-extension') }) : null);
+
+    function paint() {
+      for (const { m, card, off, rows } of cards) {
+        for (const r of rows) if (r.owner) r.el.classList.toggle('skip', !known.has(r.owner));
+        if (off) off.hidden = known.has(m.needs);
+        card.classList.toggle('off', !!m.needs && !known.has(m.needs));
+      }
+      shows.replaceChildren(...X.always.map((t) => h('li', { text: t })),
+        ...X.list.filter((x) => known.has(x.name)).flatMap((x) => x.shows.map((t) => tinted(h('li', { class: 'own', text: t }), x.name))));
+    }
+    paint();
+
+    $('#ext-where').replaceChildren(
+      h('thead', {}, h('tr', {}, X.where.cols.map((c) => h('th', { text: c })))),
+      h('tbody', {}, X.where.rows.map((r) => h('tr', {}, r.map((c) => h('td', { html: c }))))));
+    $('#ext-rules').replaceChildren(...X.rules.map((r) => h('li', {}, h('span', { html: r.html }), ' ', specLink(r.href, r.link))));
+  })();
+
   /* ---------------- explanations ----------------
      Every field, command, route and glossary term the page names can be clicked for its full explanation. Code spans
      are matched whole; prose is matched for identifiers (a dot or an underscore in them) and for the glossary's
