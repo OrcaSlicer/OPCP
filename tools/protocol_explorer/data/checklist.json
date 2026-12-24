@@ -86,6 +86,10 @@
    {
     "id": "connected-11",
     "text": "Report what your firmware and your service print, and the commands sent to the firmware, in <code>console</code> (SHOULD): the latest entries in a full snapshot, and only the new ones in a diff, alone or beside changed fields. Send an answer of several lines as one entry, whole or not at all."
+   },
+   {
+    "id": "connected-12",
+    "text": "Optional named status fields have their documented shapes: stage fields, <code>device.settings</code>, <code>device.storage</code>, <code>device.power</code>, <code>device.filament_switches</code>, <code>device.links</code>, <code>device.firmware</code>, <code>device.mode</code>, <code>device.extension_modules</code>, <code>device.airflow</code>, nozzle reader, rack and per-nozzle fields including <code>material</code> and <code>flow_class</code>, <code>ipcam.recording</code>, <code>ipcam.virtual_camera</code>, <code>device.cam.has_timelapse_kit</code>, and the added <code>xcam</code> detector states and sensitivities."
    }
   ]
  },
@@ -141,6 +145,10 @@
    {
     "id": "controllable-13",
     "text": "If you report <code>support_air_purification</code> <code>1</code> or more, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on <code>print.close_air_filt</code>, and change nothing outside stage 66."
+   },
+   {
+    "id": "controllable-14",
+    "text": "The message schema defines shape-only request and reply fields for <code>print.set_airflow</code> (<code>mode</code>, optional <code>cooling_filter_enabled</code>) and <code>upgrade.consistency_confirm</code> (<code>src_id</code> <code>1</code>)."
    }
   ]
  },
@@ -196,6 +204,10 @@
    {
     "id": "printable-10",
     "text": "Carry out each job option on <code>print.project_file</code> and <code>print.gcode_file</code> whose flag you report (<code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code>, <code>nozzle_offset_cali</code>), report each step as its stage, and refuse one you do not offer with <code>-19</code>."
+   },
+   {
+    "id": "printable-13",
+    "text": "<code>print.project_file</code> and <code>print.gcode_file</code> carry optional <code>pa_profile_mode</code> and <code>external_change_assist</code> fields alongside their existing fields."
    }
   ]
  },
@@ -247,6 +259,14 @@
    {
     "id": "multi-material-11",
     "text": "Give every unit with <code>dryer</code> <code>true</code> its <code>dry_temp_min</code> and <code>dry_temp_max</code>; with <code>support_remote_dry</code>, accept <code>print.ams_filament_drying</code>, refuse a <code>temp</code> outside them with -19 and report <code>dry_status</code> and the other drying fields in <code>ams.ams[]</code>."
+   },
+   {
+    "id": "multi-material-12",
+    "text": "<code>print.ams_filament_setting</code> carries optional <code>cols</code> and <code>ctype</code>; status carries optional <code>ams.backup_groups[]</code>, unit <code>dry_fan1_on</code>/<code>dry_fan2_on</code> and <code>zone_info[]</code>; topology carries optional <code>zones[]</code>; <code>support_manual_multicolor</code>, <code>support_filament_setting_while_printing</code>, <code>support_filament_change_abort</code>, <code>support_filament_32_colors</code> and <code>support_zone_drying</code> are optional manifest flags."
+   },
+   {
+    "id": "multi-material-13",
+    "text": "The message schema defines shape-only request and reply fields for <code>print.ams_zone_drying</code> (<code>ams_id</code>, <code>zone_id</code>, <code>mode</code>, conditional <code>filament</code>/<code>temp</code>/<code>duration</code>, optional <code>rotate_tray</code>, <code>cooling_temp</code>)."
    }
   ]
  },
@@ -286,6 +306,10 @@
    {
     "id": "camera-8",
     "text": "If you record timelapses (<code>support_timelapse</code> <code>true</code>), answer <code>camera.ipcam_get_media_info</code> and <code>camera.ipcam_delete_oldest_timelapse</code> and report the room in <code>device.cam.tl_free_kb</code> and <code>tl_total_kb</code>."
+   },
+   {
+    "id": "camera-9",
+    "text": "<code>xcam</code> reports module states and <code>low</code>/<code>medium</code>/<code>high</code> or <code>null</code> sensitivities."
    }
   ]
  }

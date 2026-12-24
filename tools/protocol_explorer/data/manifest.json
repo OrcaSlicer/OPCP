@@ -86,14 +86,41 @@
      "support_aux_fan": true,
      "support_chamber_fan": true,
      "support_timelapse": true,
-     "support_ai_monitoring": null
+     "support_ai_monitoring": null,
+     "support_manual_multicolor": true,
+     "support_pa_profile_mode": true,
+     "support_external_change_assist": true,
+     "support_remote_liveview": false,
+     "support_remote_file_transfer": null,
+     "support_model_download": true,
+     "support_internal_storage_print": true,
+     "support_upgrade_kit": true,
+     "support_idle_heating_protection": true,
+     "support_internal_timelapse": true,
+     "support_xcam_pileup_detector": true,
+     "support_xcam_clump_detector": true,
+     "support_xcam_airprint_detector": true,
+     "support_xcam_plate_offset_switch": false,
+     "support_xcam_fod_check": null,
+     "support_xcam_model_movement_check": null,
+     "support_airflow_control": true,
+     "support_cooling_filter": true,
+     "support_zone_drying": true,
+     "support_consistency_recovery": true,
+     "support_filament_setting_while_printing": true,
+     "support_filament_change_abort": true,
+     "support_filament_32_colors": false
     },
     "topology": {
      "tools": [
       {
        "id": "T0",
        "part_fan": true,
-       "filament_sensor": true
+       "filament_sensor": true,
+       "material_support": {
+        "PLA": true,
+        "PETG": false
+       }
       }
      ],
      "material_units": [
@@ -107,14 +134,73 @@
        "dryer": true,
        "dry_temp_min": 45,
        "dry_temp_max": 65,
-       "rfid": true
+       "rfid": true,
+       "zones": [
+        {
+         "zone_id": 0,
+         "zone_slots": [
+          0,
+          1,
+          2
+         ],
+         "dryer": true,
+         "humidity_sensor": true
+        },
+        {
+         "zone_id": 1,
+         "zone_slots": [
+          3
+         ],
+         "dryer": true,
+         "dry_temp_min": 50,
+         "dry_temp_max": 65
+        },
+        {
+         "zone_id": 2,
+         "zone_slots": [
+          0,
+          1,
+          2,
+          3
+         ],
+         "dryer": false,
+         "humidity_sensor": true
+        }
+       ]
+      }
+     ],
+     "nozzle_racks": [
+      {
+       "id": "rack-a",
+       "kind": "shared",
+       "positions": [
+        {
+         "id": 0,
+         "tools": [
+          "T0"
+         ]
+        }
+       ]
       }
      ]
     },
     "machine_model": {
      "name": "Example Printer",
      "model_id": "Example-P1"
-    }
+    },
+    "calibration": {
+     "pa_auto_method": "standard"
+    },
+    "device_modes": [
+     "fdm",
+     "laser",
+     "cutting"
+    ],
+    "extension_types": [
+     "cutter",
+     "laser",
+     "fan"
+    ]
    }
   }
  },
@@ -176,6 +262,48 @@
    "link": [
     "04-status-reporting.md#command-gating",
     "Command gating"
+   ]
+  },
+  {
+   "id": "calibration",
+   "keys": [
+    "capabilities.calibration"
+   ],
+   "title": "Calibration",
+   "need": "Optional",
+   "reads": "A client, for informational calibration method",
+   "html": "Optional calibration detail: <code>pa_auto_method</code> is <code>standard</code>, <code>slot_aware</code> or <code>null</code>.",
+   "link": [
+    "06-filament.md#calibration-capability",
+    "Calibration capability"
+   ]
+  },
+  {
+   "id": "device-modes",
+   "keys": [
+    "capabilities.device_modes"
+   ],
+   "title": "Device modes",
+   "need": "Optional",
+   "reads": "A client, to know which operating modes the Printer supports",
+   "html": "Optional array of <code>fdm</code>, <code>laser</code> and <code>cutting</code>, the modes the Printer can operate in.",
+   "link": [
+    "04-status-reporting.md#device-modes-and-extension-modules",
+    "Device modes and extension modules"
+   ]
+  },
+  {
+   "id": "extension-types",
+   "keys": [
+    "capabilities.extension_types"
+   ],
+   "title": "Extension module types",
+   "need": "Optional",
+   "reads": "A client, to know which extension module kinds the Printer supports",
+   "html": "Optional array of <code>cutter</code>, <code>laser</code>, <code>fan</code> and <code>other</code>, the extension module kinds the Printer supports.",
+   "link": [
+    "04-status-reporting.md#device-modes-and-extension-modules",
+    "Device modes and extension modules"
    ]
   },
   {

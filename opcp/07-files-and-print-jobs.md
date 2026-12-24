@@ -139,6 +139,7 @@ The Slicer refuses to print or send over the LAN unless the Printer reports usab
 |---|---|---|---|
 | `sdcard` | boolean | print | `true` when the `gcodes` root can accept a job. A Slicer reads a full snapshot (`msg: 0`, or no `msg`) **without** this field as "no storage", so it MUST be present in every full snapshot. A diff carries it when it changes. |
 | `support_send_to_sd` | boolean | print | `true` when the Printer accepts files sent to its storage. It is also read from the `flags` of the `info.get_capabilities` reply; the last value seen wins. |
+| `device.storage.removable_state` | string | no | Removable storage state: `absent`, `ready`, `error`, `read_only` or `unknown`. |
 
 Free space is not part of the status: a client reads it with `files.space` before an upload ([Free space](#free-space)).
 
@@ -622,6 +623,7 @@ Two commands start a file that is already in the `gcodes` root. `print.project_f
 | `file` | string | yes | Path of the `.gcode.3mf` relative to `gcodes`; subdirectories are allowed. The Slicer strips a leading `/`. |
 | `filament_mapping` | array of objects | no | Per-print filament-to-slot assignment, as on [`print.gcode_file`](#printgcode_file). |
 | `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | Job options, each sent only when its flag offers it ([Job options](#job-options)). |
+| `pa_profile_mode`, `external_change_assist` | string, boolean | no | `pa_profile_mode` is `shared` or `per_nozzle`; `external_change_assist` is a boolean. |
 
 The command and its `param` are those of Bambu's printers. A Printer ignores Bambu's other fields, such as `url` and `ams_mapping`: the file is named by `file`, and the mapping is `filament_mapping`. While the job runs, the Printer reports the plate's `N` as `plate_idx` ([Job status](#job-status-in-printpush_status)).
 
@@ -654,6 +656,7 @@ The command and its `param` are those of Bambu's printers. A Printer ignores Bam
 | `filament_mapping[].slot_id` | integer | yes | 0–63 |
 | `filament_mapping[].extruder_id` | integer | when the slot reaches more than one tool | The tool that prints this filament, 0 to n − 1. Optional for a slot that reaches one tool, which then decides. Whenever it is present, the Printer refuses the start with `-19` if the slot cannot reach that tool. |
 | `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | Job options, as on `print.project_file` ([Job options](#job-options)). |
+| `pa_profile_mode`, `external_change_assist` | string, boolean | no | `pa_profile_mode` is `shared` or `per_nozzle`; `external_change_assist` is a boolean. |
 
 ### Job options
 

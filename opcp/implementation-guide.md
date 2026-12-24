@@ -210,7 +210,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Firmware update | `upgrade_state.new_version_state` `1`, no `dis_state`, a `status` neither in progress nor finished (status) | `upgrade.upgrade_confirm` `{src_id: 1}` | `upgrade_state.status`, `progress`; then `info.get_version` |
 | Mandatory update | `upgrade_state.force_upgrade` `true` (status) | `upgrade.upgrade_confirm` | `upgrade_state.status`, `progress` |
 
-`print_options` reports the state of the print-option switches ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)); the print cache has no status field. While `upgrade_state.status` is an in-progress value, the Printer SHOULD refuse a print start with `-19` ([Firmware and upgrade](05-commands.md#firmware-and-upgrade)). [Capability flags](04-status-reporting.md#capability-flags) defines every flag.
+`print_options` reports the state of the print-option switches ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)); the optional status field shape `device.settings.save_remote_print_file_to_storage` is defined in [Device settings](04-status-reporting.md#device-settings). While `upgrade_state.status` is an in-progress value, the Printer SHOULD refuse a print start with `-19` ([Firmware and upgrade](05-commands.md#firmware-and-upgrade)). [Capability flags](04-status-reporting.md#capability-flags) defines every flag.
 
 **Check it**
 
@@ -426,6 +426,58 @@ A Slicer plays the Printer's camera on the LAN and changes the camera and AI-det
 1. In a captured full snapshot, the `streams` URLs carry a routable address and no credentials.
 2. Fetch the snapshot URL twice with `curl`, once with `&_orca_frame=1` appended: two fresh images.
 3. Compare a print snapshot switch and a timelapse storage check with `golden/12_chamber_drying_camera` ([What each trace covers](13-conformance.md#what-each-trace-covers)).
+
+## Additional field shapes
+
+The message schema and the chapters define these optional fields with the shapes below.
+
+### Status and manifest fields
+
+| Field | Type | Meaning |
+|---|---|---|
+| `stg_cd`, `gcode_line_number` | integer | Seconds remaining in the current stage and current G-code line number ([Stage fields](04-status-reporting.md#stage-fields)). |
+| `print_options.idle_heating_protection` | boolean | Idle heating protection status field ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)). |
+| `device.settings.save_remote_print_file_to_storage` | boolean | Storage setting ([Device settings](04-status-reporting.md#device-settings)). |
+| `device.settings.door_open_check` | integer | `0`, `1` or `2` door-open behaviour ([Device settings](04-status-reporting.md#device-settings)). |
+| `device.settings.lamp_close_recheck` | boolean | Lamp-close AI monitoring check ([Device settings](04-status-reporting.md#device-settings)). |
+| `device.storage.print_medium`, `device.storage.removable_state` | string | Storage medium and removable-storage state ([Device hardware, power and links](04-status-reporting.md#device-hardware-power-and-links)). |
+| `device.upgrade_kit_installed`, `device.power.input_voltage_v`, `device.firmware.build_channel` | boolean, number, string | Upgrade kit, input voltage and firmware channel ([Device hardware, power and links](04-status-reporting.md#device-hardware-power-and-links)). |
+| `device.filament_switches[]`, `device.links[]` | array of object | Filament switches with routes, and toolhead or material-unit link states ([Device hardware, power and links](04-status-reporting.md#device-hardware-power-and-links)). |
+| `device.mode`, `device.extension_modules[]` | string, array of object | Device mode and extension module list ([Device modes and extension modules](04-status-reporting.md#device-modes-and-extension-modules)). |
+| `device.airflow` | object | Effective mode, filter selection, mode part lists and actuator parts ([Airflow](04-status-reporting.md#airflow)). |
+| `device.nozzle.reader_state`, `reading_count`, `reading_index` | string, integer | Nozzle reader state and position ([Nozzle status](04-status-reporting.md#nozzle-status)). |
+| `device.nozzle.info[].material`, `flow_class` | string or `null` | Optional nozzle material and flow class; unknown is `null` ([Nozzle status](04-status-reporting.md#nozzle-status)). |
+| `device.nozzle.info[].p_t`, `c_t`, `home_position`, `metadata_reliable`, `condition`, `thermal_state`, `wear_percent` | integer, object, boolean, string, number | Per-nozzle metadata ([Nozzle status](04-status-reporting.md#nozzle-status)). |
+| `device.nozzle.racks[]`, `device.nozzle.exchange` | array of object, object or null | Live rack occupancy and exchange state ([Nozzle status](04-status-reporting.md#nozzle-status), [Nozzle racks](06-filament.md#nozzle-racks)). |
+| `ipcam.recording`, `ipcam.virtual_camera` | boolean, string | Recording state and virtual-camera mode ([Advertising the camera in status](08-camera.md#advertising-the-camera-in-status)). |
+| `device.cam.has_timelapse_kit` | boolean | Optional timelapse-kit flag ([Timelapse storage](08-camera.md#timelapse-storage)). |
+| `device.cam.tl_free_kb`, `device.cam.tl_total_kb` | integer | Conditionally required storage-room pair ([Timelapse storage](08-camera.md#timelapse-storage)). |
+| `xcam` detector states and sensitivities | boolean, string or null | Module states, `halt_print_sensitivity`, and `low`/`medium`/`high` or `null` sensitivity fields ([Camera AI modules](08-camera.md#camera-ai-modules-xcam)). |
+| `ams.ams[].dry_fan1_on`, `dry_fan2_on`, `zone_info[]` | boolean, array of object | Unit drying fans and per-zone status ([Units](06-filament.md#units), [Drying zones](06-filament.md#drying-zones)). |
+| `ams.backup_groups[]` | array of object | Per-tool refill candidate slot groups ([Backup groups](06-filament.md#backup-groups)). |
+| `upgrade_state.consistency_request`, `upgrade_state.module_profiles[]` | boolean, array of object | Consistency request and firmware profile inventory ([Firmware update state](04-status-reporting.md#firmware-update-state), [Firmware module profiles](04-status-reporting.md#firmware-module-profiles)). |
+| `capabilities.calibration.pa_auto_method`, `capabilities.device_modes[]`, `capabilities.extension_types[]` | string or null, array of string | Optional manifest capabilities ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). |
+| Added `support_*` flags | boolean or null | Optional capability flags defined in [Capability flags](04-status-reporting.md#capability-flags), including `support_manual_multicolor`, `support_filament_setting_while_printing`, `support_filament_change_abort`, `support_filament_32_colors`, `support_zone_drying`, `support_airflow_control`, `support_cooling_filter`, `support_consistency_recovery`, `support_internal_timelapse`, `support_remote_liveview`, `support_remote_file_transfer`, `support_model_download`, `support_internal_storage_print`, `support_upgrade_kit`, `support_idle_heating_protection`, `support_pa_profile_mode`, `support_external_change_assist` and the `support_xcam_*` flags. |
+
+### Topology and filament shapes
+
+| Field | Type | Meaning |
+|---|---|---|
+| `topology.material_units[].zones[]` | array of object | `zone_id`, `zone_slots`, `dryer`, optional `dry_temp_min`, `dry_temp_max` and `humidity_sensor` ([Drying zones](06-filament.md#drying-zones)). |
+| `topology.nozzle_racks[]` | array of object | Static racks with `id`, `kind`, `positions[].id` and `positions[].tools` ([Nozzle racks](06-filament.md#nozzle-racks)). |
+| `topology.tools[].material_support` | object of boolean | Material names mapped to booleans ([Topology](06-filament.md#topology)). |
+| `ams_filament_setting.cols`, `ctype` | array of string, integer | Optional multicolour colours and type `0`, `1` or `2` ([Slot editing](06-filament.md#slot-editing)). |
+
+### Command shapes
+
+| Command | Fields | Reply |
+|---|---|---|
+| [`print.set_airflow`](05-commands.md#printset_airflow) | `mode` (`cooling`, `heating`, `exhaust` or `full_cooling`), optional `cooling_filter_enabled` | Plain ack |
+| [`print.ams_zone_drying`](06-filament.md#printams_zone_drying--dry-a-unit-zone) | `ams_id`, `zone_id`, `mode` (`0` or `1`); with `mode` `1`, `filament`, `temp` and `duration`; optional `rotate_tray` and `cooling_temp` | Plain ack |
+| [`upgrade.consistency_confirm`](05-commands.md#upgradeconsistency_confirm) | `src_id` `1` | Plain ack |
+| [`print.project_file`](07-files-and-print-jobs.md#printproject_file), [`print.gcode_file`](07-files-and-print-jobs.md#printgcode_file) | optional `pa_profile_mode` (`shared` or `per_nozzle`) and `external_change_assist` (boolean) | Plain ack |
+| [`print.print_option`](05-commands.md#printprint_option) | optional `idle_heating_protection` (`0` or `1`) | Plain ack |
+| [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | optional `cols` array of `RRGGBBAA` strings and `ctype` (`0` or `1` or `2`) | Successful reply: complete slot (SHOULD) |
 
 ## The minimal conforming Printer
 

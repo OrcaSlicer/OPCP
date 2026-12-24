@@ -1,0 +1,3 @@
+{"trace_id":"neg_safety_controls","step":1,"direction":"client_to_printer","tunnel":"lan","expected_result":"reject_schema","message":{"print":{"command":"print_option","sequence_id":"32601","idle_heating_protection":2}}}
+{"trace_id":"neg_safety_controls","step":2,"direction":"client_to_printer","tunnel":"lan","expected_result":"reject_schema","message":{"print":{"command":"print_option","sequence_id":"32602","idle_heating_protection":true}}}
+{"trace_id":"neg_safety_controls","step":3,"direction":"client_to_printer","tunnel":"lan","expected_result":"reject_schema","message":{"print":{"command":"print_option","sequence_id":"32603","idle_heating_protection":"on"}}}

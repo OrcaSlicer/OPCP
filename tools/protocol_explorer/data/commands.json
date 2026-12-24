@@ -715,7 +715,7 @@
      "result": 0
     }
    },
-   "notes": "Each field is a setting the Printer keeps for every job until it is changed again, offered by its own flag. The Slicer sends one option per request; a Printer reports each setting back in <code>print_options</code>.",
+   "notes": "Each field is a setting the Printer keeps for every job until it is changed again, offered by its own flag. The Slicer sends one option per request; a Printer reports each setting back in <code>print_options</code>. <code>idle_heating_protection</code> is <code>0</code> off or <code>1</code> on and is reported there as a boolean.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "one flag per field: <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code> (manifest or status); <code>nozzle_blob_detect</code> <code>support_nozzle_blob_detect</code>, <code>air_print_detect</code> <code>support_air_print_detect</code>, <code>air_purification</code> <code>support_air_purification</code> <code>1</code> or more (manifest) (<code>print.print_option</code>)",
@@ -747,6 +747,33 @@
    "levelName": "3 · Controllable",
    "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> with the manifest flags <code>support_aux_fan</code> and <code>support_chamber_fan</code> (<code>print.set_fan</code>)",
    "anchor": "05-commands.md#printset_fan",
+   "gateNote": ""
+  },
+  {
+   "name": "print.set_airflow",
+   "group": "Fans and lights",
+   "dir": "Slicer → Printer",
+   "purpose": "Selects an airflow mode and optionally the filter",
+   "req": {
+    "print": {
+     "command": "set_airflow",
+     "sequence_id": "20050",
+     "mode": "cooling",
+     "cooling_filter_enabled": true
+    }
+   },
+   "res": {
+    "print": {
+     "command": "set_airflow",
+     "sequence_id": "20050",
+     "result": 0
+    }
+   },
+   "notes": "<code>mode</code> is <code>cooling</code>, <code>heating</code>, <code>exhaust</code> or <code>full_cooling</code>; optional <code>cooling_filter_enabled</code> is a boolean.",
+   "level": "3",
+   "levelName": "3 · Controllable (optional)",
+   "gate": "",
+   "anchor": "05-commands.md#printset_airflow",
    "gateNote": ""
   },
   {
@@ -1000,6 +1027,32 @@
    "gateNote": ""
   },
   {
+   "name": "upgrade.consistency_confirm",
+   "group": "Firmware",
+   "dir": "Slicer → Printer",
+   "purpose": "Confirms consistency recovery",
+   "req": {
+    "upgrade": {
+     "command": "consistency_confirm",
+     "sequence_id": "20082",
+     "src_id": 1
+    }
+   },
+   "res": {
+    "upgrade": {
+     "command": "consistency_confirm",
+     "sequence_id": "20082",
+     "result": 0
+    }
+   },
+   "notes": "<code>src_id</code> <code>1</code> = Slicer.",
+   "level": "3",
+   "levelName": "3 · Controllable (optional)",
+   "gate": "",
+   "anchor": "05-commands.md#upgradeconsistency_confirm",
+   "gateNote": ""
+  },
+  {
    "name": "system.print_cache_set",
    "group": "System",
    "dir": "Slicer → Printer",
@@ -1056,7 +1109,7 @@
      "result": 0
     }
    },
-   "notes": "How the Slicer starts its jobs. <code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>; a project sent for one plate keeps that plate's number. <code>file</code> is the archive's path relative to the <code>gcodes</code> root. The Printer refuses a file that is not a <code>.gcode.3mf</code> and a plate the archive holds no G-code for, and reports the plate's N as <code>plate_idx</code> while the job runs. <code>filament_mapping</code> works as on <code>print.gcode_file</code>. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
+   "notes": "How the Slicer starts its jobs. <code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>; a project sent for one plate keeps that plate's number. <code>file</code> is the archive's path relative to the <code>gcodes</code> root. The Printer refuses a file that is not a <code>.gcode.3mf</code> and a plate the archive holds no G-code for, and reports the plate's N as <code>plate_idx</code> while the job runs. <code>filament_mapping</code> works as on <code>print.gcode_file</code>. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>. The <code>pa_profile_mode</code> field is <code>shared</code> or <code>per_nozzle</code>; <code>external_change_assist</code> is a boolean field.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
@@ -1092,7 +1145,7 @@
      "result": 0
     }
    },
-   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and <code>print.gcode_file</code> refuses one with -19. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
+   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and <code>print.gcode_file</code> refuses one with -19. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>. The <code>pa_profile_mode</code> field is <code>shared</code> or <code>per_nozzle</code>; <code>external_change_assist</code> is a boolean field.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
@@ -1535,7 +1588,7 @@
      "nozzle_temp_max": 270
     }
    },
-   "notes": "Address by <code>ams_id</code>/<code>slot_id</code> and ignore <code>tray_id</code>. Reply (SHOULD) with the complete slot as stored; a failure reply carries no slot fields. Then publish the new <code>ams</code> or <code>vir_slot</code>.",
+   "notes": "Address by <code>ams_id</code>/<code>slot_id</code> and ignore <code>tray_id</code>. Reply (SHOULD) with the complete slot as stored; a failure reply carries no slot fields. Then publish the new <code>ams</code> or <code>vir_slot</code>. Optional <code>cols</code> is an array of <code>RRGGBBAA</code> colours; optional <code>ctype</code> is <code>0</code> gradient, <code>1</code> segmented or <code>2</code> single.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_filament_slots</code> <code>true</code>",
@@ -1625,6 +1678,39 @@
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_remote_dry</code> <code>true</code>, for a unit whose topology entry has <code>dryer</code> <code>true</code>",
+   "gateNote": "",
+   "anchor": "05-commands.md#filament"
+  },
+  {
+   "name": "print.ams_zone_drying",
+   "group": "Filament",
+   "dir": "Slicer → Printer",
+   "purpose": "Starts or stops drying one zone of a unit",
+   "req": {
+    "print": {
+     "command": "ams_zone_drying",
+     "sequence_id": "20099",
+     "ams_id": 0,
+     "zone_id": 1,
+     "mode": 1,
+     "filament": "PLA",
+     "temp": 55,
+     "duration": 8,
+     "rotate_tray": false,
+     "cooling_temp": 45
+    }
+   },
+   "res": {
+    "print": {
+     "command": "ams_zone_drying",
+     "sequence_id": "20099",
+     "result": 0
+    }
+   },
+   "notes": "<code>ams_id</code> and <code>zone_id</code> address a unit and zone; <code>mode</code> is <code>0</code> to stop or <code>1</code> to dry for <code>duration</code> hours with <code>filament</code> and <code>temp</code>; optional <code>rotate_tray</code> and <code>cooling_temp</code>.",
+   "level": "5",
+   "levelName": "5 · Multi-material (optional)",
+   "gate": "",
    "gateNote": "",
    "anchor": "05-commands.md#filament"
   },

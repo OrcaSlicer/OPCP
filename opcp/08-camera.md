@@ -27,6 +27,8 @@ The Printer describes its camera in the `ipcam` object of the `print` body of `p
 | `resolution` | string | Optional | `720p` or `1080p`: the current capture resolution. |
 | `resolution_supported` | array of string | Optional | Resolutions the Printer accepts in `ipcam_resolution_set`. |
 | `ipcam_record` | string | Optional | `enable` / `disable`: record video while printing. |
+| `recording` | boolean | Optional | Whether the camera is recording now. |
+| `virtual_camera` | string | Optional | `enabled` / `disabled`: virtual camera mode. |
 | `timelapse` | string | Optional | `enable` / `disable`: timelapse capture. |
 | `ipcam_dev` | string | Optional | `"1"` camera present, `"0"` absent; a missing value counts as `"1"`. It does not gate playback. |
 | `rtsp_url` | string | Optional | An RTSP URL that a Slicer does not play from: put an RTSP stream in `streams` instead. Like the rest of `push_status`, every client reads it and may log and share it, so it MUST NOT carry credentials either ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)). |
@@ -246,6 +248,7 @@ Before a print that records a timelapse, a client may check that the Printer's t
 |---|---|---|---|
 | `device.cam.tl_free_kb` | integer | with `support_timelapse` `true` | Free room in the timelapse storage, KiB. |
 | `device.cam.tl_total_kb` | integer | with `support_timelapse` `true` | The size of the timelapse storage, KiB. |
+| `device.cam.has_timelapse_kit` | boolean | optional | The Printer has the timelapse hardware kit. |
 
 A Printer sends both in every full snapshot and in a diff when either changes. It MAY hold back a change of less than 1024 KiB until the next diff it sends, so that a timelapse being recorded does not fill the report stream.
 
@@ -367,6 +370,30 @@ A Printer MUST send each of these fields it reports with exactly the JSON type t
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31008","xcam":{"printing_monitor":true,"halt_print_sensitivity":"medium","first_layer_inspector":false}}}
 ```
+
+### Additional detector names and status field shapes
+
+The module-name vocabulary also includes these detectors:
+
+| Module name | Detector |
+|---|---|
+| `plate_offset_switch` | Plate-offset switch detection |
+| `fod_check` | Foreign-object debris check |
+| `model_movement_check` | Model-movement check |
+
+Optional `xcam` status field shapes for the added detector vocabulary:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `pileup_detector` | boolean | No | Purge-chute pile-up detection on or off |
+| `pileup_detector_sensitivity` | string or null | No | `low`, `medium` or `high`, or `null` |
+| `clump_detector` | boolean | No | Nozzle-clumping detection on or off |
+| `clump_detector_sensitivity` | string or null | No | `low`, `medium` or `high`, or `null` |
+| `airprint_detector` | boolean | No | Air-printing detection on or off |
+| `airprint_detector_sensitivity` | string or null | No | `low`, `medium` or `high`, or `null` |
+| `plate_offset_switch` | boolean | No | Plate-offset switch detection on or off |
+| `fod_check` | boolean | No | Foreign-object debris check on or off |
+| `model_movement_check` | boolean | No | Model-movement check on or off |
 
 ## Security considerations
 

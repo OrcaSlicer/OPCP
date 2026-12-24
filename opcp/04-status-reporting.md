@@ -401,6 +401,8 @@ Besides `command` and `msg` ([`print.push_status`](#printpush_status)), these ar
 |---|---|---|---|
 | `stg` | array of integer | no | Stage ids of the current job, in order; `stg_cur` is meaningful only while `stg` is non-empty |
 | `stg_cur` | integer | no | Current stage id (labels below), `255` or `-1` when idle |
+| `stg_cd` | integer | no | Seconds remaining in the current stage, `0` when unknown |
+| `gcode_line_number` | integer | no | Current G-code line number, `0` when unknown |
 
 `stg_cur` ids map to the labels below. While a Printer purifies the chamber air after a print, it reports `stg_cur` `66`, and a client may offer to skip the purification with [`print.close_air_filt`](05-commands.md#printclose_air_filt).
 
@@ -480,10 +482,44 @@ Every Printer reports its tools in `device.extruder`, a single-tool Printer incl
 | `device.nozzle.info` | array of object | **yes**, with `device.extruder` in a full snapshot | One entry per nozzle, at most 64; from a Printer with more than 15 tools, the entry of tool 0's nozzle alone. An empty list when the Printer has no nozzle to report. The entries need not be in `id` order |
 | `info[].id` | integer | **yes** | The nozzle's number, 0 to 63, which no other entry has. It is an index with no other meaning: a nozzle keeps its number for as long as the Printer knows it, through a swap, and the numbers need not run without gaps |
 | `info[].diameter` | number | **yes** | Millimetres, greater than 0, such as `0.4` |
-| `info[].type` | string | **yes** | A four-character code such as `HS01`, whose second character is the flow (`S` standard, `H` high flow) and whose last two are the material (`00` stainless steel, `01` hardened steel, `05` tungsten carbide); the material's name, `"brass"`, `"stainless_steel"`, `"hardened_steel"` or `"tungsten_carbide"`, when the flow is not known; `"N/A"` when the Printer does not know the nozzle |
+| `info[].type` | string | **yes** | A four-character code such as `HS01`, whose second character is the flow (`S` standard, `H` high flow) and whose last two are the material (`00` stainless steel, `01` hardened steel, `05` tungsten carbide); the material's name, `"brass"`, `"stainless_steel"`, `"hardened_steel"` or `"tungsten_carbide"`, when the code does not describe the flow; `"N/A"` when the type cannot express the known information or the Printer does not know the nozzle |
+| `info[].material` | string or null | no | Nozzle material, not filament material. A non-empty string, or `null` when unknown |
+| `info[].flow_class` | string or null | no | Nozzle flow class. A non-empty string, or `null` when unknown |
+| `info[].p_t` | integer | no | Accumulated nozzle printing time in seconds, `0` to `2147483647` |
+| `info[].c_t` | integer | no | Nozzle switch count, `0` to `2147483647` |
+| `info[].home_position` | object | no | The nozzle's home position in a rack: `{rack_id, position_id}` ([Nozzle racks](06-filament.md#nozzle-racks)). |
+| `info[].home_position.rack_id` | string | yes in `home_position` | Rack id, non-empty. |
+| `info[].home_position.position_id` | integer | yes in `home_position` | Position id, `0` or more. |
+| `info[].metadata_reliable` | boolean | no | Whether this nozzle's stored metadata is reliable. |
+| `info[].condition` | string | no | `normal`, `abnormal` or `unknown`; absent means unknown. |
+| `info[].thermal_state` | string | no | `idle`, `heating`, `holding` or `cooling`. |
+| `info[].wear_percent` | number | no | Normalized wear percentage, `0` to `100`. |
+| `device.nozzle.reader_state` | string | no | Nozzle reader state: `idle` or `refreshing` |
+| `device.nozzle.reading_count` | integer | no | Nozzle reader count, `0` to `15`. |
+| `device.nozzle.reading_index` | integer | no | Current nozzle reader position, `0` to `15`. |
+| `device.nozzle.racks` | array of object | no | Live physical rack and position state ([Nozzle racks](06-filament.md#nozzle-racks)). `[]` when no rack is present. |
+| `racks[].id` | string | yes in a rack | Rack id, non-empty. |
+| `racks[].position` | string | yes in a rack | Rack mechanism position: `center`, `a_top`, `b_top` or `unknown`. |
+| `racks[].state` | string | yes in a rack | `idle`, `centering_nozzle`, `centering_tool`, `calibrating`, `cutting`, `unlocking`, `lifting`, `placing`, `picking`, `locking` or `unknown`. |
+| `racks[].calibrated` | boolean | no | Whether the rack is calibrated. |
+| `racks[].positions` | array of object | yes in a rack | Live rack positions. |
+| `racks[].positions[].id` | integer | yes in a position | Position id, `0` or more. |
+| `racks[].positions[].occupied` | boolean | yes in a position | Whether a nozzle, identified or unidentified, occupies the dock. |
+| `racks[].positions[].nozzle_id` | integer | no | Occupying nozzle id `0`–`63`. |
+| `racks[].positions[].connected` | boolean | no | Whether the dock is electrically connected. |
+| `device.nozzle.exchange` | object or null | no | Nozzle exchange in progress: `{tool_id, source_nozzle_id?, target_nozzle_id?}`, or `null` when none. |
+| `exchange.tool_id` | string | yes in an exchange | Tool id `"T0"`, `"T1"`, …. |
+| `exchange.source_nozzle_id` | integer | no | Source nozzle id `0`–`63`. |
+| `exchange.target_nozzle_id` | integer | no | Target nozzle id `0`–`63`. |
+
+The material values are `brass`, `stainless_steel`, `hardened_steel` and `tungsten_carbide`. The flow classes are `standard`, `high_flow`, `tpu_high_flow` and `e3d_high_flow`. Both vocabularies are extensible: a Printer MAY send another non-empty string. A client that passes a value on MUST preserve an unfamiliar value and MUST NOT infer its properties. A brand name is not a nozzle material.
+
+The optional fields report material and flow independently. For each field, a client uses its value when present; `null` means unknown and MUST NOT be replaced with a value inferred from `type`. When a field is absent, a client may use the information that `type` expresses for it. Since `info` is an array, every update replaces each entry whole: an omitted field does not retain its value from an earlier entry.
+
+`type` remains required and may express less detail than the optional fields. A Printer MUST NOT send a `type` that contradicts a known `material` or `flow_class`. A material-only `type` does not assert that flow is unknown: it omits the flow when the code cannot represent the combination. A high-flow code may describe a more specific known high-flow class. When `type` cannot express any known material or flow, the Printer sends `"N/A"`; this does not make independently reported fields unknown. For example, `type` `"brass"` can accompany `material` `"brass"` and `flow_class` `"standard"`, and `"N/A"` can accompany an unfamiliar material. An explicit unknown in an optional field takes precedence over `type` for that field.
 
 - A full snapshot carries both `device.extruder` and `device.nozzle`, or neither. A Printer sends `device.nozzle` whole in every full snapshot that carries `device.extruder`, and in every diff in which an entry changes, comes or goes; a diff may carry either block alone. It withdraws the two blocks only together, with a full snapshot that leaves both out. A swap that only moves nozzles between the tools and the spares changes no entry: it shows as a change of `hnow` in `device.extruder`.
-- The `hnow` of each tool with a nozzle mounted names an entry of the `device.nozzle` last sent, the one in the same report included, and no two tools name the same entry. An entry that no tool names is a spare. OPCP 1.1 reports neither where a spare sits nor which tools can take it.
+- The `hnow` of each tool with a nozzle mounted names an entry of the `device.nozzle` last sent, the one in the same report included, and no two tools name the same entry. An entry that no tool names is a spare.
 - A Printer whose nozzles stay on their tools numbers each nozzle as its tool, so that each tool's `hnow` is its own number.
 - A client that finds a tool's `hnow` naming no entry shows that tool's nozzle as unknown, and keeps the rest of the block.
 
@@ -505,6 +541,12 @@ Tool 1 then swaps nozzle 1 for nozzle 3. No entry changes, so the diff carries `
 
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31011","device":{"extruder":{"state":2,"info":[{"id":0,"temp":25,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0},{"id":1,"temp":25,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":3}]}}}}
+```
+
+A nozzle reader update with the optional reader and telemetry fields:
+
+```json
+{"print":{"command":"push_status","msg":1,"sequence_id":"31012","device":{"nozzle":{"reader_state":"refreshing","reading_count":4,"reading_index":1,"info":[{"id":0,"diameter":0.4,"type":"HS01","p_t":123456,"c_t":42},{"id":1,"diameter":0.4,"type":"HS01"},{"id":2,"diameter":0.4,"type":"HH01"},{"id":3,"diameter":0.6,"type":"HS00"}]}}}}
 ```
 
 ### Filament change progress
@@ -561,7 +603,6 @@ A Printer leaves out the string field of a fan it does not have or does not show
 | `support_send_to_sd` | boolean | **print** | The Printer accepts files sent to its storage ([Capability flags](#capability-flags)) |
 | `support_bed_leveling` | integer | no | 0 none, 1 on/off, 2 automatic; 1 or more: `print.calibration` bit 1 levels the bed, and a print start takes `auto_bed_leveling` ([Capability flags](#capability-flags)) |
 | Other `support_*` | boolean | no | The flags of [Capability flags](#capability-flags) |
-| `flag3` | integer | no | Bit field. SHOULD be omitted |
 
 ### Errors
 
@@ -609,6 +650,22 @@ The [error-dialog commands](05-commands.md#error-dialog) answer the status condi
 | `upgrade_state.err_code` | integer | no | Last update error |
 | `upgrade_state.module`, `upgrade_state.message`, `upgrade_state.ota_new_version_number` | string | no | Display data |
 | `upgrade_state.new_ver_list` | array | no | `{name, cur_ver, new_ver}` per module |
+| `upgrade_state.consistency_request` | boolean | no | Consistency recovery request. |
+| `upgrade_state.module_profiles` | array | no | Module profile inventory and selection ([Firmware module profiles](#firmware-module-profiles)). |
+
+### Firmware module profiles
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `upgrade_state.module_profiles` | array | no | Firmware profile inventory and selection. |
+| `upgrade_state.module_profiles[].module` | string | yes | Module id. |
+| `upgrade_state.module_profiles[].profiles` | array | yes | The selectable profiles of this module, each `{id, name, version}`. |
+| `upgrade_state.module_profiles[].profiles[].id` | string | yes | Profile id. |
+| `upgrade_state.module_profiles[].profiles[].name` | string | yes | Display name of the profile. |
+| `upgrade_state.module_profiles[].profiles[].version` | string | yes | Version string of the profile. |
+| `upgrade_state.module_profiles[].selected_id` | string or null | yes | The id of the selected profile, or `null` when none is selected. |
+| `upgrade_state.module_profiles[].running_id` | string or null | yes | The id of the running profile, or `null` when none is running. |
+| `upgrade_state.module_profiles[].state` | string | yes | `idle` or `switching`. |
 
 ### Homed axes and print options
 
@@ -616,7 +673,7 @@ The [error-dialog commands](05-commands.md#error-dialog) answer the status condi
 |---|---|---|---|
 | `homed_axes` | string | no | The axes that are homed, as the lowercase letters `x`, `y` and `z` in that order; `""` when none is. Homing an axis adds its letter. Turning the motors off ([`print.motors_off`](05-commands.md#printmotors_off), or the firmware's own command) and a firmware restart remove them |
 | `home_state` | string | no | The outcome of [`print.home`](05-commands.md#printhome): `"homing"` from the moment the Printer accepts it until homing ends, then `"idle"`, or `"failed"` until the next `print.home`; `"idle"` before any homing. A Printer that accepts `print.home` MUST send it. It reports `"failed"` also when the firmware disconnects or restarts during homing |
-| `print_options` | object | no | The setting in effect of each print option the Printer offers and can read back, keyed by its [`print.print_option`](05-commands.md#printprint_option) field: the booleans `auto_recovery`, `sound_enable`, `nozzle_blob_detect`, `filament_tangle_detect`, `auto_switch_filament` and `air_print_detect`, and `air_purification` as its integer `0` to `2` |
+| `print_options` | object | no | The setting in effect of each print option the Printer offers and can read back, keyed by its [`print.print_option`](05-commands.md#printprint_option) field: the booleans `auto_recovery`, `sound_enable`, `nozzle_blob_detect`, `filament_tangle_detect`, `auto_switch_filament`, `air_print_detect` and `idle_heating_protection`, and `air_purification` as its integer `0` to `2` |
 
 - A Printer that sends any of these fields MUST send it in every full snapshot, and in a diff whenever it changes. A diff carries only the `print_options` keys that changed ([Full snapshots and diffs](#full-snapshots-and-diffs)).
 - When homing ends, `homed_axes` reports the homed axes.
@@ -628,6 +685,77 @@ A diff after homing, from a Printer whose prompt sound was just turned off:
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31004","homed_axes":"xyz","home_state":"idle","print_options":{"sound_enable":false}}}
 ```
+
+### Device settings
+
+`device.settings` is an optional open object with no required children. Each named field below is an optional report of one Printer setting.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `device.settings.save_remote_print_file_to_storage` | boolean | no | Whether files printed from a vendor's cloud service stay on the Printer's storage |
+| `device.settings.door_open_check` | integer | no | Door-open behaviour: `0` ignore, `1` warn, `2` pause the print |
+| `device.settings.lamp_close_recheck` | boolean | no | Whether turning the lamp off during a task risks disrupting AI monitoring |
+
+
+### Device hardware, power and links
+
+Optional named status fields report the print storage medium, removable storage state, upgrade kit, power supply, filament switches and routes, component links, and firmware channel.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `device.storage.print_medium` | string | no | Print medium: `internal`, `removable`, `other` or `unknown`. |
+| `device.storage.removable_state` | string | no | Removable storage state: `absent`, `ready`, `error`, `read_only` or `unknown`. |
+| `device.upgrade_kit_installed` | boolean | no | Whether an upgrade kit is installed. |
+| `device.power` | object | no | Open power object; `input_voltage_v` is optional. |
+| `device.power.input_voltage_v` | number | no | Positive input voltage in volts. |
+| `device.filament_switches` | array of object | no | Physical filament switches present or known. |
+| `device.filament_switches[].id` | string | yes | Non-empty switch id. |
+| `device.filament_switches[].installed` | boolean | yes | Whether the switch is installed. |
+| `device.filament_switches[].calibration` | string | yes | `idle`, `running` or `unknown`. |
+| `device.filament_switches[].routes` | array of object | yes | Routes of the switch. |
+| `device.filament_switches[].routes[].port` | string | yes | Non-empty port name. |
+| `device.filament_switches[].routes[].filament_present` | boolean | no | Whether filament is present on the route when known. |
+| `device.links` | array of object | no | Link states. |
+| `device.links[].kind` | string | yes | `toolhead` or `material_unit`. |
+| `device.links[].id` | string | yes | Non-empty link/component id. |
+| `device.links[].state` | string | yes | `online`, `offline`, `fault` or `unknown`. |
+| `device.firmware` | object | no | Open firmware object; `build_channel` is optional. |
+| `device.firmware.build_channel` | string | no | `engineering` or `production`. |
+
+### Device modes and extension modules
+
+Optional status fields report the current device mode and installed extension modules.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `device.mode` | string | no | Current device mode: `fdm`, `laser`, `cutting` or `unknown`. |
+| `device.extension_modules` | array of object | no | Extension modules present or known. |
+| `device.extension_modules[].id` | string | yes | Non-empty module id. |
+| `device.extension_modules[].kind` | string | yes | `cutter`, `laser`, `fan` or `other`. |
+| `device.extension_modules[].model` | string | no | Display model. |
+| `device.extension_modules[].mount_state` | string | no | `not_mounted`, `mounted`, `missing_module` or `missing_cable`. |
+| `device.extension_modules[].calibration_state` | string | no | Calibration category: `none`, `initial` or `mount`. |
+
+### Airflow
+
+`device.airflow` is an optional open object reporting the effective airflow mode, the filter selection and the actuator parts. A door uses `kind` `damper`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `device.airflow.mode` | string | no | Effective mode: `cooling`, `heating`, `exhaust`, `full_cooling` or `unknown`. |
+| `device.airflow.cooling_filter_enabled` | boolean | no | Whether the airflow filter is enabled. |
+| `device.airflow.modes` | array of object | no | Airflow modes with `{mode, manual_parts, off_parts}`. |
+| `device.airflow.modes[].mode` | string | yes | `cooling`, `heating`, `exhaust` or `full_cooling`. |
+| `device.airflow.modes[].manual_parts` | array of string | yes | Part ids run manually in this mode. |
+| `device.airflow.modes[].off_parts` | array of string | yes | Part ids forced off in this mode. |
+| `device.airflow.parts` | array of object | no | Actuator parts; a door uses `kind` `damper`. |
+| `device.airflow.parts[].id` | string | yes | Non-empty part id. |
+| `device.airflow.parts[].kind` | string | yes | `fan` or `damper`; a door uses `damper`. |
+| `device.airflow.parts[].function` | string | yes | Actuator function: `controller`, `recirculation`, `filter`, `chamber_damper`, `recirculation_damper`, `top_damper` or `other`. |
+| `device.airflow.parts[].tool_id` | string | no | Tool id `"T0"`, `"T1"`, … for a tool-specific part. |
+| `device.airflow.parts[].state_percent` | integer | no | Effective actuator percentage, `0` to `100`. |
+| `device.airflow.parts[].min_percent` | integer | no | Lowest percentage, `0` to `100`. |
+| `device.airflow.parts[].max_percent` | integer | no | Highest percentage, `0` to `100`. |
 
 ### Console output
 
@@ -676,9 +804,10 @@ A diff with a command and its answer, an answer of three lines, a move that the 
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `ams`, `vir_slot` | object, array | no | Level 5, the slot group ([The slot group](06-filament.md#the-slot-group)). `ams.ams[]` lists the units present with their trays, and `vir_slot[]` holds one spool holder per tool. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit |
-| `ipcam`, `xcam` | object | no | Defined in [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status) and [Camera AI modules](08-camera.md#camera-ai-modules-xcam) |
+| `ams`, `vir_slot` | object, array | no | Level 5, the slot group ([The slot group](06-filament.md#the-slot-group)). `ams.ams[]` lists the units present with their trays, including optional `dry_fan1_on` and `dry_fan2_on` ([Units](06-filament.md#units)) and optional `zone_info[]` ([Drying zones](06-filament.md#drying-zones)), and `vir_slot[]` holds one spool holder per tool. A Printer that implements level 5 MUST send the group in every full snapshot, also without a multi-material unit |
+| `ipcam`, `xcam` | object | no | Defined in [Advertising the camera in status](08-camera.md#advertising-the-camera-in-status) and [Camera AI modules](08-camera.md#camera-ai-modules-xcam). `ipcam.recording` reports active recording state, `ipcam.virtual_camera` reports virtual-camera mode; `xcam` carries detector states and sensitivities, with `spaghetti_detector` as the alias of `printing_monitor` |
 | `device.cam.tl_free_kb`, `device.cam.tl_total_kb` | integer | no | The free and the total room, in KiB, of the storage the Printer saves timelapse videos to, from a Printer that offers the timelapse storage check ([Timelapse storage](08-camera.md#timelapse-storage)) |
+| `device.cam.has_timelapse_kit` | boolean | no | The Printer has the timelapse hardware kit ([Timelapse storage](08-camera.md#timelapse-storage)) |
 | `s_obj` | array of integer | no | The objects of the current job that the Printer skips, by their `identify_id` in the job's project, which [`print.skip_objects`](05-commands.md#printskip_objects) takes ([Objects of a job](07-files-and-print-jobs.md#objects-of-a-job)), the whole list each time; `[]` when it skips none, such as after a new job starts. A client replaces its list with each one it receives and shows those objects as skipped |
 | `cali_version` | integer | no | Version of the Printer's pressure-advance table, at the top level of the `print` object, changed whenever the table changes. `0` or more: the Printer keeps a table and accepts `print.extrusion_cali_get`, `print.extrusion_cali_set` and `print.extrusion_cali_del`; a client reads the whole table again on each change. Absent means no table ([Calibration](05-commands.md#calibration)) |
 | `extensions` | object | no | The live state of the Printer's extensions, one object per extension under its name ([The `extensions` object](12-versioning.md#the-extensions-object)). OPCP defines no key inside an extension |
@@ -783,6 +912,9 @@ Fields marked **yes** in the table below MUST be in every manifest. The `info.ge
 | `protocol_version`, `schema_version` | string | yes | `"1.1.0"`, three dotted numbers. Informational |
 | `agent_id` | string | no | Implementation id |
 | `capabilities.flags` | object | no | Feature flags named `support_` followed by lower-case letters, digits and `_`, valued boolean, integer, object or `null`. [Capability flags](#capability-flags) defines each flag, and [Command gating](#command-gating) gives the commands they gate |
+| `capabilities.calibration` | object | no | Optional calibration capabilities: `pa_auto_method` is `standard`, `slot_aware` or `null` ([Capability advertisement](06-filament.md#capability-advertisement)) |
+| `capabilities.device_modes` | array of string | no | Optional array of `fdm`, `laser` and `cutting` ([Device modes and extension modules](#device-modes-and-extension-modules)) |
+| `capabilities.extension_types` | array of string | no | Optional array of `cutter`, `laser`, `fan` and `other` ([Device modes and extension modules](#device-modes-and-extension-modules)) |
 | `capabilities.topology` | object | for level 5 | The hardware: the tools, the units and which tools each unit can feed ([Topology](06-filament.md#topology)). A Printer that implements level 5 MUST send it; status names units and tools only by id |
 | `capabilities.machine_model` | object | no | `{name, model_id}`, the printer's model as its operator declared it. A client takes the Printer's model from a non-empty `model_id`, which follows the rules for `model_id` in [Device identity](01-discovery.md#device-identity) and SHOULD equal the one discovery carries: it looks the value up among the models it knows, and one it does not recognise leaves the Printer's model unknown, even when discovery named a known one, so the client makes no model check before a print. An absent or empty `model_id` leaves the model as it was. `name` is informational |
 | `extensions` | object | no | Every extension the Printer has, one object per extension under its name, with the extension's capabilities ([The `extensions` object](12-versioning.md#the-extensions-object)). OPCP defines no key inside an extension |
@@ -833,6 +965,14 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | Flag | Type | What it says about the Printer |
 |---|---|---|
 | `support_filament_slots` | boolean, manifest | Stores slot records and accepts [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) ([Capability advertisement](06-filament.md#capability-advertisement)) |
+| `support_manual_multicolor` | boolean, manifest | Manual multicolour metadata `cols` and `ctype` on [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record). |
+| `support_filament_setting_while_printing` | boolean, manifest | Filament setting while printing capability. |
+| `support_filament_change_abort` | boolean, manifest | Filament change abort capability. |
+| `support_filament_32_colors` | boolean, manifest | 32-colour filament capability. |
+| `support_airflow_control` | boolean, manifest | Airflow control capability. |
+| `support_cooling_filter` | boolean, manifest | Cooling filter capability. |
+| `support_zone_drying` | boolean, manifest | Zone drying capability. |
+| `support_consistency_recovery` | boolean, manifest | Consistency recovery capability. |
 | `support_fms` | boolean, manifest | Bridges the physical filament commands: `print.ams_change_filament`, `print.ams_control`, `print.ams_user_setting`, `print.ams_get_rfid` and `print.auto_stop_ams_dry` ([Loading, unloading and box control](06-filament.md#loading-unloading-and-box-control)) |
 | `support_filament_mapping` | boolean, manifest | Accepts `filament_mapping` on `print.project_file` and `print.gcode_file` ([Per-print filament mapping](06-filament.md#per-print-filament-mapping)) |
 | `support_remote_dry` | boolean, manifest | Accepts [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) for every unit whose `material_units[]` entry has `dryer` `true` |
@@ -845,10 +985,23 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_chamber_temp_edit` | boolean, or `{min, max}` in the manifest; in `push_status` with `support_chamber_temp_edit_range` `[min, max]` | Accepts `print.set_ctt` within the range |
 | `support_aux_fan`, `support_chamber_fan` | boolean, manifest | Has the auxiliary or the chamber fan, which [`print.set_fan`](05-commands.md#printset_fan) sets as `fan_index` `2` or `3` |
 | `support_timelapse` | boolean | Records timelapses, reported in `ipcam.timelapse`; accepts `camera.ipcam_timelapse`, which turns recording on and off for jobs that do not say, and the `timelapse` job option ([Job options](07-files-and-print-jobs.md#job-options)), and answers the timelapse storage check ([Camera control commands](08-camera.md#camera-control-commands), [Timelapse storage](08-camera.md#timelapse-storage)) |
+| `support_remote_liveview` | boolean, manifest | Remote live view ([Camera](08-camera.md#other-camera-signals)) |
+| `support_remote_file_transfer` | boolean, manifest | Remote file transfer ([Files and print jobs](07-files-and-print-jobs.md#file-commands-and-transfers)) |
+| `support_model_download` | boolean, manifest | Model download |
+| `support_internal_storage_print` | boolean, manifest | Printing from internal storage. |
+| `support_upgrade_kit` | boolean, manifest | Upgrade kit support. |
+| `support_internal_timelapse` | boolean, manifest | Internal timelapse recording capability ([Timelapse storage](08-camera.md#timelapse-storage)) |
 | `support_first_layer_inspect`, `support_ai_monitoring`, `support_build_plate_marker_detect` | boolean | Accepts `xcam.xcam_control_set` for `first_layer_inspector`, `printing_monitor` and `buildplate_marker_detector` respectively |
+| `support_xcam_pileup_detector` | boolean, manifest | XCAM `pileup_detector` capability ([Camera AI modules](08-camera.md#camera-ai-modules-xcam)) |
+| `support_xcam_clump_detector` | boolean, manifest | XCAM `clump_detector` capability ([Camera AI modules](08-camera.md#camera-ai-modules-xcam)) |
+| `support_xcam_airprint_detector` | boolean, manifest | XCAM `airprint_detector` capability ([Camera AI modules](08-camera.md#camera-ai-modules-xcam)) |
+| `support_xcam_plate_offset_switch` | boolean, manifest | XCAM `plate_offset_switch` capability ([Camera AI modules](08-camera.md#camera-ai-modules-xcam)) |
+| `support_xcam_fod_check` | boolean, manifest | XCAM `fod_check` capability ([Camera AI modules](08-camera.md#camera-ai-modules-xcam)) |
+| `support_xcam_model_movement_check` | boolean, manifest | XCAM `model_movement_check` capability ([Camera AI modules](08-camera.md#camera-ai-modules-xcam)) |
 | `support_lidar_calibration` | boolean | With `support_ai_monitoring`: accepts `print.calibration` bit 0 |
 | `support_nozzle_blob_detect`, `support_air_print_detect` | boolean, manifest | Accepts `print.print_option` `nozzle_blob_detect` and `air_print_detect` respectively |
 | `support_auto_recovery_step_loss`, `support_prompt_sound`, `support_filament_tangle_detect`, `support_filament_backup` | boolean | Accepts `print.print_option` `auto_recovery`, `sound_enable`, `filament_tangle_detect` and `auto_switch_filament` respectively |
+| `support_idle_heating_protection` | boolean, manifest | Idle heating protection; [`print.print_option`](05-commands.md#printprint_option) `idle_heating_protection` and `print_options.idle_heating_protection` ([Homed axes and print options](#homed-axes-and-print-options)) |
 | `support_update_remain` | boolean | Accepts `print.ams_user_setting` `calibrate_remain_flag` |
 | `support_1080dpi` | boolean | Accepts `camera.ipcam_resolution_set` `"1080p"` |
 | `support_cloud_print_only` | boolean | Accepts prints only through a vendor's cloud service; a client does not upload over the LAN |
@@ -859,6 +1012,8 @@ Each flag says the Printer has a feature, and for most of them which command or 
 | `support_save_remote_print_file_to_storage` | boolean | Accepts `system.print_cache_set` |
 | `support_skip_objects` | boolean, manifest | Skips objects of a running `print.project_file` job on [`print.skip_objects`](05-commands.md#printskip_objects), by their `identify_id`, and reports them in `s_obj` |
 | `support_pa_calibration` | integer, manifest | `0` none, `1` on/off, `2` automatic. `1` or more: runs pressure-advance calibration, accepting [`print.extrusion_cali`](05-commands.md#printextrusion_cali) and `print.extrusion_cali_get_result`, and a print start takes `extrude_cali_flag` `0` and `1`, and `2` at `2` ([Job options](07-files-and-print-jobs.md#job-options)) |
+| `support_pa_profile_mode` | boolean, manifest | The `pa_profile_mode` field on [`print.project_file`](07-files-and-print-jobs.md#printproject_file) and [`print.gcode_file`](07-files-and-print-jobs.md#printgcode_file) |
+| `support_external_change_assist` | boolean, manifest | The `external_change_assist` field on [`print.project_file`](07-files-and-print-jobs.md#printproject_file) and [`print.gcode_file`](07-files-and-print-jobs.md#printgcode_file) |
 | `support_flow_ratio_calibration` | boolean, manifest | Runs flow-ratio calibration: accepts [`print.flowrate_cali`](05-commands.md#printflowrate_cali) and `print.flowrate_get_result` |
 | `support_door_check` | boolean, manifest | Senses its door opening, and accepts [`system.set_door_stat`](05-commands.md#systemset_door_stat) |
 | `support_tool_select` | boolean, manifest | Has two to fifteen tools, each reachable with [`print.select_extruder`](05-commands.md#printselect_extruder) (below) |
