@@ -77,7 +77,7 @@
    "keys": [
     "console output"
    ],
-   "html": "The lines that the printer firmware and the Printer's own service print, reported in status <code>console</code> for clients that show a console (<a href=\"04-status-reporting.md#console-output\">Console output</a>)."
+   "html": "What the printer firmware and the Printer's own service print, and the commands sent to the firmware, reported in status <code>console</code> for clients that show a console, one entry for each thing printed or sent in one go (<a href=\"04-status-reporting.md#console-output\">Console output</a>)."
   },
   {
    "term": "Device id",

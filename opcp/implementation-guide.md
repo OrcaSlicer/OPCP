@@ -86,7 +86,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 
 | Field or message | Type | Keyword | Specified in |
 |---|---|---|---|
-| `print.push_status` full snapshot, `msg` `0`: the first report after start-up, after a reset of the state source and after a lost diff | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
+| `print.push_status` full snapshot, `msg` `0`: the first report after start-up, after a reset of the state source and after a lost diff that carried more than `console` | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
 | Diffs, `msg` `1`: absolute values, arrays but `console` complete, a value cleared by sending it empty | object | MUST | [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) |
 | `result` in a report | — | MUST NOT | [`print.push_status`](04-status-reporting.md#printpush_status) |
 | `sequence_id` of a report of state: Printer band `30000`–`999999999`, normally one value per report from one counter. Of the idle keep-alive: none | string of digits | SHOULD | [`sequence_id`](03-message-envelope.md#sequence_id) |
@@ -102,7 +102,7 @@ A Slicer connects with the access code, receives live state, temperatures and pr
 | `device.extruder` with every tool, numbered 0 to n − 1, and `device.nozzle` with every nozzle the Printer knows, each tool's `hnow` naming the one mounted on it, a diameter above 0 and `type` `"N/A"` for a nozzle the Printer does not know, a single tool included; both blocks whole in every full snapshot, or neither, through a firmware restart too, and each in every diff that changes it; tool 0 and its nozzle, if any, alone above 15 tools | object | MUST | [Tool status](04-status-reporting.md#tool-status), [Nozzle status](04-status-reporting.md#nozzle-status) |
 | `job_id`; `task_id`, `subtask_id`, `project_id` and `profile_id`, the task ids of a vendor's cloud service; `net` | — | SHOULD NOT | [Field registry](04-status-reporting.md#field-registry) |
 | `homed_axes`, and `print_options` for each option whose setting the Printer can read back, in every full snapshot and in a diff when they change | string, object | SHOULD | [Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options) |
-| `console`: the latest lines in a full snapshot, and new lines alone in a diff; left out when there is no line | array of object | SHOULD | [Console output](04-status-reporting.md#console-output) |
+| `console`, what is printed and the commands sent to the firmware: the latest entries in a full snapshot, and only the new ones in a diff; left out when there is no entry | array of object | SHOULD | [Console output](04-status-reporting.md#console-output) |
 | `wifi_signal` (`"-52dBm"`) | string | optional | [Connectivity](04-status-reporting.md#connectivity) |
 | `{"event":{"event":"client.disconnected"}}` before an orderly shutdown | event | SHOULD | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
 
@@ -152,7 +152,7 @@ Nothing beyond level 2: every command arrives on the LAN session.
 | Every command that the Printer sends on to the printer firmware | The reply as soon as the command was successfully sent to the firmware, never waiting for its result; a failure only when the command was not sent and never will be | MUST | [Firmware commands](03-message-envelope.md#firmware-commands) |
 | `print.set_fan` `{fan_index, speed}`, for a fan the Printer declares | `fan_index` `1` the current tool's part-cooling fan, `2` auxiliary, `3` chamber fan; `speed` a percentage the Printer rounds to its fan's steps; plain ack, `-19` for a fan the Printer does not have | MUST | [`print.set_fan`](05-commands.md#printset_fan) |
 | `print.close_air_filt`, from a Printer that reports `support_air_purification` `1` or more | During stage `66`, the purification stopped and a plain ack; outside it, nothing changed (MUST) and `-19` (SHOULD) | MUST | [`print.close_air_filt`](05-commands.md#printclose_air_filt) |
-| `print.emergency_stop`, and `print.gcode_line` containing `M112` | Emergency stop ahead of queued work and of any script, past any command rate limit | SHOULD | [`print.emergency_stop`](05-commands.md#printemergency_stop), [`print.gcode_line`](05-commands.md#printgcode_line) |
+| `print.emergency_stop` | Emergency stop ahead of queued work and of any script, past any command rate limit | SHOULD | [`print.emergency_stop`](05-commands.md#printemergency_stop) |
 | `print.print_speed` `{param}`: `"1"` to `"4"` | Plain ack | MUST | [`print.print_speed`](05-commands.md#printprint_speed) |
 | `system.ledctrl` `{led_node, led_mode}`, one request per node: the Slicer's lamp toggle sends it twice, for `chamber_light` and `chamber_light2`; another client may switch any light in `lights_report`, `toolhead_light` included | Plain ack; `-19` for a node without a light, such as `work_light` on a Printer without one; `-1` while the Printer cannot yet tell which light is which | MUST | [`system.ledctrl`](05-commands.md#systemledctrl) |
 | `system.uiop` `{name, action: "close", source, type, err}`, when the user closes the error dialog | Plain ack | MUST | [`system.uiop`](05-commands.md#systemuiop) |

@@ -13,7 +13,7 @@ This chapter is the catalogue of commands: every command the protocol defines, a
 5. SHOULD, for level 6, implement the `camera.*` command of every camera setting you have and `xcam.xcam_control_set` for your AI detectors ([Camera and AI detection](#camera-and-ai-detection)).
 6. MUST answer `pushing.pushall`, `info.get_version` and `info.get_capabilities` from current state, never from a duplicate cache ([Retries, duplicates and idempotency](03-message-envelope.md#retries-duplicates-and-idempotency)).
 7. MUST answer every command you do not implement, including a gated command whose gate you do not meet and the commands OPCP does not define, with `result -19` ([Summary](#summary), [Commands outside the levels](#commands-outside-the-levels), [Commands outside the protocol](#commands-outside-the-protocol)).
-8. SHOULD treat `print.emergency_stop`, and a `print.gcode_line` script that contains `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running ([`print.emergency_stop`](#printemergency_stop), [`print.gcode_line`](#printgcode_line)).
+8. SHOULD let `print.emergency_stop` bypass queued work and any command rate limit, and never refuse it because a job is running ([`print.emergency_stop`](#printemergency_stop)).
 9. SHOULD report which fans `print.set_fan` sets: the printer-wide ones, `fan_index` `2` and `3`, with the manifest flags `support_aux_fan` and `support_chamber_fan`, and whether each tool has a part-cooling fan, `fan_index` `1`, in its topology entry's `part_fan` ([`print.set_fan`](#printset_fan)).
 10. MUST, when you report `support_air_purification` `1` or more, implement [`print.close_air_filt`](#printclose_air_filt): report `stg_cur` `66` while you purify the chamber air after a print and stop the purification on that command, and change nothing when it arrives outside stage `66`.
 11. MUST use `result` for the command outcome independently of any related device condition ([Error model](03-message-envelope.md#error-model)).
@@ -235,7 +235,7 @@ No request fields. The Printer stops the firmware immediately, ahead of queued c
 
 **Reply:** plain ack once the stop is issued. **Errors:** `-6020` while the firmware is not connected.
 
-Every Printer implements it, so a client that offers an emergency stop sends this command. A [`print.gcode_line`](#printgcode_line) script that contains `M112` stops the Printer the same way.
+Every Printer implements it, so a client that offers an emergency stop sends this command.
 
 ```json
 {"print":{"command":"emergency_stop","sequence_id":"20022"}}
@@ -528,15 +528,13 @@ No request fields. Afterwards `homed_axes` reports no axis homed ([Homed axes an
 Runs raw G-code: a console passthrough.\
 Slicer → Printer · Level 3
 
-The Printer passes a client's script to the firmware unchanged. OPCP gives no particular line a meaning except `M112`, and a client sends every standard control as its own command, not as a line.
+The Printer passes a client's script to the firmware unchanged. OPCP gives no line of it a meaning, and a client sends every standard control as its own command, not as a line.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `param` | string | Yes | One or more G-code lines separated by `\n`; the Slicer terminates each with `\n`. Alias `gcode`. |
 
-A script that contains an `M112` line (optionally `N`-numbered, `;` comments stripped) is an emergency stop: the Printer SHOULD stop the firmware immediately, ahead of queued commands and of the rest of the script, and past any command rate limit; it MAY bound emergency stops separately ([Rate limiting](11-security.md#rate-limiting)). A client that offers an emergency stop sends [`print.emergency_stop`](#printemergency_stop); `M112` keeps its meaning for a user who types it in a console.
-
-**Reply:** plain ack once the script was successfully sent to the firmware, before it has run. No message says when the script ends or whether it succeeded ([Outcome after the reply](03-message-envelope.md#outcome-after-the-reply)). What the firmware prints shows in status `console`, without the command that caused it ([Console output](04-status-reporting.md#console-output)).
+**Reply:** plain ack once the script was successfully sent to the firmware, before it has run. No message says when the script ends or whether it succeeded ([Outcome after the reply](03-message-envelope.md#outcome-after-the-reply)). The script and what the firmware prints show in status `console` ([Console output](04-status-reporting.md#console-output)).
 
 ```json
 {"print":{"command":"gcode_line","sequence_id":"20011","param":"M105\n"}}
@@ -1475,7 +1473,7 @@ A Slicer may send commands that OPCP does not define. A Printer answers them `re
 - [ ] Refuse `print.set_extrusion_length` when the tool it names is not the current one, and while a job is preparing or printing; refuse `print.motors_off` while a job is preparing, printing or paused.
 - [ ] Leave the firmware's coordinate modes as they were after a jog, a move to a position or an extrusion, whether it ran or was refused.
 - [ ] Report a gate signal (a `support_*` flag, `cali_version`, `upgrade_state`) only for a command you implement; [Capability flags](04-status-reporting.md#capability-flags) gives each flag's meaning.
-- [ ] Treat `print.emergency_stop`, and any `gcode_line` containing `M112`, as an emergency stop that bypasses queued work and any command rate limit, and never refuse one because a job is running.
+- [ ] Let `print.emergency_stop` bypass queued work and any command rate limit, and never refuse it because a job is running.
 - [ ] Pass every other `gcode_line` script to the firmware unchanged.
 - [ ] Implement `print.set_fan` for `fan_index` `1`, the active tool's part-cooling fan, `2` auxiliary and `3` chamber, rounding `speed`, a percentage, to your fan's steps; report `support_aux_fan` and `support_chamber_fan` in the manifest, set each tool's `part_fan`, and answer `-19` for a fan you do not have.
 - [ ] If you purify the chamber air after a print and report `support_air_purification` `1` or more: report `stg_cur` `66` while you purify, stop on the command, and change nothing when it arrives outside stage `66`.

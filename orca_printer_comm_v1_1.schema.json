@@ -611,16 +611,7 @@
       "required": ["print"],
       "properties": {
         "print": {
-          "allOf": [
-            { "$ref": "#/$defs/AckErrorFields" },
-            {
-              "$comment": "A diff with console carries new lines and nothing else. OPCP, Status reporting: Console output.",
-              "if": { "required": ["console"], "properties": { "msg": { "const": 1 } } },
-              "then": {
-                "propertyNames": { "enum": ["command", "msg", "sequence_id", "console"] }
-              }
-            }
-          ],
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command"],
           "if": { "required": ["result"] },
@@ -822,15 +813,15 @@
             "console": {
               "type": "array",
               "minItems": 1,
-              "description": "Lines the printer firmware and the Printer's own service print, oldest first: the latest ones in a full snapshot, only the new ones in a diff; left out when there is none. OPCP, Status reporting: Console output.",
+              "description": "What the printer firmware and the Printer's own service print, and the commands sent to the firmware, one entry for each thing printed or sent in one go, oldest first: the latest entries in a full snapshot, only the new ones in a diff; left out when there is none. OPCP, Status reporting: Console output.",
               "items": {
                 "type": "object",
                 "required": ["t", "txt"],
                 "properties": {
                   "t": { "type": "integer", "minimum": 0, "description": "UTC milliseconds." },
-                  "txt": { "type": "string", "pattern": "^[^\\r\\n]*$", "description": "One line, without a line break." },
+                  "txt": { "type": "string", "not": { "pattern": "\\r|\\n$" }, "description": "The entry's text, with \\n between its lines and none at the end." },
                   "lvl": { "type": "string", "enum": ["error", "warning", "info"], "description": "info when absent." },
-                  "src": { "type": "string", "enum": ["firmware", "service"], "description": "Who printed the line: the Printer's own service, or the printer firmware. firmware when absent." }
+                  "src": { "type": "string", "enum": ["firmware", "service", "client"], "description": "Who the entry comes from: a client that sent the command, the Printer's own service, or the printer firmware. firmware when absent." }
                 },
                 "additionalProperties": true
               }
