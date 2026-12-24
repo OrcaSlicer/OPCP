@@ -129,9 +129,8 @@ RULES = [
      "<code>device.nozzle</code>, one <code>vir_slot</code> entry, <code>\"255\"</code>, and only the units with a lane that reaches tool 0. "
      "Its topology still lists every tool and unit, and a client offers only the lanes that reach T0.",
      ["04-status-reporting.md#tool-status", "06-filament.md#slot-identity"]),
-    ("Nozzle racks are static hardware in <code>capabilities.topology.nozzle_racks</code>, with their positions and tools, free of installed nozzle identities; "
-     "slot reachability stays in unit <code>feeds</code>/<code>lane_feeds</code>. Live occupancy, exchange state, home positions and per-nozzle metadata are in "
-     "<code>device.nozzle</code>, and rack presence grants no permission to move or exchange a nozzle; <code>support_refresh_nozzle</code> stays separate.",
+    ("Nozzle racks are static hardware in <code>capabilities.topology.nozzle_racks</code>, with each rack's <code>id</code>, <code>kind</code>, <code>positions</code> and <code>tools</code>. "
+     "Live occupancy, exchange state, home positions and per-nozzle metadata are in <code>device.nozzle</code>.",
      ["04-status-reporting.md#nozzle-status", "06-filament.md#nozzle-racks"]),
 ]
 

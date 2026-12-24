@@ -23,7 +23,6 @@
     { "$ref": "#/$defs/PrintSpeed" },
     { "$ref": "#/$defs/PrintOption" },
     { "$ref": "#/$defs/PrintSetFan" },
-    { "$ref": "#/$defs/PrintSetAirflow" },
     { "$ref": "#/$defs/PrintCloseAirFilt" },
     { "$ref": "#/$defs/PrintGcodeLine" },
     { "$ref": "#/$defs/PrintProjectFile" },
@@ -37,7 +36,6 @@
     { "$ref": "#/$defs/PrintAmsControl" },
     { "$ref": "#/$defs/PrintAutoStopAmsDry" },
     { "$ref": "#/$defs/PrintAmsFilamentDrying" },
-    { "$ref": "#/$defs/PrintAmsZoneDrying" },
     { "$ref": "#/$defs/PrintExtrusionCali" },
     { "$ref": "#/$defs/PrintExtrusionCaliSet" },
     { "$ref": "#/$defs/PrintExtrusionCaliDel" },
@@ -65,7 +63,6 @@
     { "$ref": "#/$defs/CameraDeleteOldestTimelapse" },
     { "$ref": "#/$defs/XcamControlSet" },
     { "$ref": "#/$defs/UpgradeConfirm" },
-    { "$ref": "#/$defs/UpgradeConsistencyConfirm" },
     { "$ref": "#/$defs/FilesSpace" },
     { "$ref": "#/$defs/FilesList" },
     { "$ref": "#/$defs/FilesMetadata" },
@@ -73,7 +70,10 @@
     { "$ref": "#/$defs/FilesMove" },
     { "$ref": "#/$defs/FilesMkdir" },
     { "$ref": "#/$defs/FilesRmdir" },
-    { "$ref": "#/$defs/EventClientConnection" }
+    { "$ref": "#/$defs/EventClientConnection" },
+    { "$ref": "#/$defs/PrintSetAirflow" },
+    { "$ref": "#/$defs/PrintAmsZoneDrying" },
+    { "$ref": "#/$defs/UpgradeConsistencyConfirm" }
   ],
   "dependentSchemas": {
     "pushing": { "not": { "anyOf": [{ "required": ["info"] }, { "required": ["print"] }, { "required": ["system"] }, { "required": ["camera"] }, { "required": ["xcam"] }, { "required": ["upgrade"] }, { "required": ["files"] }, { "required": ["event"] }] } },
@@ -152,12 +152,8 @@
       "required": ["ams_id", "slot_id"],
       "properties": {
         "ams_id": { "$ref": "#/$defs/SlotAmsId" },
-        "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit; 0 for an external slot." }
+        "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit." }
       },
-      "allOf": [{
-        "if": { "properties": { "ams_id": { "minimum": 241, "maximum": 255 } }, "required": ["ams_id"] },
-        "then": { "properties": { "slot_id": { "const": 0 } } }
-      }],
       "additionalProperties": true
     },
     "FilamentMapping": {
@@ -265,7 +261,7 @@
         "agent_id": { "type": "string" },
         "extensions": { "$ref": "#/$defs/Extensions" },
         "capabilities": {
-          "description": "Optional. The capability block served by info.get_capabilities. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
+          "description": "Optional (additive, v1.1.x). The capability block served by info.get_capabilities. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
           "type": "object",
           "properties": {
             "source": { "type": "string" },
@@ -273,31 +269,36 @@
               "description": "Optional calibration capabilities in the manifest (OPCP, Filament system: Capability advertisement, Command reference: Calibration).",
               "type": "object",
               "properties": {
-                "pa_auto_method": { "type": ["string", "null"], "enum": ["standard", "slot_aware", null], "description": "Portable automatic pressure-advance calibration method: standard or slot_aware; null or absent means unknown. It does not change the support_pa_calibration gate or extrude_cali_flag values." }
+                "pa_auto_method": { "type": ["string", "null"], "enum": ["standard", "slot_aware", null], "description": "Portable automatic pressure-advance calibration method: standard or slot_aware; null or absent means unknown." }
               },
               "additionalProperties": true
             },
             "device_modes": {
               "type": "array",
-              "uniqueItems": true,
               "items": { "type": "string", "enum": ["fdm", "laser", "cutting"] },
-              "description": "Device modes the Printer supports, unique: fdm, laser and cutting (OPCP, Status reporting: Device modes and extension modules)."
+              "description": "Device modes the Printer supports: fdm, laser and cutting (OPCP, Status reporting: Device modes and extension modules)."
             },
             "extension_types": {
               "type": "array",
-              "uniqueItems": true,
               "items": { "type": "string", "enum": ["cutter", "laser", "fan", "other"] },
-              "description": "Optional extension module kinds the Printer supports, unique (OPCP, Status reporting: Device modes and extension modules)."
+              "description": "Optional extension module kinds the Printer supports (OPCP, Status reporting: Device modes and extension modules)."
             },
             "flags": {
-              "description": "Feature flags. A command with a documented gate is sent only when every condition that gate names holds, including the flag value or the manifest's extension membership (OPCP, Status reporting: Command gating). The flags listed here are reported in the manifest only; the others also in push_status, with the same value.",
+              "description": "Feature flags. A gated command is sent only when the flag its gate names is true (OPCP, Status reporting: Command gating). The flags listed here are reported in the manifest only; the others also in push_status, with the same value.",
               "type": "object",
               "propertyNames": { "pattern": "^support_[a-z0-9_]+$" },
               "properties": {
                 "support_filament_slots": { "type": ["boolean", "null"], "description": "Stores slot records and accepts print.ams_filament_setting." },
-                "support_manual_multicolor": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts cols and ctype manual multicolour metadata on print.ams_filament_setting when support_filament_slots is true; true promises control and reported stored metadata, false unsupported, absent or null unknown (OPCP, Filament system: Capability advertisement, Slot editing)." },
-                "support_pa_profile_mode": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts the pa_profile_mode job option (shared or per_nozzle) on print.project_file and print.gcode_file; shared is scoped to tools with compatible material and nozzle type and automatic flow-dynamics calibration takes precedence; true promises control, false unsupported, absent or null unknown." },
-                "support_external_change_assist": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts the external_change_assist job option on print.project_file and print.gcode_file; true promises control, false unsupported, absent or null unknown." },
+                "support_manual_multicolor": { "type": ["boolean", "null"], "description": "Manual multicolour metadata cols and ctype on print.ams_filament_setting (OPCP, Filament system: Capability advertisement, Slot editing)." },
+                "support_filament_setting_while_printing": { "type": ["boolean", "null"], "description": "Filament setting while printing capability." },
+                "support_filament_change_abort": { "type": ["boolean", "null"], "description": "Filament change abort capability." },
+                "support_filament_32_colors": { "type": ["boolean", "null"], "description": "32-colour filament capability." },
+                "support_airflow_control": { "type": ["boolean", "null"], "description": "Airflow control capability." },
+                "support_cooling_filter": { "type": ["boolean", "null"], "description": "Cooling filter capability." },
+                "support_zone_drying": { "type": ["boolean", "null"], "description": "Zone drying capability." },
+                "support_consistency_recovery": { "type": ["boolean", "null"], "description": "Consistency recovery capability." },
+                "support_pa_profile_mode": { "type": ["boolean", "null"], "description": "The pa_profile_mode field on print.project_file and print.gcode_file." },
+                "support_external_change_assist": { "type": ["boolean", "null"], "description": "The external_change_assist field on print.project_file and print.gcode_file." },
                 "support_fms": {
                   "type": ["boolean", "null"],
                   "description": "Bridges print.ams_change_filament, print.ams_control, print.ams_user_setting, print.ams_get_rfid and print.auto_stop_ams_dry."
@@ -307,16 +308,12 @@
                   "type": ["boolean", "null"],
                   "description": "Accepts print.ams_filament_drying for every unit whose material_units entry has dryer true."
                 },
-                "support_zone_drying": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts print.ams_zone_drying for topology material_units[].zones[] entries with dryer true (OPCP, Filament system: Drying zones)." },
-                "support_consistency_recovery": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts upgrade.consistency_confirm for an outstanding upgrade_state.consistency_request and promises its truthful readback and update-state reporting (OPCP, Command reference: Firmware and upgrade, Status reporting: Firmware update state)." },
                 "support_air_purification": {
                   "type": ["integer", "null"],
                   "minimum": 0,
                   "maximum": 2,
                   "description": "0 none. 1: purifies the chamber air after a print by filtering it inside, reporting stg_cur 66; stops it on print.close_air_filt; accepts print.print_option air_purification 0 and 1. 2: as 1, and can also exhaust it outside, air_purification 2."
                 },
-                "support_airflow_control": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts print.set_airflow for advertised airflow modes and promises truthful device.airflow state; true promises control and readback, false unsupported, absent or null unknown (OPCP, Command reference: print.set_airflow, Status reporting: Airflow)." },
-                "support_cooling_filter": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts print.set_airflow cooling_filter_enabled with mode cooling and promises the device.airflow.cooling_filter_enabled readback; true promises control and readback, false unsupported, absent or null unknown (OPCP, Command reference: print.set_airflow, Status reporting: Airflow)." },
                 "support_nozzle_blob_detect": { "type": ["boolean", "null"], "description": "Accepts print.print_option nozzle_blob_detect." },
                 "support_air_print_detect": { "type": ["boolean", "null"], "description": "Accepts print.print_option air_print_detect." },
                 "support_tool_select": { "type": ["boolean", "null"], "description": "Has two to fifteen tools, each reachable with print.select_extruder." },
@@ -339,19 +336,19 @@
                 },
                 "support_files_batch": { "type": ["boolean", "null"], "description": "Accepts paths on files.delete and files.metadata." },
                 "support_print_history_delete": { "type": ["boolean", "null"], "description": "Accepts info.delete_print_history." },
-                "support_internal_timelapse": { "type": ["boolean", "null"], "description": "Manifest-only. Has internal timelapse recording capability (OPCP, Camera: Timelapse storage)." },
-                "support_remote_liveview": { "type": ["boolean", "null"], "description": "Manifest-only availability flag: remote live view is available on this Printer. Informational only, not credentials, endpoints or a new command; does not gate ipcam.streams playback (OPCP, Camera: Other camera signals)." },
-                "support_remote_file_transfer": { "type": ["boolean", "null"], "description": "Manifest-only availability flag: remote file transfer is available. Informational only, not credentials, endpoints or a new command (OPCP, Files and print jobs: File commands and transfers)." },
-                "support_model_download": { "type": ["boolean", "null"], "description": "Manifest-only availability flag: model download is available. Informational only, not credentials, endpoints or a new command (OPCP, Files and print jobs: File commands and transfers)." },
-                "support_internal_storage_print": { "type": ["boolean", "null"], "description": "Manifest-only flag: the Printer can print from internal storage; pairs with device.storage.print_medium and stays separate from sdcard/free-space and timelapse storage rules (OPCP, Files and print jobs: Storage state, Status reporting: Device hardware, power and links)." },
-                "support_upgrade_kit": { "type": ["boolean", "null"], "description": "Manifest-only flag: the Printer supports an upgrade kit and may report device.upgrade_kit_installed; informational, no new command (OPCP, Status reporting: Device hardware, power and links)." },
-                "support_idle_heating_protection": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts print.print_option idle_heating_protection 0 and 1 and promises the boolean readback in print_options.idle_heating_protection; unsupported, unavailable or invalid writes are refused with result -19 (OPCP, Command reference: print.print_option, Status reporting: Homed axes and print options)." },
-                "support_xcam_pileup_detector": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts xcam.xcam_control_set module_name pileup_detector and reports xcam.pileup_detector and xcam.pileup_detector_sensitivity (OPCP, Camera: Camera AI modules)." },
-                "support_xcam_clump_detector": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts xcam.xcam_control_set module_name clump_detector and reports xcam.clump_detector and xcam.clump_detector_sensitivity; distinct from print_options.nozzle_blob_detect (OPCP, Camera: Camera AI modules)." },
-                "support_xcam_airprint_detector": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts xcam.xcam_control_set module_name airprint_detector and reports xcam.airprint_detector and xcam.airprint_detector_sensitivity; distinct from print_options.air_print_detect (OPCP, Camera: Camera AI modules)." },
-                "support_xcam_plate_offset_switch": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts xcam.xcam_control_set module_name plate_offset_switch and reports xcam.plate_offset_switch (OPCP, Camera: Camera AI modules)." },
-                "support_xcam_fod_check": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts xcam.xcam_control_set module_name fod_check and reports xcam.fod_check (OPCP, Camera: Camera AI modules)." },
-                "support_xcam_model_movement_check": { "type": ["boolean", "null"], "description": "Manifest-only. Accepts xcam.xcam_control_set module_name model_movement_check and reports xcam.model_movement_check (OPCP, Camera: Camera AI modules)." }
+                "support_internal_timelapse": { "type": ["boolean", "null"], "description": "Internal timelapse recording capability (OPCP, Camera: Timelapse storage)." },
+                "support_remote_liveview": { "type": ["boolean", "null"], "description": "Remote live view (OPCP, Camera: Other camera signals)." },
+                "support_remote_file_transfer": { "type": ["boolean", "null"], "description": "Remote file transfer (OPCP, Files and print jobs: File commands and transfers)." },
+                "support_model_download": { "type": ["boolean", "null"], "description": "Model download (OPCP, Files and print jobs: File commands and transfers)." },
+                "support_internal_storage_print": { "type": ["boolean", "null"], "description": "Printing from internal storage." },
+                "support_upgrade_kit": { "type": ["boolean", "null"], "description": "Upgrade kit support." },
+                "support_idle_heating_protection": { "type": ["boolean", "null"], "description": "print.print_option idle_heating_protection and print_options.idle_heating_protection (OPCP, Command reference: print.print_option, Status reporting: Homed axes and print options)." },
+                "support_xcam_pileup_detector": { "type": ["boolean", "null"], "description": "XCAM pileup_detector capability (OPCP, Camera: Camera AI modules)." },
+                "support_xcam_clump_detector": { "type": ["boolean", "null"], "description": "XCAM clump_detector capability (OPCP, Camera: Camera AI modules)." },
+                "support_xcam_airprint_detector": { "type": ["boolean", "null"], "description": "XCAM airprint_detector capability (OPCP, Camera: Camera AI modules)." },
+                "support_xcam_plate_offset_switch": { "type": ["boolean", "null"], "description": "XCAM plate_offset_switch capability (OPCP, Camera: Camera AI modules)." },
+                "support_xcam_fod_check": { "type": ["boolean", "null"], "description": "XCAM fod_check capability (OPCP, Camera: Camera AI modules)." },
+                "support_xcam_model_movement_check": { "type": ["boolean", "null"], "description": "XCAM model_movement_check capability (OPCP, Camera: Camera AI modules)." }
               },
               "additionalProperties": { "type": ["boolean", "integer", "object", "null"] }
             },
@@ -546,7 +543,7 @@
           }
         },
         "nozzle_racks": {
-          "description": "Physical nozzle racks and their positions in the hardware (OPCP, Status reporting: Nozzle racks). Static topology free of installed nozzle identities; presence does not permit moving a nozzle, and support_refresh_nozzle remains separate.",
+          "description": "Physical nozzle racks and their positions in the hardware (OPCP, Status reporting: Nozzle racks).",
           "type": "array",
           "items": { "$ref": "#/$defs/TopologyNozzleRack" }
         },
@@ -590,7 +587,7 @@
               },
               "zones": {
                 "type": "array",
-                "description": "Drying and sensor zones of this unit (OPCP, Filament system: Drying zones). Optional; a unit without zones has no zone entries.",
+                "description": "Drying and sensor zones of this unit (OPCP, Filament system: Drying zones).",
                 "items": { "$ref": "#/$defs/TopologyZone" }
               },
               "rfid": { "type": "boolean", "description": "The unit reads spool tags." },
@@ -629,16 +626,6 @@
           "if": { "required": ["result"] },
           "then": { "required": ["sequence_id"], "not": { "required": ["msg"] } },
           "else": { "required": ["msg"] },
-          "not": {
-            "description": "Job state and details are flat: print.job, print.job_state, print.job.job_state and job-scoped filament maps are never reported in status; job maps travel only on print.project_file and print.gcode_file (OPCP, Status reporting: Job and progress, Filament system: Per-print filament mapping).",
-            "anyOf": [
-              { "required": ["mapping"] },
-              { "required": ["filament_mapping"] },
-              { "required": ["ams_mapping"] },
-              { "required": ["job"] },
-              { "required": ["job_state"] }
-            ]
-          },
           "properties": {
             "command": { "const": "push_status" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -699,27 +686,27 @@
                 "power": { "$ref": "#/$defs/DevicePower" },
                 "filament_switches": {
                   "type": "array",
-                  "description": "Complete list of physical filament switches and routes; [] clears. Switch ids are unique and route port values are unique within a switch (OPCP, Status reporting: Device hardware, power and links).",
+                  "description": "Physical filament switches and routes (OPCP, Status reporting: Device hardware, power and links).",
                   "items": { "$ref": "#/$defs/FilamentSwitch" }
                 },
                 "links": {
                   "type": "array",
-                  "description": "Complete list of toolhead and material-unit links and their states; [] clears (OPCP, Status reporting: Device hardware, power and links).",
+                  "description": "Toolhead and material-unit links and their states (OPCP, Status reporting: Device hardware, power and links).",
                   "items": { "$ref": "#/$defs/DeviceLink" }
                 },
                 "firmware": { "$ref": "#/$defs/DeviceFirmware" },
                 "extension_modules": {
                   "type": "array",
-                  "description": "Complete list of extension modules present or known, [] clears; each entry has a unique id, kind and optional model/mount/calibration category (OPCP, Status reporting: Device modes and extension modules).",
+                  "description": "Extension modules present or known (OPCP, Status reporting: Device modes and extension modules).",
                   "items": { "$ref": "#/$defs/ExtensionModule" }
                 },
                 "settings": {
-                  "description": "Optional named device-settings readback as an open object with no required children (OPCP, Status reporting: Device settings).",
+                  "description": "Optional named device settings as an open object with no required children (OPCP, Status reporting: Device settings).",
                   "type": "object",
                   "properties": {
-                    "save_remote_print_file_to_storage": { "type": "boolean", "description": "Whether system.print_cache_set keeps files printed from a vendor's cloud service on the Printer's storage (OPCP, Command reference: system.print_cache_set)." },
-                    "door_open_check": { "type": "integer", "enum": [0, 1, 2], "description": "0 ignore, 1 warn, 2 pause the print; readback for system.set_door_stat (OPCP, Command reference: system.set_door_stat)." },
-                    "lamp_close_recheck": { "type": "boolean", "description": "Whether turning the lamp off during a task risks disrupting AI monitoring, so the Printer warns before closing the lamp." }
+                    "save_remote_print_file_to_storage": { "type": "boolean", "description": "Whether files printed from a vendor's cloud service stay on the Printer's storage." },
+                    "door_open_check": { "type": "integer", "enum": [0, 1, 2], "description": "0 ignore, 1 warn, 2 pause the print (OPCP, Command reference: system.set_door_stat)." },
+                    "lamp_close_recheck": { "type": "boolean", "description": "Whether turning the lamp off during a task risks disrupting AI monitoring." }
                   },
                   "additionalProperties": true
                 }
@@ -749,7 +736,7 @@
                 "cfs": { "type": "array", "items": { "type": "integer", "minimum": 2, "maximum": 8 } },
                 "backup_groups": {
                   "type": "array",
-                  "description": "Interchangeable refill candidate groups, one per tool; [] clears all groups. Each group holds at least two unique present, configured, reachable slots. Candidates are unordered hints, grant no commands and are not job mapping; support_filament_backup and print.print_option auto_switch_filament control refill (OPCP, Filament system: Backup groups).",
+                  "description": "Interchangeable refill candidate groups (OPCP, Filament system: Backup groups).",
                   "items": { "$ref": "#/$defs/BackupGroup" }
                 }
               },
@@ -799,24 +786,23 @@
                 "flip_v": { "type": "boolean", "description": "Mirror the picture top to bottom. OPCP, Camera: Camera orientation." },
                 "rotation": { "type": "integer", "enum": [0, 90, 180, 270], "description": "Clockwise turn of the picture in degrees, applied before the flips. OPCP, Camera: Camera orientation." },
                 "cap_pic": { "type": "string", "enum": ["enable", "disable"], "description": "Print snapshots sent to a vendor's cloud service, set with camera.ipcam_cap_pic_set; absent from a Printer without the feature. OPCP, Camera: Camera control commands." },
-                "recording": { "type": "boolean", "description": "Whether the camera is recording now; active state distinct from the ipcam_record policy. OPCP, Camera: Advertising the camera in status." },
-                "virtual_camera": { "type": "string", "enum": ["enabled", "disabled"], "description": "Whether the Printer's virtual camera mode is enabled; streams remain the sole playback advertisement. OPCP, Camera: Advertising the camera in status." }
+                "recording": { "type": "boolean", "description": "Whether the camera is recording now. OPCP, Camera: Advertising the camera in status." },
+                "virtual_camera": { "type": "string", "enum": ["enabled", "disabled"], "description": "Whether the Printer's virtual camera mode is enabled. OPCP, Camera: Advertising the camera in status." }
               }
             },
             "xcam": {
-              "description": "Camera AI modules and detector states, an open object; existing printing_monitor, halt_print_sensitivity, first_layer_inspector and buildplate_marker_detector remain open (OPCP, Camera: Camera AI modules (xcam)).",
               "type": "object",
               "properties": {
-                "halt_print_sensitivity": { "type": "string", "enum": ["low", "medium", "high"], "description": "Sensitivity threshold low, medium or high; no never_halt value (OPCP, Camera: Camera AI modules)." },
                 "pileup_detector": { "type": "boolean", "description": "Purge-chute pile-up detector state (module pileup_detector)." },
-                "clump_detector": { "type": "boolean", "description": "Camera nozzle-clump detector state (module clump_detector); distinct from print_options.nozzle_blob_detect." },
-                "airprint_detector": { "type": "boolean", "description": "Camera air-printing detector state (module airprint_detector); distinct from print_options.air_print_detect." },
+                "clump_detector": { "type": "boolean", "description": "Camera nozzle-clump detector state (module clump_detector)." },
+                "airprint_detector": { "type": "boolean", "description": "Camera air-printing detector state (module airprint_detector)." },
                 "plate_offset_switch": { "type": "boolean", "description": "Plate-offset switch detector state (module plate_offset_switch)." },
                 "fod_check": { "type": "boolean", "description": "Foreign-object debris check state (module fod_check)." },
                 "model_movement_check": { "type": "boolean", "description": "Model-movement check state (module model_movement_check)." },
-                "pileup_detector_sensitivity": { "type": ["string", "null"], "enum": ["low", "medium", "high", null], "description": "Pile-up detector sensitivity; null explicitly clears an unavailable sensitivity, omission retains in diffs." },
-                "clump_detector_sensitivity": { "type": ["string", "null"], "enum": ["low", "medium", "high", null], "description": "Clump detector sensitivity; null explicitly clears an unavailable sensitivity, omission retains in diffs." },
-                "airprint_detector_sensitivity": { "type": ["string", "null"], "enum": ["low", "medium", "high", null], "description": "Air-print detector sensitivity; null explicitly clears an unavailable sensitivity, omission retains in diffs." }
+                "halt_print_sensitivity": { "type": "string", "enum": ["low", "medium", "high"], "description": "Sensitivity threshold: low, medium or high." },
+                "pileup_detector_sensitivity": { "type": ["string", "null"], "enum": ["low", "medium", "high", null], "description": "Pile-up detector sensitivity." },
+                "clump_detector_sensitivity": { "type": ["string", "null"], "enum": ["low", "medium", "high", null], "description": "Clump detector sensitivity." },
+                "airprint_detector_sensitivity": { "type": ["string", "null"], "enum": ["low", "medium", "high", null], "description": "Air-print detector sensitivity." }
               },
               "additionalProperties": true
             },
@@ -881,7 +867,7 @@
               "star": { "$ref": "#/$defs/PackedSlot" },
               "spre": { "$ref": "#/$defs/PackedSlot" },
               "hnow": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The id of the device.nozzle entry of the nozzle mounted on the tool now. A client ignores it while bit 3 of info is 0." },
-              "filam_bak": { "type": "array", "items": { "type": "integer" }, "maxItems": 0, "description": "Empty-only tool-local backup field; send [] or omit. Refill candidates use ams.backup_groups." }
+              "filam_bak": { "type": "array", "items": { "type": "integer" } }
             },
             "additionalProperties": false
           }
@@ -901,15 +887,15 @@
       "required": ["info"],
       "properties": {
         "reader_state": { "type": "string", "enum": ["idle", "refreshing"], "description": "Nozzle reader state: idle or refreshing (OPCP, Status reporting: Nozzle status)." },
-        "reading_count": { "type": "integer", "minimum": 0, "maximum": 15, "description": "Nozzle reader count; 0 when the read has finished (OPCP, Status reporting: Nozzle status)." },
-        "reading_index": { "type": "integer", "minimum": 0, "maximum": 15, "description": "Current nozzle reader position, not a canonical nozzle id (OPCP, Status reporting: Nozzle status)." },
+        "reading_count": { "type": "integer", "minimum": 0, "maximum": 15, "description": "Nozzle reader count, 0 to 15 (OPCP, Status reporting: Nozzle status)." },
+        "reading_index": { "type": "integer", "minimum": 0, "maximum": 15, "description": "Current nozzle reader position (OPCP, Status reporting: Nozzle status)." },
         "racks": {
           "type": "array",
-          "description": "Live physical rack and position state, linked to topology nozzle_racks by id; full list with the nozzle block (OPCP, Status reporting: Nozzle racks).",
+          "description": "Live physical rack and position state (OPCP, Status reporting: Nozzle racks).",
           "items": { "$ref": "#/$defs/NozzleRack" }
         },
         "exchange": {
-          "description": "Nozzle exchange in progress, or null when none; unresolved source/target nozzle references are omitted (OPCP, Status reporting: Nozzle racks).",
+          "description": "Nozzle exchange in progress (OPCP, Status reporting: Nozzle racks).",
           "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/NozzleExchange" }]
         },
         "info": {
@@ -923,13 +909,15 @@
               "id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The nozzle's number, an index unique in the block, kept for as long as the Printer knows the nozzle." },
               "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "Millimetres. A client ignores a block with a diameter of 0 or less." },
               "type": { "type": "string" },
+              "material": { "type": ["string", "null"], "minLength": 1, "description": "Nozzle material; null means unknown (OPCP, Status reporting: Nozzle status)." },
+              "flow_class": { "type": ["string", "null"], "minLength": 1, "description": "Nozzle flow class; null means unknown (OPCP, Status reporting: Nozzle status)." },
               "p_t": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Accumulated nozzle printing time in seconds (OPCP, Status reporting: Nozzle status)." },
               "c_t": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Nozzle switch count (OPCP, Status reporting: Nozzle status)." },
-              "home_position": { "$ref": "#/$defs/NozzleHomePosition", "description": "The nozzle's home position in a rack, independent of whether the position is occupied now (OPCP, Status reporting: Nozzle racks)." },
+              "home_position": { "$ref": "#/$defs/NozzleHomePosition", "description": "The nozzle's home position in a rack (OPCP, Status reporting: Nozzle racks)." },
               "metadata_reliable": { "type": "boolean", "description": "Whether the nozzle's stored metadata is reliable (OPCP, Status reporting: Nozzle racks)." },
               "condition": { "type": "string", "enum": ["normal", "abnormal", "unknown"], "description": "Nozzle condition; unknown when not known (OPCP, Status reporting: Nozzle racks)." },
               "thermal_state": { "type": "string", "enum": ["idle", "heating", "holding", "cooling"], "description": "Nozzle thermal state (OPCP, Status reporting: Nozzle racks)." },
-              "wear_percent": { "type": "number", "minimum": 0, "maximum": 100, "description": "Normalized nozzle wear percentage, only when the adapter has a verified 0-100 scale; never converted from raw vendor wear (OPCP, Status reporting: Nozzle racks)." }
+              "wear_percent": { "type": "number", "minimum": 0, "maximum": 100, "description": "Normalized nozzle wear percentage, 0 to 100 (OPCP, Status reporting: Nozzle racks)." }
             },
             "additionalProperties": true
           }
@@ -952,17 +940,17 @@
       "type": "object",
       "required": ["id", "position", "state", "positions"],
       "properties": {
-        "id": { "type": "string", "minLength": 1, "description": "Rack id, linked to topology.nozzle_racks[].id; unique in racks." },
+        "id": { "type": "string", "minLength": 1, "description": "Rack id." },
         "position": { "type": "string", "enum": ["center", "a_top", "b_top", "unknown"], "description": "Rack mechanism position: center, a_top, b_top or unknown." },
         "state": {
           "type": "string",
           "enum": ["idle", "centering_nozzle", "centering_tool", "calibrating", "cutting", "unlocking", "lifting", "placing", "picking", "locking", "unknown"],
           "description": "Rack mechanism state; idle when no operation runs, unknown when not known."
         },
-        "calibrated": { "type": "boolean", "description": "Whether the rack has been calibrated; omit when unknown." },
+        "calibrated": { "type": "boolean", "description": "Whether the rack has been calibrated." },
         "positions": {
           "type": "array",
-          "description": "Live position occupancy, each referencing a topology position; position ids unique within the rack.",
+          "description": "Live position occupancy.",
           "items": { "$ref": "#/$defs/NozzleRackPosition" }
         }
       },
@@ -973,10 +961,10 @@
       "type": "object",
       "required": ["id", "occupied"],
       "properties": {
-        "id": { "type": "integer", "minimum": 0, "description": "Position id, unique within its rack." },
+        "id": { "type": "integer", "minimum": 0, "description": "Position id." },
         "occupied": { "type": "boolean", "description": "Whether a nozzle (identified or unidentified) occupies the position." },
-        "nozzle_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The occupying nozzle id from device.nozzle.info; omitted when occupied but unidentified." },
-        "connected": { "type": "boolean", "description": "Whether the position is electrically connected; not occupancy." }
+        "nozzle_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The occupying nozzle id." },
+        "connected": { "type": "boolean", "description": "Whether the position is electrically connected." }
       },
       "additionalProperties": true
     },
@@ -986,17 +974,17 @@
       "required": ["tool_id"],
       "properties": {
         "tool_id": { "$ref": "#/$defs/ToolId", "description": "The tool whose nozzle is being exchanged." },
-        "source_nozzle_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "Optional source nozzle id; omit when unresolved." },
-        "target_nozzle_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "Optional target nozzle id; omit when unresolved." }
+        "source_nozzle_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "Optional source nozzle id." },
+        "target_nozzle_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "Optional target nozzle id." }
       },
       "additionalProperties": true
     },
     "DeviceStorage": {
-      "description": "Optional device storage description in status; removable_state reports diagnostics while sdcard remains the authoritative LAN print/send usability gate (OPCP, Status reporting: Device hardware, power and links, Files and print jobs: Storage state).",
+      "description": "Optional device storage description in status (OPCP, Status reporting: Device hardware, power and links, Files and print jobs: Storage state).",
       "type": "object",
       "properties": {
-        "print_medium": { "type": "string", "enum": ["internal", "removable", "other", "unknown"], "description": "Print storage medium; distinct from sdcard/free-space and timelapse storage rules." },
-        "removable_state": { "type": "string", "enum": ["absent", "ready", "error", "read_only", "unknown"], "description": "Removable storage diagnostic state; independent of sdcard and print_medium, which keep their existing meanings." }
+        "print_medium": { "type": "string", "enum": ["internal", "removable", "other", "unknown"], "description": "Print storage medium." },
+        "removable_state": { "type": "string", "enum": ["absent", "ready", "error", "read_only", "unknown"], "description": "Removable storage state." }
       },
       "additionalProperties": true
     },
@@ -1004,7 +992,7 @@
       "description": "Optional open device power object with an optional positive input voltage measurement (OPCP, Status reporting: Device hardware, power and links).",
       "type": "object",
       "properties": {
-        "input_voltage_v": { "type": "number", "exclusiveMinimum": 0, "description": "Positive input voltage in volts, the canonical power measurement; omit when unknown." }
+        "input_voltage_v": { "type": "number", "exclusiveMinimum": 0, "description": "Positive input voltage in volts." }
       },
       "additionalProperties": true
     },
@@ -1019,14 +1007,14 @@
       "additionalProperties": true
     },
     "FilamentSwitch": {
-      "description": "One physical filament switch with its calibration category and complete routes (OPCP, Status reporting: Device hardware, power and links).",
+      "description": "One physical filament switch with its calibration category and routes (OPCP, Status reporting: Device hardware, power and links).",
       "type": "object",
       "required": ["id", "installed", "calibration", "routes"],
       "properties": {
-        "id": { "type": "string", "minLength": 1, "description": "Switch id, unique in device.filament_switches." },
+        "id": { "type": "string", "minLength": 1, "description": "Switch id." },
         "installed": { "type": "boolean" },
         "calibration": { "type": "string", "enum": ["idle", "running", "unknown"] },
-        "routes": { "type": "array", "items": { "$ref": "#/$defs/FilamentRoute" }, "description": "Complete routes of this switch; port values unique within the switch." }
+        "routes": { "type": "array", "items": { "$ref": "#/$defs/FilamentRoute" }, "description": "Routes of this switch." }
       },
       "additionalProperties": true
     },
@@ -1045,7 +1033,7 @@
       "description": "Optional open firmware object with the firmware build channel (OPCP, Status reporting: Device hardware, power and links).",
       "type": "object",
       "properties": {
-        "build_channel": { "type": "string", "enum": ["engineering", "production"], "description": "Firmware build channel; omit when unknown." }
+        "build_channel": { "type": "string", "enum": ["engineering", "production"], "description": "Firmware build channel." }
       },
       "additionalProperties": true
     },
@@ -1054,56 +1042,56 @@
       "type": "object",
       "required": ["id", "kind"],
       "properties": {
-        "id": { "type": "string", "minLength": 1, "description": "Module id, unique within extension_modules." },
+        "id": { "type": "string", "minLength": 1, "description": "Module id." },
         "kind": { "type": "string", "enum": ["cutter", "laser", "fan", "other"] },
         "model": { "type": "string", "description": "Optional display model." },
         "mount_state": { "type": "string", "enum": ["not_mounted", "mounted", "missing_module", "missing_cable"], "description": "Optional mount state." },
-        "calibration_state": { "type": "string", "enum": ["none", "initial", "mount"], "description": "Optional calibration category; a category is not a completion status." }
+        "calibration_state": { "type": "string", "enum": ["none", "initial", "mount"], "description": "Optional calibration category." }
       },
       "additionalProperties": true
     },
     "AirflowStatus": {
-      "description": "Effective airflow mode, optional cooling-filter selection, advertised mode policies and actuator parts (OPCP, Status reporting: Airflow).",
+      "description": "Effective airflow mode, optional filter selection, mode part lists and actuator parts (OPCP, Status reporting: Airflow).",
       "type": "object",
       "properties": {
         "mode": { "type": "string", "enum": ["cooling", "heating", "exhaust", "full_cooling", "unknown"], "description": "Effective airflow mode; unknown when not known." },
-        "cooling_filter_enabled": { "type": "boolean", "description": "Whether the cooling-mode filter is selected." },
+        "cooling_filter_enabled": { "type": "boolean", "description": "Whether the airflow filter is enabled." },
         "modes": {
           "type": "array",
-          "description": "Advertised airflow modes and their manual/off part policies; mode values unique, part ids reference parts[] and manual/off sets are disjoint. Unlisted parts run automatically.",
+          "description": "Airflow modes and their manual/off part lists.",
           "items": { "$ref": "#/$defs/AirflowMode" }
         },
         "parts": {
           "type": "array",
-          "description": "Actuator parts with unique ids; percentages are integers 0-100, min_percent no greater than max_percent, and an actuator may be off at 0 below min_percent.",
+          "description": "Actuator parts, including standard fans, non-standard fans, dampers and doors (doors use kind damper).",
           "items": { "$ref": "#/$defs/AirflowPart" }
         }
       },
       "additionalProperties": true
     },
     "AirflowMode": {
-      "description": "One advertised airflow mode and its manual and off part policies (OPCP, Status reporting: Airflow).",
+      "description": "One airflow mode and its manual and off part lists (OPCP, Status reporting: Airflow).",
       "type": "object",
       "required": ["mode", "manual_parts", "off_parts"],
       "properties": {
         "mode": { "type": "string", "enum": ["cooling", "heating", "exhaust", "full_cooling"] },
-        "manual_parts": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Part ids run manually in this mode; each names parts[].id and none appears in off_parts." },
-        "off_parts": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Part ids forced off in this mode; each names parts[].id and none appears in manual_parts." }
+        "manual_parts": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Part ids run manually in this mode." },
+        "off_parts": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Part ids forced off in this mode." }
       },
       "additionalProperties": true
     },
     "AirflowPart": {
-      "description": "One airflow actuator, fan or damper, with optional normalized percentage bounds and tool association (OPCP, Status reporting: Airflow).",
+      "description": "One airflow actuator, fan or damper (doors use kind damper) (OPCP, Status reporting: Airflow).",
       "type": "object",
       "required": ["id", "kind", "function"],
       "properties": {
-        "id": { "type": "string", "minLength": 1, "description": "Part id, unique within device.airflow.parts." },
+        "id": { "type": "string", "minLength": 1, "description": "Part id." },
         "kind": { "type": "string", "enum": ["fan", "damper"] },
-        "function": { "type": "string", "enum": ["controller", "recirculation", "filter", "chamber_damper", "recirculation_damper", "top_damper", "other"], "description": "Non-standard actuator function; standard fans use the existing fixed fan controls." },
+        "function": { "type": "string", "enum": ["controller", "recirculation", "filter", "chamber_damper", "recirculation_damper", "top_damper", "other"], "description": "Actuator function: controller, recirculation, filter, chamber_damper, recirculation_damper, top_damper or other." },
         "tool_id": { "$ref": "#/$defs/ToolId", "description": "Tool this part belongs to, when it is tool-specific." },
-        "state_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Effective actuator percentage 0-100; 0 means off even when below min_percent." },
-        "min_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Lowest running percentage; no greater than max_percent." },
-        "max_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Highest running percentage." }
+        "state_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Effective actuator percentage 0-100." },
+        "min_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Lowest percentage." },
+        "max_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Highest percentage." }
       },
       "additionalProperties": true
     },
@@ -1124,19 +1112,28 @@
           }
         },
         "tool_now": { "type": "integer", "minimum": 0, "maximum": 14, "description": "For a unit behind a switch, the tool it is routed to now." },
-        "temp": { "$ref": "#/$defs/StatusTemperature" },
-        "humidity": { "$ref": "#/$defs/HumidityLevel" },
-        "humidity_raw": { "$ref": "#/$defs/HumidityRaw" },
-        "dry_time": { "$ref": "#/$defs/DryTime" },
-        "dry_status": { "$ref": "#/$defs/DryStatus" },
-        "dry_sub_status": { "$ref": "#/$defs/DrySubStatus" },
-        "dry_setting": { "$ref": "#/$defs/DrySetting" },
-        "dry_sf_reason": { "$ref": "#/$defs/DrySfReason" },
-        "dry_fan1_on": { "$ref": "#/$defs/DryFanOn", "description": "Drying fan 1 is on; omit when unavailable or unknown (OPCP, Filament system: Units)." },
-        "dry_fan2_on": { "$ref": "#/$defs/DryFanOn", "description": "Drying fan 2 is on; omit when unavailable or unknown (OPCP, Filament system: Units)." },
+        "temp": { "type": "string" },
+        "humidity": { "type": "string", "enum": ["1", "2", "3", "4", "5"] },
+        "humidity_raw": { "type": "string" },
+        "dry_time": { "type": "integer", "minimum": 0 },
+        "dry_status": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6], "description": "0 off, 1 checking, 2 drying, 3 cooling down after drying, 4 stopping, 5 failed, 6 the heater runs out of control and cannot be stopped. OPCP, Filament system: print.ams_filament_drying." },
+        "dry_sub_status": { "type": "integer", "enum": [0, 1, 2], "description": "While dry_status is 2: 1 heating, 2 dehumidifying; 0 otherwise." },
+        "dry_setting": {
+          "type": "object",
+          "description": "The drying that runs: the filament type, °C and hours.",
+          "properties": {
+            "dry_filament": { "type": "string" },
+            "dry_temperature": { "type": "integer" },
+            "dry_duration": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": true
+        },
+        "dry_sf_reason": { "type": "array", "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 6, 7, 8, 10] }, "description": "Why drying cannot start now; absent or [] when it can." },
+        "dry_fan1_on": { "$ref": "#/$defs/DryFanOn", "description": "Drying fan 1 is on (OPCP, Filament system: Units)." },
+        "dry_fan2_on": { "$ref": "#/$defs/DryFanOn", "description": "Drying fan 2 is on (OPCP, Filament system: Units)." },
         "zone_info": {
           "type": "array",
-          "description": "Per-zone drying and sensor state for this unit (OPCP, Filament system: Drying zones). The array is part of the unit and travels with the whole slot group; omitting a zone drops its state on replacement.",
+          "description": "Per-zone drying and sensor state for this unit (OPCP, Filament system: Drying zones).",
           "items": { "$ref": "#/$defs/ZoneInfo" }
         }
       },
@@ -1147,8 +1144,8 @@
     "HumidityLevel": { "type": "string", "enum": ["1", "2", "3", "4", "5"], "description": "Humidity level, \"1\" (wettest) to \"5\" (driest)." },
     "HumidityRaw": { "type": "string", "description": "Relative humidity, percent." },
     "DryTime": { "type": "integer", "minimum": 0, "description": "Remaining drying time, minutes." },
-    "DryStatus": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6], "description": "0 off, 1 checking, 2 drying, 3 cooling down after drying, 4 stopping, 5 failed, 6 the heater runs out of control and cannot be stopped. OPCP, Filament system: print.ams_filament_drying." },
-    "DrySubStatus": { "type": "integer", "enum": [0, 1, 2], "description": "While dry_status is 2: 1 heating, 2 dehumidifying; 0 otherwise." },
+    "DryStatus": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6], "description": "0 off, 1 checking, 2 drying, 3 cooling down after drying, 4 stopping, 5 failed, 6 heater runs out of control and cannot be stopped." },
+    "DrySubStatus": { "type": "integer", "enum": [0, 1, 2], "description": "0 none, 1 heating, 2 dehumidifying." },
     "DrySetting": {
       "type": "object",
       "description": "The drying that runs: the filament type, °C and hours.",
@@ -1159,10 +1156,10 @@
       },
       "additionalProperties": true
     },
-    "DrySfReason": { "type": "array", "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 6, 7, 8, 10] }, "description": "Why drying cannot start now; absent or [] when it can." },
-    "DryFanOn": { "type": "boolean", "description": "Drying fan is on: true when on, false when off; omit when unavailable or unknown." },
+    "DrySfReason": { "type": "array", "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 6, 7, 8, 10] }, "description": "Drying status reason codes." },
+    "DryFanOn": { "type": "boolean", "description": "Drying fan is on." },
     "ZoneInfo": {
-      "description": "Per-zone status of a unit, linked to the parent unit's topology zones[] by zone_id (OPCP, Filament system: Drying zones).",
+      "description": "Per-zone status of a unit (OPCP, Filament system: Drying zones).",
       "type": "object",
       "required": ["zone_id"],
       "properties": {
@@ -1176,7 +1173,6 @@
         "dry_setting": { "$ref": "#/$defs/DrySetting" },
         "dry_sf_reason": { "$ref": "#/$defs/DrySfReason" }
       },
-      "not": { "required": ["info"], "description": "A zone reports named drying and sensor fields directly; no packed zone info." },
       "additionalProperties": true
     },
     "TopologyNozzleRack": {
@@ -1184,12 +1180,12 @@
       "type": "object",
       "required": ["id", "kind", "positions"],
       "properties": {
-        "id": { "type": "string", "minLength": 1, "description": "Rack id, unique within topology.nozzle_racks." },
+        "id": { "type": "string", "minLength": 1, "description": "Rack id." },
         "kind": { "type": "string", "enum": ["shared", "direct"], "description": "Rack kind: shared or direct." },
         "positions": {
           "type": "array",
           "items": { "$ref": "#/$defs/TopologyNozzleRackPosition" },
-          "description": "Physical rack positions; position ids are unique within the rack."
+          "description": "Physical rack positions."
         }
       },
       "additionalProperties": true
@@ -1199,13 +1195,12 @@
       "type": "object",
       "required": ["id", "tools"],
       "properties": {
-        "id": { "type": "integer", "minimum": 0, "description": "Position id, unique within its rack." },
+        "id": { "type": "integer", "minimum": 0, "description": "Position id." },
         "tools": {
           "type": "array",
           "minItems": 1,
-          "uniqueItems": true,
           "items": { "$ref": "#/$defs/ToolId" },
-          "description": "Non-empty unique tools this position can serve."
+          "description": "Non-empty tool ids."
         }
       },
       "additionalProperties": true
@@ -1215,11 +1210,11 @@
       "type": "object",
       "required": ["zone_id", "zone_slots", "dryer"],
       "properties": {
-        "zone_id": { "type": "integer", "minimum": 0, "description": "The zone's number within its parent unit; unique there." },
-        "zone_slots": { "type": "array", "uniqueItems": true, "maxItems": 64, "items": { "type": "integer", "minimum": 0, "maximum": 63 }, "description": "Lanes of the parent unit in this zone, each below the unit's lane_count; unique. Sensor-only zones may cover multiple lanes or be empty for ambient sensing." },
-        "dryer": { "type": "boolean", "description": "The zone can dry filament. Dryable zones must have non-overlapping slots within the unit." },
-        "dry_temp_min": { "type": "integer", "description": "With dryer true: the zone's lowest drying temperature, °C, as an override of the parent unit's dry_temp_min; when omitted the zone takes the unit's range." },
-        "dry_temp_max": { "type": "integer", "description": "With dryer true: the zone's highest drying temperature, °C, as an override of the parent unit's dry_temp_max; when omitted the zone takes the unit's range." },
+        "zone_id": { "type": "integer", "minimum": 0, "description": "The zone's number within its parent unit." },
+        "zone_slots": { "type": "array", "maxItems": 64, "items": { "type": "integer", "minimum": 0, "maximum": 63 }, "description": "Lanes of the parent unit in this zone." },
+        "dryer": { "type": "boolean", "description": "The zone can dry filament." },
+        "dry_temp_min": { "type": "integer", "description": "Zone's lowest drying temperature, °C." },
+        "dry_temp_max": { "type": "integer", "description": "Zone's highest drying temperature, °C." },
         "humidity_sensor": { "type": "boolean", "description": "The zone measures humidity; absent means unknown." }
       },
       "additionalProperties": true
@@ -1229,13 +1224,12 @@
       "type": "object",
       "required": ["tool_id", "slots"],
       "properties": {
-        "tool_id": { "$ref": "#/$defs/ToolId", "description": "The tool the candidate slots feed." },
+        "tool_id": { "$ref": "#/$defs/ToolId", "description": "Tool id." },
         "slots": {
           "type": "array",
           "minItems": 2,
-          "uniqueItems": true,
           "items": { "$ref": "#/$defs/SlotRef" },
-          "description": "At least two unique present, configured slots that can reach tool_id. Order is not significant."
+          "description": "Slots in the group."
         }
       },
       "additionalProperties": true
@@ -1513,7 +1507,7 @@
             "sound_enable": { "type": "boolean" },
             "filament_tangle_detect": { "type": "boolean" },
             "air_purification": { "type": "integer", "enum": [0, 1, 2] },
-            "idle_heating_protection": { "type": "integer", "enum": [0, 1], "description": "Standing option: 0 off, 1 on. Readback is the boolean print_options.idle_heating_protection; unsupported, unavailable or invalid writes are refused with result -19." }
+            "idle_heating_protection": { "type": "integer", "enum": [0, 1], "description": "Idle heating protection: 0 off, 1 on." }
           },
           "additionalProperties": true
         }
@@ -1536,29 +1530,6 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "fan_index": { "type": "integer", "enum": [1, 2, 3], "description": "1 the current tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan." },
             "speed": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Percent; the Printer rounds it to the steps its fan supports." }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "PrintSetAirflow": {
-      "description": "print.set_airflow: selects an advertised airflow mode and optionally the cooling-mode filter. mode is required with the standard modes; cooling_filter_enabled is accepted only with mode cooling and support_cooling_filter true (OPCP, Command reference: print.set_airflow).",
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["print"],
-      "properties": {
-        "print": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
-          "else": { "required": ["mode"] },
-          "properties": {
-            "command": { "const": "set_airflow" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "mode": { "type": "string", "enum": ["cooling", "heating", "exhaust", "full_cooling"], "description": "Advertised airflow mode to select." },
-            "cooling_filter_enabled": { "type": "boolean", "description": "Cooling-mode filter selection; only with mode cooling and support_cooling_filter true." }
           },
           "additionalProperties": true
         }
@@ -1625,8 +1596,8 @@
             "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed leveling, 1 level, 2 the Printer decides." },
             "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no flow dynamics calibration, 1 calibrate, 2 the Printer decides." },
             "nozzle_offset_cali": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no nozzle offset calibration, 1 calibrate, 2 the Printer decides." },
-            "pa_profile_mode": { "type": "string", "enum": ["shared", "per_nozzle"], "description": "Job option: pressure-advance profile scope. shared applies one profile only to tools with compatible material and nozzle type; per_nozzle selects each nozzle's profile; automatic flow-dynamics calibration takes precedence. Gated by support_pa_profile_mode; absent means existing Printer behavior." },
-            "external_change_assist": { "type": "boolean", "description": "Job option: external filament-change assistance; gated by support_external_change_assist. Absent means existing Printer behavior." },
+            "pa_profile_mode": { "type": "string", "enum": ["shared", "per_nozzle"], "description": "Pressure-advance profile scope: shared or per_nozzle." },
+            "external_change_assist": { "type": "boolean", "description": "External filament-change assistance." },
             "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
           },
           "additionalProperties": true
@@ -1654,8 +1625,8 @@
             "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed leveling, 1 level, 2 the Printer decides." },
             "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no flow dynamics calibration, 1 calibrate, 2 the Printer decides." },
             "nozzle_offset_cali": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no nozzle offset calibration, 1 calibrate, 2 the Printer decides." },
-            "pa_profile_mode": { "type": "string", "enum": ["shared", "per_nozzle"], "description": "Job option: pressure-advance profile scope. shared applies one profile only to tools with compatible material and nozzle type; per_nozzle selects each nozzle's profile; automatic flow-dynamics calibration takes precedence. Gated by support_pa_profile_mode; absent means existing Printer behavior." },
-            "external_change_assist": { "type": "boolean", "description": "Job option: external filament-change assistance; gated by support_external_change_assist. Absent means existing Printer behavior." },
+            "pa_profile_mode": { "type": "string", "enum": ["shared", "per_nozzle"], "description": "Pressure-advance profile scope: shared or per_nozzle." },
+            "external_change_assist": { "type": "boolean", "description": "External filament-change assistance." },
             "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
           },
           "additionalProperties": true
@@ -1772,21 +1743,16 @@
       "required": ["print"],
       "properties": {
         "print": {
-          "allOf": [
-            { "$ref": "#/$defs/AckErrorFields" },
-            {
-              "if": { "required": ["ctype"], "properties": { "ctype": { "enum": [0, 1] } } },
-              "then": { "properties": { "cols": { "minItems": 2 } } }
-            },
-            {
-              "if": { "required": ["ctype"], "properties": { "ctype": { "const": 2 } } },
-              "then": { "properties": { "cols": { "minItems": 1, "maxItems": 1 } } }
-            }
-          ],
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
           "type": "object",
           "required": ["command", "sequence_id"],
           "if": { "required": ["result"] },
-          "else": { "required": ["ams_id", "slot_id"] },
+          "else": {
+            "required": ["ams_id", "slot_id"],
+            "properties": {
+              "ctype": { "type": "integer", "enum": [0, 1, 2] }
+            }
+          },
           "properties": {
             "command": { "const": "ams_filament_setting" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
@@ -1801,16 +1767,12 @@
             "cols": {
               "type": "array",
               "items": { "type": "string", "pattern": "^[0-9A-Fa-f]{8}$" },
-              "description": "Manual multicolour spool colours in order, each RRGGBBAA; tray_color must match the first. With ctype 0 gradient or 1 segmented at least two colours; with ctype 2 single exactly one. cols and ctype are a pair and require support_filament_slots and support_manual_multicolor (OPCP, Filament system: print.ams_filament_setting)."
+              "description": "Multicolour spool colours in order, each RRGGBBAA."
             },
-            "ctype": { "type": "integer", "enum": [0, 1, 2], "description": "Manual multicolour type: 0 gradient, 1 segmented, 2 single. A pair with cols; new single-colour writes omit both and remove previous multicolour metadata." },
+            "ctype": { "type": "integer", "description": "Multicolour type: 0 gradient, 1 segmented, 2 single." },
             "nozzle_temp_min": { "type": "integer" },
             "nozzle_temp_max": { "type": "integer" },
             "tray_id_name": { "type": "string" }
-          },
-          "dependentRequired": {
-            "cols": ["ctype"],
-            "ctype": ["cols"]
           },
           "additionalProperties": true
         }
@@ -1905,39 +1867,6 @@
             "cooling_temp": { "type": "integer", "description": "°C below which the unit cools after drying, before drying ends; a client sends the filament's softening temperature." },
             "humidity": { "type": "integer", "description": "No meaning in this protocol: a client sends 0, and the Printer ignores it." },
             "close_power_conflict": { "type": "boolean", "description": "No meaning in this protocol: a client sends false, and the Printer ignores it." }
-          },
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "PrintAmsZoneDrying": {
-      "description": "print.ams_zone_drying: starts (mode 1) or stops (mode 0) drying one topology zone whose ams_id and zone_id match a material_units[].zones[] entry with dryer true. With mode 0 the Printer addresses only that zone and ignores every field but ams_id and zone_id (OPCP, Filament system: Drying zones).",
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["print"],
-      "properties": {
-        "print": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
-          "else": {
-            "required": ["ams_id", "zone_id", "mode"],
-            "if": { "properties": { "mode": { "const": 1 } } },
-            "then": { "required": ["filament", "temp", "duration"], "properties": { "duration": { "minimum": 1 } } }
-          },
-          "properties": {
-            "command": { "const": "ams_zone_drying" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "ams_id": { "type": "integer", "minimum": 0, "maximum": 239, "description": "The parent unit." },
-            "zone_id": { "type": "integer", "minimum": 0, "description": "The zone within the parent unit's topology." },
-            "mode": { "type": "integer", "enum": [0, 1], "description": "0 stops drying that zone, 1 dries for duration hours." },
-            "filament": { "type": "string", "description": "The type of the filament in the zone, as tray_type names it; \"\" when stopping." },
-            "temp": { "type": "integer", "description": "Drying temperature, °C, from the zone's dry_temp_min to its dry_temp_max." },
-            "duration": { "type": "integer", "minimum": 0, "maximum": 24, "description": "Hours, 1 to 24 with mode 1." },
-            "rotate_tray": { "type": "boolean", "description": "Turn the spools while drying; absent means false." },
-            "cooling_temp": { "type": "integer", "description": "°C below which the zone cools after drying, before drying ends; a client sends the filament's softening temperature." }
           },
           "additionalProperties": true
         }
@@ -2538,8 +2467,8 @@
             "module_name": { "type": "string" },
             "control": { "type": "boolean" },
             "enable": { "type": "boolean" },
-            "print_halt": { "type": "boolean", "description": "The Slicer always sends true; it carries no choice of the user's, and a Printer MAY ignore it (OPCP, Camera: Camera AI modules)." },
-            "halt_print_sensitivity": { "type": "string", "enum": ["low", "medium", "high"], "description": "Sensitivity threshold: low, medium or high; there is no never_halt value (OPCP, Camera: Camera AI modules)." }
+            "print_halt": { "type": "boolean" },
+            "halt_print_sensitivity": { "type": "string" }
           },
           "additionalProperties": true
         }
@@ -2566,53 +2495,32 @@
       "additionalProperties": true
     },
     "UpgradeState": {
-      "description": "Optional upgrade_state status object, including consistency recovery and selectable module profiles (OPCP, Status reporting: Firmware update state).",
+      "description": "Optional upgrade_state status object with consistency recovery and module profiles (OPCP, Status reporting: Firmware update state).",
       "type": "object",
       "properties": {
-        "status": { "type": "string", "description": "Update or recovery status; in-progress and finished values follow Firmware and upgrade." },
-        "dis_state": { "type": "integer", "enum": [0, 1, 2, 3], "description": "0 none, 1 available, 2 in progress, 3 finished." },
-        "progress": { "type": "string", "description": "Decimal percentage; MUST be a string." },
-        "new_version_state": { "type": "integer", "description": "1 when the Printer offers a new version." },
-        "force_upgrade": { "type": "boolean", "description": "true when an update is required before printing; mandatory update takes precedence over consistency confirmation." },
-        "err_code": { "type": "integer", "description": "Last update or recovery error." },
-        "module": { "type": "string" },
-        "message": { "type": "string" },
-        "ota_new_version_number": { "type": "string" },
-        "new_ver_list": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": { "type": "string" },
-              "cur_ver": { "type": "string" },
-              "new_ver": { "type": "string" }
-            },
-            "additionalProperties": true
-          }
-        },
-        "consistency_request": { "type": "boolean", "description": "true means components need repair before printing; stays true while outstanding, is not cleared by an acknowledgment, and clears only after successful verification (OPCP, Command reference: Firmware and upgrade)." },
+        "consistency_request": { "type": "boolean", "description": "Consistency recovery request." },
         "module_profiles": {
           "type": "array",
-          "description": "Complete module profile inventory and selection; send [] when none. selected_id and running_id name profiles in the same entry or are null (OPCP, Status reporting: Firmware update state).",
+          "description": "Module profile inventory and selection (OPCP, Status reporting: Firmware update state).",
           "items": { "$ref": "#/$defs/UpgradeModuleProfile" }
         }
       },
       "additionalProperties": true
     },
     "UpgradeModuleProfile": {
-      "description": "Selectable firmware profiles and current selection of one module (OPCP, Status reporting: Firmware update state).",
+      "description": "Firmware profiles and selection of one module (OPCP, Status reporting: Firmware update state).",
       "type": "object",
       "required": ["module", "profiles", "selected_id", "running_id", "state"],
       "properties": {
-        "module": { "type": "string", "description": "Module id, matching info.get_version module[].name; unique in module_profiles." },
+        "module": { "type": "string", "description": "Module id." },
         "profiles": {
           "type": "array",
-          "description": "Selectable profiles for this module; profile ids are unique within the module.",
+          "description": "Selectable profiles for this module.",
           "items": { "$ref": "#/$defs/UpgradeModuleProfileEntry" }
         },
-        "selected_id": { "type": ["string", "null"], "description": "The selected profile id in profiles, or null when none is selected." },
-        "running_id": { "type": ["string", "null"], "description": "The running profile id in profiles, or null when no profile is running." },
-        "state": { "type": "string", "enum": ["idle", "switching"], "description": "idle, or switching while a selected profile is being activated." }
+        "selected_id": { "type": ["string", "null"], "description": "The selected profile id, or null when none is selected." },
+        "running_id": { "type": ["string", "null"], "description": "The running profile id, or null when none is running." },
+        "state": { "type": "string", "enum": ["idle", "switching"], "description": "Module profile state." }
       },
       "additionalProperties": true
     },
@@ -2624,28 +2532,6 @@
         "id": { "type": "string", "description": "Profile id referenced by selected_id and running_id." },
         "name": { "type": "string", "description": "Display name." },
         "version": { "type": "string", "description": "Version string of this profile." }
-      },
-      "additionalProperties": true
-    },
-    "UpgradeConsistencyConfirm": {
-      "description": "upgrade.consistency_confirm: confirms that the Printer may repair components named by upgrade_state.consistency_request. The request carries src_id 1; the reply is a plain numeric ack that accepts the command and does not mean repaired (OPCP, Command reference: Firmware and upgrade).",
-      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
-      "type": "object",
-      "required": ["upgrade"],
-      "properties": {
-        "upgrade": {
-          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
-          "type": "object",
-          "required": ["command", "sequence_id"],
-          "if": { "required": ["result"] },
-          "else": { "required": ["src_id"], "properties": { "src_id": { "const": 1 } } },
-          "properties": {
-            "command": { "const": "consistency_confirm" },
-            "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "src_id": { "type": "integer", "const": 1, "description": "1 = Slicer." }
-          },
-          "additionalProperties": true
-        }
       },
       "additionalProperties": true
     },
@@ -2908,6 +2794,90 @@
           "required": ["event"],
           "properties": {
             "event": { "type": "string", "enum": ["client.connected", "client.disconnected"] }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintSetAirflow": {
+      "description": "print.set_airflow: selects an airflow mode and optionally the filter.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["mode"] },
+          "properties": {
+            "command": { "const": "set_airflow" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "mode": { "type": "string", "enum": ["cooling", "heating", "exhaust", "full_cooling"], "description": "Airflow mode." },
+            "cooling_filter_enabled": { "type": "boolean", "description": "Airflow filter selection." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintAmsZoneDrying": {
+      "description": "print.ams_zone_drying: starts or stops drying one topology zone of a unit.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": {
+            "required": ["ams_id", "zone_id", "mode"],
+            "if": { "properties": { "mode": { "const": 1 } } },
+            "then": {
+              "required": ["filament", "temp", "duration"],
+              "properties": { "duration": { "minimum": 1 } }
+            }
+          },
+          "properties": {
+            "command": { "const": "ams_zone_drying" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "ams_id": { "type": "integer", "minimum": 0, "maximum": 239, "description": "The parent unit." },
+            "zone_id": { "type": "integer", "minimum": 0, "description": "The zone within the parent unit's topology." },
+            "mode": { "type": "integer", "enum": [0, 1], "description": "0 stops drying the zone, 1 dries for duration hours." },
+            "filament": { "type": "string", "description": "The type of the filament in the zone, as tray_type names it." },
+            "temp": { "type": "integer", "description": "Drying temperature, °C." },
+            "duration": { "type": "integer", "minimum": 0, "maximum": 24, "description": "Hours, 1 to 24." },
+            "rotate_tray": { "type": "boolean", "description": "Turn the spools while drying." },
+            "cooling_temp": { "type": "integer", "description": "Cooling temperature, °C." }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "UpgradeConsistencyConfirm": {
+      "description": "upgrade.consistency_confirm: confirms consistency recovery.",
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["upgrade"],
+      "properties": {
+        "upgrade": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": {
+            "required": ["src_id"],
+            "properties": { "src_id": { "const": 1 } }
+          },
+          "properties": {
+            "command": { "const": "consistency_confirm" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "src_id": { "type": "integer", "const": 1, "description": "1 = Slicer." }
           },
           "additionalProperties": true
         }

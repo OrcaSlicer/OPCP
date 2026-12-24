@@ -12,10 +12,10 @@ This part of the protocol lets the Slicer show a printer's live camera and chang
 4. SHOULD probe a URL you only inferred before advertising it ([`streams` entries](#streams-entries)).
 5. MUST serve every advertised stream without authentication: MJPEG at least 320 px wide with no stall over 5 s, and snapshots as one fresh image per request ([LAN playback](#lan-playback)).
 6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_resolution_set`, `camera.ipcam_cap_pic_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
-7. SHOULD keep reporting the actual camera settings in `ipcam`, with `recording` as active recording state distinct from the configured `ipcam_record` policy ([Camera control commands](#camera-control-commands)).
+7. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
 8. SHOULD report the camera's orientation in `ipcam` beside its stream entries, and send the frames as the camera captures them ([Camera orientation](#camera-orientation)).
-9. MUST, with AI detection, implement `xcam.xcam_control_set` for the detectors you report and report each module's state in `xcam` under the documented state field; a manifest flag you report `true` for a module means you accept that module and report its state, and its sensitivity where defined. With the build-plate marker detector, send `buildplate_marker_detector` in every `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
-10. MUST, when you report `support_timelapse` `true`, implement `camera.ipcam_timelapse` and the `timelapse` job option ([Job options](07-files-and-print-jobs.md#job-options)), answer `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and report the room of your timelapse storage in `device.cam`, keeping any reported free/total pair consistent with free no greater than total ([Timelapse storage](#timelapse-storage)).
+9. MUST, with AI detection, implement `xcam.xcam_control_set` and report each module's state in `xcam` under its module name, and, with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
+10. MUST, when you report `support_timelapse` `true`, implement `camera.ipcam_timelapse` and the `timelapse` job option ([Job options](07-files-and-print-jobs.md#job-options)), answer `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and report the room of your timelapse storage in `device.cam` ([Timelapse storage](#timelapse-storage)).
 
 ## Advertising the camera in status
 
@@ -26,9 +26,9 @@ The Printer describes its camera in the `ipcam` object of the `print` body of `p
 | `streams` | array of object | Required for LAN playback | Reachable stream URLs, best first. Each entry is `{mode, url}` ([`streams` entries](#streams-entries)). Absent when no usable stream exists. |
 | `resolution` | string | Optional | `720p` or `1080p`: the current capture resolution. |
 | `resolution_supported` | array of string | Optional | Resolutions the Printer accepts in `ipcam_resolution_set`. |
-| `ipcam_record` | string | Optional | `enable` / `disable`: the configured policy for recording video while printing. |
-| `recording` | boolean | Optional | Whether the camera is recording now. This is active state, distinct from the `ipcam_record` policy: it may be `true` while `ipcam_record` is `disable`. |
-| `virtual_camera` | string | Optional | `enabled` / `disabled`: whether the Printer's virtual camera mode is enabled. It does not replace `streams` as the playback advertisement. |
+| `ipcam_record` | string | Optional | `enable` / `disable`: record video while printing. |
+| `recording` | boolean | Optional | Whether the camera is recording now. |
+| `virtual_camera` | string | Optional | `enabled` / `disabled`: virtual camera mode. |
 | `timelapse` | string | Optional | `enable` / `disable`: timelapse capture. |
 | `ipcam_dev` | string | Optional | `"1"` camera present, `"0"` absent; a missing value counts as `"1"`. It does not gate playback. |
 | `rtsp_url` | string | Optional | An RTSP URL that a Slicer does not play from: put an RTSP stream in `streams` instead. Like the rest of `push_status`, every client reads it and may log and share it, so it MUST NOT carry credentials either ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)). |
@@ -37,7 +37,7 @@ The Printer describes its camera in the `ipcam` object of the `print` body of `p
 | `rotation` | integer | Optional | Turn the picture clockwise by `0`, `90`, `180` or `270` degrees ([Camera orientation](#camera-orientation)). |
 | `cap_pic` | string | Optional | `enable` / `disable`: print snapshots, which the Printer takes of the printed parts during a print and sends to a vendor's cloud service ([Camera control commands](#camera-control-commands)). A Printer without the feature leaves it out. |
 
-A Printer MUST send each of these fields it reports with exactly the JSON type the table gives. A Slicer stops reading the fields above at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) can hide others; it reads `streams` and the orientation fields separately. `recording` reports recording active now, while `ipcam_record` reports the configured policy; `virtual_camera` reports the named mode and does not advertise a stream. `streams` remains the only playback advertisement and the URL security rules below still govern it.
+A Printer MUST send each of these fields it reports with exactly the JSON type the table gives. A Slicer stops reading the fields above at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) can hide others; it reads `streams` and the orientation fields separately.
 
 ### `streams` entries
 
@@ -89,19 +89,6 @@ A Printer MUST omit an entry rather than publish a URL it knows cannot work:
 }
 ```
 
-### Mapping `stream_url` to `ipcam.streams`
-
-Some firmware exposes one vendor `stream_url` string rather than a stream list. Only a usable LAN URL may be translated into an `ipcam.streams` entry; opaque tokens, relay/session handles, unsupported schemes and credentials are omitted entirely. Do not publish the raw vendor field.
-
-| Source URL that is verified usable | `ipcam.streams` entry |
-|---|---|
-| RTSP or RTSPS URL reachable on the LAN | `{ "mode": "rtsp", "url": … }` |
-| HTTP or HTTPS continuous MJPEG URL | `{ "mode": "http", "url": … }` |
-| HTTP or HTTPS still-image URL | `{ "mode": "http_snapshot", "url": … }` |
-| Unknown, opaque, relay/session, credential-bearing or unsupported | omit the entry |
-
-Keep the mapping rules of [`streams` entries](#streams-entries): entries are ordered best first (`rtsp` before `http` before `http_snapshot`), the complete array is sent in every full report while a stream is available and replaced whole in diffs, and `"streams": []` withdraws it. Apply the same credential, loopback/unspecified-host, unverified-guess and relative/hostless checks before publishing; never copy a credential into an entry or mask one and publish it. `rtsp_url` remains display-only and never substitutes for `streams`.
-
 ### How the Slicer reads it
 
 A Printer MUST include `streams` in every full report while a stream is available. To withdraw a stream in a diff, send `"streams": []`.
@@ -115,9 +102,7 @@ A Printer MUST include `streams` in every full report while a stream is availabl
 
 ### Other camera signals
 
-A Printer advertises its camera only through `ipcam.streams`. The capability flags about the camera, such as `support_timelapse` and `support_1080dpi`, gate camera commands, not playback, and do not mean "a viewable camera exists". The availability-only flags `support_remote_liveview`, `support_remote_file_transfer` and `support_model_download` carry no credentials, endpoints or new commands and do not gate or replace `streams`; the file-transfer and model-download flags apply in their areas. The named camera fields `recording`, `virtual_camera`, `device.cam.has_timelapse_kit` and the single `device.cam.tl_free_kb`/`tl_total_kb` room pair are telemetry only, while the manifest-only `support_internal_timelapse` flag reports internal timelapse recording capability only; none replaces or weakens the `streams` advertisement and credential rules.
-
-Vendor-specific camera transport fields such as `ipcam.liveview`, `ipcam.file`, `ipcam.tutk_server` and `ipcam.stream_url`, and vendor `tutk`, `agora`, `brtc`, `relay`, `auth`, `session` or credential-bearing fields, are not standardized and MUST NOT be published in canonical `ipcam` or anywhere else in status. Do not substitute them for `ipcam.streams` or spread their credentials into reports, and secrets never appear in reports, including inside `extensions` ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)). Existing canonical homes stay `ipcam.streams`, the optional `ipcam.rtsp_url` display field (never playback), `ipcam.virtual_camera`, `ipcam.recording`, the orientation fields and `device.cam` storage. `xcam.cfg` remains a packed field the Slicer does not read and a Printer SHOULD omit, while the named `xcam` fields and the existing `spaghetti_detector` alias stay canonical ([Canonical status fields](04-status-reporting.md#canonical-status-fields)).
+A Printer advertises its camera only through `ipcam.streams`. The capability flags about the camera, such as `support_timelapse` and `support_1080dpi`, gate camera commands, not playback, and do not mean "a viewable camera exists".
 
 ### Camera orientation
 
@@ -231,7 +216,7 @@ Camera settings use the `camera` namespace, wrapped in the standard request/ack 
 
 On success the Printer replies with `result` `0` and publishes the new value in `ipcam`. An invalid value is answered with a negative `result` and an optional `reason`. A success reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)), and a client then takes the value from it; a failure reply does not echo them, and a client takes no value from one.
 
-A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent and `sdcard` is `true` ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)), so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. `ipcam_record` is the configured policy this command changes; `ipcam.recording` reports whether recording is active now and may change with the print without changing the policy. A Slicer sends `ipcam_timelapse` only while `support_timelapse` is `true` (manifest or status), and a Printer that reports it `true` MUST implement it ([Capability flags](04-status-reporting.md#capability-flags)). A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
+A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent and `sdcard` is `true` ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)), so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A Slicer sends `ipcam_timelapse` only while `support_timelapse` is `true` (manifest or status), and a Printer that reports it `true` MUST implement it ([Capability flags](04-status-reporting.md#capability-flags)). A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
 
 ```json
 {"camera":{"command":"ipcam_timelapse","sequence_id":"23001","control":"enable"}}
@@ -265,7 +250,7 @@ Before a print that records a timelapse, a client may check that the Printer's t
 | `device.cam.tl_total_kb` | integer | with `support_timelapse` `true` | The size of the timelapse storage, KiB. |
 | `device.cam.has_timelapse_kit` | boolean | optional | The Printer has the timelapse hardware kit. |
 
-A Printer sends `device.cam.tl_free_kb` and `device.cam.tl_total_kb` in every full snapshot and in a diff when either changes. It MAY also send `device.cam.has_timelapse_kit`; when reported, it follows the same full snapshot and diff rule. When both `tl_free_kb` and `tl_total_kb` are present, `tl_free_kb` is no greater than `tl_total_kb`. It MAY hold back a change of less than 1024 KiB until the next diff it sends, so that a timelapse being recorded does not fill the report stream.
+A Printer sends both in every full snapshot and in a diff when either changes. It MAY hold back a change of less than 1024 KiB until the next diff it sends, so that a timelapse being recorded does not fill the report stream.
 
 A client that offers the check:
 
@@ -303,7 +288,7 @@ Slicer → Printer · Level 6, gated
 | `is_enough` | boolean | On success | `true` when the free room holds a video of `total_layer` layers. |
 | `file_count` | integer | On success | The timelapse videos stored. With `0`, deleting cannot make room. |
 
-The Printer estimates the video's size from `total_layer` and its own recording settings, and answers from its storage as it is now. The reply uses the shared envelope; a failure MAY omit `is_enough` and `file_count`. It need not echo `sub_command`: a client matches it by `command` and `sequence_id`. A Printer that reports `device.cam.has_timelapse_kit` or the single `device.cam.tl_free_kb`/`tl_total_kb` room pair reports them as read-only telemetry; they do not change this command's gating or its success fields. **Errors:** `-19` for another `sub_command`; `-1` when the Printer cannot read its storage.
+The Printer estimates the video's size from `total_layer` and its own recording settings, and answers from its storage as it is now. The reply uses the shared envelope; a failure MAY omit `is_enough` and `file_count`. It need not echo `sub_command`: a client matches it by `command` and `sequence_id`. **Errors:** `-19` for another `sub_command`; `-1` when the Printer cannot read its storage.
 
 ```json
 {"camera":{"command":"ipcam_get_media_info","sequence_id":"23005","sub_command":"is_timelapse_storage_enough","total_layer":250}}
@@ -346,38 +331,23 @@ AI detection settings use `xcam.xcam_control_set`.
 |---|---|---|---|
 | `module_name` | string | Yes | The detector, by its module name (table below) |
 | `control` | boolean | Yes (or `enable`) | Desired state |
-| `enable` | boolean | No | Duplicate of `control`, which wins when both are present. The Slicer sends both, with the same value |
-| `print_halt` | boolean | No | The Slicer sends `true`; it carries no choice of the user's, and a Printer MAY ignore it |
-| `halt_print_sensitivity` | string | No | `low`, `medium` or `high`; there is no `never_halt` value |
+| `enable` | boolean | No | Legacy duplicate of `control`, which wins when both are present. The Slicer sends both, with the same value |
+| `print_halt` | boolean | No | Legacy. The Slicer always sends `true`, for older firmware; it carries no choice of the user's, and a Printer MAY ignore it |
+| `halt_print_sensitivity` | string | No | `low`, `medium` or `high` |
 
-`module_name` is an open string; the module names in this section are the canonical names. A Printer reports each supported module's state in `xcam` under the state field in the table below. For a `support_xcam_*` flag, `true` means the Printer accepts `xcam.xcam_control_set` with that module name and reports the named state and sensitivity; `false` means it does not support the module; absent or `null` means unknown. Those `support_xcam_*` flags are manifest-only and are not repeated as status fields.
+The module names are the ones Bambu Studio and the Slicer send. A Printer reports each module's state in `xcam` under its module name.
 
 | Module name | Detector |
 |---|---|
 | `printing_monitor` | AI print monitoring |
-| `spaghetti_detector` | Spaghetti detection (alias of `printing_monitor`) |
+| `spaghetti_detector` | Spaghetti detection |
 | `first_layer_inspector` | First-layer inspection |
 | `buildplate_marker_detector` | Build-plate marker detection |
 | `pileup_detector` | Purge-chute pile-up detection |
-| `clump_detector` | Camera nozzle-clumping detection |
-| `airprint_detector` | Camera air-printing detection |
-| `plate_offset_switch` | Plate-offset switch detection |
-| `fod_check` | Foreign-object debris check |
-| `model_movement_check` | Model-movement check |
+| `clump_detector` | Nozzle-clumping detection |
+| `airprint_detector` | Air-printing detection |
 
-| Module name | Capability flag | Status state field | Sensitivity field |
-|---|---|---|---|
-| `printing_monitor` | `support_ai_monitoring` (manifest or status) | `printing_monitor` (alias `spaghetti_detector`) | `halt_print_sensitivity` |
-| `first_layer_inspector` | `support_first_layer_inspect` (manifest or status) | `first_layer_inspector` | — |
-| `buildplate_marker_detector` | `support_build_plate_marker_detect` (manifest or status), or status `xcam.buildplate_marker_detector` | `buildplate_marker_detector` | — |
-| `pileup_detector` | `support_xcam_pileup_detector` (manifest-only) | `pileup_detector` | `pileup_detector_sensitivity` |
-| `clump_detector` | `support_xcam_clump_detector` (manifest-only) | `clump_detector` | `clump_detector_sensitivity` |
-| `airprint_detector` | `support_xcam_airprint_detector` (manifest-only) | `airprint_detector` | `airprint_detector_sensitivity` |
-| `plate_offset_switch` | `support_xcam_plate_offset_switch` (manifest-only) | `plate_offset_switch` | — |
-| `fod_check` | `support_xcam_fod_check` (manifest-only) | `fod_check` | — |
-| `model_movement_check` | `support_xcam_model_movement_check` (manifest-only) | `model_movement_check` | — |
-
-The Slicer sends `printing_monitor`, `first_layer_inspector` and `buildplate_marker_detector` to a Printer whose flags or status offer them ([Summary](05-commands.md#summary)); it sends a `support_xcam_*` module only when its manifest flag is `true`. `spaghetti_detector` is an alias for `printing_monitor`, not a separate detector. The camera `clump_detector` and `airprint_detector` modules are distinct from the firmware `print_options.nozzle_blob_detect` and `print_options.air_print_detect` settings and their manifest flags; a Printer can report each independently.
+The Slicer sends `printing_monitor`, `first_layer_inspector` and `buildplate_marker_detector` to a Printer whose flags or status offer them ([Summary](05-commands.md#summary)); no OPCP signal offers the others.
 
 ```json
 {"xcam":{"command":"xcam_control_set","sequence_id":"23002","module_name":"printing_monitor","control":true,"enable":true,"print_halt":true,"halt_print_sensitivity":"medium"}}
@@ -388,29 +358,42 @@ The Printer reports the module states in the `xcam` object of `push_status`. All
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `printing_monitor` | boolean | No | AI print monitoring on or off |
-| `spaghetti_detector` | boolean | No | Alias of `printing_monitor`, read only when `printing_monitor` is absent |
-| `print_halt` | boolean | No | With `spaghetti_detector`, `true` shows the sensitivity as `medium` |
-| `halt_print_sensitivity` | string | No | `low`, `medium` or `high`; no `never_halt` value |
+| `spaghetti_detector` | boolean | No | Legacy form of `printing_monitor`, read only when `printing_monitor` is absent |
+| `print_halt` | boolean | No | Legacy: with `spaghetti_detector`, `true` shows the sensitivity as `medium` |
+| `halt_print_sensitivity` | string | No | `low`, `medium` or `high` |
 | `first_layer_inspector` | boolean | No | First-layer inspection on or off |
 | `buildplate_marker_detector` | boolean | No | Build-plate marker detection on or off. Its presence also tells the Slicer the Printer has this detector: an `xcam` without it hides the option, so a Printer with the detector MUST send it in every `xcam` it sends |
-| `pileup_detector` | boolean | No | Purge-chute pile-up detection on or off |
-| `pileup_detector_sensitivity` | string or null | No | `low`, `medium` or `high`; `null` explicitly clears an unavailable sensitivity, omission retains in diffs |
-| `clump_detector` | boolean | No | Camera nozzle-clumping detection on or off; distinct from `print_options.nozzle_blob_detect` |
-| `clump_detector_sensitivity` | string or null | No | `low`, `medium` or `high`; `null` explicitly clears an unavailable sensitivity, omission retains in diffs |
-| `airprint_detector` | boolean | No | Camera air-printing detection on or off; distinct from `print_options.air_print_detect` |
-| `airprint_detector_sensitivity` | string or null | No | `low`, `medium` or `high`; `null` explicitly clears an unavailable sensitivity, omission retains in diffs |
-| `plate_offset_switch` | boolean | No | Plate-offset switch detection on or off |
-| `fod_check` | boolean | No | Foreign-object debris check on or off |
-| `model_movement_check` | boolean | No | Model-movement check on or off |
 | `cfg` | integer | No | Bambu's bit field of detector states. The Slicer does not read it, and reads the fields above whatever it says; a client built on Bambu Studio's parser takes AI print monitoring from it instead of `printing_monitor`, so a Printer SHOULD omit it |
 
-`halt_print_sensitivity` stays an enum of `low`, `medium` and `high` and has no `never_halt` value.
-
-For the three sensitivity fields (`pileup_detector_sensitivity`, `clump_detector_sensitivity` and `airprint_detector_sensitivity`), `null` explicitly clears an unavailable sensitivity while omitting the field in a diff keeps the stored sensitivity. `printing_monitor` remains AI print monitoring, and the `spaghetti_detector` alias remains a form of `printing_monitor`, read only when `printing_monitor` is absent. A Printer MUST send each of these fields it reports with exactly the JSON type the table gives: a field of the wrong JSON type can stop a Slicer from reading the others.
+A Printer MUST send each of these fields it reports with exactly the JSON type the table gives: a field of the wrong JSON type can stop a Slicer from reading the others.
 
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31008","xcam":{"printing_monitor":true,"halt_print_sensitivity":"medium","first_layer_inspector":false}}}
 ```
+
+### Additional detector names and status field shapes
+
+The module-name vocabulary also includes these detectors:
+
+| Module name | Detector |
+|---|---|
+| `plate_offset_switch` | Plate-offset switch detection |
+| `fod_check` | Foreign-object debris check |
+| `model_movement_check` | Model-movement check |
+
+Optional `xcam` status field shapes for the added detector vocabulary:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `pileup_detector` | boolean | No | Purge-chute pile-up detection on or off |
+| `pileup_detector_sensitivity` | string or null | No | `low`, `medium` or `high`, or `null` |
+| `clump_detector` | boolean | No | Nozzle-clumping detection on or off |
+| `clump_detector_sensitivity` | string or null | No | `low`, `medium` or `high`, or `null` |
+| `airprint_detector` | boolean | No | Air-printing detection on or off |
+| `airprint_detector_sensitivity` | string or null | No | `low`, `medium` or `high`, or `null` |
+| `plate_offset_switch` | boolean | No | Plate-offset switch detection on or off |
+| `fod_check` | boolean | No | Foreign-object debris check on or off |
+| `model_movement_check` | boolean | No | Model-movement check on or off |
 
 ## Security considerations
 
@@ -424,7 +407,6 @@ LAN endpoints are open. Anything that can reach a `streams` URL can watch the ca
 - [ ] Serve snapshots as one fresh image per request, tolerating an extra `_orca_frame` query parameter, at up to 5 requests per second.
 - [ ] Implement `camera.ipcam_record_set`, `camera.ipcam_resolution_set` and `camera.ipcam_cap_pic_set` for the settings your camera has, with standard acks and errors, and reflect the values in `ipcam`. Publish `ipcam.resolution_supported` if resolution can change, and `ipcam.cap_pic` only if you take print snapshots.
 - [ ] If you record timelapses (`support_timelapse` `true`): implement `camera.ipcam_timelapse`, answer the storage check from the storage as it is now with `is_enough` and `file_count`, delete the oldest videos only until the print's video fits, and report `device.cam.tl_free_kb` and `tl_total_kb`.
-- [ ] Implement `xcam.xcam_control_set` for each detector whose manifest capability flag is `true`, report its state in the corresponding `xcam` field and its sensitivity where defined, and keep the manifest-only detector flags out of `push_status`. Keep camera `clump_detector` and `airprint_detector` distinct from the firmware `print_options.nozzle_blob_detect` and `air_print_detect`; keep `halt_print_sensitivity` to `low`, `medium` and `high` with no `never_halt` value, and keep `spaghetti_detector` as the alias of `printing_monitor`. Use `null` to clear an unavailable new sensitivity and omit it to retain the stored value. With the build-plate marker detector, send `buildplate_marker_detector` in every `xcam`, and leave out `cfg`.
+- [ ] Implement `xcam.xcam_control_set` for your detectors and report each one's state in `xcam` under its module name; with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam`, and leave out `cfg`.
 - [ ] Send every `ipcam` and `xcam` field with exactly the JSON type its table gives, for example `ipcam_dev` as the string `"1"`, never the number.
 - [ ] Report the camera's orientation as `ipcam.flip_h`, `ipcam.flip_v` and `ipcam.rotation`, defaults included, beside `streams` in every report that carries it and in a diff when it changes, and send the frames unturned.
-- [ ] Advertise playback only through `ipcam.streams`; do not use vendor-private transport fields (`ipcam.liveview`, `ipcam.file`, `ipcam.tutk_server`, `ipcam.stream_url`) or packed `xcam.cfg` as status representations. Map a usable vendor `stream_url` only to a `streams` entry whose mode matches RTSP/RTSPS, continuous MJPEG or still image, ordering best first and omitting opaque, relay/session, credential-bearing or unsupported URLs; keep full-report/`[]` withdrawal and URL security rules. Never publish vendor `tutk`, `agora`, `brtc`, `relay`, `auth`, `session` or credential fields in canonical `ipcam` or anywhere else in reports, and keep secrets out of reports, including named extension entries ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)); `rtsp_url` is display-only, and live-view availability flags carry no credentials/endpoints/new commands.

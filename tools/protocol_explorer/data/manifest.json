@@ -88,17 +88,28 @@
      "support_timelapse": true,
      "support_ai_monitoring": null,
      "support_manual_multicolor": true,
-     "support_filament_backup": true,
      "support_pa_profile_mode": true,
      "support_external_change_assist": true,
-     "support_refresh_nozzle": true,
-     "support_airflow_control": true,
-     "support_cooling_filter": true,
      "support_remote_liveview": false,
      "support_remote_file_transfer": null,
      "support_model_download": true,
      "support_internal_storage_print": true,
-     "support_upgrade_kit": true
+     "support_upgrade_kit": true,
+     "support_idle_heating_protection": true,
+     "support_internal_timelapse": true,
+     "support_xcam_pileup_detector": true,
+     "support_xcam_clump_detector": true,
+     "support_xcam_airprint_detector": true,
+     "support_xcam_plate_offset_switch": false,
+     "support_xcam_fod_check": null,
+     "support_xcam_model_movement_check": null,
+     "support_airflow_control": true,
+     "support_cooling_filter": true,
+     "support_zone_drying": true,
+     "support_consistency_recovery": true,
+     "support_filament_setting_while_printing": true,
+     "support_filament_change_abort": true,
+     "support_filament_32_colors": false
     },
     "topology": {
      "tools": [
@@ -123,7 +134,39 @@
        "dryer": true,
        "dry_temp_min": 45,
        "dry_temp_max": 65,
-       "rfid": true
+       "rfid": true,
+       "zones": [
+        {
+         "zone_id": 0,
+         "zone_slots": [
+          0,
+          1,
+          2
+         ],
+         "dryer": true,
+         "humidity_sensor": true
+        },
+        {
+         "zone_id": 1,
+         "zone_slots": [
+          3
+         ],
+         "dryer": true,
+         "dry_temp_min": 50,
+         "dry_temp_max": 65
+        },
+        {
+         "zone_id": 2,
+         "zone_slots": [
+          0,
+          1,
+          2,
+          3
+         ],
+         "dryer": false,
+         "humidity_sensor": true
+        }
+       ]
       }
      ],
      "nozzle_racks": [
@@ -215,7 +258,7 @@
    "title": "Feature flags",
    "need": "Optional",
    "reads": "The Slicer, to decide which optional commands to send",
-   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature. The flags are the gates for flag-gated commands: a command with a documented gate goes out only when every condition that gate names holds, including the flag value or the manifest&apos;s <code>extensions</code> membership, and the manifest lists no commands. Here <code>support_filament_slots</code>, <code>support_fms</code> and <code>support_filament_mapping</code> open slot editing, loading and unloading, and the mapping field of a print; <code>support_remote_dry</code> opens drying for a unit with a dryer; <code>support_air_purification</code> the skip of the purification in stage 66; <code>support_timelapse</code> the timelapse room check before a print; <code>support_chamber_temp_edit</code> <code>{min, max}</code> the chamber temperature within that range; <code>support_aux_fan</code> and <code>support_chamber_fan</code> the auxiliary and chamber fan controls. Flags that describe how the Printer is built, such as <code>support_fms</code>, are manifest-only: they are not repeated in <code>push_status</code>, and a client reads them from the latest manifest only; the others also in <code>push_status</code>, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
+   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature. The flags are the gates: a gated command goes out only when the flag its gate names is <code>true</code>, and the manifest lists no commands. Here <code>support_filament_slots</code>, <code>support_fms</code> and <code>support_filament_mapping</code> open slot editing, loading and unloading, and the mapping field of a print; <code>support_remote_dry</code> opens drying for a unit with a dryer; <code>support_air_purification</code> the skip of the purification in stage 66; <code>support_timelapse</code> the timelapse room check before a print; <code>support_chamber_temp_edit</code> <code>{min, max}</code> the chamber temperature within that range; <code>support_aux_fan</code> and <code>support_chamber_fan</code> the auxiliary and chamber fan controls. Flags that describe how the Printer is built, such as <code>support_fms</code>, are sent in the manifest only; the others also in <code>push_status</code>, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
    "link": [
     "04-status-reporting.md#command-gating",
     "Command gating"
@@ -228,8 +271,8 @@
    ],
    "title": "Calibration",
    "need": "Optional",
-   "reads": "The Slicer, for informational calibration method",
-   "html": "Optional calibration detail: <code>pa_auto_method</code> is <code>standard</code> or <code>slot_aware</code>, or <code>null</code> when unknown; it does not change <code>support_pa_calibration</code>.",
+   "reads": "A client, for informational calibration method",
+   "html": "Optional calibration detail: <code>pa_auto_method</code> is <code>standard</code>, <code>slot_aware</code> or <code>null</code>.",
    "link": [
     "06-filament.md#calibration-capability",
     "Calibration capability"
@@ -242,8 +285,8 @@
    ],
    "title": "Device modes",
    "need": "Optional",
-   "reads": "The Slicer, to know which operating modes the Printer supports",
-   "html": "Optional unique subset of <code>fdm</code>, <code>laser</code> and <code>cutting</code>, the modes the Printer can operate in. It does not define laser or cutting job execution or interlocks.",
+   "reads": "A client, to know which operating modes the Printer supports",
+   "html": "Optional array of <code>fdm</code>, <code>laser</code> and <code>cutting</code>, the modes the Printer can operate in.",
    "link": [
     "04-status-reporting.md#device-modes-and-extension-modules",
     "Device modes and extension modules"
@@ -256,8 +299,8 @@
    ],
    "title": "Extension module types",
    "need": "Optional",
-   "reads": "The Slicer, to know which extension module kinds the Printer supports",
-   "html": "Optional unique subset of <code>cutter</code>, <code>laser</code>, <code>fan</code> and <code>other</code>, the extension module kinds the Printer supports.",
+   "reads": "A client, to know which extension module kinds the Printer supports",
+   "html": "Optional array of <code>cutter</code>, <code>laser</code>, <code>fan</code> and <code>other</code>, the extension module kinds the Printer supports.",
    "link": [
     "04-status-reporting.md#device-modes-and-extension-modules",
     "Device modes and extension modules"
@@ -368,9 +411,9 @@
  "rules": [
   "The Slicer asks at every connect and keeps asking, every 10 s, until a reply carries <code>result</code> <code>0</code>. Until then it sends no gated command. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
   "The manifest holds until the Printer sends another. Whenever anything in it changes, its topology or a flag, the Printer pushes the whole new manifest, without a <code>sequence_id</code>, before any status that reflects the change. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
-  "The manifest lists no commands. A command with a documented gate goes out only when every condition that gate names holds, including the flag value or the manifest&apos;s <code>extensions</code> membership; a client sends any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
+  "The manifest lists no commands. A gated command goes out only when the flag its gate names is <code>true</code>; a client sends any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
   "Flags are tristate: <code>null</code> or absent is unknown, never <code>false</code>, and a client treats unknown as not supported. <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
-  "A Printer should report the same values in the manifest and in <code>push_status</code>; manifest-only flags are reported only in the manifest, not repeated in <code>push_status</code>, and a client reads them from the latest manifest only. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
-  "Keys the specification does not define are allowed; a client ignores the ones it does not recognise. The reply should validate against the message schema, <code>orca_printer_comm_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
+  "A Printer should report the same values in the manifest and in <code>push_status</code>: a client may apply either. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
+  "Keys the specification does not define are allowed and ignored. The reply should validate against the message schema, <code>orca_printer_comm_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
  ]
 }

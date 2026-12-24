@@ -119,7 +119,7 @@
    ]
   },
   {
-   "html": "Nozzle racks are static hardware in <code>capabilities.topology.nozzle_racks</code>, with their positions and tools, free of installed nozzle identities; slot reachability stays in unit <code>feeds</code>/<code>lane_feeds</code>. Live occupancy, exchange state, home positions and per-nozzle metadata are in <code>device.nozzle</code>, and rack presence grants no permission to move or exchange a nozzle; <code>support_refresh_nozzle</code> stays separate.",
+   "html": "Nozzle racks are static hardware in <code>capabilities.topology.nozzle_racks</code>, with each rack's <code>id</code>, <code>kind</code>, <code>positions</code> and <code>tools</code>. Live occupancy, exchange state, home positions and per-nozzle metadata are in <code>device.nozzle</code>.",
    "links": [
     {
      "href": "04-status-reporting.md#nozzle-status",
@@ -593,38 +593,6 @@
          "dryer": true,
          "dry_temp_min": 45,
          "dry_temp_max": 65,
-         "zones": [
-          {
-           "zone_id": 0,
-           "zone_slots": [
-            0,
-            1,
-            2
-           ],
-           "dryer": true,
-           "humidity_sensor": true
-          },
-          {
-           "zone_id": 1,
-           "zone_slots": [
-            3
-           ],
-           "dryer": true,
-           "dry_temp_min": 50,
-           "dry_temp_max": 65
-          },
-          {
-           "zone_id": 2,
-           "zone_slots": [
-            0,
-            1,
-            2,
-            3
-           ],
-           "dryer": false,
-           "humidity_sensor": true
-          }
-         ],
          "rfid": true
         },
         {
@@ -1760,14 +1728,14 @@
    "id": "nozzle-racks",
    "title": "Two tools and a shared nozzle rack",
    "summary": [
-    "Step 2: manifest describes static nozzle racks with ids, kinds, positions and tools, alongside the refresh flag",
-    "Step 3: full snapshot reports live rack position/state/occupancy, exchange null, and complete nozzle metadata including home positions, condition, thermal state and normalized wear"
+    "Step 2: manifest with static nozzle racks and field flags",
+    "Step 3: full snapshot with rack fields, exchange and per-nozzle metadata"
    ],
    "states": [
     {
      "label": "Nozzle 2 docked",
      "summary": [
-      "Step 3: full snapshot reports live rack position/state/occupancy, exchange null, and complete nozzle metadata including home positions, condition, thermal state and normalized wear"
+      "Step 3: full snapshot with rack fields, exchange and per-nozzle metadata"
      ],
      "status": {
       "print": {
@@ -1989,7 +1957,7 @@
     {
      "label": "After exchange",
      "summary": [
-      "Step 5: diff after the swap shows tool 1 mounted on nozzle 2 and spare nozzle 1 occupying the rack dock, coherently in the same report, with exchange null"
+      "Step 5: diff with rack fields and mounted nozzle fields"
      ],
      "status": {
       "print": {

@@ -24,8 +24,6 @@ Filament state travels in the slot group of `print.push_status`: the `ams` and `
 14. MUST describe every unit in the manifest topology's `material_units[]`, a unit that dries with its drying temperature range, and publish the new manifest whenever the topology changes, before the first status report that reflects the change ([Units](#units), [Topology changes](#topology-changes)).
 15. MUST, if you report `ams_status`, keep its `main` at 1, and the loading bits of `device.extruder.state` set, from accepting a load or an unload until the change ends ([Filament change progress](04-status-reporting.md#filament-change-progress)).
 16. MUST, when you report `support_remote_dry` `true`, accept `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true`, refuse with `result` −19 a `temp` outside that entry's `dry_temp_min` to `dry_temp_max`, and report each such unit's drying in its `ams.ams[]` entry ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
-17. MUST, when a unit reports topology `zones[]`, give every zone a unique `zone_id` in its parent unit and slots belonging to the parent unit below its `lane_count`; a dryable zone's optional `dry_temp_min`/`dry_temp_max` override the parent unit's range and inherit it when omitted; dryable zones MUST NOT overlap, while sensor-only zones may cover multiple lanes or ambient sensing ([Drying zones](#drying-zones)).
-18. MUST, when you report `support_zone_drying` `true`, accept `print.ams_zone_drying` for every topology zone with `dryer` `true`, address starts and stops to that zone alone, refuse invalid ownership, temperature, state or conflicts with `result` −19, and report `zone_info` with the whole slot group and no averages ([Drying zones](#drying-zones), [`print.ams_zone_drying`](#printams_zone_drying--dry-a-unit-zone)).
 
 ## Slot identity
 
@@ -39,7 +37,7 @@ Every slot has a two-part address `(ams_id, slot_id)`. The same address is used 
 | Box | A multi-material unit: a multi-slot material source (AMS, MMU, AFC unit). A box has a numeric `ams_id` from 0 to 239 that is unique on the Printer and kept for the unit; ids may be sparse. It reaches the tools its topology entry names ([Units](#units)). |
 | Box slot | `(ams_id, slot_id)` with `slot_id` = 0 .. `lane_count` − 1 inside the box, at most 63. |
 
-`device.extruder`'s `snow`, `star` and `spre` pack the same pair as `(ams_id << 8) | slot_id` ([Active slot](#active-slot)). No field numbers a slot with a single flat index, and no bit mask lists units or slots: a unit or tray listed in status is present. A Printer sends no `ams_exist_bits`, `tray_exist_bits`, `tray_read_done_bits`, `tray_reading_bits`, `tray_is_bbl_bits`, `ams.ams[].info`, `ams.tray_now` or `ams.tray_tar`, and it ignores `target` and `tray_id` wherever a client sends them, addressing the slot by `ams_id` and `slot_id`. These packed representations remain forbidden in status ([Canonical status fields](04-status-reporting.md#canonical-status-fields)).
+`device.extruder`'s `snow`, `star` and `spre` pack the same pair as `(ams_id << 8) | slot_id` ([Active slot](#active-slot)). No field numbers a slot with a single flat index, and no bit mask lists units or slots: a unit or tray listed in status is present. A Printer sends no `ams_exist_bits`, `tray_exist_bits`, `tray_read_done_bits`, `tray_reading_bits`, `tray_is_bbl_bits`, `ams.ams[].info`, `ams.tray_now` or `ams.tray_tar`, and it ignores `target` and `tray_id` wherever a client sends them, addressing the slot by `ams_id` and `slot_id`.
 
 A unit has 1 to 64 lanes, so `slot_id` never reaches the 255 that marks an unload or the `0xFF` that means "nothing" in `snow`. A Printer reports at most 64 box slots in all. The cap is sized by an estimate, not a bound: serialized without whitespace, the full report of a 15-tool Printer with 64 box slots comes to about 15 KiB when every tray carries only its required fields, and to about 39 KiB when every tray also carries an RFID spool's metadata. What binds a Printer is that every report fits 64 KiB ([`print.push_status`](04-status-reporting.md#printpush_status)), whatever its trays carry.
 
@@ -117,14 +115,14 @@ Box trays and external slots carry the same fields. The only difference is `id`.
 | `setting_id` | string | no | Filament preset `setting_id` when known. Informational: the Slicer stores it but does not match on it. |
 | `rfid_state` | string | no | `"reading"` while the Printer reads the slot's spool tag, `"done"` once a read has ended. Absent before any read. |
 | `remain` | integer | no | Percent of filament remaining, `-1` for unknown. |
-| `cols` | array of strings | no | Manual multi-colour spool colours, one `RRGGBBAA` per colour. Status reads historical and unknown values permissively; new writes pair it with `ctype` under `support_manual_multicolor`. |
-| `ctype` | integer | no | Multi-colour type in status: `0` gradient, `1` segmented, `2` single. Historical or unknown values remain valid readback and do not invalidate the record. New writes use `0`, `1` or `2` and pair it with `cols`. |
+| `cols` | array of strings | no | Multi-colour filament: one `RRGGBBAA` per colour. |
+| `ctype` | integer | no | Colour type of a multi-colour spool. |
 | `tray_sub_brands`, `tray_weight`, `tray_diameter`, `tray_temp`, `tray_time`, `bed_temp`, `bed_temp_type`, `tray_uuid`, `xcam_info` | string | no | Spool metadata, shown for RFID spools. |
 | `k`, `n` | number | no | Pressure-advance values of the slot. |
 | `cali_idx` | integer | no | Selected calibration record, `-1` for none. |
 | `tray_slot_placeholder` | any | no | Its presence marks a synthetic placeholder slot. A Printer MUST NOT send it for a real slot. |
 
-An unknown tray carries `id` and may also carry `rfid_state`; every other tray object carries the required fields ([Empty, unknown and unconfigured slots](#empty-unknown-and-unconfigured-slots)). Status accepts a permissive `ctype` integer, including historical `1` with a single colour and unknown values, so existing records stay valid; the controlled write rules are in [`print.ams_filament_setting`](#printams_filament_setting--write-a-slot-record).
+An unknown tray carries `id` and may also carry `rfid_state`; every other tray object carries the required fields ([Empty, unknown and unconfigured slots](#empty-unknown-and-unconfigured-slots)).
 
 ### Example: single tool, no box
 
@@ -186,11 +184,11 @@ A tray that lacks either `tray_type` or `tray_info_idx` is treated as "no materi
 | `insert_flag`, `power_on_flag`, `calibrate_remain_flag` | boolean | no | Box behaviour settings (see `print.ams_user_setting`). |
 | `version`, `cali_stat` | integer | no | Box firmware state. |
 | `cfs` | array of integer | no | The steps of a filament change that the Printer runs, in the order it runs them, each as its `sub` code from `0x02` to `0x08`, which a client lists; `ams_status` marks the one running ([Filament change progress](04-status-reporting.md#filament-change-progress)). A Printer without the corresponding hardware omits this and the two rows above. |
-| `backup_groups` | array of object | no | Interchangeable refill candidate groups, one per tool; `[]` clears all groups. Each group has at least two unique present, configured, reachable slots. Candidates are unordered hints, grant no commands and are not job mapping. The existing `support_filament_backup` flag and `auto_switch_filament` option control refill ([Backup groups](#backup-groups)). |
-| `backup_groups[].tool_id` | string | yes | Tool id `"T0"`, `"T1"`, … that the candidate slots feed; unique within `backup_groups`. |
-| `backup_groups[].slots` | array of SlotRef | yes | At least two unique present, configured slots that can reach `tool_id`; order is not significant. |
+| `backup_groups` | array of object | no | Interchangeable refill candidate groups ([Backup groups](#backup-groups)). |
+| `backup_groups[].tool_id` | string | yes | Tool id `"T0"`, `"T1"`, …. |
+| `backup_groups[].slots` | array of SlotRef | yes | Slots in the group. |
 | `backup_groups[].slots[].ams_id` | integer | yes | Unit id `0`–`239`, or `255 − n` for tool *n*'s external slot. |
-| `backup_groups[].slots[].slot_id` | integer | yes | Slot within the unit, below its `lane_count`; `0` for an external slot. |
+| `backup_groups[].slots[].slot_id` | integer | yes | Slot within the unit; `0` for an external slot. |
 
 ### Units
 
@@ -211,13 +209,9 @@ Each unit in `ams.ams[]`:
 | `dry_sub_status` | integer | no | While `dry_status` is `2`: `1` heating, `2` dehumidifying. Absent means `0`, neither. |
 | `dry_setting` | object | no | The drying that runs: `dry_filament` (string, the filament type), `dry_temperature` (integer, °C) and `dry_duration` (integer, hours). |
 | `dry_sf_reason` | array of integer | no | Why the unit cannot start drying now ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)). Absent or `[]` when it can. |
-| `dry_fan1_on` | boolean | no | Drying fan 1: `true` when on, `false` when off; omit when the fan is unavailable or its state is unknown. `null` is not a valid value. |
-| `dry_fan2_on` | boolean | no | Drying fan 2: `true` when on, `false` when off; omit when the fan is unavailable or its state is unknown. `null` is not a valid value. |
-| `zone_info` | array of object | no | Per-zone status linked to the parent unit's topology `zones[]` by `zone_id` ([Drying zones](#drying-zones)). Each entry has required `zone_id` and the shared optional drying and sensor fields. The array is part of the unit and travels whole with the slot group; omitting a zone drops its state when the group is replaced. No packed zone `info` is allowed. |
-
-`dry_fan1_on` and `dry_fan2_on` are named telemetry fields for the unit's drying fans, not bits packed into a unit `info` object: `true` means on, `false` means off, and absent means the fan is unavailable or its state is unknown. The AMS mask and unit `info` prohibitions remain in force ([Canonical status fields](04-status-reporting.md#canonical-status-fields)), and zone telemetry is reported in named `zone_info[]` fields rather than packed zone `info`. Additional extension state belongs under `print.extensions.<name>`, not in unit `info` or packed vendor fields ([Extensions](12-versioning.md#extensions)).
-
-Vendor-private AMS and controller aliases such as `ams_new_version_number`, `ahb_new_version_number`, `mc_print_stage`, `mc_print_sub_stage`, `hw_switch_state`, `link_th_state`, `link_ams_state`, `mess_production_state` and top-level backup filament are not canonical status fields. Their canonical homes, where they exist, are `info.get_version` modules, the stage fields, tool `device.extruder.info[].info` bits 16/1 for `hw_switch_state`, `device.links[]` for toolhead and material-unit link states, `device.firmware.build_channel` for the firmware channel and the empty-only `device.extruder.info[].filam_bak`; manual multi-colour metadata uses `cols` and `ctype` on slot records under `support_manual_multicolor`, and backup candidates use `ams.backup_groups` ([Canonical status fields](04-status-reporting.md#canonical-status-fields)).
+| `dry_fan1_on` | boolean | no | Drying fan 1 state. |
+| `dry_fan2_on` | boolean | no | Drying fan 2 state. |
+| `zone_info` | array of object | no | Per-zone status ([Drying zones](#drying-zones)). |
 
 A unit or tray listed here is present now. A configured slot stays listed while it is empty, not only while a spool is physically present; emptiness is expressed by the tray's own fields (see [Empty, unknown and unconfigured slots](#empty-unknown-and-unconfigured-slots)).
 
@@ -234,7 +228,7 @@ Each entry of `material_units[]`:
 | `lane_feeds` | array of tool ids | no | One tool per lane, in lane order, for a unit whose lanes go to different tools. Each lane then reaches the tool its entry names, in place of `feeds`. |
 | `dryer` | boolean | yes | The unit can dry filament. |
 | `dry_temp_min`, `dry_temp_max` | integer | with `dryer` `true` | The lowest and the highest drying temperature the unit takes, °C ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)). |
-| `zones` | array of zone objects | no | Drying and sensor zones of the unit ([Drying zones](#drying-zones)). Optional; a unit without zones has none. |
+| `zones` | array of zone objects | no | Drying and sensor zones of the unit ([Drying zones](#drying-zones)). |
 | `rfid` | boolean | yes | The unit reads spool tags. |
 | `environment.humidity_sensor` | boolean | no | The unit measures humidity; absent means unknown. |
 
@@ -255,11 +249,7 @@ The manifest topology of a four-tool toolchanger: unit 0 is a 4-slot box on tool
   "topology": {
     "tools": [ { "id": "T0" }, { "id": "T1" }, { "id": "T2" }, { "id": "T3" } ],
     "material_units": [
-      { "ams_id": 0, "sn": "SN-A0017", "model": "Dryer Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": true, "dry_temp_min": 45, "dry_temp_max": 65, "zones": [
-        { "zone_id": 0, "zone_slots": [0, 1, 2], "dryer": true, "humidity_sensor": true },
-        { "zone_id": 1, "zone_slots": [3], "dryer": true, "dry_temp_min": 50, "dry_temp_max": 65 },
-        { "zone_id": 2, "zone_slots": [0, 1, 2, 3], "dryer": false, "humidity_sensor": true }
-      ], "rfid": true },
+      { "ams_id": 0, "sn": "SN-A0017", "model": "Dryer Box 4", "lane_count": 4, "feeds": ["T0"], "dryer": true, "dry_temp_min": 45, "dry_temp_max": 65, "rfid": true },
       { "ams_id": 1, "model": "Box 9", "lane_count": 9, "feeds": ["T2"], "dryer": false, "rfid": false },
       { "ams_id": 2, "model": "Box Turtle", "lane_count": 4, "feeds": ["T1", "T3"], "lane_feeds": ["T1", "T1", "T3", "T3"], "dryer": false, "rfid": false }
     ]
@@ -271,41 +261,35 @@ Its `ams` lists the trays of each unit present under the same ids, nine for unit
 
 ### Backup groups
 
-`ams.backup_groups[]` is optional status telemetry of interchangeable refill candidates. Each entry names `tool_id` and `slots`; slots are unique present, configured `SlotRef` addresses that can reach that tool, at least two per group, with one group per tool. The order of groups and slots carries no priority. A group or slot candidate grants no command, does not define a fallback order, and is never job mapping or a `filament_mapping` substitute. `ams.backup_groups` `[]` clears all groups; because it is part of the whole slot group, a report that omits it or leaves a group out also drops that candidate state.
-
-The existing capability flag `support_filament_backup` and standing print option `auto_switch_filament` ([`print.print_option`](05-commands.md#printprint_option)) control automatic refill; backup groups only describe candidates for it. Whether the Printer reports them is optional, and a client shows them without inferring refill behaviour.
+`ams.backup_groups[]` is optional status fields of interchangeable refill candidates. Each entry names `tool_id` and `slots`, each slot a `SlotRef` address.
 
 ### Drying zones
 
-A unit may divide its lanes into drying or sensor zones in the manifest's `capabilities.topology.material_units[].zones[]`. Zones are hardware of the parent unit: their slots belong to that unit, and a zone's readings and drying state are reported in status under the same unit's `zone_info[]`. A unit without `zones[]` uses only its unit-level drying fields.
+`capabilities.topology.material_units[].zones[]` lists drying or sensor zones of a unit; `ams.ams[].zone_info[]` lists zone status.
 
 Zone topology entries have these fields:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `zone_id` | integer | yes | The zone's number in its parent unit, `0` or more, unique within that unit. A unit keeps a zone's id for as long as it knows the zone. |
-| `zone_slots` | array of integer | yes | The parent unit's lanes in the zone, each `0` to `63` and below the unit's `lane_count`, each value once. A sensor-only zone may cover multiple lanes or be empty for ambient sensing. No fixed zone width is assumed; a zone may hold any number of the unit's lanes. |
-| `dryer` | boolean | yes | The zone can dry filament. A dryable zone's parent unit has `dryer` `true`, and dryable zones of the same unit MUST NOT share a slot. Sensor-only zones, with `dryer` `false`, are not subject to the dryable-overlap rule and may cover multiple lanes or ambient sensing. |
-| `dry_temp_min`, `dry_temp_max` | integer | no | The zone's lowest and highest drying temperature, °C, as optional overrides of the parent unit's `dry_temp_min` and `dry_temp_max`; an omitted bound inherits the unit's value. A Printer refuses a start outside the effective range. |
+| `zone_id` | integer | yes | The zone's number in its parent unit, `0` or more. |
+| `zone_slots` | array of integer | yes | The parent unit's lanes in the zone, each `0` to `63`. |
+| `dryer` | boolean | yes | The zone can dry filament. |
+| `dry_temp_min`, `dry_temp_max` | integer | no | Lowest and highest drying temperature for the zone, °C. |
 | `humidity_sensor` | boolean | no | The zone measures humidity; absent means unknown. |
 
-Each entry of `ams.ams[].zone_info[]` reports one topology zone of its parent unit:
+Each entry of `ams.ams[].zone_info[]` has these fields:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `zone_id` | integer | yes | The topology zone of the parent unit this entry describes. Each zone id appears at most once in the unit's `zone_info[]`. |
+| `zone_id` | integer | yes | The zone id. |
 | `temp` | string (decimal °C) | no | Zone temperature. |
 | `humidity` | string | no | Humidity level, `"1"` (wettest) to `"5"` (driest), as for the unit. |
 | `humidity_raw` | string | no | Relative humidity, percent. |
 | `dry_time` | integer | no | Remaining drying time, minutes. |
 | `dry_status` | integer | no | The zone's drying: `0` off, `1` checking, `2` drying, `3` cooling down after drying, `4` stopping, `5` failed, `6` the heater runs out of control and the zone cannot stop it. |
-| `dry_sub_status` | integer | no | While `dry_status` is `2`: `1` heating, `2` dehumidifying. Absent means `0`, neither. |
+| `dry_sub_status` | integer | no | `0` none, `1` heating, `2` dehumidifying. |
 | `dry_setting` | object | no | The drying that runs: `dry_filament` (string, the filament type), `dry_temperature` (integer, °C) and `dry_duration` (integer, hours). |
-| `dry_sf_reason` | array of integer | no | Why the zone cannot start drying now; the reasons are those of [`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit). Absent or `[]` when it can. |
-
-A zone's optional fields have the same JSON types and meanings as the unit-level drying and climate fields, and share their definitions. `zone_info` is an array in the unit and travels with the whole slot group: every report of the group replaces `ams` whole, so a zone entry the new report omits is gone, and a zone's state is never merged field by field. A zone reports named fields directly; no packed zone `info` object is sent. Zone slots are validated against the parent unit: each belongs to that unit below its `lane_count`, and two zones with `dryer` `true` MUST NOT overlap. Sensor-only zones may overlap and may cover multiple lanes.
-
-A zone's optional `dry_temp_min` and `dry_temp_max` override the parent unit's range; when omitted the zone inherits the unit's bound, so identical repeated ranges are unnecessary. Drying fans are physical to the unit and are reported once in the unit-level `dry_fan1_on` and `dry_fan2_on` fields, not repeated in `zone_info[]`. The unit-level drying fields in `ams.ams[]` and the per-zone fields in `zone_info[]` stay independent; the Printer reports each field where it applies without averaging or synthesizing values from different zones.
+| `dry_sf_reason` | array of integer | no | Reason codes for drying status, as defined for the unit. |
 
 ### Example: one 4-slot box
 
@@ -521,18 +505,18 @@ For a material that matches no preset id the Printer knows, it reports `tray_inf
 
 ## Capability advertisement
 
-The manifest flags in `capabilities.flags` of the `info.get_capabilities` reply gate the filament features ([Command gating](04-status-reporting.md#command-gating), [Capability flags](04-status-reporting.md#capability-flags)).
+Four manifest flags in `capabilities.flags` of the `info.get_capabilities` reply gate the filament features ([Command gating](04-status-reporting.md#command-gating), [Capability flags](04-status-reporting.md#capability-flags)).
 
 | Flag | Type | Meaning |
 |---|---|---|
 | `support_filament_slots` | boolean | The Printer stores slot records and accepts `print.ams_filament_setting`. |
-| `support_manual_multicolor` | boolean | With `support_filament_slots` `true`, the Printer accepts manual multicolour metadata `cols` and `ctype` on [`print.ams_filament_setting`](#printams_filament_setting--write-a-slot-record) and promises the stored metadata is echoed and reported; `false` unsupported, absent or `null` unknown. |
 | `support_fms` | boolean | The Printer bridges physical filament commands (load/unload, box control, RFID refresh, drying stop). |
 | `support_filament_mapping` | boolean | The Printer accepts the `filament_mapping` field on `print.project_file` and `print.gcode_file`. |
-| `support_remote_dry` | boolean | The Printer accepts unit-wide `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true`; zone drying uses `support_zone_drying`. |
-| `support_zone_drying` | boolean | The Printer accepts [`print.ams_zone_drying`](#printams_zone_drying--dry-a-unit-zone) for every topology zone with `dryer` `true`; manifest-only. |
+| `support_remote_dry` | boolean | The Printer accepts `print.ams_filament_drying` for every unit whose topology entry has `dryer` `true`. |
 
-These are mostly independent: a Printer with only external spools typically reports `support_filament_slots: true`, `support_manual_multicolor: false`, `support_fms: false`, `support_filament_mapping: false`. A Printer reports them in the manifest only. The Slicer reads only JSON booleans here, and treats each as `false` until the capabilities reply arrives.
+`support_manual_multicolor` is an optional boolean manifest flag for the `cols` and `ctype` fields on `print.ams_filament_setting`. `support_filament_setting_while_printing`, `support_filament_change_abort` and `support_filament_32_colors` are optional boolean manifest flags for filament-setting-while-printing, filament-change abort and 32-colour filament capability. `support_zone_drying` is an optional boolean manifest flag for zone drying.
+
+The four are independent: a Printer with only external spools typically reports `support_filament_slots: true`, `support_fms: false`, `support_filament_mapping: false`. A Printer reports them in the manifest only. The Slicer reads only JSON booleans here, and treats each as `false` until the capabilities reply arrives.
 
 ```json
 {
@@ -558,11 +542,11 @@ The example carries only the flags this chapter is about. The rest of the reply,
 
 ### Calibration capability
 
-Optional manifest calibration capability under `capabilities` states the portable automatic pressure-advance calibration method ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)).
+Optional manifest calibration capability under `capabilities` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)).
 
 | Field | Type | Meaning |
 |---|---|---|
-| `capabilities.calibration.pa_auto_method` | `standard`, `slot_aware` or null | Portable automatic pressure-advance calibration method: `standard` or `slot_aware`; absent or `null` means unknown. Informational; it does not replace `support_pa_calibration`. |
+| `capabilities.calibration.pa_auto_method` | `standard`, `slot_aware` or null | Portable automatic pressure-advance calibration method: `standard` or `slot_aware`; absent or `null` means unknown. |
 
 ## Slot editing
 
@@ -570,7 +554,7 @@ All commands in this chapter use the `print` namespace and the envelope, `sequen
 
 ### `print.ams_filament_setting` — write a slot record
 
-Records what is loaded in one slot. It changes stored metadata only; it never moves filament. Gated by `support_filament_slots`, independent of `support_fms`; a write carrying `cols` and `ctype` additionally requires `support_manual_multicolor` `true`.
+Records what is loaded in one slot. It changes stored metadata only; it never moves filament. Gated by `support_filament_slots`, independent of `support_fms`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -581,23 +565,20 @@ Records what is loaded in one slot. It changes stored metadata only; it never mo
 | `tray_id` | integer | no | Field with no meaning in this protocol. The Printer MUST address the slot by `ams_id`/`slot_id` and MUST ignore a `tray_id` it receives. |
 | `tray_info_idx` | string | yes | Filament id; `""` together with an empty `tray_type` clears the slot. |
 | `tray_type` | string | yes | Material type. |
-| `tray_color` | string | yes | `RRGGBBAA`, 8 hex digits. The Slicer sends uppercase, normally with alpha `FF`. On a clear it sends `"FFFFFF00"` when the user clears the slot, and `"FFFFFFFF"` when it clears by itself a slot whose `tray_info_idx` names a user preset it no longer has. With `cols`, matches the first colour. |
-| `cols` | array of strings | with `ctype` | Manual multicolour spool colours, each `RRGGBBAA`, paired with `ctype`; requires `support_manual_multicolor` `true`. Gradient `0` and segmented `1` need at least two colours; single `2` needs exactly one. |
-| `ctype` | integer | with `cols` | Manual multicolour type: `0` gradient, `1` segmented, `2` single. Paired with `cols`; a pair is required when either is present. |
+| `tray_color` | string | yes | `RRGGBBAA`, 8 hex digits. The Slicer sends uppercase, normally with alpha `FF`. On a clear it sends `"FFFFFF00"` when the user clears the slot, and `"FFFFFFFF"` when it clears by itself a slot whose `tray_info_idx` names a user preset it no longer has. |
+| `cols` | array of strings | no | Multi-colour spool colours, one `RRGGBBAA` per colour. |
+| `ctype` | integer | no | Multi-colour type: `0` gradient, `1` segmented, `2` single. |
 | `nozzle_temp_min` | integer | yes | °C (a JSON number here, unlike in status). `0` on a clear. |
 | `nozzle_temp_max` | integer | yes | °C. `0` on a clear. |
 | `setting_id` | string | no | The `setting_id` of the chosen filament preset, `""` when it has none and on a clear. The Slicer always sends it. |
 
 Semantics:
 
-- An empty `tray_type` and an empty `tray_info_idx` clear the slot, whatever the other fields carry: afterwards the slot reports as "configured, nothing loaded", with `tray_color` `"00000000"` and temperatures `"0"`, and previous multicolour `cols`/`ctype` are removed. The colour, multicolour metadata and temperatures of a clearing request are not stored. Clear semantics take precedence over replacement; explicit malformed input fields are still refused before any write.
+- An empty `tray_type` and an empty `tray_info_idx` clear the slot, whatever the other fields carry: afterwards the slot reports as "configured, nothing loaded", with `tray_color` `"00000000"` and temperatures `"0"`. The colour and temperatures of a clearing request are not stored.
 - Any other write replaces the slot's material, colour, id and temperatures with the request's values.
-- A write carrying `cols` or `ctype` MUST carry both and requires `support_manual_multicolor` `true`; a missing pair, `ctype` outside `0`, `1`, `2`, fewer than two colours for gradient/segmented, anything other than one colour for single, an invalid `RRGGBBAA`, or a `tray_color` that does not match `cols[0]` is refused with `result` `-19` and no partial write.
-- A write without `cols` and `ctype` is a single-colour replacement and removes any previous multicolour metadata from the slot.
-- Box slots and external slots follow the same multicolour rules. The stored metadata persists atomically with the rest of the slot record.
 - The record MUST persist across Printer restarts and SHOULD be accepted while the motion firmware is busy or disconnected — it is metadata.
 - A Printer MUST accept a `tray_type`, `tray_info_idx` or `setting_id` of up to 32 characters made of ASCII letters, digits, space, `-`, `_`, `.` and `+`, and MAY refuse a longer one. It MUST refuse a string holding a control character rather than store it.
-- On success the Printer SHOULD reply with the complete slot as it is now stored, in the shape of an echo of the request: `ams_id` and `slot_id` of the stored address, which name the slot alone, so the reply need not echo `tray_id`; and `tray_type`, `tray_info_idx`, `setting_id`, `tray_color`, `nozzle_temp_min` and `nozzle_temp_max` with the values the slot now holds, so a cleared slot replies with empty strings, `"00000000"` and `0`. When the stored slot carries multicolour metadata, the complete reply echoes `cols` and `ctype` as stored; a single-colour or cleared slot omits them. The temperatures are JSON numbers, as in the request. The Printer then publishes the updated `ams` (box slot) or `vir_slot` (external slot) when the record changed.
+- On success the Printer SHOULD reply with the complete slot as it is now stored, in the shape of an echo of the request: `ams_id` and `slot_id` of the stored address, which name the slot alone, so the reply need not echo `tray_id`; and `tray_type`, `tray_info_idx`, `setting_id`, `tray_color`, `nozzle_temp_min` and `nozzle_temp_max` with the values the slot now holds, so a cleared slot replies with empty strings, `"00000000"` and `0`. The temperatures are JSON numbers, as in the request. The Printer then publishes the updated `ams` (box slot) or `vir_slot` (external slot) when the record changed.
 - A reply MUST NOT carry `ams_id` unless it carries the complete slot, and a failure reply MUST NOT carry `ams_id`. Every subscriber receives every reply ([Reply fields](03-message-envelope.md#reply-fields)), and a client built on Bambu Studio's parser copies the slot fields of an `ams_filament_setting` reply that names a slot by `ams_id` and `tray_id` into its view of that slot, whatever the reply's `result`, up to the first field missing.
 - The Slicer does not read the slot from the reply. When the user edits a slot, it shows the chosen colour at once and, for a box slot, holds it through the next few status reports; after that it shows the record as the status reports carry it ([Delivery rules](#delivery-rules)).
 
@@ -606,8 +587,6 @@ Semantics:
 | `support_filament_slots` not `true` on this Printer | `result` −19; optional `reason` `"unsupported command"` |
 | `ams_id` or `slot_id` missing or not an integer | `result` −19 |
 | Address resolves to no configured slot | `result` −19 |
-| `cols` or `ctype` without the other, or unsupported `ctype`, wrong colour count for the type, invalid colour, or `tray_color` not matching `cols[0]` | `result` −19 |
-| A multicolour write while `support_manual_multicolor` is not `true` | `result` −19 |
 | `tray_color` not 8 hex digits; a temperature not an integer; a string field not a string | `result` −19 |
 | A string field longer than the Printer accepts, or containing a control character (U+0000–U+001F, U+007F) | `result` −19 |
 | The record could not be stored | `result` −4; the slot keeps its previous content |
@@ -684,7 +663,7 @@ Reply to the request for box 0, slot 2, and an error:
 }
 ```
 
-A multicolour box slot write and its complete stored reply:
+A multicolour slot write and its stored reply shape:
 
 ```json
 {
@@ -780,7 +759,7 @@ When a print starts, the Slicer can tell the Printer which slot to use for each 
 - The Slicer leaves out only filaments the job does not use. "Unmapped" is never encoded as an address.
 - Entries may arrive in any order (the Slicer sends them in ascending `filament_index`). When the job changes to filament *n*, the Printer feeds from the slot mapped to *n*, and filament *n* prints with the entry's `extruder_id`, or, without one, with the one tool its slot reaches ([Units](#units)); how the Printer's tool-change handling achieves that is its own.
 - Whenever an entry names a tool, the Printer refuses it with `result` −19 if its slot cannot reach that tool, so a start chosen before a unit moved to another tool is refused rather than printed there. It also refuses an entry for a slot that reaches several tools without naming one, and, on a Printer with more than 15 tools, an entry that names a tool other than 0 or whose slot cannot reach tool 0, whether or not it names a tool.
-- The map is job-scoped: the Printer MUST NOT write it into slot records and MUST NOT report it in status as `print.mapping`, `print.filament_mapping` or `print.ams_mapping`; mapping appears only in the start request. It replaces any map of a previous job and ends when the job reaches a terminal state (finished, cancelled, failed). A later unmapped start MUST NOT inherit a previous map.
+- The map is job-scoped: the Printer MUST NOT write it into slot records and MUST NOT report it in status. It replaces any map of a previous job and ends when the job reaches a terminal state (finished, cancelled, failed). A later unmapped start MUST NOT inherit a previous map.
 - The Printer MUST apply the map atomically with the start: either the whole map is in force and the print starts, or the start fails, before its reply or after it, and no print starts. Installing the map is part of sending the start: a Printer that installs it through the firmware either waits for the firmware to confirm it, within the reply time, before it sends the start, or sends both together. A request refused before the Printer begins to install the map leaves the map state as it was. After that point a failed request leaves no usable map behind: the Printer clears the map it installed, and when it cannot clear it, or cannot tell whether it is installed, it treats the map as possibly in force until it has cleared it ([Errors](#errors)). A Printer MUST NOT start a mapped print with the map partly applied or silently dropped.
 - A Printer that does not advertise `filament_mapping` MUST refuse a request that carries a non-empty `filament_mapping` rather than ignore it.
 
@@ -841,7 +820,7 @@ sequenceDiagram
 
 ## Loading, unloading and box control
 
-`print.ams_change_filament` and the box control commands act on the filament hardware. The Slicer sends them only to a Printer that reports `support_fms` `true` ([Capability advertisement](#capability-advertisement)). Unit-wide drying is gated by `support_remote_dry` ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)); zone drying by `support_zone_drying` ([`print.ams_zone_drying`](#printams_zone_drying--dry-a-unit-zone)).
+`print.ams_change_filament` and the box control commands act on the filament hardware. The Slicer sends them only to a Printer that reports `support_fms` `true` ([Capability advertisement](#capability-advertisement)). Drying a unit has a gate of its own ([`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit)).
 
 ### `print.ams_change_filament` — load or unload
 
@@ -986,7 +965,6 @@ The Printer acknowledges once the start or stop command was successfully sent to
 
 - `dry_status` for every unit whose topology entry has `dryer` `true`, and `dry_time`, the minutes left, while it dries.
 - `dry_sub_status` while `dry_status` is `2`, `dry_setting` while `dry_status` is not `0`, and `dry_sf_reason` while any reason below holds. The drying fields travel in the slot group, which a Printer sends whole whenever any of it changes ([The slot group](#the-slot-group)), so it leaves out each of these three while it has nothing to report, and a receiver, which replaces the group whole, then drops it.
-- `dry_fan1_on` and `dry_fan2_on` when the Printer knows the corresponding drying fan's state; omit either while the fan is unavailable or its state is unknown.
 
 | Condition | Result |
 |---|---|
@@ -1011,7 +989,7 @@ The Printer acknowledges once the start or stop command was successfully sent to
 
 Other values are reserved; a client shows a value it does not know as a reason that holds.
 
-[`print.auto_stop_ams_dry`](#box-control-and-maintenance-commands) stops the drying of every unit and zone at once; `print.ams_filament_drying` with `mode` `0` stops one unit, and `print.ams_zone_drying` with `mode` `0` stops one zone. Unit-wide drying (`support_remote_dry`) and zone drying (`support_zone_drying`) are separate gates; a Printer that implements them ends a drying the same way whichever command stops it, and reports it the same way.
+[`print.auto_stop_ams_dry`](#box-control-and-maintenance-commands) stops the drying of every unit at once, and `print.ams_filament_drying` with `mode` `0` stops one. A Printer that implements both ends a drying the same way whichever command stops it, and reports it the same way.
 
 Dry unit 0 at 55 °C for 8 hours, a refusal of a temperature outside the unit's range, and a stop:
 
@@ -1067,24 +1045,22 @@ The slot group while unit 0 heats, eight hours to go, from a single-tool Printer
 
 ### `print.ams_zone_drying` — dry a unit zone
 
-Starts or stops drying one topology zone of a unit. A client sends it when the manifest flag `support_zone_drying` is `true`, for a parent unit and zone whose topology entry has `dryer` `true`; `support_remote_dry` gates only the unit-wide command, not this one, and `support_fms` does not gate it. A Printer that reports `support_zone_drying` `true` accepts the command for every such zone.
+Starts or stops drying one topology zone of a unit.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `command` | string | yes | `"ams_zone_drying"` |
 | `sequence_id` | string | yes | |
 | `ams_id` | integer | yes | The parent unit, 0–239. |
-| `zone_id` | integer | yes | The zone of that unit, matching a topology `zones[].zone_id`. |
+| `zone_id` | integer | yes | The zone of that unit. |
 | `mode` | integer | yes | `0` stops drying that zone, `1` dries for `duration` hours. |
-| `filament` | string | with `mode` 1 | The type of the filament in the zone, as `tray_type` names it, such as `"PLA"`; `""` when stopping. |
-| `temp` | integer | with `mode` 1 | Drying temperature, °C, from the zone's `dry_temp_min` to its `dry_temp_max`. |
+| `filament` | string | with `mode` 1 | The type of the filament in the zone, as `tray_type` names it. |
+| `temp` | integer | with `mode` 1 | Drying temperature, °C. |
 | `duration` | integer | with `mode` 1 | Hours, 1 to 24. |
-| `rotate_tray` | boolean | no | `true`: turn the spools while drying; absent means `false`. |
-| `cooling_temp` | integer | no | °C: after drying, the zone cools below it, reporting `dry_status` `3`, before drying ends. |
+| `rotate_tray` | boolean | no | Turn the spools while drying. |
+| `cooling_temp` | integer | no | Cooling temperature, °C. |
 
-`ams_id` and `zone_id` together address ownership: the zone MUST belong to that parent unit. With `mode` `1` the Printer starts drying only that zone at `temp` for `duration` hours; other zones keep their own state. It refuses with `result` `-19` a missing unit or zone, a zone owned by another unit, a zone whose `dryer` is not `true` (including a sensor-only zone), a `temp` outside the zone's effective range (its optional `dry_temp_min`/`dry_temp_max` overrides, else the parent unit's), a `duration` outside 1 to 24, a forbidden mode or value, a zone that cannot start now (the same state prerequisites as [`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit): `dry_status` other than `0` and `3` or a `dry_sf_reason` other than `6`), or a conflict with another active drying operation on the same zone. With `mode` `0` it stops only the addressed zone and ignores every other field; stopping a known non-drying zone changes nothing and answers `result` `0`, while an unknown unit or zone or a zone not owned by that unit is refused with `result` `-19`.
-
-The Printer acknowledges once the command was successfully sent to the firmware and reports the whole slot group with `zone_info[]` as described in [Drying zones](#drying-zones). The existing unit-wide [`print.ams_filament_drying`](#printams_filament_drying--dry-a-unit) is unchanged, and [`print.auto_stop_ams_dry`](#box-control-and-maintenance-commands) stops every unit and zone.
+**Reply:** plain ack.
 
 ```json
 { "print": { "command": "ams_zone_drying", "sequence_id": "20099", "ams_id": 0, "zone_id": 1, "mode": 1, "filament": "PLA", "temp": 55, "duration": 8, "rotate_tray": false, "cooling_temp": 45 } }
@@ -1093,6 +1069,8 @@ The Printer acknowledges once the command was successfully sent to the firmware 
 ```json
 { "print": { "command": "ams_zone_drying", "sequence_id": "20099", "result": 0 } }
 ```
+
+Stop-mode request shape:
 
 ```json
 { "print": { "command": "ams_zone_drying", "sequence_id": "20100", "ams_id": 0, "zone_id": 1, "mode": 0, "filament": "", "temp": 0, "duration": 0, "rotate_tray": false, "cooling_temp": 0 } }
@@ -1112,22 +1090,20 @@ Pressure-advance and flow calibration commands (`print.extrusion_cali`, `print.e
 | `tools[].id` | string | yes | `"T0"`, `"T1"`, …, as the Printer numbers its tools, 0 to *n* − 1. |
 | `tools[].filament_sensor` | boolean | no | `true` when the tool has a filament sensor. |
 | `tools[].part_fan` | boolean | no | `true` when the tool has its own part-cooling fan, `false` when it has none; absent means unknown. A client offers fan index 1 of [`print.set_fan`](05-commands.md#printset_fan) unless the current tool's `part_fan` is `false`. |
-| `tools[].material_support` | object of boolean | no | Optional map from material name to whether this tool supports it, such as `{"PLA": true, "PETG": false}`. Absent or missing material means unknown; informational, not a job gate. |
-| `nozzle_racks[]` | array | no | Static physical nozzle racks and positions ([Nozzle racks](#nozzle-racks)). Free of installed nozzle identities; `[]` when none. Presence is not permission to move nozzles, and `support_refresh_nozzle` stays separate. |
-| `nozzle_racks[].id` | string | yes | Non-empty rack id, unique within `nozzle_racks`. |
+| `tools[].material_support` | object of boolean | no | Optional map from material name to whether this tool supports it, such as `{"PLA": true, "PETG": false}`. |
+| `nozzle_racks[]` | array | no | Static physical nozzle racks and positions ([Nozzle racks](#nozzle-racks)). |
+| `nozzle_racks[].id` | string | yes | Non-empty rack id. |
 | `nozzle_racks[].kind` | string | yes | `shared` or `direct`. |
-| `nozzle_racks[].positions[]` | array | yes | Physical positions of the rack; position ids unique within the rack. |
+| `nozzle_racks[].positions[]` | array | yes | Physical positions of the rack. |
 | `nozzle_racks[].positions[].id` | integer | yes | Position id, `0` or more. |
-| `nozzle_racks[].positions[].tools` | array of tool ids | yes | Non-empty unique tools this position can serve, such as `["T0"]`. |
+| `nozzle_racks[].positions[].tools` | array of tool ids | yes | Non-empty tool ids, such as `["T0"]`. |
 | `material_units[]` | array | no | The units ([Units](#units)). `[]` means the Printer has none. |
 
 Slot records come from `ams` and `vir_slot`; what each unit is, and which tools each slot reaches, come from the topology.
 
 ### Nozzle racks
 
-`capabilities.topology.nozzle_racks[]` describes the static physical racks: each rack has a non-empty `id`, a `kind` (`shared` or `direct`) and `positions[]`, each with a unique `id` within the rack and a non-empty unique `tools` list of tool ids it can serve. Tool ids reference `topology.tools[]`. Duplicate rack ids, duplicate position ids within one rack and unknown tools are invalid. Slot reachability stays in the material units' `feeds` and `lane_feeds`, not in rack positions.
-
-The topology is free of installed nozzle identities and live occupancy: nozzle ids, mounted nozzles, occupancy, connectivity, exchange state, home positions, metadata reliability, condition, thermal state and normalized wear are reported in status `device.nozzle` ([Nozzle status](04-status-reporting.md#nozzle-status)). A manifest with `nozzle_racks[]` does not by itself permit moving or exchanging a nozzle; no rack command is added, and `support_refresh_nozzle` remains the separate gate for [`print.refresh_nozzle`](05-commands.md#printrefresh_nozzle).
+`capabilities.topology.nozzle_racks[]` describes the static physical racks: each rack has a non-empty `id`, a `kind` (`shared` or `direct`) and `positions[]`, each with an `id` and a non-empty `tools` list. Live nozzle state is reported in status `device.nozzle` ([Nozzle status](04-status-reporting.md#nozzle-status)).
 
 ### Topology changes
 
@@ -1142,24 +1118,16 @@ What counts as a change to the topology is the Printer's to decide, for example 
 - [ ] Address every slot as `(ams_id, slot_id)`: external slots as `ams_id = 255 − tool`, `slot_id = 0`, with one `vir_slot` entry per tool, `id` `"255"`, `"254"`, …; send no slot masks, flat index, `ams.ams[].info`, `tray_now` or `tray_tar`.
 - [ ] A Printer without a box: report `ams` with an empty `ams[]` and the external slots, send `material_units` `[]` in the manifest's topology, and support slot edits on the external slots.
 - [ ] Describe every unit in the manifest topology's `material_units[]` with `ams_id`, `sn` when it has one, `model`, `lane_count`, `feeds`, `lane_feeds` where its lanes go to different tools, `dryer`, `dry_temp_min` and `dry_temp_max` with `dryer` `true`, and `rfid`. Keep each unit's id for its serial, within 0–239; give each unit 1–64 lanes, and report at most 64 box slots in all, configured units included.
-- [ ] When reporting topology `nozzle_racks[]`, give each rack a non-empty unique `id`, `kind` `shared` or `direct`, and unique position ids; each position lists non-empty unique existing tool ids. Keep the topology free of installed nozzle identities, with slot reachability left to `material_units[].feeds`/`lane_feeds`, and `support_refresh_nozzle` stays separate.
-- [ ] Optionally report `topology.tools[].material_support` as a map of non-empty material names to booleans; it describes tool capability only and does not alter slot records, mapping or print-start gates. Keep `device.extruder.info[]` entries closed to the defined fields.
 - [ ] Send the slot group (`ams` and `vir_slot`) whole in every full snapshot and in every diff that changes any part of it.
 - [ ] Use the exact JSON types: string ids, string temperatures in status, `RRGGBBAA` colours, 16-digit `tag_uid`.
 - [ ] Report an empty configured slot with empty `tray_type`/`tray_info_idx`, `"00000000"` colour and a zero `tag_uid`; keep it listed.
 - [ ] Whenever your topology changes, publish the whole new manifest before the first status report that reflects the change, and name in status only units and tools the topology you last sent describes.
 - [ ] Store and echo back `tray_info_idx` verbatim; report Orca `filament_id`s (or an empty id plus `tray_type`) for materials learned on the Printer.
 - [ ] Report `support_filament_slots`, `support_fms`, `support_filament_mapping` and `support_remote_dry` truthfully in `info.get_capabilities`.
-- [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour, and remove multicolour metadata), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `result` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
-- [ ] With `support_manual_multicolor` `true`, handle `cols`/`ctype` as a pair: `ctype` `0` gradient and `1` segmented require at least two colours, `2` single exactly one, `tray_color` matches `cols[0]`, malformed pairs/colours are refused `-19` with no partial write, a successful reply echoes stored multicolour metadata, a single-colour replacement without them removes previous metadata, and status `ctype` remains permissive for historical and unknown values.
-- [ ] Report optional `ams.backup_groups` with one group per tool, each at least two unique present, configured, reachable `SlotRef` addresses; `[]` clears all groups; candidates are unordered hints that grant no commands and are never job mapping, and `support_filament_backup` with `auto_switch_filament` still controls refill.
-- [ ] Report `capabilities.calibration.pa_auto_method` as `standard`, `slot_aware` or `null` without changing the `support_pa_calibration` gate.
-- [ ] If you report `support_filament_mapping` `true`: validate every entry, refuse one whose slot cannot reach its `extruder_id` or that names no tool for a slot that reaches several, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped. Never report the map in status as `print.mapping`, `print.filament_mapping` or `print.ams_mapping`.
+- [ ] Implement `print.ams_filament_setting`: address by `ams_id`/`slot_id`, ignore `tray_id`, clear on empty type + id (and report the cleared slot with colour `"00000000"`, not the request's colour), persist, reply (SHOULD) with the complete slot as stored, named by `ams_id` and `slot_id`, then publish status; `result` −19 for bad input, −4 for storage failure, with no slot fields in a failure reply.
+- [ ] If you report `support_filament_mapping` `true`: validate every entry, refuse one whose slot cannot reach its `extruder_id` or that names no tool for a slot that reaches several, refuse while a job is in progress (`PREPARE`, `RUNNING`, `PAUSE`, `SLICING`), apply the whole map atomically with the start, keep it job-scoped, clear it at the end of the job, and never start with the map dropped.
 - [ ] If you implement loading: accept `print.ams_change_filament` with `extruder_id` (`slot_id` 255 = unload of that tool; `ams_id` 255 − *n* + `slot_id` 0 = tool *n*'s external spool), refuse a slot that cannot reach the tool, never rely on `curr_temp` and `tar_temp` for safety, report any related temperature condition independently of `result`, and keep each tool's `snow`, `star` and `spre` in `device.extruder` current.
 - [ ] If you report `support_remote_dry` `true`: accept `print.ams_filament_drying` for every unit with `dryer` `true`; refuse with −19 a unit without a dryer, a `temp` outside its range, a `duration` outside 1 to 24 and a start the unit cannot make; ignore `humidity` and `close_power_conflict`; report `dry_status` for each such unit, and `dry_sub_status`, `dry_setting` and `dry_sf_reason` while they hold anything.
-- [ ] Report `dry_fan1_on` and `dry_fan2_on` once at the physical unit level as named booleans only when the fan state is known, omitting an unavailable or unknown fan; never repeat them in `zone_info[]`, send `null`, or pack fan state into a unit `info` field. Put additional extension state under `print.extensions.<name>` ([Extensions](12-versioning.md#extensions)), never in packed vendor keys.
-- [ ] When reporting topology `zones[]`, validate each zone's `zone_id` is unique in its parent unit, `zone_slots` are unique lanes of that unit below `lane_count`, a dryable zone's optional `dry_temp_min`/`dry_temp_max` override the unit range and inherit it when omitted, dryable zones do not overlap, and sensor-only zones may cover multiple lanes or ambient sensing; no fixed zone width applies.
-- [ ] If you report `support_zone_drying` `true`: accept `print.ams_zone_drying` for every dryable topology zone, validate parent-unit ownership, zone dryability, effective temperature range, duration, state and conflicts with `-19`, address stop mode to that zone alone, report the whole slot group with `zone_info[]` without averaging, and keep `support_remote_dry` and unit-wide `print.ams_filament_drying` separate.
 - [ ] If you report `ams_status`: `main` 1 and the loading bits of `device.extruder.state` from accepting a load or an unload until it ends; a step's `sub` only when you can see it, else `0x09`.
 - [ ] With more than 15 tools: report tool 0's external slot alone and only the units that reach tool 0, with a switched unit's `tool_now` only while it is 0; list every tool and unit in the topology; refuse any `extruder_id` other than 0, and any mapping entry whose slot cannot reach tool 0, whether or not it names a tool.
 - [ ] Refuse with `result` −19 an address that names no configured slot, a filament command you do not support, and a non-empty `filament_mapping` while you do not report `support_filament_mapping` `true`.

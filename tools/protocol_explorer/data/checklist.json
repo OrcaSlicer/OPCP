@@ -73,7 +73,7 @@
    },
    {
     "id": "connected-8",
-    "text": "Return a manifest that validates, carries a truthful flag for each feature you know, gives <code>null</code> for unknown flags, and keeps manifest-only flags out of <code>push_status</code>."
+    "text": "Return a manifest that validates, carries a truthful flag for each feature you know, and gives <code>null</code> for unknown flags."
    },
    {
     "id": "connected-9",
@@ -81,27 +81,15 @@
    },
    {
     "id": "connected-10",
-    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code>, and every nozzle you know in <code>device.nozzle</code>, each tool's <code>hnow</code> naming the nozzle mounted on it, a single-tool Printer included, both blocks in every full snapshot or neither; every nozzle block carries the complete <code>info</code> list and optional reader and telemetry fields keep their ranges; with more than 15 tools, report tool 0 and its nozzle, if any, alone. Describe your tools in the manifest's <code>capabilities.topology</code>. If you report nozzle racks, keep topology <code>nozzle_racks[]</code> free of installed identities and report live <code>device.nozzle.racks[]</code>, <code>exchange</code> and named per-nozzle fields with complete <code>info</code>, coherent mounting/occupancy, mounted exclusivity, home positions independent of occupancy, and normalized wear only from a verified scale."
+    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code>, and every nozzle you know in <code>device.nozzle</code>, each tool's <code>hnow</code> naming the nozzle mounted on it, a single-tool Printer included, both blocks in every full snapshot or neither; with more than 15 tools, report tool 0 and its nozzle, if any, alone. Describe your tools in the manifest's <code>capabilities.topology</code>."
    },
    {
     "id": "connected-11",
-    "text": "When reporting topology <code>nozzle_racks[]</code>, give each rack a unique id and kind and each position a unique id and non-empty tool list, with slot reachability left to unit <code>feeds</code>/<code>lane_feeds</code>; rack presence grants no move permission and <code>support_refresh_nozzle</code> remains separate."
+    "text": "Report what your firmware and your service print in <code>console</code> (SHOULD): the latest lines in a full snapshot, and each new line in a diff that carries nothing else."
    },
    {
     "id": "connected-12",
-    "text": "Advertise unique <code>capabilities.device_modes</code> and <code>capabilities.extension_types</code>, report <code>device.mode</code> as <code>fdm</code>/<code>laser</code>/<code>cutting</code>/<code>unknown</code>, and report complete <code>device.extension_modules[]</code> with unique ids and mount/calibration categories (<code>[]</code> clears). Calibration state is a category, not completion, and a non-FDM mode does not define laser/cutting job execution or interlocks."
-   },
-   {
-    "id": "connected-13",
-    "text": "Report <code>support_remote_liveview</code>, <code>support_remote_file_transfer</code> and <code>support_model_download</code> only as manifest availability flags, with no credentials, endpoints or new commands. Map only verified usable LAN <code>stream_url</code> values to <code>ipcam.streams</code> (<code>rtsp</code>, <code>http</code>, <code>http_snapshot</code>), best first, omit unknown/opaque/credential-bearing URLs, and never publish vendor tutk/agora/brtc/relay/auth/session fields in canonical <code>ipcam</code> or anywhere else in reports, with secrets kept out of reports including extension entries; <code>rtsp_url</code> is display-only."
-   },
-   {
-    "id": "connected-14",
-    "text": "Report <code>support_internal_storage_print</code> and <code>support_upgrade_kit</code> as manifest booleans or <code>null</code>, with no credentials, endpoints or new commands. Report <code>device.storage.print_medium</code> and diagnostic <code>device.storage.removable_state</code> (<code>absent</code>, <code>ready</code>, <code>error</code>, <code>read_only</code>, <code>unknown</code>) separately from <code>sdcard</code>/free-space/timelapse storage with <code>sdcard</code> still the authoritative usability gate, optional <code>device.upgrade_kit_installed</code> and open <code>device.power</code> with optional positive <code>input_voltage_v</code>, complete <code>device.filament_switches[]</code>/<code>device.links[]</code> (<code>[]</code> clears) with unique switch ids, route ports and link pairs and optional route presence sensors, optional <code>device.firmware.build_channel</code> and optional <code>topology.tools[].material_support</code>; map or omit vendor-defined duplicates/aliases and validity markers."
-   },
-   {
-    "id": "connected-15",
-    "text": "Report what your firmware and your service print in <code>console</code> (SHOULD): the latest lines in a full snapshot, and each new line in a diff that carries nothing else."
+    "text": "Optional named status fields have their documented shapes: stage fields, <code>device.settings</code>, <code>device.storage</code>, <code>device.power</code>, <code>device.filament_switches</code>, <code>device.links</code>, <code>device.firmware</code>, <code>device.mode</code>, <code>device.extension_modules</code>, <code>device.airflow</code>, nozzle reader, rack and per-nozzle fields including <code>material</code> and <code>flow_class</code>, <code>ipcam.recording</code>, <code>ipcam.virtual_camera</code>, <code>device.cam.has_timelapse_kit</code>, and the added <code>xcam</code> detector states and sensitivities."
    }
   ]
  },
@@ -155,20 +143,12 @@
     "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed_axes</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
    },
    {
-    "id": "controllable-12",
-    "text": "If you report <code>support_consistency_recovery</code> <code>true</code>, report <code>upgrade_state.consistency_request</code> truthfully, refuse print starts with -19 while it is true, while <code>force_upgrade</code> is true, or while an update is in progress (<code>dis_state</code> 2 or an in-progress <code>status</code>), even without <code>consistency_request</code>, accept <code>upgrade.consistency_confirm</code> with <code>src_id</code> 1 only for an outstanding request with no update in progress and user approval (<code>force_upgrade</code> takes precedence), keep <code>result</code> 0 an acceptance rather than repaired, clear only after successful verification (at <code>UPGRADE_SUCCESS</code> when verification already completed, or in a later report after success) and retain or reassert on failure, refresh versions through <code>info.get_version</code>, and report <code>module_profiles</code> with <code>selected_id</code> and <code>running_id</code> referencing <code>profiles</code> or <code>null</code>; no URL, image or rollback is defined."
-   },
-   {
     "id": "controllable-13",
     "text": "If you report <code>support_air_purification</code> <code>1</code> or more, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on <code>print.close_air_filt</code>, and change nothing outside stage 66."
    },
    {
     "id": "controllable-14",
-    "text": "If you report <code>support_airflow_control</code> <code>true</code>, report <code>device.airflow</code> with non-standard actuator parts only, unique part ids, valid mode policy refs, disjoint manual/off sets, modes advertised, <code>min_percent</code> no greater than <code>max_percent</code>, and off <code>0</code> allowed below minimum; accept <code>print.set_airflow</code> only for an advertised mode, accept <code>cooling_filter_enabled</code> only with mode <code>cooling</code> and <code>support_cooling_filter</code> <code>true</code>, refuse invalid/unsupported requests -19, and report effective state after the ack. Keep fixed fan indices, <code>fan_gear</code>, fan speed strings, <code>print.set_fan</code> and <code>print_options.air_purification</code> canonical and unchanged; never publish raw vendor airflow numbers/packed ids/255 or unverified submode translation."
-   },
-   {
-    "id": "controllable-15",
-    "text": "If you report <code>support_idle_heating_protection</code> <code>true</code>, accept <code>print.print_option</code> <code>idle_heating_protection</code> <code>0</code>/<code>1</code>, refuse unsupported, unavailable or invalid writes with <code>-19</code>, and report the boolean readback in <code>print_options.idle_heating_protection</code> after the numeric ack."
+    "text": "The message schema defines shape-only request and reply fields for <code>print.set_airflow</code> (<code>mode</code>, optional <code>cooling_filter_enabled</code>) and <code>upgrade.consistency_confirm</code> (<code>src_id</code> <code>1</code>)."
    }
   ]
  },
@@ -199,7 +179,7 @@
    },
    {
     "id": "printable-6",
-    "text": "Show the job in <code>push_status</code> at once using flat fields only: <code>gcode_state</code> for job state and flat job details (<code>subtask_name</code>, <code>gcode_file</code>, <code>print_percent</code>, <code>print_remain_time</code>, <code>layer_num</code>, <code>total_layer_num</code>) through to <code>FINISH</code> or <code>FAILED</code>; never send a nested <code>job</code> object or <code>job_state</code>."
+    "text": "Show the job in <code>push_status</code> at once: <code>gcode_state</code>, <code>subtask_name</code>, <code>print_percent</code>, through to <code>FINISH</code> or <code>FAILED</code>."
    },
    {
     "id": "printable-7",
@@ -223,7 +203,11 @@
    },
    {
     "id": "printable-10",
-    "text": "Carry out each job option on <code>print.project_file</code> and <code>print.gcode_file</code> whose flag you report (<code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code>, <code>nozzle_offset_cali</code>, <code>pa_profile_mode</code> with <code>shared</code> scoped to compatible material and nozzle types and automatic flow-dynamics calibration taking precedence, <code>external_change_assist</code>) and report each step as its stage; refuse an option you do not offer with <code>-19</code> before side effects; absent options keep existing behavior and <code>filament_mapping</code> entries stay closed."
+    "text": "Carry out each job option on <code>print.project_file</code> and <code>print.gcode_file</code> whose flag you report (<code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code>, <code>nozzle_offset_cali</code>), report each step as its stage, and refuse one you do not offer with <code>-19</code>."
+   },
+   {
+    "id": "printable-13",
+    "text": "<code>print.project_file</code> and <code>print.gcode_file</code> carry optional <code>pa_profile_mode</code> and <code>external_change_assist</code> fields alongside their existing fields."
    }
   ]
  },
@@ -262,7 +246,7 @@
    },
    {
     "id": "multi-material-8",
-    "text": "Report <code>support_filament_slots</code>, <code>support_manual_multicolor</code>, <code>support_fms</code>, <code>support_filament_mapping</code> and <code>support_remote_dry</code> truthfully in the manifest."
+    "text": "Report <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code> and <code>support_remote_dry</code> truthfully in the manifest."
    },
    {
     "id": "multi-material-9",
@@ -270,19 +254,19 @@
    },
    {
     "id": "multi-material-10",
-    "text": "With <code>support_fms</code>, load and unload with <code>print.ams_change_filament</code> by <code>extruder_id</code>, refuse a slot that cannot reach the tool, keep each tool's <code>snow</code>, <code>star</code> and <code>spre</code> in <code>device.extruder</code> current, and accept <code>print.ams_control</code> including <code>abort</code> under the same flag."
+    "text": "With <code>support_fms</code>, load and unload with <code>print.ams_change_filament</code> by <code>extruder_id</code>, refuse a slot that cannot reach the tool, and keep each tool's <code>snow</code>, <code>star</code> and <code>spre</code> in <code>device.extruder</code> current."
    },
    {
     "id": "multi-material-11",
-    "text": "Give every unit with <code>dryer</code> <code>true</code> its <code>dry_temp_min</code> and <code>dry_temp_max</code>; with <code>support_remote_dry</code>, accept <code>print.ams_filament_drying</code>, refuse a <code>temp</code> outside them with -19 and report <code>dry_status</code> and the other drying fields in <code>ams.ams[]</code>; report <code>dry_fan1_on</code> and <code>dry_fan2_on</code> once at unit scope as booleans when known and omit unavailable or unknown fans."
+    "text": "Give every unit with <code>dryer</code> <code>true</code> its <code>dry_temp_min</code> and <code>dry_temp_max</code>; with <code>support_remote_dry</code>, accept <code>print.ams_filament_drying</code>, refuse a <code>temp</code> outside them with -19 and report <code>dry_status</code> and the other drying fields in <code>ams.ams[]</code>."
    },
    {
     "id": "multi-material-12",
-    "text": "With <code>support_filament_slots</code> and <code>support_manual_multicolor</code>, accept paired <code>cols</code>/<code>ctype</code> on <code>print.ams_filament_setting</code>: gradient 0 and segmented 1 at least two colours, single 2 exactly one, <code>tray_color</code> matches the first, malformed input refused <code>-19</code> with no partial write, success reply echoes stored metadata, single-colour replacement and empty material/id clears remove previous metadata, and status <code>ctype</code> stays permissive. Report <code>ams.backup_groups[]</code> as unique per-tool groups of at least two unique present configured reachable slots, <code>[]</code> clearing, unordered candidates granting no commands and never job mapping; keep refill controlled by <code>support_filament_backup</code>/<code>auto_switch_filament</code>."
+    "text": "<code>print.ams_filament_setting</code> carries optional <code>cols</code> and <code>ctype</code>; status carries optional <code>ams.backup_groups[]</code>, unit <code>dry_fan1_on</code>/<code>dry_fan2_on</code> and <code>zone_info[]</code>; topology carries optional <code>zones[]</code>; <code>support_manual_multicolor</code>, <code>support_filament_setting_while_printing</code>, <code>support_filament_change_abort</code>, <code>support_filament_32_colors</code> and <code>support_zone_drying</code> are optional manifest flags."
    },
    {
     "id": "multi-material-13",
-    "text": "If you report <code>support_zone_drying</code> <code>true</code>, include <code>zones[]</code> in each unit topology with unique <code>zone_id</code> and parent-unit lanes, dryable zones non-overlapping, and optional <code>dry_temp_min</code>/<code>dry_temp_max</code> overrides inheriting the unit range when omitted; accept <code>print.ams_zone_drying</code> for dryable zones, refuse unknown/mismatched ownership, non-dryable zones, out-of-range effective temperature/duration and zones not ready with <code>-19</code>, and report whole <code>zone_info[]</code> without averages or repeated fan fields."
+    "text": "The message schema defines shape-only request and reply fields for <code>print.ams_zone_drying</code> (<code>ams_id</code>, <code>zone_id</code>, <code>mode</code>, conditional <code>filament</code>/<code>temp</code>/<code>duration</code>, optional <code>rotate_tray</code>, <code>cooling_temp</code>)."
    }
   ]
  },
@@ -313,7 +297,7 @@
    },
    {
     "id": "camera-6",
-    "text": "Implement <code>xcam.xcam_control_set</code> for each detector your manifest capability flag marks <code>true</code>, accept its module name and report its state and sensitivity in <code>xcam</code>; keep the <code>spaghetti_detector</code> alias for <code>printing_monitor</code>, and keep <code>halt_print_sensitivity</code> to <code>low</code>/<code>medium</code>/<code>high</code> with no <code>never_halt</code> value."
+    "text": "With AI detection, implement <code>xcam.xcam_control_set</code>, accept aliases and report canonical module names in <code>xcam</code>."
    },
    {
     "id": "camera-7",
@@ -322,6 +306,10 @@
    {
     "id": "camera-8",
     "text": "If you record timelapses (<code>support_timelapse</code> <code>true</code>), answer <code>camera.ipcam_get_media_info</code> and <code>camera.ipcam_delete_oldest_timelapse</code> and report the room in <code>device.cam.tl_free_kb</code> and <code>tl_total_kb</code>."
+   },
+   {
+    "id": "camera-9",
+    "text": "<code>xcam</code> reports module states and <code>low</code>/<code>medium</code>/<code>high</code> or <code>null</code> sensitivities."
    }
   ]
  }

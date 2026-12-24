@@ -44,6 +44,7 @@ SOURCES_AFTER_REGISTRY = [
     (CAMERA, "Advertising the camera in status", 0, "ipcam."),
     (CAMERA, "`streams` entries", 0, "ipcam.streams[]."),
     (CAMERA, "Camera AI modules (`xcam`)", 1, "xcam."),        # the first table there is the request's
+    (CAMERA, "Additional detector names and status field shapes", 0, "xcam."),
 ]
 # A table that names fields specified elsewhere. Its rows attach to those fields instead of adding rows.
 ALSO = [
