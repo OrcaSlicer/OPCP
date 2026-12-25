@@ -2,99 +2,64 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This chapter states what OPCP protects, what it leaves open, and the duties a Printer takes on to keep the gaps from widening. Read it before exposing a Printer on a network you do not fully control, before storing any credential, and before deciding what goes into logs. The transports themselves (WebSocket upgrade, MQTT CONNECT) are defined in [LAN connection and handshake](02-lan-connection.md); this chapter covers only their security properties.
-
-## In brief
-
-- On the LAN the only credential is one shared access code, which authenticates the MQTT session, crosses the network in clear like all other LAN traffic, and gives whoever has it full control of the Printer ([Trust model](#trust-model)).
-- Every byte transfer requires the access code as `X-Api-Key`; without TLS the code and the files cross the network in clear. The identity endpoints do not require it ([Trust model](#trust-model)).
-- On the LAN every reply and every status report reaches every connected client ([Trust model](#trust-model)).
-- Refuse a wrong access code, and generate the code randomly ([LAN credentials](#lan-credentials)).
-- Make the request topic publish-only and the report topic subscribe-only, and refuse cross-origin WebSocket upgrades ([Topic and endpoint permissions](#topic-and-endpoint-permissions)).
-- Serve plain `ws://` on the LAN ([Transport security (TLS)](#transport-security-tls)).
-- Never log a credential, and never publish a URL that embeds one ([Secrets in logs and reports](#secrets-in-logs-and-reports)).
-- Bound the commands you queue and execute ([Rate limiting](#rate-limiting)).
-- Validate every command, confine every file path to a fixed root, and never paste a string from the wire into a firmware command ([Input validation and path confinement](#input-validation-and-path-confinement)).
-- [Residual risks on an untrusted LAN](#residual-risks-on-an-untrusted-lan) lists what stays exposed after all of the above.
+This chapter states what OPCP protects on the local network, what it leaves open, and the security rules that a Printer follows. The transports themselves, the WebSocket upgrade and the MQTT CONNECT, are defined in [LAN connection and handshake](02-lan-connection.md); this chapter covers only their security properties. It applies from level 2, and what it says of byte transfers and file paths from level 4 ([What a printer has to implement](README.md#what-a-printer-has-to-implement)).
 
 ## Trust model
 
-| Channel | Authenticates the client with | Encrypted | Who can reach it |
+| Channel | Authenticates the Client with | Encrypted | Who can reach it |
 |---|---|---|---|
-| LAN session, `ws://{host}:8280/mqtt` | MQTT CONNECT: user name `orcasonar`, password = the Printer's access code | No. Version 1.1 defines no LAN TLS ([TLS](02-lan-connection.md#tls)) | Anyone on the LAN who knows the access code |
-| LAN identity (the SSDP search response and `GET /`) | Nothing | No | Anyone on the LAN |
-| LAN byte transfers (`/files/download` and `/files/uploads` on the session port: downloads and their pictures, uploads) | The nonempty access code as `X-Api-Key`, on every request ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)) | No (`http://`) unless the session uses TLS | Anyone who knows the access code |
+| LAN session, `ws://{host}:8280/mqtt` | MQTT CONNECT: user name `orcasonar`, password = the Printer's access code ([LAN authentication and the access code](02-lan-connection.md#lan-authentication-and-the-access-code)) | No | Anyone on the network who knows the access code |
+| Discovery: the SSDP messages and the identity page `GET /` ([Discovery](01-discovery.md)) | Nothing | No | Anyone on the network |
+| Byte transfers on the session's port ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)) | The access code as `X-Api-Key`, on every request | No (`http://`) | Anyone on the network who knows the access code |
+| Camera streams and the job's picture, the URLs in `ipcam.streams` and `thumbnail_url` ([LAN playback](08-camera.md#lan-playback), [Job and progress](04-status-reporting.md#job-and-progress)) | Nothing | Only where the URL's scheme is `https` or `rtsps` | Anyone who can reach the URL |
 
-What the protocol does **not** provide on the LAN:
+What the protocol does **not** provide:
 
-- **No confidentiality by default.** The access code crosses the network in clear inside the MQTT CONNECT packet, and every command, reply and report is readable by anyone who can observe the traffic.
+- **No confidentiality.** Without TLS ([TLS](02-lan-connection.md#tls)), the access code crosses the network in clear, in the MQTT CONNECT packet and in the `X-Api-Key` header of every byte transfer, and every command, reply, report and file is readable by anyone who can observe the traffic.
 - **One shared credential, no per-user identity.** Every holder of the access code has full control of the Printer. There is no per-command authorisation: `print.gcode_line` runs arbitrary G-code.
-- **No replay protection.** `sequence_id` is a correlation id, not a nonce. Sequence ids are not unique across clients or sessions.
-- **No private replies.** Every reply is published on the report topic and reaches every subscribed client.
-- **File transfers in clear.** Every byte transfer carries the access code, which crosses the network without TLS, and so do the files.
+- **No replay protection.** `sequence_id` is a correlation id, not a nonce ([`sequence_id`](03-message-envelope.md#sequence_id)).
+- **No proof of the Printer's identity.** An active attacker can answer discovery in a Printer's place or intercept a `ws://` session ([Discovery](01-discovery.md)).
+- **No private replies.** Every reply and every status report reaches every Client subscribed to the report topic ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)).
 
 ## LAN credentials
 
-The **access code** is the only LAN secret the Slicer knows. The Slicer sends it as the MQTT password with the user name `orcasonar` ([LAN authentication and the access code](02-lan-connection.md#lan-authentication-and-the-access-code)).
-
-- A Printer MUST refuse a CONNECT whose password does not match its access code. It SHOULD refuse with CONNACK return code `5`; [CONNACK](02-lan-connection.md#connack) gives the Slicer's reaction to each return code.
-- A Printer SHOULD generate its access code randomly on first start, SHOULD show it to the owner on a local screen or management page, and SHOULD replace it on factory reset.
-- A Printer SHOULD limit failed CONNECT attempts per source address. The Slicer retries a failed attempt after 1 s at the earliest, so a limit that allows one attempt per second per client never blocks it.
-- A Printer MUST reject missing, empty or incorrect access codes on every byte transfer, including from trusted addresses, and SHOULD limit failed HTTP authentication attempts. A client MUST NOT follow redirects on requests carrying the access code.
+The **access code** is the Printer's only credential on the LAN: the MQTT password of the LAN session ([LAN authentication and the access code](02-lan-connection.md#lan-authentication-and-the-access-code)) and the `X-Api-Key` of every byte transfer ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)). Those two sections give the form of the code and the rules for a CONNECT or a transfer that does not carry the right one. The second also rules out redirects, which could hand the code to another host.
 
 ## Topic and endpoint permissions
 
-| Resource | Clients may | Why |
+| Topic | Permitted to a Client | Why |
 |---|---|---|
-| `device/{device_id}/request` | publish only | Commands enter here |
-| `device/{device_id}/report` | subscribe only | Only the Printer publishes reports. A client that could publish here could forge status or another client's replies, for example a report that shows a hot nozzle as cold, or a `print.stop` reply for a print that keeps running |
+| `device/{device_id}/request` | PUBLISH | Requests are for the Printer alone |
+| `device/{device_id}/report` | SUBSCRIBE | Only the Printer publishes reports. A Client that could publish here could forge status or another Client's replies, for example a report that shows a hot nozzle as cold, or a `print.stop` reply for a print that keeps running |
 
-A Printer SHOULD enforce this table in its broker.
+A Printer SHOULD enforce this table: no Client receives a message of the request topic, not through a wildcard subscription either, and what a Client publishes on the report topic is delivered to no one.
 
-The `/mqtt` WebSocket endpoint is reachable from web browsers, and a cross-origin WebSocket upgrade is not subject to CORS, so a web page a LAN user visits can open a socket to the Printer and guess access codes. The Slicer sends no `Origin` header. A Printer SHOULD therefore refuse (`403`) an upgrade that carries an `Origin` header unless the origin is same-origin with a `Host` the Printer answers to, or is explicitly allowed by the owner. A Printer SHOULD accept only `Host` values it recognises (IP literals, `localhost`, its `*.local` name, its device id) on any HTTP endpoint that changes state or returns private data, which defeats DNS rebinding.
+The `/mqtt` endpoint is reachable from web browsers, and a cross-origin WebSocket upgrade is not subject to CORS, so a web page that a user on the network visits can open a socket to the Printer and guess access codes. A browser sends an `Origin` header with every upgrade. A Printer SHOULD therefore refuse, with `403`, an upgrade that carries an `Origin` header, unless the origin is same-origin with a `Host` the Printer answers to, or the Printer's owner has allowed it.
+
+A Printer SHOULD accept only a `Host` it recognises (an IP literal, `localhost`, its `*.local` name, its device id) on the byte transfers, whether or not the request carries an `Origin` header. This defeats DNS rebinding. [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) gives the status of a refused transfer.
 
 ## Transport security (TLS)
 
-Plain `ws://` is the interoperable LAN transport: a Printer MUST offer it. A Printer that also offers `wss://` is checked as in the table below, so a certificate that does not match the address the user typed is refused.
+Version 1.1 defines no LAN TLS: the LAN session is plain `ws://` and the byte transfers are plain `http://` ([TLS](02-lan-connection.md#tls)).
 
-| Leg | TLS | Verification |
-|---|---|---|
-| Slicer → Printer session | Not defined in 1.1 ([TLS](02-lan-connection.md#tls)) | When used: certificate chain plus host name, or IP address SAN when `{host}` is an IP literal |
-| Slicer → Printer HTTP (the byte transfers) | As the session | As the session |
+## Secrets on the wire
 
-## Secrets in logs and reports
+A Printer MUST NOT write any of the following, whole or in part, to any message it publishes or to a diagnostic endpoint: the access code, API keys, passwords, private keys, the user-info part of a URL (`user:pass@`), and query parameters that carry credentials. The rule covers the entries of status `console` too, whichever program printed them, and the commands among them ([Console output](04-status-reporting.md#console-output)).
 
-A Printer MUST NOT write any of the following to a log, a report, a trace or a diagnostic endpoint: the access code, API keys, passwords, private keys, the user-info part of a URL (`user:pass@`), and query parameters that carry credentials. Where a value must be identifiable in a log, replace it entirely or with a short one-way fingerprint. The rule covers the entries of status `console` too, whichever program printed them, and the commands among them ([Console output](04-status-reporting.md#console-output)).
-
-A Printer MUST NOT publish a URL that embeds credentials, and MUST NOT publish one with the credential masked: a client cannot use a masked URL and fails silently. It omits the URL instead. A URL whose host is a loopback or unspecified address points a remote client at its own machine: the Printer rewrites that host to its LAN address, and omits the URL while it knows none. [`streams` entries](08-camera.md#streams-entries) applies this rule to `ipcam.streams`.
-
-Treat every `push_status` and every reply as visible to every connected client: a client may also write every report and reply it receives to its logs.
+A Printer MUST NOT publish a URL that embeds a credential, and MUST NOT publish the same URL with the credential masked, which no Client can open. It leaves the URL out instead. [`streams` entries](08-camera.md#streams-entries) applies this rule to `ipcam.streams`.
 
 ## Rate limiting
 
-| Party | Limit | On excess |
-|---|---|---|
-| Printer, LAN commands | A Printer SHOULD bound the commands it queues per client and the commands it executes per second. An emergency stop (`print.emergency_stop`) SHOULD bypass any queue and any command rate limit; a Printer MAY bound emergency stops separately ([`print.emergency_stop`](05-commands.md#printemergency_stop)) | Implementation-defined. The Slicer cannot tell a dropped command from a lost one: it simply gets no reply |
+The protocol sets no limit on the rate at which a Client sends commands. A Printer MAY bound the commands it holds pending for one Client and the commands it carries out per second. The Printer MAY answer a request over a bound with an error reply, or drop it without a reply. A Client cannot tell a dropped request from a lost one ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)).
+
+[`print.emergency_stop`](05-commands.md#printemergency_stop) says how an emergency stop passes these bounds.
 
 ## Input validation and path confinement
 
-A Printer receives commands from every authenticated client. It MUST validate each command before acting on it:
+Every Client that holds the access code can send any request. A Printer MUST validate each request before it acts on it. The section that defines a request gives its checks. The checks below protect the Printer itself:
 
-- **Envelope.** Execute no malformed request. Drop a message without exactly one known namespace, a `command` or a `sequence_id` of digits, except that a `sequence_id` sent as a whole number gets an error reply; answer a command the Printer does not implement with an error reply. Never accept `print.push_status` as an inbound command ([Malformed requests](03-message-envelope.md#malformed-requests)).
-- **Paths.** Interpret every file path received on the wire relative to a fixed root, and never let it leave that root: ignore a leading `/`, and reject a path whose `..` segments would leave the root or clamp it inside the root ([The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root)). Reject NUL, CR and LF. Resolve the path without following a symbolic link out of the root. Confine each entry of a `paths` list as a single `path` ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)). Look up the `file_rel_path` of `GET /files/project_file` only among the files of the current job's project archive, never in the Printer's storage.
-- **G-code composition.** Never interpolate a string from the wire into a firmware command line. Reject control characters and any character the firmware treats as a separator or comment (in a file name, the characters [The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root) lets a Printer refuse), then quote and escape. A file name that contains a newline is a G-code injection.
-- **Patterns.** Match the `filter` of a `files.list` or an `info.get_print_history` with an engine whose time grows linearly with the name, as RE2 syntax allows, so that no pattern can stall the Printer, and refuse a pattern longer than 256 characters ([Listing a directory](07-files-and-print-jobs.md#listing-a-directory), [`info.get_print_history`](05-commands.md#infoget_print_history)).
-- **Sizes.** Cap every upload and download. Refuse a request whose list is too long: more entries than its command takes, 50 `paths` on `files.delete`, 20 on `files.metadata`, 50 `ids` on `info.delete_print_history`, more than 6 `status` entries on `info.get_print_history`, an entry longer than 512 characters in `paths` or 64 in `ids`, or `paths` whose entries, written as JSON strings the way the Printer's replies write them, come to more than 48 KiB together ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files), [`info.delete_print_history`](05-commands.md#infodelete_print_history), [`info.get_print_history`](05-commands.md#infoget_print_history)). Keep every reply and report under 64 KiB ([Size limits](03-message-envelope.md#size-limits)).
-- **State and capability.** Refuse a command the hardware cannot execute in its present state or configuration. A command that did not run SHOULD get an error reply, not a success reply ([Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the case of a command with nothing to act on).
-
-## Residual risks on an untrusted LAN
-
-A Printer that implements everything above still exposes the following on a LAN its owner does not control:
-
-- A passive observer of a `ws://` session or an `http://` upload learns the access code, and with it full control of the Printer, including arbitrary G-code and heater targets.
-- Whatever the Printer serves over HTTP without a credential is open to every host in the address ranges it trusts. Read endpoints that skip the `Host` check are also open, through DNS rebinding, to web pages that those hosts' browsers load.
-- An active attacker can answer discovery for a printer that is not theirs or intercept a `ws://` session ([Discovery](01-discovery.md)).
-- Any client holding the access code sees every reply and every report from every other client.
-- An attacker can try access codes as fast as the Printer accepts CONNECT attempts. A short or predictable code, such as a fixed default, falls quickly; a long random code does not.
-
-Version 1.1 defines no LAN TLS ([TLS](02-lan-connection.md#tls)). Owners who need more protection keep printers on a network segment of their own, and do not expose the Printer's ports beyond the LAN.
+- **Envelope.** A malformed request is never executed ([Malformed requests](03-message-envelope.md#malformed-requests)).
+- **Paths.** Every path a Client names is confined to its root, each entry of a `paths` list included ([The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root)). The `file_rel_path` of `GET /files/project_file` names a file inside the current job's project archive, never one in the Printer's storage ([Files of the current project](07-files-and-print-jobs.md#files-of-the-current-project)).
+- **Strings that reach the firmware.** A Printer MUST NOT let a string in a request, such as a file name, make the firmware run anything that the request does not ask for. The script of [`print.gcode_line`](05-commands.md#printgcode_line) is the one string that is itself G-code. [The `gcodes` root](07-files-and-print-jobs.md#the-gcodes-root) gives the file names a Printer can refuse to start.
+- **Sizes.** A request whose list is longer than its command takes is refused ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers), [`info.get_print_history`](05-commands.md#infoget_print_history), [`info.delete_print_history`](05-commands.md#infodelete_print_history)), and so is an upload larger than the Printer accepts ([Uploading a file](07-files-and-print-jobs.md#uploading-a-file)). However much a request asks for, its reply stays within the limit that [Size limits](03-message-envelope.md#size-limits) gives.
+- **State and capability.** A Printer MUST NOT act on a command that it knows it cannot carry out in its present state or configuration. A command that did not run SHOULD get an error reply, not a success reply ([Error model](03-message-envelope.md#error-model)); [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop) gives the case of a command with nothing to act on. A command for a capability that the Printer lacks gets an error reply ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). For a command that the firmware carries out, [Firmware commands](03-message-envelope.md#firmware-commands) says what a success reply means.

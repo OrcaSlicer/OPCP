@@ -2,290 +2,391 @@
  {
   "id": "visible",
   "title": "1 · Visible",
-  "blurb": "A Slicer finds the printer on the LAN, or adds it by its address.",
+  "blurb": "The SSDP search response and the identity page.",
+  "anchor": "13-conformance.md#level-1-visible",
+  "section": "Conformance (13), Level 1: Visible",
   "items": [
    {
-    "id": "visible-1",
-    "text": "Generate a <code>device_id</code> of at most 82 bytes once and use it unchanged in <code>USN</code>, the identity page and the MQTT topics."
+    "id": "visible-ssdp-search",
+    "text": "<a href=\"01-discovery.md#ssdp-search\">SSDP search</a> <span class=\"note\">Endpoint, required</span>"
    },
    {
-    "id": "visible-2",
-    "text": "Listen on UDP 1900, joined to <code>239.255.255.250</code>, and answer an <code>M-SEARCH</code> for <code>urn:orcaslicer-org:device:orcasonar</code> by unicast within 2 s, in at most 4096 bytes."
+    "id": "visible-identity-page-get-",
+    "text": "<a href=\"01-discovery.md#manual-add-by-ip-address\">Identity page <code>GET /</code></a> <span class=\"note\">Endpoint, required</span>"
    },
    {
-    "id": "visible-3",
-    "text": "Send <code>USN: uuid:&lt;device_id&gt;::urn:orcaslicer-org:device:orcasonar</code>, and the identity page's URL with an explicit port as <code>LOCATION</code>."
+    "id": "visible-search-response",
+    "text": "<a href=\"01-discovery.md#search-response-printer--client\">Search response</a> <span class=\"note\">Message, required</span>"
    },
    {
-    "id": "visible-4",
-    "text": "Answer from an address where your HTTP endpoints are reachable."
+    "id": "visible-announcement",
+    "text": "<a href=\"01-discovery.md#announcements-optional\">Announcement</a> <span class=\"note\">Message, optional</span>"
    },
    {
-    "id": "visible-5",
-    "text": "Put the name and the model in the answer as <code>DEVICE-NAME.ORCASLICER.ORG</code> and <code>MODEL-ID.ORCASLICER.ORG</code>, in UTF-8 without control characters."
+    "id": "visible-device_id",
+    "text": "<a href=\"01-discovery.md#device-identity\"><code>device_id</code></a> <span class=\"note\">Identity value, required</span>"
    },
    {
-    "id": "visible-6",
-    "text": "Set <code>MODEL-ID.ORCASLICER.ORG</code> and <code>model_id=</code> to the <code>model_id</code> of the printer's OrcaSlicer profile."
+    "id": "visible-device_name",
+    "text": "<a href=\"01-discovery.md#device-identity\"><code>device_name</code></a> <span class=\"note\">Identity value, optional</span>"
    },
    {
-    "id": "visible-7",
-    "text": "Answer <code>GET /</code> with <code>text/plain</code> lines <code>device_id=</code>, <code>device_name=</code> and <code>model_id=</code>, on 8280 too (SHOULD). A web page there goes only to a request whose <code>Accept</code> names <code>text/html</code>."
-   },
-   {
-    "id": "visible-8",
-    "text": "Generate an access code of 8 to 12 ASCII letters and digits, and show it to the owner."
+    "id": "visible-model_id",
+    "text": "<a href=\"01-discovery.md#device-identity\"><code>model_id</code></a> <span class=\"note\">Identity value, with a vendor's system profile</span>"
    }
   ]
  },
  {
   "id": "connected",
   "title": "2 · Connected",
-  "blurb": "A Slicer connects and receives live state, temperatures and progress.",
+  "blurb": "The LAN session and its handshake, the message envelope, status reports, version and capability reporting.",
+  "anchor": "13-conformance.md#level-2-connected",
+  "section": "Conformance (13), Level 2: Connected",
   "items": [
    {
-    "id": "connected-1",
-    "text": "Accept plain <code>ws://</code> upgrades at <code>/mqtt</code> on TCP 8280 and answer <code>101</code> with <code>Sec-WebSocket-Protocol: mqtt</code>."
+    "id": "connected-lan-session-get-mqtt",
+    "text": "<a href=\"02-lan-connection.md#addressing\">LAN session <code>GET /mqtt</code></a> <span class=\"note\">Endpoint, required</span>"
    },
    {
-    "id": "connected-2",
-    "text": "Send the CONNACK as the first four bytes of the first WebSocket message, within 10 s of the TCP connect, and accept client ids of up to 106 characters."
+    "id": "connected-websocket-upgrade-mqtt-connect-connack-access-code-topics-handshake-signs-of-life-end-of-a-session",
+    "text": "<a href=\"02-lan-connection.md#websocket-upgrade\">WebSocket upgrade</a>, <a href=\"02-lan-connection.md#mqtt-connect\">MQTT CONNECT</a>, <a href=\"02-lan-connection.md#connack\">CONNACK</a>, <a href=\"02-lan-connection.md#lan-authentication-and-the-access-code\">access code</a>, <a href=\"02-lan-connection.md#topics-and-qos\">topics</a>, <a href=\"02-lan-connection.md#handshake\">handshake</a>, <a href=\"02-lan-connection.md#keep-alive-and-liveness\">signs of life</a>, <a href=\"02-lan-connection.md#disconnect\">end of a session</a> <span class=\"note\">Session, required</span>"
    },
    {
-    "id": "connected-3",
-    "text": "Authenticate user <code>orcasonar</code> with the access code as password, refuse a wrong code at CONNECT, and do it with return code 5 (SHOULD)."
+    "id": "connected-pushingpushall-infoget_version-infoget_capabilities",
+    "text": "<a href=\"04-status-reporting.md#pushingpushall\"><code>pushing.pushall</code></a>, <a href=\"04-status-reporting.md#version-reporting-infoget_version\"><code>info.get_version</code></a>, <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\"><code>info.get_capabilities</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "connected-4",
-    "text": "Grant SUBSCRIBE <code>device/{device_id}/report</code> with <code>0x00</code> or <code>0x01</code>, and deliver at QoS 0 without needing PUBACKs."
+    "id": "connected-reply-status-report-printpush_status-manifest-push",
+    "text": "<a href=\"03-message-envelope.md#reply-fields\">Reply</a>, <a href=\"04-status-reporting.md#printpush_status\">status report <code>print.push_status</code></a>, <a href=\"04-status-reporting.md#manifest-lifetime\">manifest push</a> <span class=\"note\">Message, required</span>"
    },
    {
-    "id": "connected-5",
-    "text": "Answer each request of the burst after the SUBACK, repeats included: <code>pushing.pushall</code>, <code>info.get_version</code> and <code>info.get_capabilities</code>."
+    "id": "connected-eventclientconnected-eventclientdisconnected",
+    "text": "<a href=\"05-commands.md#eventclientconnected--eventclientdisconnected\"><code>event.client.connected</code>, <code>event.client.disconnected</code></a> <span class=\"note\">Message, optional</span>"
    },
    {
-    "id": "connected-6",
-    "text": "Answer every <code>pushing.pushall</code> with a full <code>push_status</code> (<code>msg</code> 0) from current state, never from a cache."
+    "id": "connected-gcode_state",
+    "text": "<a href=\"04-status-reporting.md#print-state-machine\"><code>gcode_state</code></a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "connected-7",
-    "text": "Return <code>module[]</code> with an <code>ota</code> module, a <code>sw_ver</code> on each, and an <code>sn</code> on every module but <code>ota</code> and <code>xm</code>."
+    "id": "connected-print_percent-print_remain_time-subtask_name",
+    "text": "<a href=\"04-status-reporting.md#job-and-progress\"><code>print_percent</code>, <code>print_remain_time</code>, <code>subtask_name</code></a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "connected-8",
-    "text": "Return a manifest that validates, carries a truthful flag for each feature you know, and gives <code>null</code> for unknown flags."
+    "id": "connected-print_error-hms",
+    "text": "<a href=\"04-status-reporting.md#errors\"><code>print_error</code>, <code>hms</code></a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "connected-9",
-    "text": "Send diffs (<code>msg</code> 1) with absolute values and complete arrays, <code>console</code> excepted, and publish on the report topic at least every 10 s."
+    "id": "connected-nozzle_temper-nozzle_target_temper-bed_temper-bed_target_temper",
+    "text": "<a href=\"04-status-reporting.md#temperatures\"><code>nozzle_temper</code>, <code>nozzle_target_temper</code>, <code>bed_temper</code>, <code>bed_target_temper</code></a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "connected-10",
-    "text": "Report every tool, numbered 0 to n − 1, in <code>device.extruder</code>, and every nozzle you know in <code>device.nozzle</code>, each tool's <code>hnow</code> naming the nozzle mounted on it, a single-tool Printer included, both blocks in every full snapshot or neither; with more than 15 tools, report tool 0 and its nozzle, if any, alone. Describe your tools in the manifest's <code>capabilities.topology</code>."
+    "id": "connected-deviceextruder-devicenozzle",
+    "text": "<a href=\"04-status-reporting.md#tool-status\"><code>device.extruder</code></a>, <a href=\"04-status-reporting.md#nozzle-status\"><code>device.nozzle</code></a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "connected-11",
-    "text": "Report what your firmware and your service print, and the commands sent to the firmware, in <code>console</code> (SHOULD): the latest entries in a full snapshot, and only the new ones in a diff, alone or beside changed fields. Send an answer of several lines as one entry, whole or not at all."
+    "id": "connected-console",
+    "text": "<a href=\"04-status-reporting.md#console-output\"><code>console</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "connected-wifi_signal",
+    "text": "<a href=\"04-status-reporting.md#connectivity\"><code>wifi_signal</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "connected-homed_axes-print_options",
+    "text": "<a href=\"04-status-reporting.md#homed-axes-and-print-options\"><code>homed_axes</code>, <code>print_options</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "connected-protocol_version-schema_version",
+    "text": "<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\"><code>protocol_version</code>, <code>schema_version</code></a> <span class=\"note\">Manifest entry, required</span>"
+   },
+   {
+    "id": "connected-capabilitiesflags-capabilitiestopology",
+    "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>capabilities.flags</code></a>, <a href=\"06-filament.md#topology\"><code>capabilities.topology</code></a> <span class=\"note\">Manifest entry, optional</span>"
    }
   ]
  },
  {
   "id": "controllable",
   "title": "3 · Controllable",
-  "blurb": "A client can pause, resume and stop a job, and drive the manual controls.",
+  "blurb": "Job control, motion, temperature, lights and speed, G-code passthrough, the error-dialog commands, and the gated controls the Printer reports, such as its fans.",
+  "anchor": "13-conformance.md#level-3-controllable",
+  "section": "Conformance (13), Level 3: Controllable",
   "items": [
    {
-    "id": "controllable-1",
-    "text": "Implement <code>print.pause</code>, <code>print.resume</code> and <code>print.stop</code>: reply, then report <code>PAUSE</code>, <code>RUNNING</code> or <code>FAILED</code>, a cancel with <code>print_error</code> <code>0x0300400C</code>."
+    "id": "controllable-printpause-printresume-printstop-printemergency_stop",
+    "text": "<a href=\"05-commands.md#printpause--printresume--printstop\"><code>print.pause</code>, <code>print.resume</code>, <code>print.stop</code></a>, <a href=\"05-commands.md#printemergency_stop\"><code>print.emergency_stop</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "controllable-2",
-    "text": "Change nothing for a command with nothing to act on, such as pause outside <code>RUNNING</code>, and answer it <code>result</code> -19 (SHOULD)."
+    "id": "controllable-printclean_print_error-printidle_ignore-printignore-systemuiop-printbuzzer_ctrl",
+    "text": "<a href=\"05-commands.md#printclean_print_error\"><code>print.clean_print_error</code></a>, <a href=\"05-commands.md#printidle_ignore--printignore\"><code>print.idle_ignore</code>, <code>print.ignore</code></a>, <a href=\"05-commands.md#systemuiop\"><code>system.uiop</code></a>, <a href=\"05-commands.md#printbuzzer_ctrl\"><code>print.buzzer_ctrl</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "controllable-3",
-    "text": "Implement <code>print.set_bed_temp</code> and <code>print.set_nozzle_temp</code>, and report the new targets in <code>push_status</code>."
+    "id": "controllable-printset_bed_temp-printset_nozzle_temp",
+    "text": "<a href=\"05-commands.md#printset_bed_temp\"><code>print.set_bed_temp</code></a>, <a href=\"05-commands.md#printset_nozzle_temp\"><code>print.set_nozzle_temp</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "controllable-4",
-    "text": "Implement <code>print.xyz_ctrl</code> for X, Y and Z: a jog with <code>distance</code> in millimetres and <code>dir</code> applied as given, or a move to <code>position</code>."
+    "id": "controllable-printxyz_ctrl-printhome-printset_extrusion_length-printmotors_off",
+    "text": "<a href=\"05-commands.md#printxyz_ctrl\"><code>print.xyz_ctrl</code></a>, <a href=\"05-commands.md#printhome\"><code>print.home</code></a>, <a href=\"05-commands.md#printset_extrusion_length\"><code>print.set_extrusion_length</code></a>, <a href=\"05-commands.md#printmotors_off\"><code>print.motors_off</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "controllable-5",
-    "text": "Implement <code>print.emergency_stop</code>, which bypasses queued work and any command rate limit."
+    "id": "controllable-printgcode_line",
+    "text": "<a href=\"05-commands.md#printgcode_line\"><code>print.gcode_line</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "controllable-6",
-    "text": "Implement <code>print.set_fan</code>: <code>fan_index</code> 1 the active tool's part-cooling fan, 2 the auxiliary fan, 3 the chamber fan, <code>speed</code> 0–100. Report the printer-wide fans with <code>support_aux_fan</code> and <code>support_chamber_fan</code>, and each tool's <code>part_fan</code> in the manifest's topology."
+    "id": "controllable-printprint_speed-systemledctrl",
+    "text": "<a href=\"05-commands.md#printprint_speed\"><code>print.print_speed</code></a>, <a href=\"05-commands.md#systemledctrl\"><code>system.ledctrl</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "controllable-7",
-    "text": "Implement <code>print.print_speed</code> with string levels <code>\"1\"</code>–<code>\"4\"</code>, <code>system.ledctrl</code> and the error-handling commands."
+    "id": "controllable-the-gated-commands-of-this-level",
+    "text": "<a href=\"05-commands.md#summary\">The gated commands of this level</a> <span class=\"note\">Command, with the gate of each</span>"
    },
    {
-    "id": "controllable-8",
-    "text": "Answer a command for hardware you lack, such as <code>print.set_ctt</code> without a chamber heater, with -19."
+    "id": "controllable-home_state",
+    "text": "<a href=\"04-status-reporting.md#homed-axes-and-print-options\"><code>home_state</code></a> <span class=\"note\">Status field, with <code>print.home</code></span>"
    },
    {
-    "id": "controllable-9",
-    "text": "Answer <code>result</code> -19 for rejected requests, -4 for firmware or storage failures, -1 for unavailable subsystems, -6020 with no firmware."
+    "id": "controllable-chamber_temper-ctt",
+    "text": "<a href=\"04-status-reporting.md#temperatures\"><code>chamber_temper</code>, <code>ctt</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
-    "id": "controllable-10",
-    "text": "Answer a firmware command as soon as it was successfully sent to the firmware, and with a failure only when it was not sent and never will be. Status shows what the command did; no second message follows the reply."
+    "id": "controllable-fan_gear-cooling_fan_speed-big_fan1_speed-big_fan2_speed-spd_mag-spd_lvl-lights_report",
+    "text": "<a href=\"04-status-reporting.md#fans-speed-and-lights\"><code>fan_gear</code>, <code>cooling_fan_speed</code>, <code>big_fan1_speed</code>, <code>big_fan2_speed</code>, <code>spd_mag</code>, <code>spd_lvl</code>, <code>lights_report</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
-    "id": "controllable-11",
-    "text": "Implement <code>print.home</code>, reporting <code>home_state</code> and <code>homed_axes</code>, <code>print.motors_off</code>, and <code>print.set_extrusion_length</code> on the current tool, each refused with -19 in the job states its entry names."
+    "id": "controllable-stg-stg_cur",
+    "text": "<a href=\"04-status-reporting.md#stage-fields\"><code>stg</code>, <code>stg_cur</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
-    "id": "controllable-13",
-    "text": "If you report <code>support_air_purification</code> <code>1</code> or more, report <code>stg_cur</code> 66 while you purify the chamber air after a print, stop on <code>print.close_air_filt</code>, and change nothing outside stage 66."
+    "id": "controllable-the-stage-of-the-chamber-air-purification",
+    "text": "<a href=\"05-commands.md#printclose_air_filt\">The stage of the chamber-air purification</a> <span class=\"note\">Status field, with <code>support_air_purification</code></span>"
+   },
+   {
+    "id": "controllable-cali_version",
+    "text": "<a href=\"04-status-reporting.md#fields-defined-in-other-chapters\"><code>cali_version</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "controllable-upgrade_state-onlineversion",
+    "text": "<a href=\"04-status-reporting.md#firmware-update-state\"><code>upgrade_state</code></a>, <a href=\"04-status-reporting.md#connectivity\"><code>online.version</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "controllable-the-capability-flags-in-status",
+    "text": "<a href=\"04-status-reporting.md#storage-and-status-level-capability-flags\">The capability flags in status</a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "controllable-the-flags-that-gate-commands-of-this-level-part_fan-of-a-tool-in-the-topology",
+    "text": "<a href=\"04-status-reporting.md#capability-flags\">The flags that gate commands of this level</a>, <a href=\"06-filament.md#topology\"><code>part_fan</code> of a tool in the topology</a> <span class=\"note\">Manifest entry, optional</span>"
    }
   ]
  },
  {
   "id": "printable",
   "title": "4 · Printable",
-  "blurb": "A Slicer uploads and starts a job, and browses the printer's stored files.",
+  "blurb": "The file commands, the byte transfers, the print starts and the print history.",
+  "anchor": "13-conformance.md#level-4-printable",
+  "section": "Conformance (13), Level 4: Printable",
   "items": [
    {
-    "id": "printable-1",
-    "text": "Serve the byte transfers on the LAN session port, each with the access code in <code>X-Api-Key</code>: <code>GET /files/download</code>, and an upload as <code>POST /files/uploads</code>, a <code>PUT</code> to its <code>upload_url</code> and the commit."
+    "id": "printable-download-get-filesdownload",
+    "text": "<a href=\"07-files-and-print-jobs.md#downloading-a-file\">Download <code>GET /files/download</code></a> <span class=\"note\">Endpoint, required</span>"
    },
    {
-    "id": "printable-2",
-    "text": "Answer <code>files.space</code> with <code>free_bytes</code> as a nonnegative integer."
+    "id": "printable-upload-post-filesuploads-put-filesuploadsupload_id-post-filesuploadsupload_idcommit",
+    "text": "<a href=\"07-files-and-print-jobs.md#uploading-a-file\">Upload <code>POST /files/uploads</code>, <code>PUT /files/uploads/{upload_id}</code>, <code>POST /files/uploads/{upload_id}/commit</code></a> <span class=\"note\">Endpoint, required</span>"
    },
    {
-    "id": "printable-3",
-    "text": "Store each upload atomically at its commit under the path it names, replace an existing file, and answer <code>201</code> only once the file is in place, also for <code>verify_job.gcode</code>."
+    "id": "printable-connectivity-check-upload",
+    "text": "<a href=\"07-files-and-print-jobs.md#connectivity-check-upload\">Connectivity check upload</a> <span class=\"note\">Endpoint, required</span>"
    },
    {
-    "id": "printable-4",
-    "text": "Report <code>sdcard: true</code> in every full snapshot and <code>support_send_to_sd: true</code>, or the Slicer refuses to print."
+    "id": "printable-gcodes-root",
+    "text": "<a href=\"07-files-and-print-jobs.md#the-gcodes-root\"><code>gcodes</code> root</a> <span class=\"note\">Storage, required</span>"
    },
    {
-    "id": "printable-5",
-    "text": "On <code>print.project_file</code>, confine <code>file</code> to <code>gcodes</code>, refuse while printing or paused, start the plate <code>param</code> names, then reply; on <code>print.gcode_file</code>, the legacy form, do the same for a plain <code>.gcode</code> and refuse a <code>.gcode.3mf</code>."
+    "id": "printable-timelapse-root",
+    "text": "<a href=\"07-files-and-print-jobs.md#timelapse\"><code>timelapse</code> root</a> <span class=\"note\">Storage, with timelapse videos</span>"
    },
    {
-    "id": "printable-6",
-    "text": "Show the job in <code>push_status</code> at once: <code>gcode_state</code>, <code>subtask_name</code>, <code>print_percent</code>, through to <code>FINISH</code> or <code>FAILED</code>."
+    "id": "printable-printproject_file-printgcode_file",
+    "text": "<a href=\"07-files-and-print-jobs.md#printproject_file\"><code>print.project_file</code></a>, <a href=\"07-files-and-print-jobs.md#printgcode_file\"><code>print.gcode_file</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "printable-7",
-    "text": "Answer <code>files.list</code> (one level, filtered, sorted and from <code>offset</code> as asked, with <code>total</code>, the whole reply within 56 KiB), and <code>files.metadata</code> and <code>files.delete</code> for one <code>path</code>, which in the <code>timelapse</code> root deletes a video with its picture; answer <code>files.move</code>, <code>files.mkdir</code> and <code>files.rmdir</code>, or -19 to each you leave out."
+    "id": "printable-filesspace-fileslist-filesmetadata-filesdelete",
+    "text": "<a href=\"07-files-and-print-jobs.md#free-space\"><code>files.space</code></a>, <a href=\"07-files-and-print-jobs.md#listing-a-directory\"><code>files.list</code></a>, <a href=\"07-files-and-print-jobs.md#file-metadata\"><code>files.metadata</code></a>, <a href=\"07-files-and-print-jobs.md#deleting-and-moving-files\"><code>files.delete</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "printable-11",
-    "text": "If you report <code>support_files_batch</code>, accept <code>paths</code> in place of <code>path</code>: on <code>files.delete</code> 1 to 50, deleted in order, a missing file counted as deleted and every entry not known to be deleted listed in <code>failed</code>, replying within the 10 s reply time with -4, or the result of an earlier entry that failed, when you stop, and starting no entry after you reply; on <code>files.metadata</code> 1 to 20, answered per entry in <code>results</code>, in the order of <code>paths</code>, with the entries you did not reach in <code>deferred</code>. Refuse <code>paths</code> over 48 KiB with -19, <code>\"paths too long\"</code>, before you touch a file."
+    "id": "printable-infoget_print_history",
+    "text": "<a href=\"05-commands.md#infoget_print_history\"><code>info.get_print_history</code></a> <span class=\"note\">Command, required</span>"
    },
    {
-    "id": "printable-8",
-    "text": "Answer <code>GET /files/download</code> with <code>Range</code> and <code>If-Range</code>, and with <code>part=thumbnail</code> the file's picture: <code>200</code> image, <code>204</code> none, <code>404</code> unknown."
+    "id": "printable-filesmove-filesmkdir-filesrmdir",
+    "text": "<a href=\"07-files-and-print-jobs.md#deleting-and-moving-files\"><code>files.move</code>, <code>files.mkdir</code>, <code>files.rmdir</code></a> <span class=\"note\">Command, optional</span>"
    },
    {
-    "id": "printable-9",
-    "text": "Answer <code>info.get_print_history</code> from all the history you keep, also while the firmware is disconnected: the jobs that match <code>filter</code>, <code>status</code>, <code>since</code> and <code>until</code>, newest first, from <code>offset</code>, at most <code>limit</code>, within 48 KiB, with <code>total</code> in every success reply. Keep each job's <code>id</code> 1 to 64 characters, stable and never reused. Refuse an invalid <code>filter</code>, <code>status</code> (over 6 entries too), <code>since</code>, <code>until</code> or <code>offset</code> (including a numeric string) with -19."
+    "id": "printable-the-gated-command-of-this-level-and-the-gated-fields-of-the-commands-above",
+    "text": "<a href=\"05-commands.md#summary\">The gated command of this level, and the gated fields of the commands above</a> <span class=\"note\">Command, with the gate of each</span>"
    },
    {
-    "id": "printable-12",
-    "text": "If you report <code>support_print_history_delete</code>, implement <code>info.delete_print_history</code> by <code>ids</code>, by a <code>since</code> and <code>until</code> range or with <code>all</code>: never delete a job that is printing or paused, count an id you do not hold as deleted, list in <code>failed</code> the ids not known to be deleted, give <code>deleted</code>, the jobs you know you deleted, for a range or <code>all</code>, reply within the 10 s reply time with -4, or the result of an earlier id that failed, when you stop, and start no deletion after you reply, and keep counting the finished jobs you delete in <code>stats</code>."
+    "id": "printable-sdcard-support_send_to_sd",
+    "text": "<a href=\"07-files-and-print-jobs.md#storage-state-in-printpush_status\"><code>sdcard</code>, <code>support_send_to_sd</code></a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "printable-10",
-    "text": "Carry out each job option on <code>print.project_file</code> and <code>print.gcode_file</code> whose flag you report (<code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code>, <code>nozzle_offset_cali</code>), report each step as its stage, and refuse one you do not offer with <code>-19</code>."
+    "id": "printable-the-status-of-a-started-job",
+    "text": "<a href=\"07-files-and-print-jobs.md#job-status-in-printpush_status\">The status of a started job</a> <span class=\"note\">Status field, required</span>"
+   },
+   {
+    "id": "printable-gcode_file-plate_idx",
+    "text": "<a href=\"07-files-and-print-jobs.md#job-status-in-printpush_status\"><code>gcode_file</code>, <code>plate_idx</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "printable-layer_num-total_layer_num-gcode_file_prepare_percent-thumbnail_url",
+    "text": "<a href=\"04-status-reporting.md#job-and-progress\"><code>layer_num</code>, <code>total_layer_num</code>, <code>gcode_file_prepare_percent</code>, <code>thumbnail_url</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "printable-the-stage-of-a-job-option",
+    "text": "<a href=\"07-files-and-print-jobs.md#job-options\">The stage of a job option</a> <span class=\"note\">Status field, with the flag of the option</span>"
+   },
+   {
+    "id": "printable-support_send_to_sd-and-the-flags-that-gate-a-command-a-field-or-a-job-option-of-this-level",
+    "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>support_send_to_sd</code>, and the flags that gate a command, a field or a job option of this level</a> <span class=\"note\">Manifest entry, optional</span>"
    }
   ]
  },
  {
   "id": "multi-material",
   "title": "5 · Multi-material",
-  "blurb": "A Slicer reads the printer's filaments and maps a print onto its slots.",
+  "blurb": "The slot group in status, the topology, and the gated filament features the Printer reports: slot editing, per-print filament mapping, loading and unloading, unit control and drying.",
+  "anchor": "13-conformance.md#level-5-multi-material",
+  "section": "Conformance (13), Level 5: Multi-material",
   "items": [
    {
-    "id": "multi-material-1",
-    "text": "Send the slot group, <code>ams</code> and one <code>vir_slot</code> entry per tool, in every full snapshot, also with no multi-material unit, and describe every unit in the manifest's topology."
+    "id": "multi-material-printams_filament_setting",
+    "text": "<a href=\"06-filament.md#printams_filament_setting--write-a-slot-record\"><code>print.ams_filament_setting</code></a> <span class=\"note\">Command, with <code>support_filament_slots</code></span>"
    },
    {
-    "id": "multi-material-2",
-    "text": "Address slots as <code>(ams_id, slot_id)</code>; the external slot of tool n is <code>ams_id</code> 255 − n, <code>slot_id</code> 0."
+    "id": "multi-material-printams_change_filament",
+    "text": "<a href=\"06-filament.md#printams_change_filament--load-or-unload\"><code>print.ams_change_filament</code></a> <span class=\"note\">Command, with <code>support_fms</code></span>"
    },
    {
-    "id": "multi-material-3",
-    "text": "Describe every unit in the manifest's <code>material_units</code>, with an <code>ams_id</code> from 0 to 239 kept for its serial, 1 to 64 lanes and the tools it <code>feeds</code>; report at most 64 box slots in all."
+    "id": "multi-material-printams_filament_drying",
+    "text": "<a href=\"06-filament.md#printams_filament_drying--dry-a-unit\"><code>print.ams_filament_drying</code></a> <span class=\"note\">Command, with <code>support_remote_dry</code></span>"
    },
    {
-    "id": "multi-material-4",
-    "text": "Use the exact JSON types: string ids and temperatures, <code>RRGGBBAA</code> colours, a 16-digit <code>tag_uid</code>."
+    "id": "multi-material-the-other-commands-of-this-level",
+    "text": "<a href=\"05-commands.md#summary\">The other commands of this level</a> <span class=\"note\">Command, optional</span>"
    },
    {
-    "id": "multi-material-5",
-    "text": "Send the whole slot group in every diff that changes any part of it. Whenever your topology changes, push the whole new manifest before any status shows the change."
+    "id": "multi-material-filament_mapping-of-a-print-start",
+    "text": "<a href=\"06-filament.md#per-print-filament-mapping\"><code>filament_mapping</code> of a print start</a> <span class=\"note\">Request field, with <code>support_filament_mapping</code></span>"
    },
    {
-    "id": "multi-material-6",
-    "text": "Implement <code>print.ams_filament_setting</code>: ignore <code>tray_id</code>, persist the record, reply (SHOULD) with the complete slot as stored, then publish the slot."
+    "id": "multi-material-the-slot-group-ams-with-its-units-and-trays-and-vir_slot",
+    "text": "<a href=\"06-filament.md#the-slot-group\">The slot group</a>: <a href=\"06-filament.md#the-ams-object\"><code>ams</code></a> with its <a href=\"06-filament.md#units\">units</a> and <a href=\"06-filament.md#trays-amsamstray-and-vir_slot\">trays</a>, and <a href=\"06-filament.md#external-slots-vir_slot\"><code>vir_slot</code></a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "multi-material-7",
-    "text": "Store <code>tray_info_idx</code> verbatim and report it back unchanged."
+    "id": "multi-material-the-active-slot-of-each-tool",
+    "text": "<a href=\"06-filament.md#active-slot\">The active slot of each tool</a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "multi-material-8",
-    "text": "Report <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code> and <code>support_remote_dry</code> truthfully in the manifest."
+    "id": "multi-material-ams_status",
+    "text": "<a href=\"04-status-reporting.md#filament-change-progress\"><code>ams_status</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
-    "id": "multi-material-9",
-    "text": "With <code>support_filament_mapping</code>, apply the map atomically with the start, <code>print.project_file</code> or <code>print.gcode_file</code>, and for that job only, and refuse an entry whose slot cannot reach its <code>extruder_id</code>."
+    "id": "multi-material-the-drying-fields-of-a-unit",
+    "text": "<a href=\"06-filament.md#printams_filament_drying--dry-a-unit\">The drying fields of a unit</a> <span class=\"note\">Status field, with <code>support_remote_dry</code></span>"
    },
    {
-    "id": "multi-material-10",
-    "text": "With <code>support_fms</code>, load and unload with <code>print.ams_change_filament</code> by <code>extruder_id</code>, refuse a slot that cannot reach the tool, and keep each tool's <code>snow</code>, <code>star</code> and <code>spre</code> in <code>device.extruder</code> current."
+    "id": "multi-material-support_filament_slots-support_fms-support_filament_mapping-support_remote_dry",
+    "text": "<a href=\"06-filament.md#capability-advertisement\"><code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code>, <code>support_remote_dry</code></a> <span class=\"note\">Manifest entry, required</span>"
    },
    {
-    "id": "multi-material-11",
-    "text": "Give every unit with <code>dryer</code> <code>true</code> its <code>dry_temp_min</code> and <code>dry_temp_max</code>; with <code>support_remote_dry</code>, accept <code>print.ams_filament_drying</code>, refuse a <code>temp</code> outside them with -19 and report <code>dry_status</code> and the other drying fields in <code>ams.ams[]</code>."
+    "id": "multi-material-capabilitiestopology-with-its-units",
+    "text": "<a href=\"06-filament.md#topology\"><code>capabilities.topology</code></a>, with its <a href=\"06-filament.md#units\">units</a> <span class=\"note\">Manifest entry, required</span>"
+   },
+   {
+    "id": "multi-material-support_update_remain",
+    "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>support_update_remain</code></a> <span class=\"note\">Manifest entry, optional</span>"
    }
   ]
  },
  {
   "id": "camera",
   "title": "6 · Camera",
-  "blurb": "Live view works on the LAN, along with the camera and AI-detection settings.",
+  "blurb": "The stream URLs in status, and the camera and AI-detection commands.",
+  "anchor": "13-conformance.md#level-6-camera",
+  "section": "Conformance (13), Level 6: Camera",
   "items": [
    {
-    "id": "camera-1",
-    "text": "Advertise streams in <code>ipcam.streams</code> in every full snapshot, best first, with a playable entry at the top."
+    "id": "camera-the-urls-of-the-streams",
+    "text": "<a href=\"08-camera.md#lan-playback\">The URLs of the streams</a> <span class=\"note\">Endpoint, required</span>"
    },
    {
-    "id": "camera-2",
-    "text": "Withdraw a stream with <code>\"streams\": []</code> in a diff."
+    "id": "camera-cameraipcam_timelapse-cameraipcam_get_media_info-cameraipcam_delete_oldest_timelapse",
+    "text": "<a href=\"08-camera.md#camera-control-commands\"><code>camera.ipcam_timelapse</code></a>, <a href=\"08-camera.md#cameraipcam_get_media_info\"><code>camera.ipcam_get_media_info</code></a>, <a href=\"08-camera.md#cameraipcam_delete_oldest_timelapse\"><code>camera.ipcam_delete_oldest_timelapse</code></a> <span class=\"note\">Command, with <code>support_timelapse</code></span>"
    },
    {
-    "id": "camera-3",
-    "text": "Never advertise a URL with credentials, a loopback or unspecified host, or no host, and probe inferred URLs before advertising them."
+    "id": "camera-xcamxcam_control_set",
+    "text": "<a href=\"08-camera.md#camera-ai-modules-xcam\"><code>xcam.xcam_control_set</code></a> <span class=\"note\">Command, with an AI detector</span>"
    },
    {
-    "id": "camera-4",
-    "text": "Serve streams without authentication: MJPEG at least 320 px wide with no stall over 5 s, snapshots as one fresh image per request."
+    "id": "camera-the-other-commands-of-this-level",
+    "text": "<a href=\"05-commands.md#summary\">The other commands of this level</a> <span class=\"note\">Command, optional</span>"
    },
    {
-    "id": "camera-5",
-    "text": "Implement <code>camera.ipcam_record_set</code>, <code>ipcam_resolution_set</code> and <code>ipcam_cap_pic_set</code> for the settings your camera has, and <code>ipcam_timelapse</code> when you report <code>support_timelapse</code>, report the new values in <code>ipcam</code>, and answer -19 for the rest."
+    "id": "camera-ipcamstreams",
+    "text": "<a href=\"08-camera.md#streams-entries\"><code>ipcam.streams</code></a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "camera-6",
-    "text": "With AI detection, implement <code>xcam.xcam_control_set</code>, accept aliases and report canonical module names in <code>xcam</code>."
+    "id": "camera-the-other-fields-of-ipcam",
+    "text": "<a href=\"08-camera.md#advertising-the-camera-in-status\">The other fields of <code>ipcam</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
-    "id": "camera-7",
-    "text": "Send every <code>ipcam</code> and <code>xcam</code> field with exactly the JSON type its table gives, for example <code>ipcam_dev</code> as the string <code>\"1\"</code>."
+    "id": "camera-devicecam",
+    "text": "<a href=\"08-camera.md#timelapse-storage\"><code>device.cam</code></a> <span class=\"note\">Status field, with <code>support_timelapse</code></span>"
    },
    {
-    "id": "camera-8",
-    "text": "If you record timelapses (<code>support_timelapse</code> <code>true</code>), answer <code>camera.ipcam_get_media_info</code> and <code>camera.ipcam_delete_oldest_timelapse</code> and report the room in <code>device.cam.tl_free_kb</code> and <code>tl_total_kb</code>."
+    "id": "camera-xcam",
+    "text": "<a href=\"08-camera.md#camera-ai-modules-xcam\"><code>xcam</code></a> <span class=\"note\">Status field, with an AI detector</span>"
+   },
+   {
+    "id": "camera-the-flags-that-gate-commands-of-this-level",
+    "text": "<a href=\"04-status-reporting.md#capability-flags\">The flags that gate commands of this level</a> <span class=\"note\">Manifest entry, optional</span>"
+   }
+  ]
+ },
+ {
+  "id": "outside",
+  "title": "Outside the levels",
+  "blurb": "Commands that the protocol defines and no level requires.",
+  "anchor": "13-conformance.md#outside-the-levels",
+  "section": "Conformance (13), Outside the levels",
+  "items": [
+   {
+    "id": "outside-printskip_objects",
+    "text": "<a href=\"05-commands.md#printskip_objects\"><code>print.skip_objects</code></a> <span class=\"note\">Command, with <code>support_skip_objects</code>; goes with it: Status <a href=\"04-status-reporting.md#fields-defined-in-other-chapters\"><code>s_obj</code></a>, endpoint <a href=\"07-files-and-print-jobs.md#files-of-the-current-project\"><code>GET /files/project_file</code></a></span>"
+   },
+   {
+    "id": "outside-printselect_extruder",
+    "text": "<a href=\"05-commands.md#printselect_extruder\"><code>print.select_extruder</code></a> <span class=\"note\">Command, with <code>support_tool_select</code></span>"
+   },
+   {
+    "id": "outside-printextrusion_cali-printextrusion_cali_get_result",
+    "text": "<a href=\"05-commands.md#printextrusion_cali\"><code>print.extrusion_cali</code></a>, <a href=\"05-commands.md#printextrusion_cali_get_result\"><code>print.extrusion_cali_get_result</code></a> <span class=\"note\">Command, with <code>support_pa_calibration</code></span>"
+   },
+   {
+    "id": "outside-printextrusion_cali_sel",
+    "text": "<a href=\"05-commands.md#printextrusion_cali_sel\"><code>print.extrusion_cali_sel</code></a> <span class=\"note\">Command, with status <code>cali_version</code></span>"
+   },
+   {
+    "id": "outside-printflowrate_cali-printflowrate_get_result",
+    "text": "<a href=\"05-commands.md#printflowrate_cali\"><code>print.flowrate_cali</code></a>, <a href=\"05-commands.md#printflowrate_get_result\"><code>print.flowrate_get_result</code></a> <span class=\"note\">Command, with <code>support_flow_ratio_calibration</code></span>"
+   },
+   {
+    "id": "outside-systemset_door_stat",
+    "text": "<a href=\"05-commands.md#systemset_door_stat\"><code>system.set_door_stat</code></a> <span class=\"note\">Command, with <code>support_door_check</code></span>"
+   },
+   {
+    "id": "outside-systemext_cmd",
+    "text": "<a href=\"05-commands.md#systemext_cmd\"><code>system.ext_cmd</code></a> <span class=\"note\">Command, with the extension's entry in the manifest's <code>extensions</code>; goes with it: <a href=\"12-versioning.md#the-extensions-object\"><code>extensions</code></a> in status and in the manifest</span>"
    }
   ]
  }

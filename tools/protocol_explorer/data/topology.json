@@ -1,16 +1,17 @@
 {
  "terms": {
-  "Tool": "An independent hotend. Tools are numbered 0 to <em>n</em> − 1 in the same order as the G-code tool numbers. A Printer reports at most 15 tools (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>).",
-  "External slot": "The spool holder of a tool (no box). Tool <em>n</em>'s external slot is <code>ams_id = 255 − n</code>, <code>slot_id = 0</code>; a receiver ignores <code>slot_id</code> for <code>ams_id</code> 241..255, except that in <code>snow</code>, <code>star</code> and <code>spre</code> a <code>slot_id</code> of <code>0xFF</code> marks none, whatever the <code>ams_id</code> (<a href=\"06-filament.md#active-slot\">Active slot</a>). Tool 0 → 255, tool 1 → 254, tool 2 → 253, … down to 241 for tool 14. <code>ams_id</code> 240, a sixteenth tool's, stays unused.",
-  "Virtual tray id": "The external slot's id in status: the string <code>\"255\"</code>, <code>\"254\"</code>, … (the same number as its <code>ams_id</code>).",
-  "Box": "A multi-material unit: a multi-slot material source (AMS, MMU, AFC unit). A box has a numeric <code>ams_id</code> from 0 to 239 that is unique on the Printer and kept for the unit; ids may be sparse. It reaches the tools its topology entry names (<a href=\"06-filament.md#units\">Units</a>).",
-  "Box slot": "<code>(ams_id, slot_id)</code> with <code>slot_id</code> = 0 .. <code>lane_count</code> − 1 inside the box, at most 63."
+  "Tool": "An independent hotend. Tools are numbered 0 to <em>n</em> − 1, in the order of the G-code tool numbers (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>).",
+  "Unit": "A multi-material unit, also called a box, the <code>ams</code> of the field names: hardware that feeds one or more tools from slots of its own. Its <code>ams_id</code>, 0 to 239, belongs to no other unit of the Printer; the ids need not be consecutive (<a href=\"06-filament.md#units\">Units</a>).",
+  "Slot": "One filament position: slot <code>slot_id</code> of a unit, 0 to <code>lane_count</code> − 1, or the external slot of a tool.",
+  "External slot": "The filament position of a tool outside any unit. Tool <em>n</em>'s is <code>ams_id</code> 255 − <em>n</em>, <code>slot_id</code> 0: 255 for tool 0, 254 for tool 1, down to 241 for tool 14.",
+  "Tray": "The status object that reports one slot (<a href=\"06-filament.md#trays-amsamstray-and-vir_slot\">Trays</a>).",
+  "Filament track switch": "A device that routes one unit to one of several tools at a time (<a href=\"06-filament.md#units\">Units</a>)."
  },
  "termsAnchor": "06-filament.md#slot-identity",
  "termsSection": "Filament system (06), Slot identity",
  "rules": [
   {
-   "html": "Every slot is addressed as <code>(ams_id, slot_id)</code>. A box has an <code>ams_id</code> from 0 to 239, unique on the Printer and kept for the unit, and its slots are <code>slot_id</code> 0 to <code>lane_count</code> − 1, at most 63.",
+   "html": "Every slot is addressed as <code>(ams_id, slot_id)</code>. A unit has an <code>ams_id</code> from 0 to 239, unique on the Printer and kept for the unit, and its slots are <code>slot_id</code> 0 to <code>lane_count</code> − 1, at most 63.",
    "links": [
     {
      "href": "06-filament.md#slot-identity",
@@ -19,7 +20,7 @@
    ]
   },
   {
-   "html": "Tool <em>n</em>'s external slot, its spool holder, is <code>(255 − n, 0)</code>: 255 for tool 0 down to 241 for tool 14; <code>ams_id</code> 240 stays unused. In status it is the <code>vir_slot</code> entry whose <code>id</code> is the string <code>\"255\"</code>, <code>\"254\"</code>, …, one entry per tool.",
+   "html": "Tool <em>n</em>'s external slot is <code>(255 − n, 0)</code>: 255 for tool 0 down to 241 for tool 14; <code>ams_id</code> 240 stays unused. In status it is the <code>vir_slot</code> entry whose <code>id</code> is the string <code>\"255\"</code>, <code>\"254\"</code>, …, one entry per tool.",
    "links": [
     {
      "href": "06-filament.md#slot-identity",
@@ -32,7 +33,7 @@
    ]
   },
   {
-   "html": "A Printer reports at most 15 tools, numbered 0 to <em>n</em> − 1, and at most 64 box slots in all; a unit has 1 to 64 lanes.",
+   "html": "A Printer reports at most 15 tools, numbered 0 to <em>n</em> − 1, and at most 64 unit slots in all; a unit has 1 to 64 slots.",
    "links": [
     {
      "href": "04-status-reporting.md#tool-status",
@@ -58,7 +59,7 @@
    ]
   },
   {
-   "html": "A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
+   "html": "A unit's slot reaches the tool of its <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
    "links": [
     {
      "href": "06-filament.md#units",
@@ -67,7 +68,7 @@
    ]
   },
   {
-   "html": "A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a topology entry with the same <code>ams_id</code>, and a unit the topology lists and <code>ams</code> does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its lanes reaches tool 0.",
+   "html": "A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a topology entry with the same <code>ams_id</code>, and a unit the topology lists and <code>ams</code> does not is absent now, or, on a Printer with more than 15 tools, not reported because none of its slots reaches tool 0.",
    "links": [
     {
      "href": "06-filament.md#slot-identity",
@@ -80,7 +81,7 @@
    ]
   },
   {
-   "html": "The slot group, <code>ams</code> and <code>vir_slot</code>, travels whole, and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",
+   "html": "The slot group, <code>ams</code> and <code>vir_slot</code>, travels whole, and a receiver replaces each of its keys whole: a unit or a tray that a report leaves out is gone.",
    "links": [
     {
      "href": "06-filament.md#the-slot-group",
@@ -89,7 +90,7 @@
    ]
   },
   {
-   "html": "The topology is in the manifest, and status names units and tools only by id. When its topology changes, the Printer pushes its whole new manifest before any status shows the change, so a client never reads status against an older topology.",
+   "html": "The topology is in the manifest, and status names units and tools only by id. When its topology changes, the Printer pushes its whole new manifest before any status shows the change.",
    "links": [
     {
      "href": "06-filament.md#topology",
@@ -106,7 +107,7 @@
    ]
   },
   {
-   "html": "A Printer with more than 15 tools reports as a single-tool Printer: tool 0 alone in <code>device.extruder</code> and <code>device.nozzle</code>, one <code>vir_slot</code> entry, <code>\"255\"</code>, and only the units with a lane that reaches tool 0. Its topology still lists every tool and unit, and a client offers only the lanes that reach T0.",
+   "html": "A Printer with more than 15 tools reports as a single-tool Printer: tool 0 alone in <code>device.extruder</code> and <code>device.nozzle</code>, one <code>vir_slot</code> entry, <code>\"255\"</code>, and only the units with a slot that reaches tool 0. Its topology still lists every tool and unit.",
    "links": [
     {
      "href": "04-status-reporting.md#tool-status",
@@ -124,7 +125,7 @@
    "id": "one-tool-spool",
    "title": "One tool, its spool loaded",
    "summary": [
-    "A single-tool Printer mid-print, with one external spool and an MJPEG camera. Its manifest, its topology included, is the example in <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>: the snapshot repeats each flag to which the manifest gives a value, except those the <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a> table marks <em>manifest</em>."
+    "A single-tool Printer mid-print, with one external slot and an MJPEG camera. Its manifest, its topology included, is the example in <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>: the snapshot repeats each flag to which the manifest gives a value, except those the <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a> table marks <em>manifest</em>."
    ],
    "states": [
     {
@@ -197,9 +198,9 @@
   },
   {
    "id": "one-tool-no-box",
-   "title": "One tool, no box",
+   "title": "One tool, no unit",
    "summary": [
-    "A Printer with one hotend and a spool of PETG on its holder. Its manifest's <code>capabilities.topology</code> lists the one tool and no unit."
+    "A Printer with one tool, whose external slot holds a spool of PETG. Its manifest's <code>capabilities.topology</code> lists the one tool and no unit."
    ],
    "states": [
     {
@@ -248,9 +249,9 @@
   },
   {
    "id": "one-box",
-   "title": "One tool, one 4-slot box",
+   "title": "One tool, one 4-slot unit",
    "summary": [
-    "One tool fed by box 0, which its manifest's topology describes with <code>lane_count</code> 4 and <code>feeds</code> <code>[\"T0\"]</code>. Slots 0 and 1 hold filament, slot 2 is empty, slot 3 has not been reported yet; the external slot is empty."
+    "One tool fed by unit 0, which its manifest's topology describes with <code>lane_count</code> 4 and <code>feeds</code> <code>[\"T0\"]</code>. Slots 0 and 1 hold filament, slot 2 is empty and the contents of slot 3 are unknown; the external slot is empty."
    ],
    "states": [
     {
@@ -348,9 +349,9 @@
   },
   {
    "id": "two-tools",
-   "title": "Two tools, a box on each",
+   "title": "Two tools, a unit on each",
    "summary": [
-    "Tool 0 is fed by a 4-slot box with <code>ams_id</code> 0; tool 1 by a 2-slot box with <code>ams_id</code> 1. Each tool also has an external slot. Tool 0 has slot 1 of box 0 loaded and a sensor that sees it; tool 1 has its external spool loaded, which it has no sensor to see. Its manifest's topology lists the two boxes and says which tool has a filament sensor."
+    "Tool 0 is fed by unit 0, with 4 slots, and tool 1 by unit 1, with 2 slots. Each tool also has an external slot. Tool 0 has slot 1 of unit 0 loaded and a sensor that sees it; tool 1 has the filament of its external slot loaded, and no sensor to see it. Its manifest's topology lists the two units and says which tool has a filament sensor."
    ],
    "states": [
     {
@@ -544,9 +545,9 @@
   },
   {
    "id": "toolchanger-lanes",
-   "title": "Four tools, lanes to different tools",
+   "title": "Four tools, slots to different tools",
    "summary": [
-    "The manifest topology of a four-tool toolchanger: unit 0 is a 4-slot box on tool 0 that dries filament at 45 to 65 °C, unit 1 a 9-slot box on tool 2, and unit 2 a 4-slot box whose lanes 0 and 1 go to tool 1 and lanes 2 and 3 to tool 3."
+    "The manifest topology of a four-tool toolchanger: unit 0 has 4 slots on tool 0 and dries filament at 45 to 65 °C, unit 1 has 9 slots on tool 2, and unit 2 has 4 slots, of which slots 0 and 1 go to tool 1 and slots 2 and 3 to tool 3."
    ],
    "states": [
     {
@@ -594,7 +595,7 @@
         },
         {
          "ams_id": 2,
-         "model": "Box Turtle",
+         "model": "Split Box 4",
          "lane_count": 4,
          "feeds": [
           "T1",
@@ -625,9 +626,9 @@
   },
   {
    "id": "idex-unit",
-   "title": "Two tools, a 6-lane unit on T0",
+   "title": "Two tools, a 6-slot unit on T0",
    "summary": [
-    "Step 2: the manifest: slot settings offered, without the feeder commands or filament mapping; its topology describes the two tools and unit 1, six lanes all feeding T0",
+    "Step 2: the manifest: slot editing, without filament mapping or the commands of support_fms; its topology describes the two tools and unit 1, six slots all feeding T0",
     "Step 8: the whole slot group: one vir_slot entry per tool, and unit 1 with its six trays listed by slot_id and no mask or ams.ams[].info"
    ],
    "states": [
@@ -769,7 +770,7 @@
      "label": "Unit plugged in",
      "summary": [
       "Step 2: the manifest: its topology lists the one tool and the 4-slot unit",
-      "Step 3: full snapshot of a single-tool Printer with one 4-slot unit: the slot group is ams and vir_slot; ams carries the box settings insert_flag, power_on_flag, version and cali_stat"
+      "Step 3: full snapshot of a single-tool Printer with one 4-slot unit: the slot group is ams and vir_slot; ams carries the units' settings insert_flag and power_on_flag, and version and cali_stat"
      ],
      "status": {
       "print": {
@@ -897,7 +898,7 @@
      "label": "Unit unplugged",
      "summary": [
       "Step 4: the unit is unplugged, and this Printer counts that as a change to its topology: before any status shows it, the Printer pushes its whole new manifest, without a sequence_id, whose topology lists no unit",
-      "Step 7: the client reads the slots against the pushed topology: unit 0 is gone with its slot controls, the spool holder keeps its controls, and the client sends no manifest request"
+      "Step 7: the pushed topology describes every unit and tool that status names"
      ],
      "status": {
       "print": {
@@ -1229,7 +1230,7 @@
    "id": "sixteen-tools",
    "title": "16 tools: tool 0 alone",
    "summary": [
-    "A toolchanger with 16 tools reports as a single-tool Printer: status carries tool 0 alone, one vir_slot entry and only units 0 and 2, whose lanes reach T0; unit 1 feeds T5 alone and is left out. Its manifest's topology still lists every tool and unit, and its flags have support_tool_select false."
+    "A toolchanger with 16 tools reports as a single-tool Printer: status carries tool 0 alone, one vir_slot entry and only units 0 and 2, whose slots reach T0; unit 1 feeds T5 alone and is left out. Its manifest's topology still lists every tool and unit, and its flags have support_tool_select false."
    ],
    "states": [
     {
@@ -1473,7 +1474,7 @@
     {
      "label": "Unit 2 routed to T15",
      "summary": [
-      "Step 16: tool_now is left out while the switch feeds T15; the lanes still reach T0, and a load into tool 0 routes the switch there"
+      "Unit 2's switch feeds T15 now, so status leaves its tool_now out. Its slots still reach T0, and a load into tool 0 routes the switch there."
      ],
      "status": {
       "print": {

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://orcaslicer.org/schemas/orca_printer_comm_v1_1.schema.json",
-  "title": "Orca Printing Communication Protocol v1.1 - Canonical Message Schema",
-  "$comment": "A command's definition serves its request and its reply. Its request fields are required only in a message without result, because every reply carries result (Message envelope: Reply fields). A message carries exactly one namespace key (Message envelope): in dependentSchemas each known namespace forbids the others, while metadata and unknown top-level keys stay allowed.",
+  "title": "Orca Printing Communication Protocol v1.1 - Message Schema",
+  "$comment": "This schema is an aid to the specification: where the two differ, the text of the specification wins. A command's definition serves its request and its reply. The request fields it requires are required only in a message without result, because every reply carries result (OPCP, Message envelope: Reply fields); not every field that the specification requires is required here. A message carries exactly one namespace key (OPCP, Message envelope: Envelope): in dependentSchemas each known namespace forbids the others, while metadata and unknown top-level keys stay allowed. A message whose command OPCP does not define matches no definition, and neither does the -19 reply that answers it (OPCP, Message envelope: Unknown fields and forward compatibility). A pointer such as the last one names a chapter and a section of the specification by the first words of their titles.",
   "type": "object",
   "oneOf": [
     { "$ref": "#/$defs/PushingPushall" },
@@ -90,13 +90,13 @@
     },
     "Result": {
       "type": "integer",
-      "description": "0 when the Printer carried the command out or successfully sent it to the printer firmware. Known failure outcomes are negative; receivers treat any unknown nonzero value as failure (OPCP, Message envelope: Reply fields, Error model, Firmware commands)."
+      "description": "The outcome of a request: 0 for success, a negative code for a failure. For a firmware command, 0 says that the command was successfully sent to the firmware, not that the firmware carried it out. A receiver treats any nonzero value it does not know as a failure (OPCP, Message envelope: Reply fields; Error model; Firmware commands)."
     },
     "Code32": {
       "type": "integer",
       "minimum": 0,
       "maximum": 2147483647,
-      "description": "A device condition, or an HMS item's attr or code, in Bambu's 32-bit layout. Every module is below 0x80, so the top bit is clear: 0 through 2147483647 (OPCP, Error identifiers: Code layout)."
+      "description": "A device condition, or an HMS item's attr or code: a 32-bit code whose top bit is clear, 0 through 2147483647 (OPCP, Error identifiers: Code layout)."
     },
     "EnvelopeMetadata": {
       "type": "object",
@@ -116,7 +116,7 @@
         "t_utc": {
           "type": "integer",
           "minimum": 0,
-          "description": "Status-report metadata beside the namespace object: the time the Printer captured the state, in Unix milliseconds. Informational (OPCP, Status reporting: print.push_status)."
+          "description": "Metadata of a status report, beside the namespace object: the time the Printer captured the state, in Unix milliseconds. Informational (OPCP, Message envelope: Timestamps)."
         },
         "source": {
           "type": "object",
@@ -139,12 +139,12 @@
       "additionalProperties": true
     },
     "SlotAmsId": {
-      "description": "A slot's ams_id: a unit id 0-239, or 255 - n for tool n's spool holder, 241-255. 240 is never a slot (OPCP, Filament system: Slot identity).",
+      "description": "A slot's ams_id: a unit's id, 0-239, or 255 - n for tool n's external slot, 241-255. 240 is never a slot (OPCP, Filament system: Slot identity).",
       "type": "integer",
       "anyOf": [{ "minimum": 0, "maximum": 239 }, { "minimum": 241, "maximum": 255 }]
     },
     "FilamentMapping": {
-      "description": "Per-print filament map of print.gcode_file (OPCP, Filament system: Per-print filament mapping).",
+      "description": "Per-print filament map of print.project_file and print.gcode_file (OPCP, Filament system: Per-print filament mapping).",
       "type": "array",
       "items": {
         "type": "object",
@@ -152,14 +152,14 @@
         "properties": {
           "filament_index": { "type": "integer", "minimum": 0 },
           "ams_id": { "$ref": "#/$defs/SlotAmsId" },
-          "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit; 0 for a spool holder." },
+          "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit; 0 for an external slot." },
           "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool that prints this filament. Required for a slot that reaches more than one tool; whenever present, the Printer refuses the start with -19 if the slot cannot reach it." }
         },
         "additionalProperties": false
       }
     },
     "CaliSlot": {
-      "description": "A calibration entry (OPCP, Command reference: Calibration). A slot is named by ams_id and slot_id, which replace tray_id; extruder_id, and nozzle_id where the entry carries it, say on which tool the calibration runs or for which tool and nozzle its result is stored.",
+      "description": "A calibration entry (OPCP, Command reference: Calibration). ams_id and slot_id name the slot; extruder_id, and nozzle_id where the entry carries it, name the tool and the nozzle that the calibration runs with or that its result is stored for.",
       "type": "object",
       "properties": {
         "ams_id": { "$ref": "#/$defs/SlotAmsId" },
@@ -214,7 +214,7 @@
       "additionalProperties": true
     },
     "InfoGetCapabilities": {
-      "description": "info.get_capabilities: the request; the reply, the capability manifest merged into the ack; and the manifest a Printer pushes unasked, which carries result 0 and no sequence_id. A message with result 0 carries the manifest; a reply with a negative result advertises nothing (OPCP, Status reporting: Capability reporting, Manifest lifetime).",
+      "description": "info.get_capabilities: the request; the reply, which carries the capability manifest in the info object; and the manifest push, unasked, which carries result 0 and no sequence_id. A reply with a negative result carries no manifest (OPCP, Status reporting: Capability reporting; Manifest lifetime).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["info"],
@@ -225,7 +225,7 @@
           "required": ["command"],
           "anyOf": [
             { "required": ["sequence_id"] },
-            { "description": "A pushed manifest: no request asked for it, so it carries no sequence_id, and it is always usable.", "required": ["result"], "properties": { "result": { "const": 0 } } }
+            { "description": "A manifest push: no request asked for it, so it carries no sequence_id, and its result is always 0.", "required": ["result"], "properties": { "result": { "const": 0 } } }
           ],
           "properties": {
             "command": { "const": "get_capabilities" },
@@ -239,7 +239,7 @@
       "additionalProperties": true
     },
     "CapabilityManifest": {
-      "description": "The capability manifest: the fields of a usable info.get_capabilities reply or push. It says which optional features the Printer has, and its hardware in capabilities.topology (OPCP, Status reporting: Capability reporting).",
+      "description": "The capability manifest: the fields of an info.get_capabilities message with result 0, a reply or a manifest push. It says which optional features the Printer has, and describes its hardware in capabilities.topology (OPCP, Status reporting: Capability reporting).",
       "type": "object",
       "required": ["protocol_version", "schema_version"],
       "properties": {
@@ -248,59 +248,47 @@
         "agent_id": { "type": "string" },
         "extensions": { "$ref": "#/$defs/Extensions" },
         "capabilities": {
-          "description": "Optional (additive, v1.1.x). The capability block served by info.get_capabilities. flags follow the tristate contract: true/false = authoritative, null or absent = UNKNOWN — false must never mean 'don't know'.",
+          "description": "The Printer's feature flags, its hardware in topology and its model in machine_model (OPCP, Status reporting: Capability reporting).",
           "type": "object",
           "properties": {
             "source": { "type": "string" },
             "flags": {
-              "description": "Feature flags. A gated command is sent only when the flag its gate names is true (OPCP, Status reporting: Command gating). The flags listed here are reported in the manifest only; the others also in push_status, with the same value.",
+              "description": "Feature flags: true, false, an integer or an object when the Printer knows, null or absent when it does not (OPCP, Status reporting: Capability flags; Command gating). The flags typed here are those that a Printer reports in the manifest only.",
               "type": "object",
               "propertyNames": { "pattern": "^support_[a-z0-9_]+$" },
               "properties": {
-                "support_filament_slots": { "type": ["boolean", "null"], "description": "Stores slot records and accepts print.ams_filament_setting." },
-                "support_fms": {
-                  "type": ["boolean", "null"],
-                  "description": "Bridges print.ams_change_filament, print.ams_control, print.ams_user_setting, print.ams_get_rfid and print.auto_stop_ams_dry."
-                },
-                "support_filament_mapping": { "type": ["boolean", "null"], "description": "Accepts filament_mapping on print.gcode_file." },
-                "support_remote_dry": {
-                  "type": ["boolean", "null"],
-                  "description": "Accepts print.ams_filament_drying for every unit whose material_units entry has dryer true."
-                },
+                "support_filament_slots": { "type": ["boolean", "null"] },
+                "support_fms": { "type": ["boolean", "null"] },
+                "support_filament_mapping": { "type": ["boolean", "null"] },
+                "support_remote_dry": { "type": ["boolean", "null"] },
                 "support_air_purification": {
                   "type": ["integer", "null"],
                   "minimum": 0,
                   "maximum": 2,
-                  "description": "0 none. 1: purifies the chamber air after a print by filtering it inside, reporting stg_cur 66; stops it on print.close_air_filt; accepts print.print_option air_purification 0 and 1. 2: as 1, and can also exhaust it outside, air_purification 2."
+                  "description": "Purifying the chamber air after a print: 0 none, 1 filters it inside the build space, 2 can also exhaust it out of the Printer."
                 },
-                "support_nozzle_blob_detect": { "type": ["boolean", "null"], "description": "Accepts print.print_option nozzle_blob_detect." },
-                "support_air_print_detect": { "type": ["boolean", "null"], "description": "Accepts print.print_option air_print_detect." },
-                "support_tool_select": { "type": ["boolean", "null"], "description": "Has two to fifteen tools, each reachable with print.select_extruder." },
-                "support_skip_objects": { "type": ["boolean", "null"], "description": "Skips objects of the running print on print.skip_objects, and reports them in s_obj." },
+                "support_nozzle_blob_detect": { "type": ["boolean", "null"] },
+                "support_air_print_detect": { "type": ["boolean", "null"] },
+                "support_tool_select": { "type": ["boolean", "null"] },
+                "support_skip_objects": { "type": ["boolean", "null"] },
                 "support_pa_calibration": {
                   "type": ["integer", "null"],
                   "minimum": 0,
                   "maximum": 2,
-                  "description": "0 none, 1 on/off, 2 automatic. 1 or more: runs pressure-advance calibration, accepting print.extrusion_cali and print.extrusion_cali_get_result, and a print start takes extrude_cali_flag 0 and 1, and 2 at 2."
+                  "description": "Pressure-advance calibration: 0 none, 1 runs it when asked, 2 can also decide by itself at a print start whether to run it."
                 },
-                "support_flow_ratio_calibration": { "type": ["boolean", "null"], "description": "Runs flow-ratio calibration: accepts print.flowrate_cali and print.flowrate_get_result." },
-                "support_door_check": { "type": ["boolean", "null"], "description": "Senses its door opening, and accepts system.set_door_stat." },
-                "support_aux_fan": {
-                  "type": ["boolean", "null"],
-                  "description": "Has the auxiliary fan, fan_index 2 of print.set_fan. A client goes by the manifest's value, not by status."
-                },
-                "support_chamber_fan": {
-                  "type": ["boolean", "null"],
-                  "description": "Has the chamber fan, fan_index 3 of print.set_fan. A client goes by the manifest's value, not by status."
-                },
-                "support_files_batch": { "type": ["boolean", "null"], "description": "Accepts paths on files.delete and files.metadata." },
-                "support_print_history_delete": { "type": ["boolean", "null"], "description": "Accepts info.delete_print_history." }
+                "support_flow_ratio_calibration": { "type": ["boolean", "null"] },
+                "support_door_check": { "type": ["boolean", "null"] },
+                "support_aux_fan": { "type": ["boolean", "null"] },
+                "support_chamber_fan": { "type": ["boolean", "null"] },
+                "support_files_batch": { "type": ["boolean", "null"] },
+                "support_print_history_delete": { "type": ["boolean", "null"] }
               },
               "additionalProperties": { "type": ["boolean", "integer", "object", "null"] }
             },
             "topology": { "$ref": "#/$defs/Topology" },
             "machine_model": {
-              "description": "Optional. The printer's model as its operator declared it. A client takes the Printer's model from a non-empty model_id, the model_id of an OrcaSlicer system profile as discovery carries it; one it does not recognise leaves the model unknown. name is informational (OPCP, Status reporting: Capability reporting).",
+              "description": "The Printer's model: model_id, under the rules for model_id in discovery, and name, for display (OPCP, Status reporting: Capability reporting; OPCP, Discovery: Device identity).",
               "type": "object",
               "properties": { "name": { "type": "string" }, "model_id": { "type": "string" } },
               "additionalProperties": false
@@ -347,7 +335,7 @@
       "additionalProperties": true
     },
     "InfoGetPrintHistory": {
-      "description": "info.get_print_history: the print jobs the Printer keeps, newest first, with totals; a request may narrow them with filter, status, since and until, and page through them with offset and limit (OPCP, Command reference: info.get_print_history). stats, total, jobs and truncated are fields of the success reply, whose info object stays within 48 KiB serialized; that limit and the filter's syntax are not expressible here. A success reply carries all four.",
+      "description": "info.get_print_history: the print jobs the Printer keeps, newest first, with totals, filtered and paged as the request asks (OPCP, Command reference: info.get_print_history). Not expressible here: the size limit of the success reply's info object and the syntax of filter.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["info"],
@@ -374,7 +362,7 @@
             "stats": { "$ref": "#/$defs/PrintHistoryStats" },
             "total": { "type": "integer", "minimum": 0, "description": "Reply: how many jobs match the query, the length of the newest-first list that offset counts into." },
             "jobs": { "type": "array", "items": { "$ref": "#/$defs/PrintHistoryJob" }, "description": "Reply: the jobs that match the query, newest first by started_time, after skipping offset, at most limit; [] when there are none." },
-            "truncated": { "type": "boolean", "description": "Reply: true when matching jobs that follow the last one in jobs were left out to keep within 48 KiB; a client reads them with offset raised by the number of jobs received." }
+            "truncated": { "type": "boolean", "description": "Reply: true when matching jobs that follow the last one in jobs, within limit, were left out to fit the reply; they begin at offset plus the number of jobs in this reply." }
           },
           "additionalProperties": true
         }
@@ -382,7 +370,7 @@
       "additionalProperties": true
     },
     "InfoDeletePrintHistory": {
-      "description": "info.delete_print_history, optional: delete jobs from the print history the Printer keeps, for good; a job printing or paused is never deleted (OPCP, Command reference: info.delete_print_history). A request carries exactly one form: ids; a range, of since, until or both; or all. A failure reply to ids lists in failed the ids not known to be deleted, and a failure reply to ids without failed deleted nothing. A reply to a range or all with result 0 or -4 carries deleted, how many jobs the Printer knows it deleted; with -4, a deletion under way at the reply may still complete, so more jobs may be gone. A reply does not echo the request form, so the schema cannot require deleted on a result 0 reply to a range or all or failed on a failure reply to ids; it requires failed or deleted on result -4 and forbids failed on result 0.",
+      "description": "info.delete_print_history: deletes jobs from the print history the Printer keeps, never one that is printing or paused (OPCP, Command reference: info.delete_print_history). A request carries exactly one form: ids; a range, of since, until or both; or all. Not expressible here, because a reply does not repeat the request's form: deleted in a result 0 reply to a range or all, and failed in a failure reply to ids.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["info"],
@@ -415,9 +403,9 @@
             "ids": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "type": "string", "minLength": 1, "maxLength": 64 }, "description": "Request: 1 to 50 job ids, from jobs[].id of info.get_print_history. An id the Printer does not hold counts as deleted." },
             "since": { "type": "integer", "description": "Request: Unix seconds; deletes the jobs whose started_time is at or after it, as in info.get_print_history." },
             "until": { "type": "integer", "description": "Request: Unix seconds; deletes the jobs whose started_time is at or before it, as in info.get_print_history." },
-            "all": { "const": true, "description": "Request: true, to delete every job info.get_print_history returns to the sender but those printing or paused. Unlike other booleans, all takes only true, because it deletes every job; any other value is refused with -19." },
-            "failed": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to ids: every id the Printer does not know to be deleted, exactly as sent, in request order; an id repeated in the request appears as often as it was sent. It includes a deletion under way when the Printer replied, which may still complete; an id already gone counts as deleted, so sending them again is safe." },
-            "deleted": { "type": "integer", "minimum": 0, "description": "Reply to a range or all: how many jobs the Printer knows it deleted, 0 when none matched. A reply with result -4, a history-store failure or a stop at the reply time of 10 s, gives how many were deleted before it; a deletion under way at the reply may still complete. A client sends the request again to delete the rest." }
+            "all": { "const": true, "description": "Request: true, its only value, to delete every job that is not printing or paused." },
+            "failed": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to ids: every id the Printer does not know to be deleted, exactly as sent, in request order." },
+            "deleted": { "type": "integer", "minimum": 0, "description": "Reply to a range or all: how many jobs the Printer knows it deleted, 0 when none matched." }
           },
           "additionalProperties": true
         }
@@ -430,7 +418,7 @@
       "enum": ["printing", "paused", "completed", "cancelled", "failed", "interrupted"]
     },
     "PrintHistoryStats": {
-      "description": "Totals over every finished job the Printer keeps, whatever the query, offset, limit or truncated leave out of jobs; jobs printing or paused are not counted. Jobs deleted with info.delete_print_history stay counted: deleting jobs does not change stats.",
+      "description": "Totals over the finished jobs, those deleted with info.delete_print_history included, whatever the reply leaves out of jobs (OPCP, Command reference: info.get_print_history).",
       "type": "object",
       "required": ["total_prints", "completed", "cancelled", "failed", "interrupted", "total_print_seconds", "success_rate"],
       "properties": {
@@ -460,7 +448,7 @@
     },
     "ToolId": { "type": "string", "pattern": "^T(0|[1-9][0-9]*)$" },
     "Topology": {
-      "description": "capabilities.topology in the capability manifest: the hardware a Printer has, its tools, its material units and which tools each unit can feed. Status names units and tools by id; the Printer publishes a new manifest whenever its topology changes (OPCP, Filament system: Topology).",
+      "description": "capabilities.topology in the capability manifest: the Printer's tools, its units and which tools each unit can feed. Status names units and tools by the ids given here (OPCP, Filament system: Topology).",
       "type": "object",
       "properties": {
         "tools": {
@@ -483,7 +471,7 @@
           }
         },
         "material_units": {
-          "description": "The units, each linked to status ams.ams[] by its ams_id. [] means the Printer has none. A Printer reports at most 64 box slots in all, configured units included.",
+          "description": "The units, each linked to status ams.ams[] by its ams_id. [] means the Printer has none. Not checked here: the limit on the slots of all units together (OPCP, Filament system: Slot identity; Units).",
           "type": "array",
           "maxItems": 64,
           "items": {
@@ -494,31 +482,31 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 239,
-                "description": "The unit's address: ams.ams[].id in status, ams_id in commands and mapping entries. Kept for the unit's serial."
+                "description": "The unit's address: ams.ams[].id in status, ams_id in commands and mapping entries (OPCP, Filament system: Units)."
               },
               "sn": { "type": "string", "minLength": 1, "description": "The unit's hardware serial, when it has one." },
               "model": { "type": "string", "description": "The product's name, for display." },
               "unit_name": { "type": ["string", "null"], "description": "The unit's own display name besides its model; null when it has none." },
-              "lane_count": { "type": "integer", "minimum": 1, "maximum": 64, "description": "The unit's slots, slot_id 0 to lane_count - 1." },
+              "lane_count": { "type": "integer", "minimum": 1, "maximum": 64, "description": "The number of the unit's slots; slot_id runs from 0 to lane_count - 1." },
               "feeds": {
                 "type": "array",
                 "minItems": 1,
                 "uniqueItems": true,
                 "items": { "$ref": "#/$defs/ToolId" },
-                "description": "The tools the unit can reach; more than one for a unit behind a switch."
+                "description": "The tools the unit can reach: several for a unit behind a filament track switch, and for one with lane_feeds."
               },
               "lane_feeds": {
                 "type": "array",
                 "minItems": 1,
                 "maxItems": 64,
                 "items": { "$ref": "#/$defs/ToolId" },
-                "description": "One tool per lane, in lane order, for a unit whose lanes go to different tools. Each lane then reaches the tool its entry names, in place of feeds."
+                "description": "For a unit whose slots go to different tools: the tool each slot reaches, one entry per slot in slot_id order."
               },
               "dryer": { "type": "boolean", "description": "The unit can dry filament." },
               "dry_temp_min": { "type": "integer", "description": "With dryer true: the lowest drying temperature the unit takes, °C." },
               "dry_temp_max": {
                 "type": "integer",
-                "description": "With dryer true: the highest drying temperature the unit takes, °C. A Printer refuses a print.ams_filament_drying temp outside the two."
+                "description": "With dryer true: the highest drying temperature the unit takes, °C."
               },
               "rfid": { "type": "boolean", "description": "The unit reads spool tags." },
               "environment": {
@@ -536,6 +524,7 @@
       "additionalProperties": true
     },
     "PrintPushStatus": {
+      "description": "print.push_status: a status report, which never carries result; msg 0 is a full snapshot and msg 1 a diff (OPCP, Status reporting: print.push_status). The form with result and sequence_id and without msg is the -19 reply to a print.push_status sent to the Printer (OPCP, Message envelope: Unknown fields and forward compatibility).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["print"],
@@ -557,14 +546,14 @@
               "enum": ["IDLE", "PREPARE", "RUNNING", "PAUSE", "FINISH", "FAILED", "SLICING"]
             },
             "print_percent": {
-              "description": "Progress, 0-100, as an integer or a string of digits (OPCP, Status reporting: Job and progress).",
+              "description": "Progress, 0-100, as an integer or a string of decimal digits (OPCP, Status reporting: Job and progress).",
               "oneOf": [
                 { "type": "integer", "minimum": 0, "maximum": 100 },
                 { "type": "string", "pattern": "^([0-9]|[1-9][0-9]|100)$" }
               ]
             },
             "print_remain_time": {
-              "description": "Remaining time in minutes, as an integer or a string of digits (OPCP, Status reporting: Job and progress).",
+              "description": "Remaining time in minutes, as an integer or a string of decimal digits (OPCP, Status reporting: Job and progress).",
               "oneOf": [
                 { "type": "integer", "minimum": 0 },
                 { "type": "string", "pattern": "^[0-9]+$" }
@@ -572,7 +561,7 @@
             },
             "print_error": { "$ref": "#/$defs/Code32" },
             "extensions": { "$ref": "#/$defs/Extensions" },
-            "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by their identify_id in the job's project, as print.skip_objects takes them, the whole list each time. OPCP, Status reporting: Fields defined in other chapters." },
+            "s_obj": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The objects of the current job that the Printer skips, by their identify_id in the job's project, as print.skip_objects takes them, the whole list each time (OPCP, Status reporting: Fields defined in other chapters)." },
             "device": {
               "type": "object",
               "properties": {
@@ -590,17 +579,17 @@
               },
               "additionalProperties": true
             },
-            "homed_axes": { "type": "string", "pattern": "^x?y?z?$", "description": "The homed axes, lower case, in the order x, y, z. OPCP, Status reporting: Homed axes and print options." },
-            "home_state": { "type": "string", "enum": ["idle", "homing", "failed"], "description": "The outcome of print.home. OPCP, Status reporting: Homed axes and print options." },
+            "homed_axes": { "type": "string", "pattern": "^x?y?z?$", "description": "The homed axes, lower case, in the order x, y, z (OPCP, Status reporting: Homed axes and print options)." },
+            "home_state": { "type": "string", "enum": ["idle", "homing", "failed"], "description": "The state of the homing that print.home starts (OPCP, Status reporting: Homed axes and print options)." },
             "print_options": {
               "type": "object",
               "properties": { "air_purification": { "type": "integer", "enum": [0, 1, 2] } },
               "additionalProperties": { "type": "boolean" }
             },
-            "ams_status": { "type": "integer", "minimum": 0, "maximum": 511, "description": "main << 8 | sub: main 1 while a load or an unload runs, sub its step. OPCP, Status reporting: Filament change progress." },
+            "ams_status": { "type": "integer", "minimum": 0, "maximum": 511, "description": "main << 8 | sub: main 1 while a load or an unload runs, sub its step (OPCP, Status reporting: Filament change progress)." },
             "ams": {
               "type": "object",
-              "description": "Part of the slot group: the units present now, each with its trays. OPCP, Filament system: The ams object, Units.",
+              "description": "Part of the slot group: the units present now, each with its trays (OPCP, Filament system: The ams object; Units).",
               "required": ["ams"],
               "properties": {
                 "ams": { "type": "array", "items": { "$ref": "#/$defs/StatusUnit" } },
@@ -612,7 +601,7 @@
                 "cfs": { "type": "array", "items": { "type": "integer", "minimum": 2, "maximum": 8 } }
               },
               "not": {
-                "description": "A slot is named by its pair (ams_id, slot_id): no mask, flat index or active slot is reported in ams. OPCP, Filament system: Slot identity.",
+                "description": "A slot is named by its pair (ams_id, slot_id): ams reports no mask, no flat index and no active slot (OPCP, Filament system: Slot identity).",
                 "anyOf": [
                   { "required": ["tray_now"] },
                   { "required": ["tray_tar"] },
@@ -627,7 +616,7 @@
             },
             "vir_slot": {
               "type": "array",
-              "description": "Part of the slot group: one spool holder per tool, id 255 - n for tool n. OPCP, Filament system: External slots.",
+              "description": "Part of the slot group: one external slot per tool, id 255 - n for tool n (OPCP, Filament system: External slots).",
               "maxItems": 15,
               "items": {
                 "allOf": [
@@ -642,7 +631,7 @@
               "properties": {
                 "streams": {
                   "type": "array",
-                  "description": "Reachable camera stream URLs, preference-ordered (best first). OPCP, Camera: streams entries.",
+                  "description": "The Printer's camera streams, in its order of preference, the best first (OPCP, Camera: streams entries).",
                   "items": {
                     "type": "object",
                     "required": ["mode", "url"],
@@ -653,10 +642,10 @@
                     "additionalProperties": true
                   }
                 },
-                "flip_h": { "type": "boolean", "description": "Mirror the picture left to right. OPCP, Camera: Camera orientation." },
-                "flip_v": { "type": "boolean", "description": "Mirror the picture top to bottom. OPCP, Camera: Camera orientation." },
-                "rotation": { "type": "integer", "enum": [0, 90, 180, 270], "description": "Clockwise turn of the picture in degrees, applied before the flips. OPCP, Camera: Camera orientation." },
-                "cap_pic": { "type": "string", "enum": ["enable", "disable"], "description": "Print snapshots sent to a vendor's cloud service, set with camera.ipcam_cap_pic_set; absent from a Printer without the feature. OPCP, Camera: Camera control commands." }
+                "flip_h": { "type": "boolean", "description": "Mirror the picture left to right (OPCP, Camera: Camera orientation)." },
+                "flip_v": { "type": "boolean", "description": "Mirror the picture top to bottom (OPCP, Camera: Camera orientation)." },
+                "rotation": { "type": "integer", "enum": [0, 90, 180, 270], "description": "Clockwise turn of the picture in degrees, applied before the flips (OPCP, Camera: Camera orientation)." },
+                "cap_pic": { "type": "string", "enum": ["enable", "disable"], "description": "Print snapshots sent to a vendor's cloud service, set with camera.ipcam_cap_pic_set; absent from a Printer without the feature (OPCP, Camera: Camera control commands)." }
               }
             },
             "xcam": { "type": "object", "additionalProperties": true },
@@ -676,15 +665,15 @@
             "console": {
               "type": "array",
               "minItems": 1,
-              "description": "What the printer firmware and the Printer's own service print, and the commands sent to the firmware, one entry for each thing printed or sent in one go, oldest first: the latest entries in a full snapshot, only the new ones in a diff; left out when there is none. OPCP, Status reporting: Console output.",
+              "description": "What the firmware and the Printer's own service print, and the commands sent to the firmware, one entry for each thing printed or sent in one go, oldest first: the latest entries in a full snapshot, only the new ones in a diff; left out when there is none (OPCP, Status reporting: Console output).",
               "items": {
                 "type": "object",
                 "required": ["t", "txt"],
                 "properties": {
-                  "t": { "type": "integer", "minimum": 0, "description": "UTC milliseconds." },
+                  "t": { "type": "integer", "minimum": 0, "description": "The entry's time, in Unix milliseconds." },
                   "txt": { "type": "string", "not": { "pattern": "\\r|\\n$" }, "description": "The entry's text, with \\n between its lines and none at the end." },
                   "lvl": { "type": "string", "enum": ["error", "warning", "info"], "description": "info when absent." },
-                  "src": { "type": "string", "enum": ["firmware", "service", "client"], "description": "Who the entry comes from: a client that sent the command, the Printer's own service, or the printer firmware. firmware when absent." }
+                  "src": { "type": "string", "enum": ["firmware", "service", "client"], "description": "Who the entry comes from: client, a Client that sent the command; service, the Printer's own service; firmware, which is also meant when src is absent." }
                 },
                 "additionalProperties": true
               }
@@ -720,7 +709,7 @@
               "snow": { "$ref": "#/$defs/PackedSlot" },
               "star": { "$ref": "#/$defs/PackedSlot" },
               "spre": { "$ref": "#/$defs/PackedSlot" },
-              "hnow": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The id of the device.nozzle entry of the nozzle mounted on the tool now. A client ignores it while bit 3 of info is 0." },
+              "hnow": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The id of the device.nozzle entry of the nozzle mounted on the tool now. It has no meaning while bit 3 of info is 0." },
               "filam_bak": { "type": "array", "items": { "type": "integer" } }
             },
             "additionalProperties": false
@@ -730,7 +719,7 @@
       "additionalProperties": true
     },
     "PackedSlot": {
-      "description": "A slot as (ams_id << 8) | slot_id. 65535 means none or unknown, on every tool; a client reads any value whose slot_id is 0xFF as none.",
+      "description": "A slot as (ams_id << 8) | slot_id. 65535 means none, or unknown, on every tool, and any value whose slot_id is 0xFF means the same (OPCP, Status reporting: Tool status).",
       "type": "integer",
       "minimum": 0,
       "maximum": 65535
@@ -749,7 +738,7 @@
             "required": ["id", "diameter", "type"],
             "properties": {
               "id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The nozzle's number, an index unique in the block, kept for as long as the Printer knows the nozzle." },
-              "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "Millimetres. A client ignores a block with a diameter of 0 or less." },
+              "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "Millimetres, above 0." },
               "type": { "type": "string" }
             },
             "additionalProperties": true
@@ -774,12 +763,12 @@
             ]
           }
         },
-        "tool_now": { "type": "integer", "minimum": 0, "maximum": 14, "description": "For a unit behind a switch, the tool it is routed to now." },
+        "tool_now": { "type": "integer", "minimum": 0, "maximum": 14, "description": "For a unit behind a filament track switch, the tool it is routed to now." },
         "temp": { "type": "string" },
         "humidity": { "type": "string", "enum": ["1", "2", "3", "4", "5"] },
         "humidity_raw": { "type": "string" },
         "dry_time": { "type": "integer", "minimum": 0 },
-        "dry_status": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6], "description": "0 off, 1 checking, 2 drying, 3 cooling down after drying, 4 stopping, 5 failed, 6 the heater runs out of control and cannot be stopped. OPCP, Filament system: print.ams_filament_drying." },
+        "dry_status": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6], "description": "0 off, 1 checking, 2 drying, 3 cooling down after drying, 4 stopping, 5 failed, 6 the heater runs out of control and the unit cannot stop it (OPCP, Filament system: Units; print.ams_filament_drying)." },
         "dry_sub_status": { "type": "integer", "enum": [0, 1, 2], "description": "While dry_status is 2: 1 heating, 2 dehumidifying; 0 otherwise." },
         "dry_setting": {
           "type": "object",
@@ -791,13 +780,13 @@
           },
           "additionalProperties": true
         },
-        "dry_sf_reason": { "type": "array", "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 6, 7, 8, 10] }, "description": "Why drying cannot start now; absent or [] when it can." }
+        "dry_sf_reason": { "type": "array", "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 6, 7, 8, 10] }, "description": "The conditions that hold now and, 6 excepted, stop the unit from starting to dry; absent or [] when none holds." }
       },
       "not": { "required": ["info"] },
       "additionalProperties": true
     },
     "Tray": {
-      "description": "A slot record of a unit's tray or a spool holder (OPCP, Filament system: Trays). A tray with only id has unknown contents.",
+      "description": "The report of one slot, a unit's or a tool's external slot. One with id alone, or with id and rfid_state, has unknown contents (OPCP, Filament system: Trays; Empty, unknown and unconfigured slots).",
       "type": "object",
       "required": ["id"],
       "properties": {
@@ -1020,7 +1009,7 @@
               "type": "array",
               "minItems": 1,
               "items": { "type": "integer", "minimum": 0 },
-              "description": "The objects to skip, by their identify_id in the running job's Metadata/slice_info.config."
+              "description": "The objects to skip, by their identify_id in the job's Metadata/slice_info.config."
             }
           },
           "additionalProperties": true
@@ -1153,9 +1142,9 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string", "pattern": "^Metadata/plate_[1-9][0-9]*\\.gcode$", "description": "The plate, named by its G-code in the archive." },
             "file": { "type": "string", "minLength": 1, "description": "Path of the .gcode.3mf relative to the gcodes root." },
-            "timelapse": { "type": "boolean", "description": "Job option: record a timelapse of this print, or none (OPCP, Files and print jobs: Job options)." },
-            "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed leveling, 1 level, 2 the Printer decides." },
-            "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no flow dynamics calibration, 1 calibrate, 2 the Printer decides." },
+            "timelapse": { "type": "boolean", "description": "Job option: true records a timelapse of this print, false records none (OPCP, Files and print jobs: Job options)." },
+            "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed levelling, 1 level the bed, 2 the Printer decides." },
+            "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no pressure-advance calibration, 1 calibrate, 2 the Printer decides." },
             "nozzle_offset_cali": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no nozzle offset calibration, 1 calibrate, 2 the Printer decides." },
             "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
           },
@@ -1165,7 +1154,7 @@
       "additionalProperties": true
     },
     "PrintGcodeFile": {
-      "description": "print.gcode_file: start a plain .gcode in the gcodes root, the legacy form (OPCP, Files and print jobs: Starting a print).",
+      "description": "print.gcode_file: start a plain .gcode in the gcodes root (OPCP, Files and print jobs: Starting a print).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["print"],
@@ -1180,9 +1169,9 @@
             "command": { "const": "gcode_file" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "param": { "type": "string" },
-            "timelapse": { "type": "boolean", "description": "Job option: record a timelapse of this print, or none (OPCP, Files and print jobs: Job options)." },
-            "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed leveling, 1 level, 2 the Printer decides." },
-            "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no flow dynamics calibration, 1 calibrate, 2 the Printer decides." },
+            "timelapse": { "type": "boolean", "description": "Job option: true records a timelapse of this print, false records none (OPCP, Files and print jobs: Job options)." },
+            "auto_bed_leveling": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no bed levelling, 1 level the bed, 2 the Printer decides." },
+            "extrude_cali_flag": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no pressure-advance calibration, 1 calibrate, 2 the Printer decides." },
             "nozzle_offset_cali": { "type": "integer", "enum": [0, 1, 2], "description": "Job option: 0 no nozzle offset calibration, 1 calibrate, 2 the Printer decides." },
             "filament_mapping": { "$ref": "#/$defs/FilamentMapping" }
           },
@@ -1205,7 +1194,7 @@
           "properties": {
             "command": { "const": "set_extrusion_length" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "extruder_index": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool, which must be the current one when the extrusion runs." },
+            "extruder_index": { "type": "integer", "minimum": 0, "maximum": 14, "description": "The tool to extrude with. A Printer refuses the command with -19 when it is not the current tool (OPCP, Command reference: print.set_extrusion_length)." },
             "length": { "type": "number", "description": "Millimetres of filament; negative retracts." },
             "speed": { "type": "number", "exclusiveMinimum": 0, "description": "Millimetres per second; absent, the Printer's own extrusion speed." }
           },
@@ -1232,7 +1221,7 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 14,
-              "description": "Non-negative toolhead index; must be less than the printer's tool count."
+              "description": "The tool to switch to, 0 to the tool count less 1 (OPCP, Command reference: print.select_extruder)."
             }
           },
           "additionalProperties": true
@@ -1254,17 +1243,17 @@
           "properties": {
             "command": { "const": "ams_change_filament" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "ams_id": { "$ref": "#/$defs/SlotAmsId", "description": "Load: the unit, or 255 - n for tool n's spool holder. Unload: no meaning." },
+            "ams_id": { "$ref": "#/$defs/SlotAmsId", "description": "Load: the unit, or 255 - n for tool n's external slot. Unload: no meaning." },
             "slot_id": {
               "type": "integer",
               "anyOf": [{ "minimum": 0, "maximum": 63 }, { "const": 255 }],
-              "description": "Load: the slot within the unit, 0 for a spool holder. 255 marks an unload."
+              "description": "Load: the slot within the unit, 0 for an external slot. 255 marks an unload."
             },
             "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14, "description": "Load: the tool to load into. Unload: the tool to unload." },
             "target": { "type": "integer", "description": "No meaning in this protocol; the Printer ignores it." },
             "curr_temp": { "type": "integer" },
             "tar_temp": { "type": "integer" },
-            "soft_temp": { "type": "integer", "description": "Reply only, with a temperature notice in err_code (0300D001 or 0700D001): the filament's softening temperature in °C, below which the chamber or the box has to cool before the load." }
+            "soft_temp": { "type": "integer", "description": "Reply only, with a temperature notice in err_code (0300D001 or 0700D001): the filament's softening temperature, °C (OPCP, Error identifiers: Temperature notifications)." }
           },
           "additionalProperties": true
         }
@@ -1309,8 +1298,8 @@
             "command": { "const": "ams_filament_setting" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "$ref": "#/$defs/SlotAmsId" },
-            "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit; 0 for a spool holder." },
-            "tray_id": { "type": "integer", "description": "No meaning in this protocol. A Printer ignores it, and a reply need not carry it." },
+            "slot_id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The slot within the unit; 0 for an external slot." },
+            "tray_id": { "type": "integer", "description": "No meaning in this protocol; the Printer ignores it." },
             "setting_id": { "type": "string" },
             "tray_info_idx": { "type": "string" },
             "tray_type": { "type": "string" },
@@ -1406,13 +1395,13 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ams_id": { "type": "integer", "minimum": 0, "maximum": 239, "description": "The unit." },
             "mode": { "type": "integer", "enum": [0, 1], "description": "0 stops drying, 1 dries for duration hours." },
-            "filament": { "type": "string", "description": "The type of the filament in the unit, as tray_type names it; \"\" when stopping." },
-            "temp": { "type": "integer", "description": "Drying temperature, °C, from the unit's dry_temp_min to its dry_temp_max." },
+            "filament": { "type": "string", "description": "With mode 1: the filament type to dry, as tray_type names it." },
+            "temp": { "type": "integer", "description": "With mode 1: the drying temperature, °C, from the unit's dry_temp_min to its dry_temp_max." },
             "duration": { "type": "integer", "minimum": 0, "maximum": 24, "description": "Hours, 1 to 24 with mode 1." },
             "rotate_tray": { "type": "boolean", "description": "Turn the spools while drying; absent means false." },
-            "cooling_temp": { "type": "integer", "description": "°C below which the unit cools after drying, before drying ends; a client sends the filament's softening temperature." },
-            "humidity": { "type": "integer", "description": "No meaning in this protocol: a client sends 0, and the Printer ignores it." },
-            "close_power_conflict": { "type": "boolean", "description": "No meaning in this protocol: a client sends false, and the Printer ignores it." }
+            "cooling_temp": { "type": "integer", "description": "°C below which the unit cools after drying, before drying ends; absent, the Printer chooses." },
+            "humidity": { "type": "integer", "description": "No meaning in this protocol; the Printer ignores it." },
+            "close_power_conflict": { "type": "boolean", "description": "No meaning in this protocol; the Printer ignores it." }
           },
           "additionalProperties": true
         }
@@ -1499,7 +1488,7 @@
             "command": { "const": "extrusion_cali_get" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "filament_id": { "type": "string" },
-            "nozzle_diameter": { "type": ["string", "number"], "description": "In a request, only the entries for that diameter; absent, the whole table. In a reply, the request's value, when the request named one." },
+            "nozzle_diameter": { "type": ["string", "number"], "description": "In a request, only the entries for that diameter; absent, every diameter's. In a reply, the request's value, when the request named one." },
             "extruder_id": { "type": "integer", "minimum": 0, "maximum": 14 },
             "nozzle_id": { "type": "string" },
             "filaments": { "type": "array", "items": { "$ref": "#/$defs/CaliSlot" } }
@@ -1780,7 +1769,7 @@
       "additionalProperties": true
     },
     "SystemExtCmd": {
-      "description": "system.ext_cmd: a command for the extension that extension.name gives. The reply repeats name and action; only an error reply may lack extension, when the request gave no usable name and action (OPCP, Command reference: system.ext_cmd).",
+      "description": "system.ext_cmd: a command for the extension that extension.name gives. The reply repeats name and action; only an error reply may lack extension, when the request did not carry both in valid form (OPCP, Command reference: system.ext_cmd).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["system"],
@@ -1946,7 +1935,7 @@
       "additionalProperties": true
     },
     "CameraGetMediaInfo": {
-      "description": "camera.ipcam_get_media_info: whether the timelapse storage has room for a print's video. is_enough and file_count are required in a success reply, which does not echo sub_command; a failure reply may omit them (OPCP, Camera: Timelapse storage).",
+      "description": "camera.ipcam_get_media_info: whether the timelapse storage has room for a print's video (OPCP, Camera: Timelapse storage).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["camera"],
@@ -1965,7 +1954,7 @@
             "command": { "const": "ipcam_get_media_info" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "sub_command": { "const": "is_timelapse_storage_enough" },
-            "total_layer": { "type": "integer", "minimum": 0, "description": "The layer count of the plate to print; 0 when the client does not know it." },
+            "total_layer": { "type": "integer", "minimum": 0, "description": "The layer count of the plate to print; 0 when the Client does not know it." },
             "is_enough": { "type": "boolean", "description": "Reply: true when the free room holds a video of total_layer layers." },
             "file_count": { "type": "integer", "minimum": 0, "description": "Reply: the timelapse videos stored." }
           },
@@ -1989,7 +1978,7 @@
           "properties": {
             "command": { "const": "ipcam_delete_oldest_timelapse" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "total_layer": { "type": "integer", "minimum": 0, "description": "The layer count of the plate to print; 0 when the client does not know it." }
+            "total_layer": { "type": "integer", "minimum": 0, "description": "The layer count of the plate to print; 0 when the Client does not know it." }
           },
           "additionalProperties": true
         }
@@ -2041,7 +2030,7 @@
       "additionalProperties": true
     },
     "FilesRoot": {
-      "description": "The root a files.list, files.metadata or files.delete request names: gcodes, the default when root is absent, or timelapse (OPCP, Files and print jobs: The gcodes root).",
+      "description": "The root a files.list, files.metadata or files.delete request names: gcodes, the default when root is absent, or timelapse (OPCP, Files and print jobs: File commands and transfers).",
       "type": "string",
       "enum": ["gcodes", "timelapse"]
     },
@@ -2056,7 +2045,7 @@
       "minLength": 1
     },
     "FilesBatchPath": {
-      "description": "An entry of paths in files.delete or files.metadata: a path under the rules of path, at most 512 characters (OPCP, Files and print jobs: Deleting several files; Metadata of several files).",
+      "description": "An entry of paths in files.delete or files.metadata: a path under the rules of path, at most 512 characters (OPCP, Files and print jobs: File commands and transfers).",
       "$ref": "#/$defs/FilesPath",
       "maxLength": 512
     },
@@ -2074,7 +2063,7 @@
       "additionalProperties": true
     },
     "FilesSpace": {
-      "description": "files.space: free space in the gcodes root (OPCP, Files and print jobs: Free space). The request carries no field but command and sequence_id; free_bytes is a field of the success reply.",
+      "description": "files.space: free space in the gcodes root (OPCP, Files and print jobs: Free space).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2086,7 +2075,7 @@
           "properties": {
             "command": { "const": "space" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
-            "free_bytes": { "type": "integer", "minimum": 0, "description": "Reply: bytes available in the gcodes root, an unsigned 64-bit value never truncated to 32 bits." }
+            "free_bytes": { "type": "integer", "minimum": 0, "description": "Reply: the bytes the Printer can still store in the gcodes root, a value of up to 64 bits." }
           },
           "additionalProperties": true
         }
@@ -2094,7 +2083,7 @@
       "additionalProperties": true
     },
     "FilesList": {
-      "description": "files.list: one directory level, filtered, sorted and a page at a time (OPCP, Files and print jobs: Listing a directory). A success reply carries root, path, entries, total and truncated, and stays within 56 KiB serialized; that limit, the sort order and the filter are not expressible here.",
+      "description": "files.list: one directory level, filtered, sorted and a page at a time (OPCP, Files and print jobs: Listing a directory). Not expressible here: the size limit of the reply, the sort order and the syntax of filter.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2124,7 +2113,7 @@
       "additionalProperties": true
     },
     "FilesMetadata": {
-      "description": "files.metadata: a file's print time, filament and temperatures, or with paths those of several files (OPCP, Files and print jobs: File metadata; Metadata of several files). A request carries exactly one of path and paths. The success reply to path carries path and the fields after it; the reply to paths carries results, one entry for each entry of paths handled, in the order of paths, a repeated entry each time it appears, and deferred, the entries not reached. The 10 s reply time and the 64 KiB reply limit that decide deferred are not expressible here, nor is the refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together. A result 0 reply carries path or results, and deferred never appears without results; the schema cannot otherwise tell a path reply from a paths reply.",
+      "description": "files.metadata: a file's print time, filament and temperatures, or with paths those of several files (OPCP, Files and print jobs: File metadata; Metadata of several files). A request carries exactly one of path and paths. Not expressible here: which fields a reply to path and a reply to paths carry, the reply time and the size limit that decide deferred, and the limit on the entries of paths together.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2159,8 +2148,8 @@
             "bed_temp": { "type": "integer", "description": "Reply: first-layer bed temperature, degrees Celsius." },
             "nozzle_temp": { "type": "integer", "description": "Reply: first-layer nozzle temperature, degrees Celsius." },
             "plates": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Reply, for a .gcode.3mf: the plates the archive holds G-code for, ascending." },
-            "results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/FilesMetadataResult" }, "description": "Reply to paths: one entry for each entry of paths the Printer handled, in the order of paths, a repeated entry each time it appears, so results then deferred give back every entry of paths. The reply's result is 0 when every entry's result is 0, and otherwise the result of the first entry that failed; such a reply still carries results and deferred, and only a refusal of the whole request carries no results." },
-            "deferred": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to paths: the files the Printer did not reach, exactly as sent, in request order, always the tail of the request; left out when empty. A client asks for them again; a deferred file is no failure." }
+            "results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/FilesMetadataResult" }, "description": "Reply to paths: one entry for each entry of paths the Printer handled, in the order of paths." },
+            "deferred": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to paths: the entries of paths the Printer did not reach, exactly as sent, in request order; left out when empty." }
           },
           "additionalProperties": true
         }
@@ -2189,7 +2178,7 @@
       "additionalProperties": true
     },
     "FilesDelete": {
-      "description": "files.delete: delete one regular file, or with paths several; in the timelapse root a video, with its picture (OPCP, Files and print jobs: Deleting and moving files; Deleting several files; Timelapse). A request carries exactly one of path and paths. The success reply to path echoes path; the success reply to paths carries no field but the standard ones. A failure reply to paths lists in failed every entry not known to be deleted; a failure reply without failed deleted nothing. The refusal with -19, \"paths too long\", of entries of paths that come to more than 48 KiB together is not expressible here. A result 0 reply carries no failed; the schema cannot tell a path reply from a paths reply, so it cannot require path on a single-file success reply or failed on a multi-file failure reply.",
+      "description": "files.delete: deletes one regular file, or with paths several; in the timelapse root a video, with its picture (OPCP, Files and print jobs: Deleting and moving files; Deleting several files; Timelapse). A request carries exactly one of path and paths. Not expressible here: path in a success reply to path and failed in a failure reply to paths, because a reply does not repeat the request's form, and the limit on the entries of paths together.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2211,8 +2200,8 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "root": { "$ref": "#/$defs/FilesRoot" },
             "path": { "$ref": "#/$defs/FilesPath" },
-            "paths": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/FilesBatchPath" }, "description": "Request, when support_files_batch is true: 1 to 50 files, handled in order, instead of path. A file that does not exist counts as deleted." },
-            "failed": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to paths: every entry the Printer does not know to be deleted, exactly as sent, in request order, an entry repeated in the request as often as it was sent; every other entry was deleted or was already gone. It includes a deletion under way when the Printer replied, which may still complete; a file already gone counts as deleted, so sending them again is safe. failed is never shortened: a Printer shortens reason, or leaves it out, to keep the reply under 64 KiB." }
+            "paths": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/FilesBatchPath" }, "description": "Request, when support_files_batch is true: 1 to 50 files, instead of path. A file that does not exist counts as deleted." },
+            "failed": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Reply to paths: every entry the Printer does not know to be deleted, exactly as sent, in request order." }
           },
           "additionalProperties": true
         }
@@ -2220,7 +2209,7 @@
       "additionalProperties": true
     },
     "FilesMove": {
-      "description": "files.move, optional: rename or move a file inside the root (OPCP, Files and print jobs: Deleting and moving files). The success reply echoes path and to.",
+      "description": "files.move, optional: rename or move a file or a directory inside the root (OPCP, Files and print jobs: Deleting and moving files). The success reply carries path and to.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2244,7 +2233,7 @@
       "additionalProperties": true
     },
     "FilesMkdir": {
-      "description": "files.mkdir, optional: create a directory, with any missing parents (OPCP, Files and print jobs: Deleting and moving files). The success reply echoes path.",
+      "description": "files.mkdir, optional: create a directory, with any missing parents (OPCP, Files and print jobs: Deleting and moving files). The success reply carries path.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2267,7 +2256,7 @@
       "additionalProperties": true
     },
     "FilesRmdir": {
-      "description": "files.rmdir, optional: remove one empty directory (OPCP, Files and print jobs: Deleting and moving files). The success reply echoes path.",
+      "description": "files.rmdir, optional: remove one empty directory (OPCP, Files and print jobs: Deleting and moving files). The success reply carries path.",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["files"],
@@ -2290,6 +2279,7 @@
       "additionalProperties": true
     },
     "EventClientConnection": {
+      "description": "An event, without command and sequence_id. client.disconnected says that the Printer is going offline, as before an orderly shutdown, and client.connected that it is online (OPCP, LAN connection and handshake: Keep-alive and liveness; OPCP, Command reference: event.client.connected / event.client.disconnected).",
       "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
       "type": "object",
       "required": ["event"],

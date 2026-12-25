@@ -1,264 +1,181 @@
-# Conformance and testing
+# Conformance
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This part defines what a Printer has to do to claim OPCP conformance and the smallest set of behaviours with which a Slicer connects to a Printer and shows its live status. It says where the published artifacts are (schemas, traces, the conformance checklist) and how to test an implementation with them, step by step. Use it to plan an implementation and to check it before release.
+This chapter defines what it means to conform to OPCP, for a Printer and for a Client. It gives the six levels that a Printer can claim, with an index of what belongs to each, and it names the artifacts published with the specification.
 
-## In brief
+## Conformance targets
 
-- Pick the levels you implement ([Levels](#levels)). The [Implementation guide](implementation-guide.md) lists everything each level needs.
-- Meet every row of the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table first: it is what a Slicer needs to connect and show live status.
-- Fetch the schema, golden and negative traces and conformance checklist from this specification's repository ([Conformance artifacts](#conformance-artifacts)).
-- Test in the order of [Validating an implementation](#validating-an-implementation): the schema, your captured traffic, the `/mqtt` probe script, and finally the conformance checklist.
-- The [Implementation checklist](#implementation-checklist) also holds the checklist items of [Security](11-security.md) and [Versioning and extensions](12-versioning.md).
+The two conformance targets are the two roles of the protocol ([The system at a glance](README.md#the-system-at-a-glance)).
+
+**Printer.** A Printer conforms at level *N* when it meets every requirement that this specification places on a Printer, a sender or a receiver for levels 1 to *N*, and for each feature of a higher level that it has ([Levels](#levels)). A requirement on optional hardware, or on a feature behind a gate such as a capability flag ([Command gating](04-status-reporting.md#command-gating)), binds only a Printer that has the hardware or reports the gate. A requirement on a Printer without them, such as the answer to a command it does not implement ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)), binds that Printer.
+
+**Client.** A Client conforms when it meets every requirement that this specification places on a Client, a sender or a receiver, for the parts of the protocol it uses. A Client claims no level.
+
+The requirement keywords have the meaning that [Conventions](README.md#conventions) gives them: a Printer or a Client that departs from a SHOULD or a SHOULD NOT with a valid reason still conforms.
 
 ## Levels
 
-This specification has one level vocabulary: the six implementation levels of the [overview](README.md#what-a-printer-has-to-implement) (1 Visible, 2 Connected, 3 Controllable, 4 Printable, 5 Multi-material, 6 Camera). The [Implementation guide](implementation-guide.md) lists, level by level, what a Printer listens on, answers, reports and declares, and the Level column of the [command summary](05-commands.md#summary) agrees with it.
+The six levels are 1 [Visible](#level-1-visible), 2 [Connected](#level-2-connected), 3 [Controllable](#level-3-controllable), 4 [Printable](#level-4-printable), 5 [Multi-material](#level-5-multi-material) and 6 [Camera](#level-6-camera). [What a printer has to implement](README.md#what-a-printer-has-to-implement) gives an overview of them.
 
-A Printer that claims a level implements that level and the levels below it. Levels 1 and 2 are the smallest useful implementation, and a Printer that implements 1 to 4 is a complete single-tool printer; [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) shows its three answers.
+A Printer that claims a level implements that level and the levels below it, and so conforms at each of them. No message carries a claim: the capability manifest and status say what a Printer offers ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). A Printer can have a feature of a level that it does not claim, and the requirements on that feature then bind it all the same. One with a camera and no filament slot, for example, claims level 4 at most, and still reports and serves its camera as [Camera](08-camera.md) defines.
 
-## Minimal conforming Printer: requirements
+The index below gives the level of each endpoint, command, message, status field and manifest entry, with a link to the section that defines it. A requirement on one of these belongs to its level. Any other requirement belongs to the level from which its chapter applies, which the chapter's introduction names.
 
-The table lists what the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) must do for a Slicer to connect and show live status. It is levels 1 and 2 of the [Implementation guide](implementation-guide.md) as a Slicer sees them on the wire, and each row is required for that. Chapter 4 gives the Printer's three connect-time answers in full.
+The index holds no requirement of its own: the linked section gives the requirement and any condition on it. The last column of its tables says whether the level needs the entry:
 
-| Behaviour | What happens without it | Defined in |
+- **required**: the level includes it.
+- **optional**: the level does not depend on it. The linked section can still recommend it.
+- **with** and a name: the level includes it for a Printer that has or reports what is named, such as the capability flag that gates it.
+
+The level of a command is the Level column of the [command summary](05-commands.md#summary), and that section says which commands of its level a Printer implements. The index names the commands that a level requires; the summary has them all.
+
+### Level 1: Visible
+
+[Discovery](01-discovery.md) applies from this level.
+
+| Kind | Name | Needed |
 |---|---|---|
-| Be found by discovery, or answer the identity page when added by IP | The Slicer never learns of the Printer | [Discovery](01-discovery.md) |
-| Accept the WebSocket upgrade at `/mqtt` on port 8280 with subprotocol `mqtt`, and MQTT 3.1.1 CONNECT with user `orcasonar` and the access code | No session | [LAN connection](02-lan-connection.md) |
-| Grant the subscription to `device/{device_id}/report` | Requests are held and never sent | [Topics and QoS](02-lan-connection.md#topics-and-qos) |
-| Answer `pushing.pushall` with a full `push_status` (`msg` `0`) | The Slicer has no full state | [`pushing.pushall`](04-status-reporting.md#pushingpushall) |
-| Answer `info.get_version` with at least one module, the main firmware named `ota`, a non-empty `sw_ver` on every module and an `sn` on every module other than `ota` and `xm` | Without modules the Slicer has no firmware list; with incomplete modules it re-sends `info.get_version` every 2 s, up to 11 times | [Version reporting](04-status-reporting.md#version-reporting-infoget_version) |
-| Publish on the report topic at least every 10 s, whether or not anything changed (a minimal diff will do) | A client treats the Printer as gone after 30 s without a message | [Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) |
-| Report the status fields the registry marks **yes**, with the documented JSON types | Values missing or the rest of a report ignored | [Field registry](04-status-reporting.md#field-registry) |
-| Reply to every command, echoing `command` and `sequence_id`, with `result` | Clients cannot learn a command's outcome | [Reply fields](03-message-envelope.md#reply-fields) |
+| Endpoint | [SSDP search](01-discovery.md#ssdp-search) | required |
+| Endpoint | [Identity page `GET /`](01-discovery.md#manual-add-by-ip-address) | required |
+| Message | [Search response](01-discovery.md#search-response-printer--client) | required |
+| Message | [Announcement](01-discovery.md#announcements-optional) | optional |
+| Identity value | [`device_id`](01-discovery.md#device-identity) | required |
+| Identity value | [`device_name`](01-discovery.md#device-identity) | optional |
+| Identity value | [`model_id`](01-discovery.md#device-identity) | with a vendor's system profile |
 
-A Slicer connects without an `info.get_capabilities` answer, but level 2 includes it: without it the Slicer sends no filament commands and does not learn the Printer's tools, units and fans ([Command gating](04-status-reporting.md#command-gating), [Topology](06-filament.md#topology)). Levels 3 to 6 add controls, printing, filament and camera; each level's section of the [Implementation guide](implementation-guide.md) ends with the checks that prove it.
+### Level 2: Connected
 
-```mermaid
-sequenceDiagram
-    participant Slicer
-    participant Printer
-    Slicer->>Printer: WebSocket upgrade at /mqtt, CONNECT, SUBSCRIBE report
-    Printer-->>Slicer: 101, CONNACK 0, SUBACK
-    Slicer->>Printer: pushing.pushall, info.get_version, info.get_capabilities
-    Printer-->>Slicer: push_status msg 0 (full snapshot)
-    Printer-->>Slicer: get_version reply with ota module
-    Note over Slicer: full snapshot plus modules, so the Slicer has a complete state
-    loop at least every 10 s
-        Printer-->>Slicer: push_status msg 1 (changes only)
-    end
-    Note over Slicer: 30 s without any message, so the Slicer treats the Printer as gone
-```
+These chapters apply from this level: [LAN connection and handshake](02-lan-connection.md), [Message envelope and conventions](03-message-envelope.md), [Status reporting and data model](04-status-reporting.md), [Command reference](05-commands.md), [Security](11-security.md), [Versioning and extensions](12-versioning.md) and [Error identifiers](14-error-identifiers.md).
+
+| Kind | Name | Needed |
+|---|---|---|
+| Endpoint | [LAN session `GET /mqtt`](02-lan-connection.md#addressing) | required |
+| Session | [WebSocket upgrade](02-lan-connection.md#websocket-upgrade), [MQTT CONNECT](02-lan-connection.md#mqtt-connect), [CONNACK](02-lan-connection.md#connack), [access code](02-lan-connection.md#lan-authentication-and-the-access-code), [topics](02-lan-connection.md#topics-and-qos), [handshake](02-lan-connection.md#handshake), [signs of life](02-lan-connection.md#keep-alive-and-liveness), [end of a session](02-lan-connection.md#disconnect) | required |
+| Command | [`pushing.pushall`](04-status-reporting.md#pushingpushall), [`info.get_version`](04-status-reporting.md#version-reporting-infoget_version), [`info.get_capabilities`](04-status-reporting.md#capability-reporting-infoget_capabilities) | required |
+| Message | [Reply](03-message-envelope.md#reply-fields), [status report `print.push_status`](04-status-reporting.md#printpush_status), [manifest push](04-status-reporting.md#manifest-lifetime) | required |
+| Message | [`event.client.connected`, `event.client.disconnected`](05-commands.md#eventclientconnected--eventclientdisconnected) | optional |
+| Status field | [`gcode_state`](04-status-reporting.md#print-state-machine) | required |
+| Status field | [`print_percent`, `print_remain_time`, `subtask_name`](04-status-reporting.md#job-and-progress) | required |
+| Status field | [`print_error`, `hms`](04-status-reporting.md#errors) | required |
+| Status field | [`nozzle_temper`, `nozzle_target_temper`, `bed_temper`, `bed_target_temper`](04-status-reporting.md#temperatures) | required |
+| Status field | [`device.extruder`](04-status-reporting.md#tool-status), [`device.nozzle`](04-status-reporting.md#nozzle-status) | required |
+| Status field | [`console`](04-status-reporting.md#console-output) | optional |
+| Status field | [`wifi_signal`](04-status-reporting.md#connectivity) | optional |
+| Status field | [`homed_axes`, `print_options`](04-status-reporting.md#homed-axes-and-print-options) | optional |
+| Manifest entry | [`protocol_version`, `schema_version`](04-status-reporting.md#capability-reporting-infoget_capabilities) | required |
+| Manifest entry | [`capabilities.flags`](04-status-reporting.md#capability-flags), [`capabilities.topology`](06-filament.md#topology) | optional |
+
+### Level 3: Controllable
+
+This level adds the control of the printer and of a running job, in the [Command reference](05-commands.md) and in [Job control](07-files-and-print-jobs.md#job-control-pause-resume-stop).
+
+| Kind | Name | Needed |
+|---|---|---|
+| Command | [`print.pause`, `print.resume`, `print.stop`](05-commands.md#printpause--printresume--printstop), [`print.emergency_stop`](05-commands.md#printemergency_stop) | required |
+| Command | [`print.clean_print_error`](05-commands.md#printclean_print_error), [`print.idle_ignore`, `print.ignore`](05-commands.md#printidle_ignore--printignore), [`system.uiop`](05-commands.md#systemuiop), [`print.buzzer_ctrl`](05-commands.md#printbuzzer_ctrl) | required |
+| Command | [`print.set_bed_temp`](05-commands.md#printset_bed_temp), [`print.set_nozzle_temp`](05-commands.md#printset_nozzle_temp) | required |
+| Command | [`print.xyz_ctrl`](05-commands.md#printxyz_ctrl), [`print.home`](05-commands.md#printhome), [`print.set_extrusion_length`](05-commands.md#printset_extrusion_length), [`print.motors_off`](05-commands.md#printmotors_off) | required |
+| Command | [`print.gcode_line`](05-commands.md#printgcode_line) | required |
+| Command | [`print.print_speed`](05-commands.md#printprint_speed), [`system.ledctrl`](05-commands.md#systemledctrl) | required |
+| Command | [The gated commands of this level](05-commands.md#summary) | with the gate of each |
+| Status field | [`home_state`](04-status-reporting.md#homed-axes-and-print-options) | with `print.home` |
+| Status field | [`chamber_temper`, `ctt`](04-status-reporting.md#temperatures) | optional |
+| Status field | [`fan_gear`, `cooling_fan_speed`, `big_fan1_speed`, `big_fan2_speed`, `spd_mag`, `spd_lvl`, `lights_report`](04-status-reporting.md#fans-speed-and-lights) | optional |
+| Status field | [`stg`, `stg_cur`](04-status-reporting.md#stage-fields) | optional |
+| Status field | [The stage of the chamber-air purification](05-commands.md#printclose_air_filt) | with `support_air_purification` |
+| Status field | [`cali_version`](04-status-reporting.md#fields-defined-in-other-chapters) | optional |
+| Status field | [`upgrade_state`](04-status-reporting.md#firmware-update-state), [`online.version`](04-status-reporting.md#connectivity) | optional |
+| Status field | [The capability flags in status](04-status-reporting.md#storage-and-status-level-capability-flags) | optional |
+| Manifest entry | [The flags that gate commands of this level](04-status-reporting.md#capability-flags), [`part_fan` of a tool in the topology](06-filament.md#topology) | optional |
+
+### Level 4: Printable
+
+This level adds the storage, the file commands, the byte transfers and the print starts of [Files and print jobs](07-files-and-print-jobs.md), and the [print history](05-commands.md#print-history).
+
+| Kind | Name | Needed |
+|---|---|---|
+| Endpoint | [Download `GET /files/download`](07-files-and-print-jobs.md#downloading-a-file) | required |
+| Endpoint | [Upload `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit`](07-files-and-print-jobs.md#uploading-a-file) | required |
+| Endpoint | [Connectivity check upload](07-files-and-print-jobs.md#connectivity-check-upload) | required |
+| Storage | [`gcodes` root](07-files-and-print-jobs.md#the-gcodes-root) | required |
+| Storage | [`timelapse` root](07-files-and-print-jobs.md#timelapse) | with timelapse videos |
+| Command | [`print.project_file`](07-files-and-print-jobs.md#printproject_file), [`print.gcode_file`](07-files-and-print-jobs.md#printgcode_file) | required |
+| Command | [`files.space`](07-files-and-print-jobs.md#free-space), [`files.list`](07-files-and-print-jobs.md#listing-a-directory), [`files.metadata`](07-files-and-print-jobs.md#file-metadata), [`files.delete`](07-files-and-print-jobs.md#deleting-and-moving-files) | required |
+| Command | [`info.get_print_history`](05-commands.md#infoget_print_history) | required |
+| Command | [`files.move`, `files.mkdir`, `files.rmdir`](07-files-and-print-jobs.md#deleting-and-moving-files) | optional |
+| Command | [The gated command of this level, and the gated fields of the commands above](05-commands.md#summary) | with the gate of each |
+| Status field | [`sdcard`, `support_send_to_sd`](07-files-and-print-jobs.md#storage-state-in-printpush_status) | required |
+| Status field | [The status of a started job](07-files-and-print-jobs.md#job-status-in-printpush_status) | required |
+| Status field | [`gcode_file`, `plate_idx`](07-files-and-print-jobs.md#job-status-in-printpush_status) | optional |
+| Status field | [`layer_num`, `total_layer_num`, `gcode_file_prepare_percent`, `thumbnail_url`](04-status-reporting.md#job-and-progress) | optional |
+| Status field | [The stage of a job option](07-files-and-print-jobs.md#job-options) | with the flag of the option |
+| Manifest entry | [`support_send_to_sd`, and the flags that gate a command, a field or a job option of this level](04-status-reporting.md#capability-flags) | optional |
+
+### Level 5: Multi-material
+
+[Filament system](06-filament.md) applies from this level. Every command of the level is gated.
+
+| Kind | Name | Needed |
+|---|---|---|
+| Command | [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | with `support_filament_slots` |
+| Command | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | with `support_fms` |
+| Command | [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) | with `support_remote_dry` |
+| Command | [The other commands of this level](05-commands.md#summary) | optional |
+| Request field | [`filament_mapping` of a print start](06-filament.md#per-print-filament-mapping) | with `support_filament_mapping` |
+| Status field | [The slot group](06-filament.md#the-slot-group): [`ams`](06-filament.md#the-ams-object) with its [units](06-filament.md#units) and [trays](06-filament.md#trays-amsamstray-and-vir_slot), and [`vir_slot`](06-filament.md#external-slots-vir_slot) | required |
+| Status field | [The active slot of each tool](06-filament.md#active-slot) | required |
+| Status field | [`ams_status`](04-status-reporting.md#filament-change-progress) | optional |
+| Status field | [The drying fields of a unit](06-filament.md#printams_filament_drying--dry-a-unit) | with `support_remote_dry` |
+| Manifest entry | [`support_filament_slots`, `support_fms`, `support_filament_mapping`, `support_remote_dry`](06-filament.md#capability-advertisement) | required |
+| Manifest entry | [`capabilities.topology`](06-filament.md#topology), with its [units](06-filament.md#units) | required |
+| Manifest entry | [`support_update_remain`](04-status-reporting.md#capability-flags) | optional |
+
+### Level 6: Camera
+
+[Camera](08-camera.md) applies from this level, and to every Printer that has a camera, whatever level it claims. Every command of the level is gated.
+
+| Kind | Name | Needed |
+|---|---|---|
+| Endpoint | [The URLs of the streams](08-camera.md#lan-playback) | required |
+| Command | [`camera.ipcam_timelapse`](08-camera.md#camera-control-commands), [`camera.ipcam_get_media_info`](08-camera.md#cameraipcam_get_media_info), [`camera.ipcam_delete_oldest_timelapse`](08-camera.md#cameraipcam_delete_oldest_timelapse) | with `support_timelapse` |
+| Command | [`xcam.xcam_control_set`](08-camera.md#camera-ai-modules-xcam) | with an AI detector |
+| Command | [The other commands of this level](05-commands.md#summary) | optional |
+| Status field | [`ipcam.streams`](08-camera.md#streams-entries) | required |
+| Status field | [The other fields of `ipcam`](08-camera.md#advertising-the-camera-in-status) | optional |
+| Status field | [`device.cam`](08-camera.md#timelapse-storage) | with `support_timelapse` |
+| Status field | [`xcam`](08-camera.md#camera-ai-modules-xcam) | with an AI detector |
+| Manifest entry | [The flags that gate commands of this level](04-status-reporting.md#capability-flags) | optional |
+
+### Outside the levels
+
+No level requires the commands of this table. The requirements on them bind a Printer that reports the gate, whatever level it claims ([Commands outside the levels](05-commands.md#commands-outside-the-levels)).
+
+| Command | What goes with it | Gate |
+|---|---|---|
+| [`print.skip_objects`](05-commands.md#printskip_objects) | Status [`s_obj`](04-status-reporting.md#fields-defined-in-other-chapters), endpoint [`GET /files/project_file`](07-files-and-print-jobs.md#files-of-the-current-project) | `support_skip_objects` |
+| [`print.select_extruder`](05-commands.md#printselect_extruder) | — | `support_tool_select` |
+| [`print.extrusion_cali`](05-commands.md#printextrusion_cali), [`print.extrusion_cali_get_result`](05-commands.md#printextrusion_cali_get_result) | — | `support_pa_calibration` |
+| [`print.extrusion_cali_sel`](05-commands.md#printextrusion_cali_sel) | — | status `cali_version` |
+| [`print.flowrate_cali`](05-commands.md#printflowrate_cali), [`print.flowrate_get_result`](05-commands.md#printflowrate_get_result) | — | `support_flow_ratio_calibration` |
+| [`system.set_door_stat`](05-commands.md#systemset_door_stat) | — | `support_door_check` |
+| [`system.ext_cmd`](05-commands.md#systemext_cmd) | [`extensions`](12-versioning.md#the-extensions-object) in status and in the manifest | the extension's entry in the manifest's `extensions` |
+
+No level requires the optional status fields of the [Field registry](04-status-reporting.md#field-registry) that no table above names, nor `agent_id` and `capabilities.machine_model` of the [capability manifest](04-status-reporting.md#capability-reporting-infoget_capabilities). The requirements on them apply from level 2, as [Status reporting](04-status-reporting.md) does.
 
 ## Conformance artifacts
 
-The schema, traces and checklist are published in this specification's repository, `https://github.com/OrcaSlicer/OPCP`. Each path below is relative to the root of that repository.
+The artifacts are published in the repository of this specification, `https://github.com/OrcaSlicer/OPCP`. Each path is relative to its root.
 
-| Artifact | Path | Kind | Content |
-|---|---|---|---|
-| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12 | One definition per known command and `print.push_status`, selected with `oneOf`, and the capability manifest, its `topology` included, in a successful `info.get_capabilities` reply or push; numeric-string `sequence_id`; ack fields `result`, `err_code`, `reason`. Unknown fields are allowed everywhere except inside `filament_mapping` entries and the tool entries of `device.extruder.info` |
-| Golden traces (19 files) | `golden/` | JSON Lines | Expected-valid flows |
-| Negative traces (8 files) | `negative/` | JSON Lines | Malformed input, refusals and recovery |
-| Conformance checklist | `conformance_checklist.md` | Table | A template with one row per part of this specification: sections → check → artifacts → pass/fail → evidence ([step 4](#step-4-fill-in-the-conformance-checklist)) |
-
-### What each trace covers
-
-| Trace | Flow | Key expectation |
+| Artifact | Path | Kind |
 |---|---|---|
-| `golden/01_connect_initial_sync` | The handshake: `pushall`, `get_version` and `get_capabilities`, sequence ids `20002` to `20004` | The first report is a full snapshot (`msg` `0`) with every field the registry requires of an idle single-tool Printer; the `get_version` and `get_capabilities` replies echo their requests' ids |
-| `golden/02_print_lifecycle_pause_resume_cancel` | `project_file`, pause, resume, stop | Each request is acknowledged; `gcode_state` walks `PREPARE`, `RUNNING`, `PAUSE`, `RUNNING` again, then `FAILED` with `print_error` `0x0300400C` for the cancel |
-| `golden/03_filament_change` | `ams_change_filament` into tool 1 of a two-tool Printer | `ams_status` and the loading bits of `device.extruder.state` while the change runs; the tool's `star`, then its `snow`, name the slot |
-| `golden/04_camera_control` | `ipcam_timelapse`, `xcam_control_set` | Status reflects the settings and lists stream URLs |
-| `golden/05_upgrade_flow` | An offered firmware update, `upgrade.upgrade_confirm` | `upgrade_state` from the offer through `DOWNLOADING` and `FLASHING` to `UPGRADE_SUCCESS`, then the new `sw_ver` in `info.get_version` |
-| `golden/06_filament_slots` | The topology's units, then `ams_filament_setting` | A 6-slot unit in the topology and in `ams`; slots addressed by `ams_id` and `slot_id`; one `vir_slot` entry per tool; the whole slot group |
-| `golden/07_filament_mapping` | Mapped and unmapped `project_file` | `extruder_id` names the tool for a slot that reaches two; every entry checked and the map applied before the start; never echoed in status |
-| `golden/09_slot_group` | A unit unplugged, then a spool holder edited | The Printer pushes the new manifest, whose topology lists no unit, before the status that leaves the unit out; every report of the group carries `ams` and `vir_slot` whole, and the receiver replaces each key, so the box keys of `ams` are gone |
-| `golden/10_motion_controls` | `home`, `xyz_ctrl` jog and move to a position, `set_extrusion_length`, `set_fan`, `motors_off` and `emergency_stop` | `home_state` from `homing` to `idle` and `homed_axes` from `""` to `xyz`; no axis homed after `motors_off`; the emergency stop is its own command, issued ahead of any queued work |
-| `golden/11_file_commands` | Browsing files with `files.list`, `files.metadata` and `files.delete`, in the `gcodes` root and then the `timelapse` root, newest first; then a filtered page of the `gcodes` root | Each reply echoes `command` and `sequence_id` with `result`; the list is one directory level with `entries`, `total` and `truncated`, sorted, filtered and paged as asked, and the `timelapse` list gives the videos without their pictures; the metadata carries the file's print time and filament; each delete echoes the deleted `path`, and `device.cam.tl_free_kb` reports the room a video's delete freed |
-| `golden/12_chamber_drying_camera` | `close_air_filt` during stage 66, `ams_filament_drying` start and stop, `ipcam_cap_pic_set`, and the timelapse storage check with `ipcam_get_media_info` and `ipcam_delete_oldest_timelapse` before a print | `stg_cur` leaves `66`; the unit's drying shows in `ams.ams[]` within the whole slot group; `ipcam.cap_pic` follows the switch; the check reply carries `is_enough` and `file_count` without `sub_command`, and the print is sent after the delete's reply |
-| `golden/13_skip_objects` | A project's plate started with `project_file`, then `skip_objects` | The client takes the ids from the plate's `slice_info.config`; the reply is acknowledged, and `s_obj` reports the skipped `identify_id` |
-| `golden/14_pa_table` | The pressure-advance table of a Printer whose tools carry 0.4 mm and 0.6 mm nozzles, read whole, then a nozzle swap | One `extrusion_cali_get` with `filament_id` `""` returns every entry, each with its `nozzle_diameter`; the swap changes `device.nozzle` but not `cali_version`, and the client sends no new read |
-| `golden/15_job_options` | A print start with job options, to a Printer whose flags offer timelapse, leveling with an automatic mode and flow calibration without one | The client sends only the options the flags offer; the Printer reports each step as its stage, `1` then `8`, before `RUNNING` |
-| `golden/16_error_contract` | Temperature notices in replies, then a condition and health items in status | Each notice rides in `err_code` beside its own `result`; the box sits in the unit byte, and a health item names its box and slot; the Printer's text clears with its `print_error`; a cancel is `FAILED` with `0x0300400C`; `0` and `[]` clear |
-| `golden/17_batch_files_and_history` | A manifest with `support_files_batch` and `support_print_history_delete`; a `files.delete` of several files that succeeds, and one that fails for a loaded job; a `files.metadata` of several files with a missing file and one it defers, then the deferred file asked for again in another request; a history search; `delete_print_history` by `ids` with a running job, by a range and with `all`; the history read again | The client sends `paths` and `delete_print_history` only under their flags; a delete of several files that removes them all answers `result` `0` alone, and one that fails names the file left in `failed`; the metadata reply gives a `results` entry per file it handled, the missing file failing with `-19`, and the file it did not reach in `deferred`, which the client asks for again in another request and receives in `results`; the search answers the matching jobs with `total`; the running job stays and is named in `failed`; a range or `all` answers `deleted`; the history read again keeps the running job alone and the same `stats` |
-| `golden/18_commands_while_busy` | A `gcode_line` that waits for heat, a `set_bed_temp` sent behind it, and a `home` that fails | Every command is answered at once with `result` `0`; the bed's target and the homing's failure show in status, and no second message follows for a command |
-| `golden/19_extensions` | A manifest and status with two extensions; `system.ext_cmd` with an action one of them has, one it does not have, and one for an extension the Printer does not have; then one extension is removed | Each extension's capabilities and state are under its name and not among the flags; a diff carries only the extension and the key that changed; every reply repeats the extension's `name` and the `action`; both refused commands are answered `-19` and change nothing; the new manifest without the removed extension is pushed before the next status |
-| `golden/20_console_output` | A client connects, sends an `M105` and a move that the firmware refuses, and a second client connects | `console` is in both full snapshots; each diff with `console` carries only new entries, on their own or beside a change of state, and a diff without `console` prints nothing again; each script is listed before its answer, with `src` `client`; the refused move shows as an entry at `error` and in no other field; the entry of the Printer's own service has `src` `service`, and what the firmware printed has none; an entry keeps its `t` in the second snapshot; an answer of three lines is one entry |
-| `negative/01_malformed_sequence_id` | Integer `sequence_id` | Schema rejects the request; reply `result` `-19` |
-| `negative/02_unsupported_command` | Unknown command; an inbound `print.push_status` | Reply `result` `-19`, `"unsupported command"`, not retried; `-19` `"push_status is outbound-only"` |
-| `negative/03_stale_diff_recovery` | Diff with no base | Client requests `pushall`; base reset by `msg` `0` |
-| `negative/06_filament_mapping_errors` | Mapping refusals and ambiguous starts | No start on refusal; retryable vs non-retryable errors; a start the firmware refuses after the reply, or whose outcome is lost, answered with `0` and followed by no second message |
-| `negative/08_slot_tool_reach` | Mappings and loads naming a tool a slot cannot reach, or none for a slot that reaches two | Refused with `result` `-19`, nothing starts or moves; a load without `ams_id` and `extruder_id` fails the schema; a load to another tool of the unit's `feeds` is accepted |
-| `negative/09_more_than_15_tools` | A Printer with 16 tools | The manifest's `topology` lists every tool and status reports tool 0 alone; any other tool in a mapping, a load or `set_nozzle_temp`, every `select_extruder`, and a mapping entry whose slot cannot reach tool 0, named tool or not, refused with `-19`; an absent `extruder_index` means tool 0; a unit behind a switch leaves `tool_now` out while it feeds another tool, and a client still offers its lanes that reach tool 0 |
-| `negative/10_print_start` | A plate a project does not hold; a project started with `gcode_file`; a job option above its flag's level; a second start while the first waits in the firmware and status still says `IDLE` | The first three are refused with `result` `-19`, and nothing starts; both later starts are sent to the firmware, which refuses the second, and status shows the first one's job |
-| `negative/11_batch_requests` | To a Printer that reports `support_files_batch` and `support_print_history_delete`, malformed batch requests: `files.delete` with both `path` and `paths` or more than 50 `paths`; `files.metadata` with more than 20 `paths`, a malformed entry or `paths` over 48 KiB; `delete_print_history` with both `ids` and `all`, empty, over-50 or malformed `ids`, or `all` false; `info.get_print_history` with an invalid `filter`, a `status` over 6 entries, numeric strings for `since` or `until`, or a negative `offset`; mixed failure-then-timeout cases for both deletes; a `delete_print_history` to a Printer without `support_print_history_delete` | The schema rejects the malformed requests, and the Printer that reports both flags refuses each with `result` `-19`, without `results` or `failed`, and does nothing; on the mixed cases the earlier failure's `result` is kept with the remaining entries in `failed`; the Printer without the flag answers `-19` `"unsupported command"` |
+| Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12: the messages, the capability manifest included |
+| Golden traces | `golden/*.jsonl` | JSON Lines: correct exchanges |
+| Negative traces | `negative/*.jsonl` | JSON Lines: malformed requests, refusals and recovery |
+| Code catalogue | `catalogs/hms_en_opcp.json` | JSON: the codes that OPCP defines, with their texts ([The OPCP catalogue](14-error-identifiers.md#the-opcp-catalogue)) |
+| Conformance checklist | `conformance_checklist.md` | Form for the outcome of a check |
+| Testing document | `testing.md` | How to check an implementation, and what the artifacts cover |
 
-### Trace record format
+The text of this specification is normative: where an artifact and the text differ, the text wins. The codes of the catalogue and their meaning are themselves part of the specification.
 
-Each line of a trace file is one JSON object:
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `trace_id` | string | yes | Flow name, identical on every line of a file |
-| `step` | integer | yes | Order within the flow, from 1 |
-| `direction` | string | yes | `client_to_printer`, `printer_to_client`, or `client_internal` for a step with no wire message (an implementation-internal decision or a non-MQTT exchange) |
-| `tunnel` | string | yes | `lan` |
-| `expectation` | string | golden traces | Human-readable description of the step |
-| `expected_result` | string | negative traces | Short label of the required outcome, such as `reject_schema`, `error_response`, `request_full_snapshot`, `transient` |
-| `message` | object | yes | The OPCP message exactly as on the wire, with a status report's `t_utc` at its top level beside `print` ([Timestamps](03-message-envelope.md#timestamps)). For `client_internal` steps, a description object, such as `internal`, that is not an OPCP message |
-
-```text
-{"trace_id":"golden_print_lifecycle","step":5,"direction":"client_to_printer","tunnel":"lan","expectation":"pause request","message":{"print":{"command":"pause","sequence_id":"21002"}}}
-{"trace_id":"golden_print_lifecycle","step":6,"direction":"printer_to_client","tunnel":"lan","expectation":"pause ack","message":{"print":{"command":"pause","sequence_id":"21002","result":0}}}
-{"trace_id":"neg_stale_diff_recovery","step":1,"direction":"printer_to_client","tunnel":"lan","expected_result":"diff_rejected_no_base","message":{"print":{"command":"push_status","sequence_id":"35001","msg":1,"print_percent":44}}}
-```
-
-Reading the example: step 5 is the Slicer's request as published on `device/{device_id}/request`; step 6 is the Printer's reply on the report topic, echoing `command` and `sequence_id` and adding `result`. The negative record is a diff that arrives before any full snapshot; its label says the client must reject it, and the next step of that trace is the client's `pushing.pushall`.
-
-### Limits of the artifacts
-
-- The traces are examples of correct and incorrect exchanges. They are not scripts that drive a Printer: no published tool replays them against an implementation and checks the answers.
-- The schema and the trace checks verify the shape of codes and their range, not an implementation's state merge. Test the clearing of `message`, the replacement of `hms` and the adding of `console` entries against the implementation.
-- The message schema uses the presence of `result` to distinguish a reply from a request. Because a fieldless request can have the same shape as an incomplete reply, validate message direction separately; the schema alone cannot require `result` on every reply. It checks only some command-specific reply data; the [Command reference](05-commands.md) gives the rest.
-- The message schema requires `msg` for a status report, but not all fields a full snapshot carries, and it does not type `nozzle_temper`, `nozzle_target_temper`, `bed_temper` and `bed_target_temper`. [Status reporting](04-status-reporting.md#required-fields) gives both which fields a report carries and their types.
-- The message schema does not check that the entries a diff carries in `console` are new, nor that one entry holds a whole answer ([Console output](04-status-reporting.md#console-output)).
-- The message schema defines the file commands; the byte transfers are HTTP, not messages, and no schema covers them ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)).
-- The message schema checks the names of extensions, that an entry of `extensions` is an object, and that a `system.ext_cmd` has a `name` and an `action`. What else is in an entry or a command is the extension's own, and the schema does not check it. Because it allows unknown fields and flags, it also does not notice a field or a flag that an extension puts anywhere else; it does reject a command name OPCP does not define ([Extensions](12-versioning.md#extensions)).
-- The schema checks the shape of the slot group, the topology and a filament map, not whether they agree: that every unit in `ams.ams[]` has a topology entry with its `ams_id`, that `lane_feeds` has one entry per lane, that ids are unique, or that a slot reaches the tool an entry names. Check these against [Filament system](06-filament.md).
-
-## Validating an implementation
-
-The steps go from offline checks to a live session with the Printer, and end with the conformance checklist.
-
-### Step 1: Validate the manifest and your messages
-
-Use any JSON Schema 2020-12 validator. The script below, which needs Python's `jsonschema` package 4.0 or later, reads records in the trace format, so the same file can hold captured traffic and hand-written cases:
-
-```python
-import json, sys
-from jsonschema import Draft202012Validator
-
-msg = Draft202012Validator(json.load(open("orca_printer_comm_v1_1.schema.json")))
-namespaces = ("pushing", "info", "print", "system", "camera", "xcam", "upgrade", "files")
-
-capabilities = json.load(open("my_capabilities_reply.json"))
-for err in msg.iter_errors(capabilities):
-    print("manifest:", err.json_path, err.message)
-if "result" not in capabilities.get("info", {}):
-    print("manifest: requested reply lacks result")
-
-for n, line in enumerate(open(sys.argv[1]), 1):
-    rec = json.loads(line)
-    if rec["direction"] == "client_internal":
-        continue
-    for err in msg.iter_errors(rec["message"]):
-        print(f"line {n}:", err.json_path, err.message)
-    if rec["direction"] == "printer_to_client":
-        for ns in namespaces:
-            body = rec["message"].get(ns)
-            if not isinstance(body, dict) or "command" not in body:
-                continue
-            status = ns == "print" and body["command"] == "push_status" and "msg" in body
-            if not status and "result" not in body:
-                print(f"line {n}: reply lacks result")
-```
-
-Every `push_status` you emit, your manifest, and every canonical request you accept that the schema defines SHOULD validate. The schema is a machine-readable aid published with this specification; the text is normative, and where the schema and the text differ, the text wins.
-
-### Step 2: Capture real traffic
-
-Record what your Printer publishes during the flows of the golden traces (connect, a print with pause, resume and stop, and the flows of any level above 4 you implement), write it in the trace format, and run [step 1](#step-1-validate-the-manifest-and-your-messages) on it. Compare the order and content of your replies and reports with the golden traces, and the error replies with the negative traces.
-
-### Step 3: Probe the WebSocket endpoint
-
-The Slicer reaches a Printer only through `/mqtt` on port 8280, so check that path first. This script connects there with the Slicer's user name and subprotocol, sends the Slicer's connect sequence, validates the `push_status`, `get_version` and manifest answers with the schema, and reports the longest silence on the report topic in 40 s (the liveness rule asks for at most 10 s). It needs Python with `paho-mqtt` 2.0 or later and `jsonschema` 4.0 or later; run it from the root of this specification's repository, or copy the schema file next to it:
-
-```python
-import json, sys, time
-import paho.mqtt.client as mqtt
-from jsonschema import Draft202012Validator
-
-host, port, device_id, code = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
-msg = Draft202012Validator(json.load(open("orca_printer_comm_v1_1.schema.json")))
-report, request = f"device/{device_id}/report", f"device/{device_id}/request"
-seen = [time.monotonic()]
-NAMESPACES = ("pushing", "info", "print", "system", "camera", "xcam", "upgrade", "files", "event")
-
-def on_message(client, userdata, m):
-    seen.append(time.monotonic())
-    body = json.loads(m.payload)
-    # The namespace object, found by key: metadata such as t_utc may come first.
-    inner = next((body[k] for k in body if k in NAMESPACES and isinstance(body[k], dict)), None) if isinstance(body, dict) else None
-    if inner is None:
-        print("no namespace object:", m.payload[:80])
-        return
-    if inner.get("command") in ("push_status", "get_version", "get_capabilities"):
-        errors = [e.message for e in msg.iter_errors(body)]
-        status = inner.get("command") == "push_status" and "msg" in inner
-        if not status and "result" not in inner:
-            errors.append("reply lacks result")
-    else:
-        errors = []
-    print(inner.get("command"), inner.get("sequence_id"), "ok" if not errors else errors)
-
-c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"opcp-check-{device_id}",
-                protocol=mqtt.MQTTv311, transport="websockets")
-c.ws_set_options(path="/mqtt")
-c.username_pw_set("orcasonar", code)
-c.on_connect = lambda c, u, f, rc, p=None: c.subscribe(report, qos=0)
-c.on_subscribe = lambda c, u, mid, rcs, p=None: [c.publish(request, json.dumps(m), qos=0) for m in (
-    {"pushing": {"command": "pushall", "sequence_id": "20002", "version": 1, "push_target": 1}},
-    {"info": {"command": "get_version", "sequence_id": "20003"}},
-    {"info": {"command": "get_capabilities", "sequence_id": "20004"}})]
-c.on_message = on_message
-c.connect(host, port, keepalive=60)
-c.loop_start(); time.sleep(40); c.loop_stop(); c.disconnect()
-seen.append(time.monotonic())
-print("longest silence on the report topic: %.1f s" % max(b - a for a, b in zip(seen, seen[1:])))
-```
-
-```sh
-python3 opcp_ws_check.py 192.0.2.10 8280 printer-0a1b2c3d4e <access-code>
-```
-
-Unlike the Slicer, the script uses its own client id and subscribes at QoS 0, so it does not show how the Printer delivers to a QoS 1 subscription whose PUBACKs come late or never ([Topics and QoS](02-lan-connection.md#topics-and-qos)). Against a conforming Printer it prints one `ok` line for each of the three answers and a longest silence of at most 10 s.
-
-### Test tools outside this specification
-
-A protocol test tool and a simulator of a complete Printer are part of OrcaSonar, `https://github.com/OrcaSlicer/OrcaSonar`. Their READMEs say how to use them against a Printer of your own.
-
-### Step 4: Fill in the conformance checklist
-
-The checklist is a template with one row per part of this specification. A row names the sections it covers, what to check, and the artifacts that exercise it: the schema and traces, or the implementation's own tests where no published artifact covers the row. Mark each row of a level you implement as pass or fail and note your evidence: a capture, a test run, or the output of one of the steps above. A row of a level you do not implement is not applicable.
-
-The checklist records the outcome. What to build is in the implementation checklist that closes each chapter.
-
-## Implementation checklist
-
-**Security** ([Security](11-security.md))
-
-- [ ] Refuse a CONNECT with a wrong access code, with return code `5`; limit failed attempts per source.
-- [ ] Generate a random access code on first start, show it to the owner, replace it on factory reset.
-- [ ] Clients may only publish on `device/{device_id}/request` and only subscribe to the report topic.
-- [ ] Refuse cross-origin WebSocket upgrades at `/mqtt` and unknown `Host` values on HTTP endpoints that change state or return private data, whether or not the request carries an `Origin`.
-- [ ] Serve plain `ws://`; if you also offer `wss://`, present a certificate valid for the address the user enters.
-- [ ] Never log or publish credentials; omit URLs that carry them.
-- [ ] Bound the commands you queue and execute.
-- [ ] Confine every path to a root, refuse control characters in anything that becomes G-code, cap sizes.
-
-**Versioning and extensions** ([Versioning and extensions](12-versioning.md))
-
-- [ ] Send `protocol_version` `"1.1.0"` and `schema_version` in the manifest only; add no top-level keys of your own to messages.
-- [ ] Ignore unknown fields and top-level keys; answer unknown commands in a known namespace with `result` `-19`; `reason` is optional.
-- [ ] Never change the type or meaning of a canonical field; use `null` for unknown capability flags.
-- [ ] List every extension in the manifest's `extensions`, put everything an extension adds under its name there and in status, take commands for extensions in `system.ext_cmd` only, repeat `name` and `action` in the reply, and define no namespace, command name, event, flag or field of your own anywhere else.
-
-**Conformance and testing**
-
-- [ ] Implement everything the [Implementation guide](implementation-guide.md) lists for the levels you claim.
-- [ ] Meet every row of the [Minimal conforming Printer: requirements](#minimal-conforming-printer-requirements) table.
-- [ ] Validate your manifest, reports and accepted requests with the schema.
-- [ ] Capture your traffic for the golden flows and compare it with the traces.
-- [ ] Probe `/mqtt` with the [step 3](#step-3-probe-the-websocket-endpoint) script.
-- [ ] Check the full flow with a Slicer and record the evidence in the conformance checklist.
+A Printer's messages SHOULD validate against the message schema. A message that validates can still break a rule that the schema does not express, and a trace is an example of an exchange, not a rule.

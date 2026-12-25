@@ -7,6 +7,10 @@ DIR is the specification folder. Its Markdown files are checked for heading stru
 links and anchors, banned wording, leftover secrets, and names of implementations, which belong in
 their own repositories.
 
+The roles of the protocol are Client and Printer. `Slicer` as the name of a role is reported wherever it
+stands in the Markdown files and the web pages (*.html) of DIR, examples and diagrams included. Lower-case
+`slicer`, one kind of program that can be a Client, and `OrcaSlicer` are other words to this check.
+
 The folder stands alone, and the lint is not a Markdown parser. It therefore allows a small set of forms
 that it reads exactly as a renderer of CommonMark or of GitHub Flavored Markdown does, and reports
 everything else that could carry a link or hide one.
@@ -42,10 +46,11 @@ spaces other than the plain space are reported, because renderers split lines, m
 such characters differently. A file may end its lines with a line feed or with a carriage return and a line
 feed.
 
-Each --also FILE is a Markdown file outside DIR that links into it: the folder index, the conformance
-checklist, the requirements file. It gets the same checks, except that its links may point anywhere:
-the target must exist on disk, and an anchor must exist whenever the target is a Markdown file. The rules
-for the form of links, code, raw HTML and characters are the same.
+Each --also FILE is a Markdown file outside DIR that links into it: the folder index, the testing document,
+the conformance checklist, the requirements file. It gets the same checks, with two exceptions: the names of
+implementations and of roles are not checked, and its links may point anywhere. The target must exist on
+disk, and an anchor must exist whenever the target is a Markdown file. The rules for the form of links,
+code, raw HTML and characters are the same.
 
 --mermaid also writes out/mermaid.html beside this script, a page that parses every Mermaid block with
 the real parser; open it in a browser and read the result list.
@@ -65,16 +70,11 @@ SECRET = [r"eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}", r"sb_publishable_[A-Za-z
 # repository, so its name may appear in the specification folder only where a file allows it below. Case-sensitive, so wire values that
 # carry the name in lower case, such as the `orcasonar` module, are not reported.
 IMPLEMENTATIONS = [r"\bOrcaSonar\b", r"\bOrcaSlicer\b", r"\bOrcaCloud\b", r"\bReference implementation\b"]
-# Text that the wording, secret and implementation checks accept in one named file, each with the reason.
+# The client role is called Client, because a slicer is only one of the programs that can have it: a rule on "the
+# Slicer" would leave out a web page, a relay or a test tool. Case-sensitive, so the kind of program can be named.
+ROLE_NAME = re.compile(r"\bSlicers?\b")
+# Text that the wording, secret, implementation and role checks accept in one named file, each with the reason.
 ALLOW = {
-    "README.md": {
-        "OrcaSonar": "the README names the programs that implement the roles",
-        "OrcaSlicer": "the README names the programs that implement the roles",
-        "OrcaCloud": "the README names the programs that implement the roles",
-    },
-    "13-conformance.md": {
-        "OrcaSonar": "the test tool and the simulator ship with OrcaSonar",
-    },
     "01-discovery.md": {
         "OrcaSlicer": "OrcaSlicer's printer profiles are the registry of model_id values both sides share",
     },
@@ -84,9 +84,6 @@ ALLOW = {
     "glossary.md": {
         "OrcaSlicer filament preset": "OrcaSlicer's filament presets are the registry of filament ids both sides share",
     },
-    "implementation-guide.md": {
-        "OrcaSlicer system profile": "OrcaSlicer's printer profiles are the registry of model_id values both sides share",
-    },
 }
 
 
@@ -94,6 +91,22 @@ def slug(title: str) -> str:
     s = re.sub(r"`", "", title.strip().lower())
     s = re.sub(r"[^\w\- ]", "", s, flags=re.UNICODE)
     return s.replace(" ", "-")
+
+
+def reviewed(name: str, text: str) -> str:
+    """The text of the named file without the stretches that ALLOW accepts there."""
+    for allowed in ALLOW.get(name, {}):
+        text = text.replace(allowed, "")
+    return text
+
+
+def role_names(name: str, text: str) -> list:
+    """A problem for every place where a file of the specification folder uses Slicer as the name of a role. Each
+    quotes the words around it, because a built page holds its data on lines of many thousand characters."""
+    return [f"{name}:{no}: names a role that the protocol does not have; the roles are Client and Printer: "
+            f"{line[max(0, hit.start() - 50):hit.end() + 50].strip()}"
+            for no, line in enumerate((reviewed(name, row) for row in text.split("\n")), 1)
+            for hit in ROLE_NAME.finditer(line)]
 
 
 def secrets(text: str) -> list:
@@ -315,7 +328,7 @@ def headings(prose):
 
 
 def check(root, also=()):
-    """Lint the Markdown files of root and the files in also. Return (problems, fenced block count, mermaid blocks)."""
+    """Lint the files of root and the files in also. Return (problems, fenced block count, mermaid blocks)."""
     root = pathlib.Path(root).resolve()
     chapters = sorted(root.glob("*.md"))
     linted = chapters + [pathlib.Path(p).resolve() for p in also]
@@ -334,6 +347,9 @@ def check(root, also=()):
                 problems.append(f"{path.name}:{no}: control or unusual space character {', '.join(odd_characters(line))} "
                                 "(use plain spaces and plain line ends)")
 
+    for path in chapters + sorted(root.glob("*.html")):
+        problems += role_names(path.name, path.read_text(encoding="utf-8"))
+
     def anchors_of(path):
         if path not in anchors:
             _, prose, html_lines, _ = blocks(path.read_text(encoding="utf-8"))
@@ -344,11 +360,6 @@ def check(root, also=()):
         name, in_folder = path.name, path.parent == root
         fenced, prose, html_lines = parsed[path]
         tables = table_lines(markdown(prose, html_lines))
-
-        def reviewed(text):
-            for allowed in ALLOW.get(name, {}):
-                text = text.replace(allowed, "")
-            return text
 
         for lang, no, body in fenced:
             if lang == "json":
@@ -366,20 +377,20 @@ def check(root, also=()):
                 for offset, row in enumerate(body.splitlines()):
                     if re.match(r"\s*click\b", row):
                         problems.append(f"{name}:{no + offset}: click directive in a diagram (a diagram may not link): {row.strip()[:80]}")
-            for hit in secrets(reviewed(body)):
+            for hit in secrets(reviewed(name, body)):
                 problems.append(f"{name}:{no}: looks like a real secret, address or email in an example: {hit[:24]}…")
         for no, line in prose:
             for pat in BANNED:
-                if re.search(pat, reviewed(line), re.I):
+                if re.search(pat, reviewed(name, line), re.I):
                     problems.append(f"{name}:{no}: wording to review ({pat}): {line.strip()[:110]}")
             # Only the specification folder is held to the protocol; an implementation's own files that link
             # into it (its requirements, its checklist) name it by design. A web address names a repository or
             # host, not an implementation's behaviour.
-            without_urls = re.sub(r"https?://\S+", "", reviewed(line)) if in_folder else ""
+            without_urls = re.sub(r"https?://\S+", "", reviewed(name, line)) if in_folder else ""
             for pat in IMPLEMENTATIONS:
                 if re.search(pat, without_urls):
                     problems.append(f"{name}:{no}: names an implementation; the specification holds only the protocol: {line.strip()[:110]}")
-            for hit in secrets(reviewed(line)):
+            for hit in secrets(reviewed(name, line)):
                 problems.append(f"{name}:{no}: looks like a real secret, address or email: {hit[:24]}…")
             if no in html_lines:
                 continue  # a renderer reads no Markdown inside an HTML block

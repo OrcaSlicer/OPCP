@@ -2,62 +2,50 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-This part of the protocol lets the Slicer show a printer's live camera and change its camera settings. A Printer needs it as soon as it has a camera. The Printer advertises plain stream URLs in its status, and the Slicer opens them directly: it pulls the stream itself, as MJPEG over HTTP, HTTP snapshots or RTSP, from the HTTP and RTSP endpoints, reachable from the LAN, that the Printer lists in `ipcam.streams` of `push_status`. Camera settings (recording, timelapse, resolution, print snapshots) and the check of the timelapse storage before a print are ordinary commands in the `camera` namespace.
+A Printer with a camera lists the URLs of its streams in `ipcam.streams` of `push_status`, and a Client opens a stream at its URL, as MJPEG over HTTP, as HTTP snapshots or as RTSP. Camera settings and AI detection are set with commands on the LAN session.
 
-## What a Printer must do
-
-1. MUST advertise your streams in `ipcam.streams`, best first with a playable entry at the top, in every full snapshot while a stream is available, and withdraw them with `"streams": []` in a diff ([`streams` entries](#streams-entries), [How the Slicer reads it](#how-the-slicer-reads-it)).
-2. MUST send every `ipcam` and `xcam` field you report with exactly the JSON type its table gives ([Advertising the camera in status](#advertising-the-camera-in-status), [Camera AI modules](#camera-ai-modules-xcam)).
-3. MUST NOT advertise a URL that carries credentials, points at a loopback or unspecified host, or is relative ([`streams` entries](#streams-entries)).
-4. SHOULD probe a URL you only inferred before advertising it ([`streams` entries](#streams-entries)).
-5. MUST serve every advertised stream without authentication: MJPEG at least 320 px wide with no stall over 5 s, and snapshots as one fresh image per request ([LAN playback](#lan-playback)).
-6. SHOULD implement the `camera.*` command of each setting your camera has (`camera.ipcam_record_set`, `camera.ipcam_resolution_set`, `camera.ipcam_cap_pic_set`), and MUST answer the others `-19` ([Camera control commands](#camera-control-commands)).
-7. SHOULD keep reporting the actual camera settings in `ipcam` ([Camera control commands](#camera-control-commands)).
-8. SHOULD report the camera's orientation in `ipcam` beside its stream entries, and send the frames as the camera captures them ([Camera orientation](#camera-orientation)).
-9. MUST, with AI detection, implement `xcam.xcam_control_set` and report each module's state in `xcam` under its module name, and, with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam` ([Camera AI modules](#camera-ai-modules-xcam)).
-10. MUST, when you report `support_timelapse` `true`, implement `camera.ipcam_timelapse` and the `timelapse` job option ([Job options](07-files-and-print-jobs.md#job-options)), answer `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and report the room of your timelapse storage in `device.cam` ([Timelapse storage](#timelapse-storage)).
+This chapter defines how a Printer reports its camera in status, how it serves the streams on the LAN, the commands of the `camera` and `xcam` namespaces, and the check of the timelapse storage before a print. It applies from level 6 ([What a printer has to implement](README.md#what-a-printer-has-to-implement)), and it binds every Printer that has a camera, whatever level that Printer claims.
 
 ## Advertising the camera in status
 
-The Printer describes its camera in the `ipcam` object of the `print` body of `push_status` ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs) gives the `msg` full/diff semantics). All `ipcam` fields are optional. A Printer without a camera omits `ipcam`.
+The Printer describes its camera in the `ipcam` object of `print.push_status`, under the rules of [Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs). A Printer without a camera omits `ipcam`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `streams` | array of object | Required for LAN playback | Reachable stream URLs, best first. Each entry is `{mode, url}` ([`streams` entries](#streams-entries)). Absent when no usable stream exists. |
-| `resolution` | string | Optional | `720p` or `1080p`: the current capture resolution. |
-| `resolution_supported` | array of string | Optional | Resolutions the Printer accepts in `ipcam_resolution_set`. |
-| `ipcam_record` | string | Optional | `enable` / `disable`: record video while printing. |
-| `timelapse` | string | Optional | `enable` / `disable`: timelapse capture. |
-| `ipcam_dev` | string | Optional | `"1"` camera present, `"0"` absent; a missing value counts as `"1"`. It does not gate playback. |
-| `rtsp_url` | string | Optional | An RTSP URL that a Slicer does not play from: put an RTSP stream in `streams` instead. Like the rest of `push_status`, every client reads it and may log and share it, so it MUST NOT carry credentials either ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)). |
-| `flip_h` | boolean | Optional | Mirror the picture left to right ([Camera orientation](#camera-orientation)). |
-| `flip_v` | boolean | Optional | Mirror the picture top to bottom ([Camera orientation](#camera-orientation)). |
-| `rotation` | integer | Optional | Turn the picture clockwise by `0`, `90`, `180` or `270` degrees ([Camera orientation](#camera-orientation)). |
-| `cap_pic` | string | Optional | `enable` / `disable`: print snapshots, which the Printer takes of the printed parts during a print and sends to a vendor's cloud service ([Camera control commands](#camera-control-commands)). A Printer without the feature leaves it out. |
+| `streams` | array of object | While the Printer has a stream | The Printer's streams, one `{mode, url}` entry each ([`streams` entries](#streams-entries)). [When `streams` is sent](#when-streams-is-sent) says which reports carry the array and how it is withdrawn. |
+| `resolution` | string | No | `720p` or `1080p`: the current capture resolution. |
+| `resolution_supported` | array of string | No | The resolutions the Printer accepts in `camera.ipcam_resolution_set`. The field is part of the gate of that command ([Summary](05-commands.md#summary)). |
+| `ipcam_record` | string | No | `enable` / `disable`: record video while printing. |
+| `timelapse` | string | No | `enable` / `disable`: the standing timelapse setting, for the prints whose start carries no `timelapse` job option ([Camera control commands](#camera-control-commands)). |
+| `ipcam_dev` | string | No | `"1"` camera present, `"0"` absent; a missing value counts as `"1"`. It is part of the gate of `camera.ipcam_record_set` ([Summary](05-commands.md#summary)). |
+| `rtsp_url` | string | No | An RTSP URL. It is not a playback source: an RTSP stream is advertised in `streams`. It MUST NOT carry credentials ([Secrets on the wire](11-security.md#secrets-on-the-wire)), and its host is never a loopback or unspecified one, as in [`streams` entries](#streams-entries). |
+| `flip_h` | boolean | No | [Camera orientation](#camera-orientation) |
+| `flip_v` | boolean | No | [Camera orientation](#camera-orientation) |
+| `rotation` | integer | No | [Camera orientation](#camera-orientation) |
+| `cap_pic` | string | No | `enable` / `disable`: print snapshots ([Camera control commands](#camera-control-commands)). Its presence says that the Printer has the feature. |
 
-A Printer MUST send each of these fields it reports with exactly the JSON type the table gives. A Slicer stops reading the fields above at the first one of the wrong JSON type, so one mistyped field (for example `"ipcam_dev": 1`) can hide others; it reads `streams` and the orientation fields separately.
+A Printer MUST send each of these fields it reports with exactly the JSON type the table gives: a receiver need not read an `ipcam` past a field of the wrong type.
 
 ### `streams` entries
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `mode` | string | Yes | `rtsp`, `http` or `http_snapshot` (table below). The Slicer skips entries with any other value. |
-| `url` | string | Yes | Absolute URL that a LAN client can open without credentials. The scheme matches the mode: `http`/`https` for `http` and `http_snapshot`, `rtsp`/`rtsps` for `rtsp`. |
+| `mode` | string | Yes | `rtsp`, `http` or `http_snapshot` (table below). |
+| `url` | string | Yes | Absolute URL at which a Client on the LAN opens the stream without credentials. The scheme matches the mode: `http`/`https` for `http` and `http_snapshot`, `rtsp`/`rtsps` for `rtsp`. |
 
-| `mode` | Meaning | Preference |
-|---|---|---|
-| `rtsp` | RTSP video stream | 1 (best) |
-| `http` | Continuous MJPEG stream (`multipart/x-mixed-replace`) | 2 |
-| `http_snapshot` | URL that returns one still image per request | 3 |
+| `mode` | Meaning |
+|---|---|
+| `rtsp` | RTSP video stream |
+| `http` | Continuous MJPEG stream (`multipart/x-mixed-replace`) |
+| `http_snapshot` | URL that returns one still image per request |
 
-Entries are ordered best first, normally `rtsp` before `http` before `http_snapshot`. The Slicer plays the **first** entry whose `mode` it recognizes. If that entry fails to play, it does not try the later ones, so the Printer MUST put first an entry that actually plays.
+A Printer MUST list the entries in its order of preference, best first. A Client MAY open the first entry whose `mode` it supports and try no other when that one fails, so the Printer MUST put first an entry that plays as [LAN playback](#lan-playback) requires.
 
-A Printer MUST omit an entry rather than publish a URL it knows cannot work:
+A Printer MUST NOT advertise a URL that it knows cannot work, nor any of these:
 
-- **Credentials.** Omit any URL that carries userinfo (`http://user:pass@…`), a credential-shaped query parameter, or a query string the Printer cannot parse. Do not redact the URL and publish it anyway: a masked URL can never authenticate. A query key is credential-shaped when it, or any segment of it split on non-alphanumeric characters, matches one of the names listed below, ignoring case. A secret in a path segment is not detected, so never put one there.
-- **Loopback and unspecified hosts.** `127.0.0.0/8`, `::1`, `localhost`, `0.0.0.0` and `::` point a remote client at itself. Rewrite such a host to the Printer's routable LAN address and keep the port. If no LAN address is known yet, omit the entry.
-- **Unverified guesses.** A URL the Printer only infers, for example from a webcam list or a default appliance layout, SHOULD be probed first. Advertise it only if a GET answers 2xx with a camera-shaped `Content-Type`: `multipart/x-mixed-replace`, `image/*` or `video/*` for streams, `image/*` for snapshots. This stops an SPA fallback page (`200 text/html`) from validating a dead path. URLs the operator configured explicitly MAY be published unprobed.
-- **Relative or hostless URLs** are never published.
+- **Credentials.** A URL that carries userinfo (`http://user:pass@…`), a credential in a query parameter or in a path segment, or a query string that the Printer cannot parse and so cannot check, or such a URL with the credential masked ([Secrets on the wire](11-security.md#secrets-on-the-wire)). A query parameter counts as a credential when its key, or any segment of the key split at non-alphanumeric characters, is one of the names listed below, ignoring case.
+- **Loopback and unspecified hosts.** A URL whose host is in `127.0.0.0/8`, or is `::1`, `localhost`, `0.0.0.0` or `::`: it points a Client at the Client's own machine.
+- **Relative URLs.** A URL that is relative or has no host.
 
 <details>
 <summary>Credential-shaped query keys (24 names)</summary>
@@ -65,8 +53,6 @@ A Printer MUST omit an entry rather than publish a URL it knows cannot work:
 `token`, `apitoken`, `accesstoken`, `authtoken`, `key`, `apikey`, `authkey`, `accesskey`, `pass`, `pwd`, `password`, `passwd`, `secret`, `auth`, `code`, `accesscode`, `sid`, `sig`, `signature`, `session`, `sessionid`, `bearer`, `credential`, `credentials`.
 
 </details>
-
-`streams` holds LAN addresses only. Every client of the Printer reads `push_status`, and clients log and share the reports they receive, so it MUST NOT contain secrets ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)).
 
 ```json
 {
@@ -87,24 +73,24 @@ A Printer MUST omit an entry rather than publish a URL it knows cannot work:
 }
 ```
 
-### How the Slicer reads it
+### When `streams` is sent
 
-A Printer MUST include `streams` in every full report while a stream is available. To withdraw a stream in a diff, send `"streams": []`.
+A Printer MUST include `streams` in every full snapshot while it has a stream to advertise, and MUST send `"streams": []` in a diff to withdraw its streams.
 
-| Message | `ipcam.streams` | Slicer camera state |
+| Report | `ipcam.streams` | Meaning |
 |---|---|---|
-| Full report (`msg` absent or the integer 0) | array | First recognized entry; none if no entry is recognized |
-| Full report | `ipcam` absent, or `streams` absent or not an array | No camera |
-| Diff report (`msg` ≠ 0) | array (an empty array is allowed) | Replaced as above |
-| Diff report | absent | Unchanged |
+| Full snapshot | array | The Printer's streams; none when it is empty |
+| Full snapshot | absent or not an array, or `ipcam` absent | The Printer has no stream, whatever an earlier report listed |
+| Diff | array | The Printer's streams from now on; none when it is empty |
+| Diff | absent | No change |
 
 ### Other camera signals
 
-A Printer advertises its camera only through `ipcam.streams`. The capability flags about the camera, such as `support_timelapse` and `support_1080dpi`, gate camera commands, not playback, and do not mean "a viewable camera exists".
+`ipcam.streams` is the only signal that a Printer has a camera to watch. The camera flags, such as `support_timelapse` and `support_1080dpi`, and `ipcam_dev` gate commands only.
 
 ### Camera orientation
 
-A camera mounted upside down or on its side captures a turned picture. The Printer sends every frame as the camera captures it, and reports in `ipcam` how a viewer turns the picture upright. It does not turn the frames itself: that would mean decoding and encoding every JPEG on the Printer's CPU.
+A camera mounted upside down or on its side captures a turned picture. Three fields of `ipcam` say how the frames, as the streams serve them, are turned and mirrored to show the picture upright:
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -112,10 +98,10 @@ A camera mounted upside down or on its side captures a turned picture. The Print
 | `flip_v` | boolean | `false` | Mirror the picture top to bottom |
 | `rotation` | integer | `0` | Turn the picture clockwise by `0`, `90`, `180` or `270` degrees |
 
-A viewer first turns the frame clockwise by `rotation`, then mirrors the turned picture left to right when `flip_h` is `true` and top to bottom when `flip_v` is `true`. In CSS this is the transform `scaleX(-1) scaleY(-1) rotate(<rotation>deg)`, each function present only when it applies. At `90` and `270` the picture's width and height swap. Mirroring both ways shows the same picture as turning by `180`.
+The frame is first turned clockwise by `rotation`. The turned picture is then mirrored left to right when `flip_h` is `true`, and top to bottom when `flip_v` is `true`.
 
-- A Printer that knows its camera's orientation SHOULD send all three fields, the defaults included, beside `streams` in every report that carries it, and in a diff when the orientation changes. It sends the defaults because a diff cannot remove a field ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
-- A viewer SHOULD apply the orientation wherever it shows the camera and to every image it saves from it. It reads a missing field as its default, and a `rotation` other than the four values as `0`.
+- A Printer that knows its camera's orientation SHOULD send all three fields, the defaults included, in every report that carries `streams`, and in a diff when the orientation changes. It sends the defaults because a diff cannot remove a field ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
+- A field that a full snapshot leaves out has its default, and a `rotation` other than the four values counts as `0`.
 
 ```json
 {
@@ -137,15 +123,17 @@ A viewer first turns the frame clockwise by `rotation`, then mirrors the turned 
 
 ## LAN playback
 
-The Slicer opens the advertised URL directly from its own host. No Printer-side session or command is involved.
+A Client opens a stream at its advertised URL, outside the LAN session: no command starts or stops a stream.
 
 | `mode` | Request | Printer requirements |
 |---|---|---|
-| `http` | One `GET url`, held open | Serve a continuous MJPEG stream, normally `multipart/x-mixed-replace` with one JPEG per part. A Slicer ends playback after 5 s without data, including before the first frame. The video MUST be at least 320 px wide: a Slicer treats a narrower first frame as a failure. `https://` URLs are opened over TLS. |
-| `http_snapshot` | `GET url` with `_orca_frame=<epoch-ms>` appended (`?` or `&`), every 200 ms, at most one request in flight | Return one complete still image (JPEG recommended) per request. Tolerate the extra query parameter, and do not serve a cached image. |
-| `rtsp` | RTSP session, interleaved over TCP | Serve an RTSP stream FFmpeg can decode, at `rtsp://` or `rtsps://`, at least 320 px wide. |
+| `http` | One `GET` of the URL, held open | MUST serve a continuous MJPEG stream, normally as `multipart/x-mixed-replace` with one JPEG per part, at least 320 px wide, and MUST NOT let more than 5 s pass without sending data, the time before the first frame included. |
+| `http_snapshot` | One `GET` of the URL for each image | MUST answer each request with one complete, current still image (JPEG recommended), and MUST accept the added query parameter `_orca_frame`. |
+| `rtsp` | An RTSP session with the media interleaved on the RTSP connection (TCP) | MUST serve the stream over that transport, with video at least 320 px wide. |
 
-None of these requests carries credentials, so LAN camera endpoints MUST be readable without authentication by anything that can reach them.
+None of these requests carries credentials, so the Printer MUST serve every stream it advertises without authentication, to anything that can reach its URL.
+
+A Client need not play a picture narrower than the table gives, or wait longer for data than it allows. To an `http_snapshot` URL it MAY append `_orca_frame=<epoch-ms>` (after `?` or `&`), so that no cache answers the request.
 
 ```http
 GET /webcam/?action=stream HTTP/1.1
@@ -181,40 +169,32 @@ Cache-Control: no-cache
 
 ```mermaid
 sequenceDiagram
-    participant Slicer
+    participant Client
     participant Printer
-    Printer->>Slicer: push_status (msg 0) with ipcam.streams [{http,url},{http_snapshot,url}]
-    Note over Slicer: picks the first recognized entry (http)
-    Note over Slicer: opens the stream
-    Slicer->>Printer: GET http://192.0.2.10/webcam/?action=stream
-    Printer-->>Slicer: 200 multipart/x-mixed-replace (JPEG parts, continuous)
-    Note over Slicer: closes the stream
-    Slicer->>Printer: closes the TCP connection
-    Printer->>Slicer: push_status (msg 1) with ipcam.streams []
-    Note over Slicer: no camera
+    Printer->>Client: push_status (msg 0) with ipcam.streams [{http,url},{http_snapshot,url}]
+    Client->>Printer: GET http://192.0.2.10/webcam/?action=stream
+    Printer-->>Client: 200 multipart/x-mixed-replace (JPEG parts, continuous)
+    Client->>Printer: closes the TCP connection
+    Note over Printer: later, the camera is no longer available
+    Printer->>Client: push_status (msg 1) with ipcam.streams []
 ```
 
 ## Camera control commands
 
-Camera settings use the `camera` namespace, wrapped in the standard request/ack envelope ([Message envelope](03-message-envelope.md)). They travel on the same request/report channel as every other command. There is no start or stop command: a stream starts when the Slicer opens its URL ([LAN playback](#lan-playback)). The two commands of the timelapse storage check use the same namespace ([Timelapse storage](#timelapse-storage)).
+Commands of the `camera` namespace change the camera settings. They are sent and answered like every other command ([Message envelope](03-message-envelope.md)).
 
 | Command | Request fields | Effect | Reflected in status |
 |---|---|---|---|
 | `ipcam_record_set` | `control`: string, `enable` \| `disable` | Record video while printing | `ipcam.ipcam_record` |
-| `ipcam_timelapse` | `control`: string, `enable` \| `disable` | Timelapse capture of the prints whose start carries no `timelapse` job option | `ipcam.timelapse` |
+| `ipcam_timelapse` | `control`: string, `enable` \| `disable` | The standing timelapse setting: timelapse capture of the prints whose start carries no `timelapse` job option ([Job options](07-files-and-print-jobs.md#job-options)) | `ipcam.timelapse` |
 | `ipcam_resolution_set` | `resolution`: string, `720p` \| `1080p` | Capture resolution | `ipcam.resolution` |
-| `ipcam_cap_pic_set` | `control`: string, `enable` \| `disable` | Print snapshots sent to a vendor's cloud service | `ipcam.cap_pic` |
+| `ipcam_cap_pic_set` | `control`: string, `enable` \| `disable` | Print snapshots (below) | `ipcam.cap_pic` |
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `command` | string | Yes | Command name from the table |
-| `sequence_id` | string | Yes | Decimal string, echoed in the reply |
-| `control` | string | For `ipcam_record_set`, `ipcam_timelapse`, `ipcam_cap_pic_set` | `enable` or `disable` |
-| `resolution` | string | For `ipcam_resolution_set` | `720p` or `1080p` |
+On success the Printer replies with `result` `0` and reports the new value in `ipcam`. It answers a missing or invalid value `-19`. A success reply MAY echo `control` or `resolution`, which is then the value in effect; a failure reply does not echo them ([Reply fields](03-message-envelope.md#reply-fields)).
 
-On success the Printer replies with `result` `0` and publishes the new value in `ipcam`. An invalid value is answered with a negative `result` and an optional `reason`. A success reply MAY echo `control` or `resolution` ([Reply fields](03-message-envelope.md#reply-fields)), and a client then takes the value from it; a failure reply does not echo them, and a client takes no value from one.
+A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Printer that reports `support_timelapse` `true` MUST implement `ipcam_timelapse` ([Capability flags](04-status-reporting.md#capability-flags)). The [command summary](05-commands.md#summary) gives each command's gate. The gate of `ipcam_record_set` names no recording feature, so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`.
 
-A Printer with a camera SHOULD implement the command of each setting its camera has and MUST answer the others `-19` ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)). A Slicer may send `ipcam_record_set` whenever `ipcam.ipcam_dev` is `"1"` or absent and `sdcard` is `true` ([Storage state](07-files-and-print-jobs.md#storage-state-in-printpush_status)), so a Printer whose camera cannot record answers it `-19` and keeps reporting `ipcam_record` `"disable"`. A Slicer sends `ipcam_timelapse` only while `support_timelapse` is `true` (manifest or status), and a Printer that reports it `true` MUST implement it ([Capability flags](04-status-reporting.md#capability-flags)). A client may show a requested value until later reports carry the actual one, so a Printer SHOULD keep reporting the actual value in `ipcam`, also after a failed command.
+A Printer SHOULD report in `ipcam` the value that each setting has in effect, which after a failed command is still the earlier one.
 
 ```json
 {"camera":{"command":"ipcam_timelapse","sequence_id":"23001","control":"enable"}}
@@ -228,7 +208,7 @@ A Printer with a camera SHOULD implement the command of each setting its camera 
 {"camera":{"command":"ipcam_resolution_set","sequence_id":"23003","result":-19,"reason":"resolution must be 720p or 1080p"}}
 ```
 
-With print snapshots on, the Printer photographs the printed parts during a print and sends the pictures to a vendor's cloud service. A client shows the switch only while status carries `ipcam.cap_pic`, and SHOULD tell its user, before it sends `enable`, that the pictures leave the LAN.
+With print snapshots on, the Printer photographs the printed parts during a print and sends the pictures to a vendor's cloud service.
 
 ```json
 {"camera":{"command":"ipcam_cap_pic_set","sequence_id":"23004","control":"enable"}}
@@ -240,21 +220,16 @@ With print snapshots on, the Printer photographs the printed parts during a prin
 
 ### Timelapse storage
 
-Before a print that records a timelapse, a client may check that the Printer's timelapse storage has room for the print's video and, when it has not, have the Printer delete its oldest videos. The storage is the one the Printer saves its timelapse videos to, the videos the `timelapse` root lists ([Timelapse](07-files-and-print-jobs.md#timelapse)). Every Printer that records timelapses, with `support_timelapse` `true`, answers both `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and reports the room in status:
+The timelapse storage is where the Printer saves its timelapse videos, those that the `timelapse` root lists ([Timelapse](07-files-and-print-jobs.md#timelapse)). A Printer that reports `support_timelapse` `true` MUST answer both `camera.ipcam_get_media_info` and `camera.ipcam_delete_oldest_timelapse`, and reports the room of the storage in status:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `device.cam.tl_free_kb` | integer | with `support_timelapse` `true` | Free room in the timelapse storage, KiB. |
 | `device.cam.tl_total_kb` | integer | with `support_timelapse` `true` | The size of the timelapse storage, KiB. |
 
-A Printer sends both in every full snapshot and in a diff when either changes. It MAY hold back a change of less than 1024 KiB until the next diff it sends, so that a timelapse being recorded does not fill the report stream.
+The Printer MUST send both fields in every full snapshot, and in a diff when either changes.
 
-A client that offers the check:
-
-1. Before it sends a print that records a timelapse, one with the `timelapse` job option `true`, or without it while status `ipcam.timelapse` is `"enable"` ([Job options](07-files-and-print-jobs.md#job-options)), sends `camera.ipcam_get_media_info` with the layer count of the plate.
-2. With `is_enough` `true`, sends the print.
-3. With `is_enough` `false`, MAY ask its user whether to delete the oldest videos, which helps only while `file_count` is above `0`. On the user's yes, it sends `camera.ipcam_delete_oldest_timelapse` with the same `total_layer`, and sends the print after that reply.
-4. With no reply within a few seconds, or a negative `result`, sends the print.
+With the two commands a Client can make room for the video of a print that records a timelapse, by its job option or by the standing setting ([Job options](07-files-and-print-jobs.md#job-options)). Neither command is a condition of the print start: a Client MAY send the start whatever the answer, and without one.
 
 ```mermaid
 sequenceDiagram
@@ -262,7 +237,6 @@ sequenceDiagram
     participant Printer
     Client->>Printer: camera.ipcam_get_media_info {sub_command, total_layer 250}
     Printer-->>Client: result 0, is_enough false, file_count 6
-    Note over Client: the user agrees to delete the oldest videos
     Client->>Printer: camera.ipcam_delete_oldest_timelapse {total_layer 250}
     Note over Printer: deletes the oldest videos until the video fits
     Printer-->>Client: result 0
@@ -273,19 +247,19 @@ sequenceDiagram
 #### `camera.ipcam_get_media_info`
 
 Asks whether the timelapse storage has room for a print's video.\
-Slicer → Printer · Level 6, gated
+Client → Printer · Level 6, gated
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `sub_command` | string | Yes | `"is_timelapse_storage_enough"`, its only value. |
-| `total_layer` | integer | Yes | The number of layers the plate's G-code prints, which the Printer reports as `total_layer_num` while it prints the plate; `0` when the client does not know it, and the Printer then assumes a video of a length of its own choosing. |
+| `total_layer` | integer | Yes | The number of layers the plate's G-code prints, which the Printer reports as `total_layer_num` while it prints the plate; `0` when the Client does not know it, and the Printer then assumes a video of a length of its own choosing. |
 
 | Reply field | Type | Required | Description |
 |---|---|---|---|
 | `is_enough` | boolean | On success | `true` when the free room holds a video of `total_layer` layers. |
 | `file_count` | integer | On success | The timelapse videos stored. With `0`, deleting cannot make room. |
 
-The Printer estimates the video's size from `total_layer` and its own recording settings, and answers from its storage as it is now. The reply uses the shared envelope; a failure MAY omit `is_enough` and `file_count`. It need not echo `sub_command`: a client matches it by `command` and `sequence_id`. **Errors:** `-19` for another `sub_command`; `-1` when the Printer cannot read its storage.
+The size of a video of `total_layer` layers is the Printer's own estimate. The answer MUST describe the storage as it is at the request. **Errors:** `-19` for another `sub_command`; `-1` when the Printer cannot read its storage.
 
 ```json
 {"camera":{"command":"ipcam_get_media_info","sequence_id":"23005","sub_command":"is_timelapse_storage_enough","total_layer":250}}
@@ -298,13 +272,15 @@ The Printer estimates the video's size from `total_layer` and its own recording 
 #### `camera.ipcam_delete_oldest_timelapse`
 
 Deletes the oldest timelapse videos until a print's video fits.\
-Slicer → Printer · Level 6, gated
+Client → Printer · Level 6, gated
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `total_layer` | integer | Yes | As in `camera.ipcam_get_media_info`: the layer count of the plate to print, `0` when unknown. |
 
-The Printer deletes its timelapse videos oldest first, each with its picture, until the free room holds a video of `total_layer` layers, and deletes none when the room holds it already or when deleting every video would still leave too little. It replies once the room is free; when the deletions would outlast the reply time, it MAY reply with `result` `0` earlier, and then finishes them before the next print records its timelapse ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). `device.cam.tl_free_kb` then reports the room. **Errors:** `-19` when not even the storage without its videos would hold the video; `-4` when a deletion fails before the reply.
+The Printer MUST delete its timelapse videos oldest first, each with its picture, and only until the free room holds a video of `total_layer` layers; it then replies with `result` `0`. When the room holds the video already, it MUST delete nothing, and replies with `result` `0`. When deleting every video would still leave too little room, it MUST delete nothing and answer `-19`.
+
+When the deletions would outlast the reply time, the Printer MAY reply with `result` `0` before they end, and then finishes them before the next print records its timelapse ([Ordering and timeouts](03-message-envelope.md#ordering-and-timeouts)). **Errors:** `-19` as above; `-1` when the Printer cannot read its storage; `-4` when a deletion fails before the reply.
 
 ```json
 {"camera":{"command":"ipcam_delete_oldest_timelapse","sequence_id":"23006","total_layer":250}}
@@ -314,7 +290,7 @@ The Printer deletes its timelapse videos oldest first, each with its picture, un
 {"camera":{"command":"ipcam_delete_oldest_timelapse","sequence_id":"23006","result":0}}
 ```
 
-The room after the deletions:
+The report of the room after the deletions:
 
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31010","device":{"cam":{"tl_free_kb":2097152,"tl_total_kb":7340032}}}}
@@ -322,47 +298,49 @@ The room after the deletions:
 
 ### Camera AI modules (`xcam`)
 
-AI detection settings use `xcam.xcam_control_set`.
+Sets one AI detector with `xcam.xcam_control_set`.\
+Client → Printer · Level 6, gated
+
+A Printer that has one of the detectors below MUST implement the command for it, and MUST report its state in `xcam` under its module name.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `module_name` | string | Yes | The detector, by its module name (table below) |
-| `control` | boolean | Yes (or `enable`) | Desired state |
-| `enable` | boolean | No | Legacy duplicate of `control`, which wins when both are present. The Slicer sends both, with the same value |
-| `print_halt` | boolean | No | Legacy. The Slicer always sends `true`, for older firmware; it carries no choice of the user's, and a Printer MAY ignore it |
-| `halt_print_sensitivity` | string | No | `low`, `medium` or `high` |
+| `control` | boolean | Yes, unless `enable` is present | The state to set |
+| `enable` | boolean | No | The same as `control`, which wins when both are present |
+| `print_halt` | boolean | No | Carries no setting |
+| `halt_print_sensitivity` | string | No | `low`, `medium` or `high`: the sensitivity of AI print monitoring. Left out, it stays as it is |
 
-The module names are the ones Bambu Studio and the Slicer send. A Printer reports each module's state in `xcam` under its module name.
+The command is gated per detector, by a capability flag ([Capability flags](04-status-reporting.md#capability-flags)) or a status field:
 
-| Module name | Detector |
-|---|---|
-| `printing_monitor` | AI print monitoring |
-| `spaghetti_detector` | Spaghetti detection |
-| `first_layer_inspector` | First-layer inspection |
-| `buildplate_marker_detector` | Build-plate marker detection |
-| `pileup_detector` | Purge-chute pile-up detection |
-| `clump_detector` | Nozzle-clumping detection |
-| `airprint_detector` | Air-printing detection |
+| Module name | Detector | Gate |
+|---|---|---|
+| `printing_monitor` | AI print monitoring | `support_ai_monitoring` `true` |
+| `spaghetti_detector` | Spaghetti detection | No signal offers it |
+| `first_layer_inspector` | First-layer inspection | `support_first_layer_inspect` `true` |
+| `buildplate_marker_detector` | Build-plate marker detection | `support_build_plate_marker_detect` `true`, or status `xcam.buildplate_marker_detector` present |
+| `pileup_detector` | Purge-chute pile-up detection | No signal offers it |
+| `clump_detector` | Nozzle-clumping detection | No signal offers it |
+| `airprint_detector` | Air-printing detection | No signal offers it |
 
-The Slicer sends `printing_monitor`, `first_layer_inspector` and `buildplate_marker_detector` to a Printer whose flags or status offer them ([Summary](05-commands.md#summary)); no OPCP signal offers the others.
+On success the Printer replies with `result` `0` and reports the detector's new state in `xcam`. **Errors:** `-19` for a detector the Printer does not have, and for a request with neither `control` nor `enable`.
 
 ```json
 {"xcam":{"command":"xcam_control_set","sequence_id":"23002","module_name":"printing_monitor","control":true,"enable":true,"print_halt":true,"halt_print_sensitivity":"medium"}}
 ```
 
-The Printer reports the module states in the `xcam` object of `push_status`. All fields are optional; the Slicer reads these:
+The Printer reports the detector states in the `xcam` object of `print.push_status`:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `printing_monitor` | boolean | No | AI print monitoring on or off |
-| `spaghetti_detector` | boolean | No | Legacy form of `printing_monitor`, read only when `printing_monitor` is absent |
-| `print_halt` | boolean | No | Legacy: with `spaghetti_detector`, `true` shows the sensitivity as `medium` |
-| `halt_print_sensitivity` | string | No | `low`, `medium` or `high` |
-| `first_layer_inspector` | boolean | No | First-layer inspection on or off |
-| `buildplate_marker_detector` | boolean | No | Build-plate marker detection on or off. Its presence also tells the Slicer the Printer has this detector: an `xcam` without it hides the option, so a Printer with the detector MUST send it in every `xcam` it sends |
-| `cfg` | integer | No | Bambu's bit field of detector states. The Slicer does not read it, and reads the fields above whatever it says; a client built on Bambu Studio's parser takes AI print monitoring from it instead of `printing_monitor`, so a Printer SHOULD omit it |
+| `printing_monitor` | boolean | With the detector | AI print monitoring on or off |
+| `spaghetti_detector` | boolean | No | Stands for `printing_monitor` in an `xcam` without that field |
+| `print_halt` | boolean | No | Where `spaghetti_detector` stands for `printing_monitor`, `true` means the sensitivity `medium` unless `halt_print_sensitivity` gives one |
+| `halt_print_sensitivity` | string | No | `low`, `medium` or `high`: the sensitivity of AI print monitoring |
+| `first_layer_inspector` | boolean | With the detector | First-layer inspection on or off |
+| `buildplate_marker_detector` | boolean | With the detector | Build-plate marker detection on or off. Its presence is also the detector's gate, so a Printer that has the detector MUST send it in every `xcam` it sends |
 
-A Printer MUST send each of these fields it reports with exactly the JSON type the table gives: a field of the wrong JSON type can stop a Slicer from reading the others.
+A Printer MUST send each of these fields it reports with exactly the JSON type the table gives: a receiver need not read an `xcam` past a field of the wrong type.
 
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31008","xcam":{"printing_monitor":true,"halt_print_sensitivity":"medium","first_layer_inspector":false}}}
@@ -370,16 +348,6 @@ A Printer MUST send each of these fields it reports with exactly the JSON type t
 
 ## Security considerations
 
-LAN endpoints are open. Anything that can reach a `streams` URL can watch the camera, and the Slicer sends no credentials. A Printer that needs access control must enforce it at the network level. It MUST NOT embed secrets in advertised URLs, because every client of the Printer reads `push_status`, and clients log and share the reports they receive ([Secrets in logs and reports](11-security.md#secrets-in-logs-and-reports)).
+Anything that can reach a `streams` URL can watch the camera: the stream endpoints ask for no credentials ([LAN playback](#lan-playback)), and their URLs carry none ([`streams` entries](#streams-entries)). This protocol defines no access control for them, and limiting who can reach them is left to the network.
 
-## Implementation checklist
-
-- [ ] Publish `ipcam.streams` in every full `push_status` while a stream is available, best first (`rtsp` > `http` > `http_snapshot`). Send `[]` in a diff to withdraw it.
-- [ ] Never advertise a URL with credentials or a loopback or unspecified host, and never a relative URL. Rewrite loopback hosts to the LAN address, and probe inferred URLs before advertising them.
-- [ ] Serve MJPEG as `multipart/x-mixed-replace` without authentication, at least 320 px wide, with the first frame within 5 s and no stall over 5 s.
-- [ ] Serve snapshots as one fresh image per request, tolerating an extra `_orca_frame` query parameter, at up to 5 requests per second.
-- [ ] Implement `camera.ipcam_record_set`, `camera.ipcam_resolution_set` and `camera.ipcam_cap_pic_set` for the settings your camera has, with standard acks and errors, and reflect the values in `ipcam`. Publish `ipcam.resolution_supported` if resolution can change, and `ipcam.cap_pic` only if you take print snapshots.
-- [ ] If you record timelapses (`support_timelapse` `true`): implement `camera.ipcam_timelapse`, answer the storage check from the storage as it is now with `is_enough` and `file_count`, delete the oldest videos only until the print's video fits, and report `device.cam.tl_free_kb` and `tl_total_kb`.
-- [ ] Implement `xcam.xcam_control_set` for your detectors and report each one's state in `xcam` under its module name; with the build-plate marker detector, send `buildplate_marker_detector` in every `xcam`, and leave out `cfg`.
-- [ ] Send every `ipcam` and `xcam` field with exactly the JSON type its table gives, for example `ipcam_dev` as the string `"1"`, never the number.
-- [ ] Report the camera's orientation as `ipcam.flip_h`, `ipcam.flip_v` and `ipcam.rotation`, defaults included, beside `streams` in every report that carries it and in a diff when it changes, and send the frames unturned.
+Print snapshots send pictures of the print off the LAN ([Camera control commands](#camera-control-commands)).

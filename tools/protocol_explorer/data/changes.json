@@ -1,8 +1,8 @@
 {
  "printers": {
   "A": {
-   "name": "Two tools, two boxes, one dries",
-   "text": "Box 0 has 4 slots, feeds tool 0, reads spool tags and dries filament; box 1 has 2 slots and feeds tool 1. Each tool has a spool holder and its own nozzle. The Printer reports ams_status.",
+   "name": "Two tools, two units, one dries",
+   "text": "Unit 0 has 4 slots, feeds tool 0, reads spool tags and dries filament; unit 1 has 2 slots and feeds tool 1. Each tool has an external slot and its own nozzle. The Printer reports ams_status.",
    "topology": {
     "tools": [
      {
@@ -182,7 +182,7 @@
   },
   "B": {
    "name": "Two tools and a nozzle rack",
-   "text": "No box. Tool 0 holds nozzle 0 and tool 1 holds nozzle 1; nozzles 2 and 3 wait in a rack.",
+   "text": "No unit. Tool 0 holds nozzle 0 and tool 1 holds nozzle 1; nozzles 2 and 3 wait in a rack.",
    "topology": {
     "tools": [
      {
@@ -270,8 +270,8 @@
    }
   },
   "C": {
-   "name": "One box behind a switch",
-   "text": "Box 0 reaches tool 0 or tool 1 through a switch, routed to tool 0 now. Tool 0 has its own spool holder's PLA loaded.",
+   "name": "One unit behind a switch",
+   "text": "Unit 0 reaches tool 0 or tool 1 through a filament track switch, routed to tool 0 now. Tool 0 has the PLA of its external slot loaded.",
    "topology": {
     "tools": [
      {
@@ -479,9 +479,9 @@
   {
    "key": "hms",
    "short": "hms",
-   "changed": "Sent whole: a health item came or went.",
+   "changed": "Sent whole: an HMS item came or went.",
    "whole": "Unchanged, but sent whole.",
-   "none": "Not sent: no health item came or went."
+   "none": "Not sent: no HMS item came or went."
   }
  ],
  "legend": {
@@ -493,10 +493,10 @@
   {
    "id": "slot-record",
    "group": "slots",
-   "title": "The user records a spool in a slot",
+   "title": "A spool is recorded in a slot",
    "printer": "A",
-   "summary": "The user picks red PETG for slot 2 of box 0, which was empty. The Printer stores the record, answers, and pushes the slot group.",
-   "client": "The Slicer replaces ams and vir_slot with the report's, and shows slot 2 from it, not from the reply. A record changed on the printer's own screen arrives the same way, without the request and the reply.",
+   "summary": "Red PETG is recorded for slot 2 of unit 0, which was empty. The Printer stores the record, answers, and publishes the slot group.",
+   "after": "ams and vir_slot are the report's now: slot 2 of unit 0 holds the red PETG. A record changed on the printer's own screen is reported the same way, without the request and the reply.",
    "links": [
     {
      "href": "06-filament.md#printams_filament_setting--write-a-slot-record",
@@ -509,10 +509,10 @@
    ],
    "steps": [
     {
-     "from": "slicer",
+     "from": "client",
      "kind": "command",
      "label": "print.ams_filament_setting",
-     "detail": "Addressed by ams_id and slot_id. A spool with a non-zero tag_uid is read-only.",
+     "detail": "Addressed by ams_id and slot_id. Gated by support_filament_slots.",
      "payload": {
       "print": {
        "command": "ams_filament_setting",
@@ -532,7 +532,7 @@
      "from": "printer",
      "kind": "reply",
      "label": "The reply: the slot as stored",
-     "detail": "The Slicer does not take the slot from the reply.",
+     "detail": "The complete slot as it is stored now (SHOULD). Status reports the record; the reply does not stand in for it.",
      "payload": {
       "print": {
        "command": "ams_filament_setting",
@@ -553,7 +553,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: the whole slot group",
-     "detail": "Only tray 2 changed, but the diff carries every unit with every tray and both spool holders.",
+     "detail": "Only tray 2 changed, but the diff carries every unit with every tray and both external slots.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -665,8 +665,8 @@
    "group": "slots",
    "title": "A tagged spool goes into a slot",
    "printer": "A",
-   "summary": "A spool with an RFID tag goes into slot 3 of box 0. The box reads tags on insertion (ams.insert_flag), so the Printer reports the read, then the spool.",
-   "client": "The Slicer has no material for slot 3 while it is read, then shows the tagged spool, whose record it treats as read-only because tag_uid is not zero.",
+   "summary": "A spool with an RFID tag goes into slot 3 of unit 0. The unit reads a tag on insertion (ams.insert_flag), so the Printer reports the read, then the spool.",
+   "after": "Slot 3 has no material information while its tag is read, then holds the tagged spool, whose tag_uid is not zero.",
    "links": [
     {
      "href": "06-filament.md#trays-amsamstray-and-vir_slot",
@@ -682,7 +682,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: tray 3 is being read",
-     "detail": "rfid_state \"reading\". The tray carries no tray_type or tray_info_idx, so there is no material information for it until the read ends.",
+     "detail": "rfid_state \"reading\". The tray carries no tray_type or tray_info_idx, so what the slot holds is unknown until the read ends.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -902,8 +902,8 @@
    "group": "slots",
    "title": "A spool is taken out of a slot",
    "printer": "A",
-   "summary": "Slot 0 of box 0 is emptied, and the Printer clears its record.",
-   "client": "The Slicer shows slot 0 as empty.",
+   "summary": "Slot 0 of unit 0 is emptied, and the Printer clears its record.",
+   "after": "Slot 0 is configured and empty.",
    "links": [
     {
      "href": "06-filament.md#empty-unknown-and-unconfigured-slots",
@@ -1026,8 +1026,8 @@
    "group": "slots",
    "title": "Filament is used during a print",
    "printer": "A",
-   "summary": "Tool 0 prints from slot 1 of box 0, and the spool's remaining filament drops from 21 % to 20 %.",
-   "client": "The Slicer replaces the slot group and shows 20 % left on slot 1.",
+   "summary": "Tool 0 prints from slot 1 of unit 0, and the spool's remaining filament drops from 21 % to 20 %.",
+   "after": "The slot group is replaced whole; slot 1 has 20 % left.",
    "links": [
     {
      "href": "06-filament.md#trays-amsamstray-and-vir_slot",
@@ -1153,10 +1153,10 @@
   {
    "id": "holder",
    "group": "slots",
-   "title": "The spool on a tool's holder changes",
+   "title": "The spool in an external slot changes",
    "printer": "A",
-   "summary": "On the printer's screen, the user records a black PETG spool on tool 1's spool holder, external slot 254.",
-   "client": "The Slicer replaces the slot group and shows the new spool on tool 1's holder.",
+   "summary": "On the printer's screen, a black PETG spool is recorded in tool 1's external slot, 254.",
+   "after": "The slot group is replaced whole; external slot 254, tool 1's, holds the new spool.",
    "links": [
     {
      "href": "06-filament.md#external-slots-vir_slot",
@@ -1284,8 +1284,8 @@
    "group": "loading",
    "title": "A slot is loaded into its tool",
    "printer": "A",
-   "summary": "The user loads slot 0 of box 0 into tool 0, which has slot 1 loaded. The Printer takes slot 1 out and slot 0 in, and reports each step.",
-   "client": "The Slicer shows the change running on tool 0 and its step from ams_status, then slot 0 as tool 0's filament. The slot group never moves: ams carries no active slot.",
+   "summary": "Slot 0 of unit 0 is loaded into tool 0, which has slot 1 loaded. The Printer takes slot 1 out and slot 0 in, and reports each step.",
+   "after": "device.extruder reported the change on tool 0, and ams_status its step; now tool 0's snow names slot 0. The slot group never moved: ams carries no active slot.",
    "links": [
     {
      "href": "06-filament.md#printams_change_filament--load-or-unload",
@@ -1302,10 +1302,10 @@
    ],
    "steps": [
     {
-     "from": "slicer",
+     "from": "client",
      "kind": "command",
      "label": "print.ams_change_filament",
-     "detail": "Load slot (0, 0) into tool 0. curr_temp and tar_temp are hints, the midpoints of the slots' ranges; the Printer heats to what its own records give.",
+     "detail": "Load slot (0, 0) into tool 0. curr_temp and tar_temp are hints, which a Printer MAY ignore and MUST NOT rely on for safety.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
@@ -1321,8 +1321,8 @@
     {
      "from": "printer",
      "kind": "reply",
-     "label": "The ack",
-     "detail": "Accepted; progress follows in status.",
+     "label": "The reply",
+     "detail": "Progress follows in status.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
@@ -1522,8 +1522,8 @@
    "group": "loading",
    "title": "A tool is unloaded",
    "printer": "A",
-   "summary": "The user unloads tool 1, which has its spool holder's ABS loaded.",
-   "client": "The Slicer shows the unload running on tool 1, then tool 1 with nothing loaded.",
+   "summary": "Tool 1 is unloaded, which has the ABS of its external slot loaded.",
+   "after": "device.extruder reported the unload on tool 1, and now nothing loaded in it.",
    "links": [
     {
      "href": "06-filament.md#printams_change_filament--load-or-unload",
@@ -1536,10 +1536,10 @@
    ],
    "steps": [
     {
-     "from": "slicer",
+     "from": "client",
      "kind": "command",
      "label": "print.ams_change_filament, slot_id 255",
-     "detail": "slot_id 255 marks an unload and extruder_id names the tool; ams_id carries no meaning. curr_temp and tar_temp are 210 on an unload.",
+     "detail": "slot_id 255 marks an unload and extruder_id names the tool; the value of ams_id is ignored.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
@@ -1555,8 +1555,8 @@
     {
      "from": "printer",
      "kind": "reply",
-     "label": "The ack",
-     "detail": "Accepted.",
+     "label": "The reply",
+     "detail": "Progress follows in status.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
@@ -1622,7 +1622,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: the unload is done",
-     "detail": "Tool 1's snow and star are the none value, and spre names its spool holder, the slot loaded before.",
+     "detail": "Tool 1's snow and star are the none value, and spre names its external slot, the slot loaded before.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -1664,8 +1664,8 @@
    "group": "loading",
    "title": "A load is refused",
    "printer": "A",
-   "summary": "A request asks to load slot 0 of box 1 into tool 0, but box 1 feeds tool 1 only.",
-   "client": "The Slicer shows the failure. Status does not change, so nothing is pushed.",
+   "summary": "A request asks to load slot 0 of unit 1 into tool 0, but unit 1 feeds tool 1 only.",
+   "after": "The reply reports the refusal. Status does not change, so nothing is published.",
    "links": [
     {
      "href": "06-filament.md#printams_change_filament--load-or-unload",
@@ -1678,10 +1678,10 @@
    ],
    "steps": [
     {
-     "from": "slicer",
+     "from": "client",
      "kind": "command",
      "label": "print.ams_change_filament",
-     "detail": "Box 1's feeds is [\"T1\"], so its slots cannot reach tool 0.",
+     "detail": "Unit 1's feeds is [\"T1\"], so its slots cannot reach tool 0.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
@@ -1713,10 +1713,10 @@
   {
    "id": "switch-route",
    "group": "loading",
-   "title": "A switch routes its box to another tool",
+   "title": "A switch routes its unit to another tool",
    "printer": "C",
-   "summary": "The user loads slot 2 of box 0 into tool 1. The box is routed to tool 0, so the Printer routes it to tool 1 first.",
-   "client": "The Slicer shows box 0 routed to tool 1 from the slot group, and the load from device.extruder and ams_status.",
+   "summary": "Slot 2 of unit 0 is loaded into tool 1. The unit is routed to tool 0, so the Printer routes it to tool 1 first.",
+   "after": "The slot group reports unit 0 routed to tool 1 in tool_now; device.extruder and ams_status reported the load.",
    "links": [
     {
      "href": "06-filament.md#units",
@@ -1729,10 +1729,10 @@
    ],
    "steps": [
     {
-     "from": "slicer",
+     "from": "client",
      "kind": "command",
      "label": "print.ams_change_filament",
-     "detail": "Tool 1 is in box 0's feeds, so the load is allowed.",
+     "detail": "Tool 1 is in unit 0's feeds, so the slot reaches it.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
@@ -1748,8 +1748,8 @@
     {
      "from": "printer",
      "kind": "reply",
-     "label": "The ack",
-     "detail": "Accepted.",
+     "label": "The reply",
+     "detail": "Progress follows in status.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
@@ -1907,10 +1907,10 @@
   {
    "id": "humidity",
    "group": "units",
-   "title": "Only a box's humidity changes",
+   "title": "Only a unit's humidity changes",
    "printer": "A",
-   "summary": "Box 0 gets damper: its humidity level drops from 3 to 2. No slot changes.",
-   "client": "The Slicer replaces the slot group with the report's. It never merges inside the group, so its copy always comes from one report.",
+   "summary": "Unit 0 gets damper: its humidity level drops from 3 to 2. No slot changes.",
+   "after": "The report's slot group replaces the one before it. A receiver never merges inside the group, so its copy always comes from one report.",
    "links": [
     {
      "href": "06-filament.md#the-slot-group",
@@ -2036,10 +2036,10 @@
   {
    "id": "drying",
    "group": "units",
-   "title": "A box dries its filament",
+   "title": "A unit dries its filament",
    "printer": "A",
-   "summary": "The user dries box 0's PLA at 55 °C for 8 hours. The Printer reports the drying in the box's entry of ams.",
-   "client": "The Slicer shows the drying state, the time left and the setting from the slot group. It offers to stop drying while dry_status is 1, 2 or 5.",
+   "summary": "Unit 0 dries its PLA at 55 °C for 8 hours. The Printer reports the drying in the unit's entry of ams.",
+   "after": "The unit's entry of ams reported the drying state, the time left and the setting. Drying has ended.",
    "links": [
     {
      "href": "06-filament.md#printams_filament_drying--dry-a-unit",
@@ -2052,10 +2052,10 @@
    ],
    "steps": [
     {
-     "from": "slicer",
+     "from": "client",
      "kind": "command",
      "label": "print.ams_filament_drying",
-     "detail": "Box 0 dries (dryer true in its topology) and the manifest has support_remote_dry. 55 °C is within its 45 to 65 °C.",
+     "detail": "Gated by support_remote_dry, for a unit whose dryer is true in the topology. 55 °C is within unit 0's 45 to 65 °C.",
      "payload": {
       "print": {
        "command": "ams_filament_drying",
@@ -2075,8 +2075,8 @@
     {
      "from": "printer",
      "kind": "reply",
-     "label": "The ack",
-     "detail": "Sent once the start command was successfully sent to the firmware.",
+     "label": "The reply",
+     "detail": "Sent once the start was successfully sent to the firmware.",
      "payload": {
       "print": {
        "command": "ams_filament_drying",
@@ -2206,7 +2206,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: heating, 8 hours to go",
-     "detail": "dry_status 2 with dry_sub_status 1, heating, and dry_time 480 minutes. No reason holds now, so dry_sf_reason is left out, and the receiver, which replaces the group whole, drops it.",
+     "detail": "dry_status 2 with dry_sub_status 1, heating, and dry_time 480 minutes. No reason holds now, so dry_sf_reason is left out and is gone, because the group is replaced whole.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -2322,7 +2322,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: dehumidifying, 5 hours to go",
-     "detail": "dry_sub_status 2, and the box is drier: humidity level 4.",
+     "detail": "dry_sub_status 2, and the unit is drier: humidity level 4.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -2662,10 +2662,10 @@
   {
    "id": "box-settings",
    "group": "units",
-   "title": "The user changes the boxes' settings",
+   "title": "The units' settings change",
    "printer": "A",
-   "summary": "The user turns on reading tags at power-on and estimating the remaining filament.",
-   "client": "The Slicer shows the settings the report carries, not the ones it sent.",
+   "summary": "Reading tags at power-on and estimating the remaining filament are turned on.",
+   "after": "The report carries the settings as they are now; they, not the request's values, are the state.",
    "links": [
     {
      "href": "06-filament.md#box-control-and-maintenance-commands",
@@ -2678,10 +2678,10 @@
    ],
    "steps": [
     {
-     "from": "slicer",
+     "from": "client",
      "kind": "command",
      "label": "print.ams_user_setting",
-     "detail": "ams_id -1 means all boxes.",
+     "detail": "ams_id -1 means every unit.",
      "payload": {
       "print": {
        "command": "ams_user_setting",
@@ -2696,8 +2696,8 @@
     {
      "from": "printer",
      "kind": "reply",
-     "label": "The ack",
-     "detail": "The plain ack.",
+     "label": "The reply",
+     "detail": "A plain ack.",
      "payload": {
       "print": {
        "command": "ams_user_setting",
@@ -2820,10 +2820,10 @@
   {
    "id": "plug-in",
    "group": "units",
-   "title": "A box is plugged in",
+   "title": "A unit is plugged in",
    "printer": "A",
-   "summary": "A third box is plugged in on tool 1. The Printer gives it id 2, the lowest that is not reserved.",
-   "client": "The Slicer replaces its manifest, then reads the report's slots against the new topology and shows box 2 with its controls. Id 2 names the same unit for as long as its topology entry carries the same sn.",
+   "summary": "A third unit is plugged in on tool 1. The Printer gives it id 2.",
+   "after": "The pushed manifest replaced the one before it, and the report's slots are read against the new topology. Id 2 names the same unit for as long as its topology entry carries the same sn.",
    "links": [
     {
      "href": "06-filament.md#topology-changes",
@@ -2843,7 +2843,7 @@
      "from": "printer",
      "kind": "manifest",
      "label": "The new manifest, pushed",
-     "detail": "info.get_capabilities with result 0 and no sequence_id, because no request asked for it. It goes out before any status shows box 2.",
+     "detail": "info.get_capabilities with result 0 and no sequence_id, because no request asked for it. It goes out before any status shows unit 2.",
      "payload": {
       "info": {
        "command": "get_capabilities",
@@ -2912,8 +2912,8 @@
     {
      "from": "printer",
      "kind": "report",
-     "label": "push_status: the slot group with box 2",
-     "detail": "The whole slot group, box 2 included.",
+     "label": "push_status: the slot group with unit 2",
+     "detail": "The whole slot group, unit 2 included.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -3064,10 +3064,10 @@
   {
    "id": "unplug",
    "group": "units",
-   "title": "A box is unplugged",
+   "title": "A unit is unplugged",
    "printer": "A",
-   "summary": "Box 1 is unplugged. This Printer keeps the box in its topology, so it sends no new manifest.",
-   "client": "The Slicer shows box 1 as absent: in the topology, not in ams.ams[]. Its slots are not offered until it comes back.",
+   "summary": "Unit 1 is unplugged. This Printer keeps the unit in its topology, so it sends no new manifest.",
+   "after": "Unit 1 is absent now: in the topology, not in ams.ams[].",
    "links": [
     {
      "href": "06-filament.md#units",
@@ -3082,8 +3082,8 @@
     {
      "from": "printer",
      "kind": "report",
-     "label": "push_status: the slot group without box 1",
-     "detail": "ams.ams[] no longer lists box 1. The receiver replaces the group whole, so the box is gone from its copy.",
+     "label": "push_status: the slot group without unit 1",
+     "detail": "ams.ams[] no longer lists unit 1. The group is replaced whole, so the unit is gone from the receiver's copy.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -3172,8 +3172,8 @@
    "group": "nozzles",
    "title": "A different nozzle is fitted to a tool",
    "printer": "A",
-   "summary": "Tool 1's 0.4 mm nozzle is replaced by hand with a 0.6 mm brass one, and the Printer learns of it, for example from its screen. Its nozzles stay on their tools, so nozzle 1 is tool 1's.",
-   "client": "The Slicer shows 0.6 mm brass on tool 1.",
+   "summary": "Tool 1's 0.4 mm nozzle is replaced by hand with a 0.6 mm brass one, and the Printer learns of it, for example from its screen. Tool 1's hnow is 1, so its nozzle is nozzle 1.",
+   "after": "Nozzle 1, tool 1's, is 0.6 mm brass.",
    "links": [
     {
      "href": "04-status-reporting.md#nozzle-status",
@@ -3218,7 +3218,7 @@
    "title": "A tool swaps nozzles from its rack",
    "printer": "B",
    "summary": "Tool 1 puts nozzle 1 back in the rack and takes nozzle 3, the 0.6 mm one.",
-   "client": "The Slicer looks tool 1's hnow up in the device.nozzle it holds and shows 0.6 mm HS00 on tool 1.",
+   "after": "Tool 1's hnow names nozzle 3 of the device.nozzle list last sent: 0.6 mm HS00.",
    "links": [
     {
      "href": "04-status-reporting.md#tool-status",
@@ -3234,7 +3234,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: tool 1 has no nozzle",
-     "detail": "Tool 1's info drops bit 3, from 8 to 0: no nozzle is mounted, so a client ignores its hnow. Only device.extruder changed.",
+     "detail": "Tool 1's info drops bit 3, from 8 to 0: no nozzle is mounted, so its hnow carries nothing. Only device.extruder changed.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -3313,8 +3313,8 @@
    "group": "nozzles",
    "title": "A spare nozzle is taken out of the rack",
    "printer": "B",
-   "summary": "The user takes nozzle 2 out of the rack.",
-   "client": "The Slicer replaces its nozzle list. Each tool's hnow still names the same nozzle, so nothing on the tools changes.",
+   "summary": "Nozzle 2 is taken out of the rack.",
+   "after": "The report's nozzle list replaced the one before it. Each tool's hnow still names the same nozzle, so nothing on the tools changed.",
    "links": [
     {
      "href": "04-status-reporting.md#nozzle-status",
@@ -3363,8 +3363,8 @@
    "group": "errors",
    "title": "A slot runs out during a print",
    "printer": "A",
-   "summary": "Tool 0 prints from box 0's slot 1, which runs out. The Printer pauses the job and reports the condition and a health item that name the box and the slot; the user loads new filament and resumes.",
-   "client": "The Slicer reads print_error 0x07008011: module 07, unit 00 (box 0), level 8 (a warning), condition 011. It looks up 07008011 and 0700200000020001, with the box and slot bytes set to 00, and fills {box} and {slot} from the codes: “Box 0 slot 1 has run out of filament.” print_error 0 and hms [] clear both.",
+   "summary": "Tool 0 prints from unit 0's slot 1, which runs out. The Printer pauses the job and reports the condition and an HMS item that name the unit and the slot; then new filament is loaded and the job resumed.",
+   "after": "print_error 0 and hms [] cleared both. The catalogue's entries 07008011 and 0700200000020001 carry 00 in the bytes that name a unit and a slot, and name them with {box} and {slot}.",
    "links": [
     {
      "href": "14-error-identifiers.md#boxes-and-slots",
@@ -3383,8 +3383,8 @@
     {
      "from": "printer",
      "kind": "report",
-     "label": "push_status: PAUSE, print_error and a health item",
-     "detail": "print_error 117473297 is 0x07008011: box 0 in the unit byte. The health item's attr 117448705 is 0x07002001: box 0 in the number byte, part 0x20 (the slot), slot_id 1 in the last byte. hms is sent whole.",
+     "label": "push_status: PAUSE, print_error and an HMS item",
+     "detail": "print_error 117473297 is 0x07008011: module 07, unit 0 in the unit byte, level 8 (a warning), condition 011. The HMS item's attr 117448705 is 0x07002001: unit 0 in the unit byte, part 0x20 (the slot), slot_id 1 in the last byte. hms is sent whole.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -3402,15 +3402,15 @@
      }
     },
     {
-     "from": "slicer",
+     "from": "client",
      "kind": "command",
      "label": "print.resume with err",
-     "detail": "The user loaded new filament and chose Resume in the error dialog. err carries the code in decimal.",
+     "detail": "print.resume answers the condition in print_error: err carries its code as a string of decimal digits.",
      "payload": {
       "print": {
        "command": "resume",
        "sequence_id": "20071",
-       "param": "",
+       "param": "reserve",
        "err": "117473297",
        "job_id": ""
       }
@@ -3420,7 +3420,7 @@
      "from": "printer",
      "kind": "reply",
      "label": "The reply, result 0",
-     "detail": "The firmware resumed the job.",
+     "detail": "The resume was successfully sent to the firmware; RUNNING follows in status.",
      "payload": {
       "print": {
        "command": "resume",
@@ -3433,7 +3433,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: RUNNING, condition and item cleared",
-     "detail": "print_error 0 and hms [] clear what the Slicer shows.",
+     "detail": "print_error 0 and hms [] clear the condition and the item.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -3450,10 +3450,10 @@
   {
    "id": "too-warm",
    "group": "errors",
-   "title": "A load is refused: the box is too warm",
+   "title": "A load is refused: the unit is too warm",
    "printer": "A",
-   "summary": "Box 0 has just dried its filament and is still at 52 °C. A request to load its slot 0 into tool 0 is refused with a notice that names the box.",
-   "client": "The Slicer looks up 0700D001, the unit byte set to 00, fills {box} with box 0 from the code, and shows “Box 0 is above the selected filament's softening temperature”, naming soft_temp 45 °C. Level D is a notice, so a notification will do. print_error does not change.",
+   "summary": "Unit 0 has just dried its filament and is still at 52 °C. A request to load its slot 0 into tool 0 is refused with a notice that names the unit.",
+   "after": "Nothing moved, and print_error did not change. The catalogue's entry 0700D001 names the unit with {box}, and soft_temp gives 45 °C.",
    "links": [
     {
      "href": "14-error-identifiers.md#temperature-notifications",
@@ -3468,8 +3468,8 @@
     {
      "from": "printer",
      "kind": "report",
-     "label": "push_status: box 0 at 52 °C",
-     "detail": "Only box 0's temperature changed, but the slot group goes whole.",
+     "label": "push_status: unit 0 at 52 °C",
+     "detail": "Only unit 0's temperature changed, but the slot group goes whole.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -3575,10 +3575,10 @@
      }
     },
     {
-     "from": "slicer",
+     "from": "client",
      "kind": "command",
      "label": "print.ams_change_filament",
-     "detail": "Load box 0's slot 0, black PLA, into tool 0.",
+     "detail": "Load unit 0's slot 0, black PLA, into tool 0.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
@@ -3595,7 +3595,7 @@
      "from": "printer",
      "kind": "reply",
      "label": "The reply: −19 with err_code 0700D001",
-     "detail": "err_code 117493761 is 0x0700D001: module 07, box 0 in the unit byte, level D (a notice). soft_temp gives the temperature to wait for. The reply does not set print_error.",
+     "detail": "err_code 117493761 is 0x0700D001: module 07, unit 0 in the unit byte, level D (a notice). soft_temp is the filament's softening temperature. The reply does not set print_error.",
      "payload": {
       "print": {
        "command": "ams_change_filament",
@@ -3613,8 +3613,8 @@
    "group": "errors",
    "title": "The firmware shuts down, with the Printer's own text",
    "printer": "A",
-   "summary": "The firmware below the Printer's host shuts down. The Printer reports a condition with its own text and a health item, neither of which names a box; then the firmware comes back.",
-   "client": "The Slicer looks up 03004803 and 0300000000020802. Their texts name no box or slot, so the 00 bytes carry nothing. It shows the Printer's message beside the catalogue's words. The text clears with its condition.",
+   "summary": "The firmware shuts down. The Printer reports a condition with its own text and an HMS item, neither of which names a unit; then the firmware comes back.",
+   "after": "The condition, its text and the item are cleared. The catalogue's entries 03004803 and 0300000000020802 name no unit or slot, so the 00 bytes carry nothing.",
    "links": [
     {
      "href": "04-status-reporting.md#errors",
@@ -3629,8 +3629,8 @@
     {
      "from": "printer",
      "kind": "report",
-     "label": "push_status: print_error, message and a health item",
-     "detail": "print_error 50350083 is 0x03004803: module 03, the motion controller, level 4 (an error). message is the firmware's own words. The health item 0x03000000 / 0x00020802 is serious.",
+     "label": "push_status: print_error, message and an HMS item",
+     "detail": "print_error 50350083 is 0x03004803: module 03, the motion controller, level 4 (an error). message is the Printer's own text for the condition, here the words the firmware gave. The HMS item 0x03000000 / 0x00020802 is serious.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -3685,7 +3685,7 @@
    ]
   },
   {
-   "html": "The Slicer updates a slot, a box setting or a drying from the status report, not from the reply to the command.",
+   "html": "A slot record, a unit setting and a drying are reported in status: the slot group goes out after each change, and the reply to the command does not stand in for it.",
    "links": [
     {
      "href": "06-filament.md#delivery-rules",
@@ -3716,7 +3716,7 @@
    ]
   },
   {
-   "html": "When the topology changes, for example when a unit is plugged in, the Printer pushes its new manifest before the slot group that shows the change. A Printer may instead keep an unplugged unit in its topology, which a client then reads as absent.",
+   "html": "When the topology changes, for example when a unit is plugged in, the Printer pushes its new manifest before the slot group that shows the change. When a unit is unplugged, a Printer MAY instead keep it in its topology and leave it out of <code>ams.ams[]</code>, which means that the unit is absent now.",
    "links": [
     {
      "href": "06-filament.md#topology-changes",

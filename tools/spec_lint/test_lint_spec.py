@@ -481,9 +481,63 @@ class Implementations(LintCase):
         self.write("spec/01-one.md", "# One\n\n## First rule\n\nText.\n")
         self.assertEqual(self.problems(also=["requirements.md"]), [])
 
-    def test_the_readme_may_name_the_implementations(self):
+    def test_the_readme_is_checked_like_a_chapter(self):
         self.write("spec/README.md", "# Spec\n\n## Implementations\n\nOrcaSonar implements the Printer role.\n")
+        self.assert_one_problem(self.problems(), "names an implementation")
+
+
+class RoleName(LintCase):
+    """The client role is called Client; `Slicer` is not a role."""
+
+    def one_chapter(self, body):
+        self.write("spec/01-one.md", "# One\n\n## First rule\n\n" + body + "\n")
+        return self.problems()
+
+    def test_the_role_name_is_reported_wherever_a_chapter_uses_it(self):
+        for body in ("The Slicer MUST send it.",
+                     "Slicers send it.",
+                     "### Request (Slicer \u2192 Printer)",
+                     "| Direction |\n|---|\n| Slicer to Printer |",
+                     "The value is `Slicer`.",
+                     "```mermaid\nsequenceDiagram\n    participant Slicer\n```",
+                     '```json\n{"from": "Slicer"}\n```',
+                     "<details>\n<summary>What the Slicer sends</summary>\n\nText.\n\n</details>"):
+            with self.subTest(body=body):
+                self.assert_one_problem(self.one_chapter(body), "names a role that the protocol does not have")
+
+    def test_every_use_on_a_line_is_reported_with_its_line_number(self):
+        problems = self.one_chapter("Text.\n\nThe Slicer asks and the Slicer waits.")
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(all(p.startswith("01-one.md:7: ") for p in problems), problems)
+
+    def test_the_kind_of_program_and_wire_values_are_accepted(self):
+        for body in ("A Client is any program, such as a slicer.", "The type is `urn:orcaslicer-org:device:orcasonar`."):
+            with self.subTest(body=body):
+                self.assertEqual(self.one_chapter(body), [])
+
+    def test_a_program_name_that_ends_in_the_word_is_accepted(self):
+        self.write("spec/01-discovery.md", "# Discovery\n\n## Scope\n\nOrcaSlicer keeps the registry of model ids.\n")
         self.assertEqual(self.problems(), [])
+
+    def test_a_web_page_in_the_folder_is_checked_too(self):
+        self.write("spec/explorer.html", "<p>OrcaSlicer</p>\n<script>const s = '" + "x" * 500 + " The Slicer reads it. " + "y" * 500 + "';</script>\n")
+        problems = self.problems()
+        self.assert_one_problem(problems, "The Slicer reads it.")
+        self.assertTrue(problems[0].startswith("explorer.html:2: "), problems)
+        self.assertLess(len(problems[0]), 300)
+
+    def test_the_text_a_file_allows_is_accepted_in_that_file_alone(self):
+        text = "The label reads `Slicer version`.\n"
+        self.write("spec/01-one.md", "# One\n\n## First rule\n\n" + text)
+        self.write("spec/02-two.md", "# Two\n\n## Second rule\n\n" + text)
+        with mock.patch.dict(lint_spec.ALLOW, {"02-two.md": {"Slicer version": "a label"}}):
+            problems = self.problems()
+        self.assert_one_problem(problems, "names a role that the protocol does not have")
+        self.assertTrue(problems[0].startswith("01-one.md:5: "), problems)
+
+    def test_a_file_outside_the_folder_may_use_the_word(self):
+        self.write("requirements.md", "# Requirements\n\nThe Slicer reads it ([First rule](spec/01-one.md#first-rule)).\n")
+        self.assertEqual(self.problems(also=["requirements.md"]), [])
 
 
 class CommandLine(LintCase):
