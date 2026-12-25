@@ -1,11 +1,11 @@
 {
- "lede": "Every MQTT command of the specification's command summary, in its order, then the HTTP routes, the answer to a failed transfer and the camera streams, each with the level it belongs to and what enables a gated one. The SSDP datagrams and the WebSocket upgrade are not listed here: the Discovery and Connect flows show them. Open a row to see the request and reply on the wire.",
+ "lede": "Every MQTT command of the specification's command summary, in its order, then the HTTP routes, the answer to a failed transfer and the camera streams, each with its level and its gate. The SSDP datagrams and the WebSocket upgrade are not listed here: the Discovery and Connect flows show them. Open a row to see the request and reply on the wire.",
  "items": [
   {
    "name": "pushing.pushall",
    "group": "Session",
-   "dir": "Slicer → Printer",
-   "purpose": "Asks for one full status snapshot",
+   "dir": "Client → Printer",
+   "purpose": "Asks for a full snapshot",
    "req": {
     "pushing": {
      "command": "pushall",
@@ -23,6 +23,7 @@
      "print_percent": 0,
      "print_remain_time": 0,
      "print_error": 0,
+     "hms": [],
      "nozzle_temper": 24.2,
      "nozzle_target_temper": 0,
      "bed_temper": 23.9,
@@ -54,15 +55,8 @@
      },
      "sdcard": true,
      "support_send_to_sd": true,
-     "topology": {
-      "tools": [
-       {
-        "id": "T0",
-        "part_fan": true
-       }
-      ],
-      "material_units": []
-     },
+     "homed_axes": "",
+     "home_state": "idle",
      "ams": {
       "ams": []
      },
@@ -72,13 +66,15 @@
        "tray_type": "",
        "tray_info_idx": "",
        "tray_color": "00000000",
+       "nozzle_temp_min": "0",
+       "nozzle_temp_max": "0",
        "tag_uid": "0000000000000000"
       }
      ]
     },
     "t_utc": 1794816000000
    },
-   "notes": "Answered by a full <code>print.push_status</code> (<code>msg</code> 0) with the Printer's own <code>sequence_id</code>, not by an ack. Never served from a duplicate cache.",
+   "notes": "Answered by a full <code>print.push_status</code> (<code>msg</code> 0) under the Printer's own <code>sequence_id</code>, not by a reply, and always from the current state.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",
@@ -88,8 +84,8 @@
   {
    "name": "info.get_version",
    "group": "Session",
-   "dir": "Slicer → Printer",
-   "purpose": "Reports firmware and hardware module versions",
+   "dir": "Client → Printer",
+   "purpose": "Returns the Printer's modules with their software and hardware versions",
    "req": {
     "info": {
      "command": "get_version",
@@ -118,7 +114,7 @@
      ]
     }
    },
-   "notes": "Give every module a non-empty <code>sw_ver</code>, and an <code>sn</code> on every module except <code>ota</code> and <code>xm</code>, or a client may request it again.",
+   "notes": "The main firmware is the module <code>ota</code>. Every module has a non-empty <code>sw_ver</code>.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",
@@ -128,8 +124,8 @@
   {
    "name": "info.get_capabilities",
    "group": "Session",
-   "dir": "Slicer → Printer",
-   "purpose": "Returns the capability manifest: the features as flags and the printer-wide fans",
+   "dir": "Client → Printer",
+   "purpose": "Returns the capability manifest: the features as flags, and the hardware as the topology",
    "req": {
     "info": {
      "command": "get_capabilities",
@@ -149,11 +145,20 @@
        "support_fms": false,
        "support_filament_mapping": false,
        "support_send_to_sd": true
+      },
+      "topology": {
+       "tools": [
+        {
+         "id": "T0",
+         "part_fan": true
+        }
+       ],
+       "material_units": []
       }
      }
     }
    },
-   "notes": "The Slicer gates the optional commands on the manifest's flags, such as <code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code>, <code>support_remote_dry</code> and <code>support_air_purification</code>; the manifest lists no commands. Should validate against the message schema; never served from a cache.",
+   "notes": "The Printer also publishes the manifest unasked, whenever it changes. The manifest lists no commands: its flags, its topology and its <code>extensions</code> gate them. Answered <code>-1</code> when the Printer cannot build it.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",
@@ -163,8 +168,8 @@
   {
    "name": "print.push_status",
    "group": "Session",
-   "dir": "Printer → Slicer",
-   "purpose": "The status stream: a full snapshot (msg 0) or a diff (msg 1)",
+   "dir": "Printer → Client",
+   "purpose": "The status report: a full snapshot (msg 0) or a diff (msg 1)",
    "req": {
     "print": {
      "command": "push_status",
@@ -174,7 +179,7 @@
     }
    },
    "res": null,
-   "notes": "Carries the Printer's own <code>sequence_id</code> (normally the next value of one counter, <code>30000</code>–<code>999999999</code>; the idle keep-alive carries none) and never a <code>result</code>. A diff carries only changed fields, arrays whole. Answer an inbound one with <code>result</code> -19.",
+   "notes": "Carries the Printer's own <code>sequence_id</code>, except in the idle keep-alive, and never a <code>result</code>. A diff carries only changed fields, arrays whole. One that is sent to the Printer is answered <code>-19</code>.",
    "level": "2",
    "levelName": "2 · Connected",
    "gate": "",
@@ -184,15 +189,15 @@
   {
    "name": "event.client.connected",
    "group": "Session",
-   "dir": "Printer → Slicer",
-   "purpose": "Announces that the Printer service is available",
+   "dir": "Printer → Client",
+   "purpose": "Says that the Printer is online",
    "req": {
     "event": {
      "event": "client.connected"
     }
    },
    "res": null,
-   "notes": "Optional. No <code>command</code> and no <code>sequence_id</code>. Any message marks the printer online.",
+   "notes": "An event names an <code>event</code> and has no <code>command</code> and no <code>sequence_id</code>. The Printer is online from any sign of life, not only from this event.",
    "level": "2",
    "levelName": "2 · Connected (optional)",
    "gate": "",
@@ -202,15 +207,15 @@
   {
    "name": "event.client.disconnected",
    "group": "Session",
-   "dir": "Printer → Slicer",
-   "purpose": "Announces an orderly shutdown, so the Slicer marks the printer offline",
+   "dir": "Printer → Client",
+   "purpose": "Says that the Printer is going offline",
    "req": {
     "event": {
      "event": "client.disconnected"
     }
    },
    "res": null,
-   "notes": "Optional. Publish it before an orderly shutdown. The next message of any kind marks the printer online again.",
+   "notes": "A Printer SHOULD publish it before an orderly shutdown. The Printer is online again from its next sign of life.",
    "level": "2",
    "levelName": "2 · Connected (optional)",
    "gate": "",
@@ -220,7 +225,7 @@
   {
    "name": "print.pause",
    "group": "Print control",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Pauses the running job",
    "req": {
     "print": {
@@ -236,7 +241,7 @@
      "result": 0
     }
    },
-   "notes": "Reply, then report <code>gcode_state</code> <code>PAUSE</code>. Outside <code>RUNNING</code> there is nothing to act on: change nothing; the command SHOULD be answered <code>result</code> -19 and a <code>reason</code>.",
+   "notes": "<code>gcode_state</code> becomes <code>PAUSE</code> once the job has paused. Outside <code>RUNNING</code> there is nothing to act on: the command changes nothing, and the Printer SHOULD answer it <code>-19</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -246,7 +251,7 @@
   {
    "name": "print.resume",
    "group": "Print control",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Resumes a paused job",
    "req": {
     "print": {
@@ -262,7 +267,7 @@
      "result": 0
     }
    },
-   "notes": "Reply at once, then report <code>RUNNING</code> when the firmware has resumed, which can take minutes. Outside <code>PAUSE</code>, change nothing and answer <code>result</code> -19. Sent to handle a device error, it also carries the error code in <code>err</code>.",
+   "notes": "<code>gcode_state</code> becomes <code>RUNNING</code> once the job has resumed, which can take minutes. Outside <code>PAUSE</code> there is nothing to act on: the command changes nothing and SHOULD be answered <code>-19</code>. <code>err</code> names the device condition the command answers.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -272,8 +277,8 @@
   {
    "name": "print.stop",
    "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Cancels the running or paused job",
+   "dir": "Client → Printer",
+   "purpose": "Cancels the job in progress",
    "req": {
     "print": {
      "command": "stop",
@@ -289,7 +294,7 @@
      "result": 0
     }
    },
-   "notes": "Reply, then report cancellation using the source's representation. Ignore <code>job_id</code>.",
+   "notes": "The job ends as <code>FAILED</code> with <code>print_error</code> <code>0x0300400C</code>, the cancel code. <code>err</code> names the device condition the command answers. The Printer ignores <code>job_id</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -299,7 +304,7 @@
   {
    "name": "print.emergency_stop",
    "group": "Print control",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Stops the printer at once",
    "req": {
     "print": {
@@ -314,7 +319,7 @@
      "result": 0
     }
    },
-   "notes": "No request fields. Stop the firmware ahead of queued commands and any running script, past any command rate limit; a running job never makes it refuse. Answer -6020 while the firmware is not connected. Every Printer implements it, so a client that offers an emergency stop sends this command.",
+   "notes": "No request fields. The Printer SHOULD act on it ahead of every command it has not finished, a running script included, SHOULD exempt it from the bounds that hold for other commands, and MUST NOT refuse it because a job is in progress. Sent as a line of <code>print.gcode_line</code>, an emergency stop has none of these guarantees.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -324,8 +329,8 @@
   {
    "name": "print.clean_print_error",
    "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Clears the current print error after the user dismisses it",
+   "dir": "Client → Printer",
+   "purpose": "Asks the Printer to clear the device condition in print_error",
    "req": {
     "print": {
      "command": "clean_print_error",
@@ -341,18 +346,18 @@
      "result": 0
     }
    },
-   "notes": "Sent to handle a device error, together with <code>system.uiop</code>.",
+   "notes": "<code>print_error</code> names the condition, as the integer that status carries.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
+   "gate": "",
    "anchor": "05-commands.md#printclean_print_error",
-   "gateNote": ""
+   "gateNote": "Answers a device condition in status <code>print_error</code>, <a href=\"05-commands.md#error-dialog\">Error dialog</a>"
   },
   {
    "name": "print.idle_ignore",
    "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Dismisses a device error while idle",
+   "dir": "Client → Printer",
+   "purpose": "Dismisses a device condition while idle",
    "req": {
     "print": {
      "command": "idle_ignore",
@@ -368,23 +373,23 @@
      "result": 0
     }
    },
-   "notes": "Sent to handle a device error. <code>err</code> is the error code as a decimal string; <code>type</code> is always 0.",
+   "notes": "<code>err</code> names the condition as a string of decimal digits. <code>type</code> <code>0</code>, the only value, asks not to be told of it again.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
+   "gate": "",
    "anchor": "05-commands.md#printidle_ignore--printignore",
-   "gateNote": ""
+   "gateNote": "Answers a device condition in status <code>print_error</code>, <a href=\"05-commands.md#error-dialog\">Error dialog</a>"
   },
   {
    "name": "print.ignore",
    "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Dismisses a device error during a job",
+   "dir": "Client → Printer",
+   "purpose": "Dismisses a device condition during a job",
    "req": {
     "print": {
      "command": "ignore",
      "sequence_id": "20039",
-     "err": "50348044",
+     "err": "50348038",
      "param": "reserve"
     }
    },
@@ -395,18 +400,18 @@
      "result": 0
     }
    },
-   "notes": "Sent to handle a device error, with <code>param</code> <code>\"reserve\"</code> and the decimal error code in <code>err</code>. Ignore <code>job_id</code> when present.",
+   "notes": "<code>err</code> names the condition as a string of decimal digits. <code>param</code> <code>\"reserve\"</code> has no meaning, and the Printer ignores <code>job_id</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
+   "gate": "",
    "anchor": "05-commands.md#printidle_ignore--printignore",
-   "gateNote": ""
+   "gateNote": "Answers a device condition in status <code>print_error</code>, <a href=\"05-commands.md#error-dialog\">Error dialog</a>"
   },
   {
    "name": "system.uiop",
    "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Closes a dialog on the printer's screen",
+   "dir": "Client → Printer",
+   "purpose": "Says that the dialog on a device condition was closed at the Client",
    "req": {
     "system": {
      "command": "uiop",
@@ -425,23 +430,23 @@
      "result": 0
     }
    },
-   "notes": "Sent with <code>print.clean_print_error</code>. Here <code>err</code> is 8 hex digits, not decimal.",
+   "notes": "Here <code>err</code> is 8 upper-case hexadecimal digits, not decimal.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>: sent when the user dismisses the error",
+   "gate": "",
    "anchor": "05-commands.md#systemuiop",
-   "gateNote": ""
+   "gateNote": "Answers a device condition in status <code>print_error</code>, <a href=\"05-commands.md#error-dialog\">Error dialog</a>"
   },
   {
    "name": "print.buzzer_ctrl",
    "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Silences the buzzer",
+   "dir": "Client → Printer",
+   "purpose": "Silences or sounds the buzzer",
    "req": {
     "print": {
      "command": "buzzer_ctrl",
      "sequence_id": "20035",
-     "mode": 0
+     "ctrl": "stop"
     }
    },
    "res": {
@@ -451,17 +456,17 @@
      "result": 0
     }
    },
-   "notes": "The Slicer sends only the silence form, <code>mode</code> 0, from an error dialog. A Printer without a buzzer answers -19.",
+   "notes": "<code>ctrl</code> is <code>\"start\"</code> or <code>\"stop\"</code>; absent means <code>\"stop\"</code>. <code>mode</code> has no meaning. A Printer without a buzzer answers <code>-19</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>print_error</code> &gt; 0 and not the cancel code <code>0x0300400C</code>, for a code whose actions the client knows (Error dialog)",
+   "gate": "",
    "anchor": "05-commands.md#printbuzzer_ctrl",
    "gateNote": ""
   },
   {
    "name": "print.set_bed_temp",
    "group": "Motion and heat",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Sets the bed target temperature",
    "req": {
     "print": {
@@ -477,7 +482,7 @@
      "result": 0
     }
    },
-   "notes": "<code>temp</code> is in °C; 0 turns the heater off.",
+   "notes": "<code>temp</code> is in °C; <code>0</code> turns the heater off.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -487,7 +492,7 @@
   {
    "name": "print.set_nozzle_temp",
    "group": "Motion and heat",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Sets a nozzle target temperature",
    "req": {
     "print": {
@@ -504,7 +509,7 @@
      "result": 0
     }
    },
-   "notes": "<code>extruder_index</code> is optional: absent means the tool that is current when the command runs (tool 0 on a Printer with more than 15 tools). The Slicer always sends it.",
+   "notes": "<code>target_temp</code> is in °C; <code>0</code> turns the heater off. Without <code>extruder_index</code> the command means the tool that is current when it runs, or tool 0 on a Printer with more tools than it can report.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -514,7 +519,7 @@
   {
    "name": "print.set_ctt",
    "group": "Motion and heat",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Sets the chamber target temperature",
    "req": {
     "print": {
@@ -530,18 +535,18 @@
      "result": 0
     }
    },
-   "notes": "The command outcome is independent of related temperature notifications.",
+   "notes": "<code>ctt_val</code> is in °C; <code>0</code> turns chamber control off. The reply can carry a temperature notice in <code>err_code</code>, whatever its <code>result</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "<code>support_chamber_temp_edit</code> <code>true</code> or <code>{min, max}</code> (manifest or status)",
+   "gate": "<code>support_chamber_temp_edit</code> <code>true</code> (manifest or status) or <code>{min, max}</code> (manifest)",
    "anchor": "05-commands.md#printset_ctt",
    "gateNote": ""
   },
   {
    "name": "print.xyz_ctrl",
    "group": "Motion and heat",
-   "dir": "Slicer → Printer",
-   "purpose": "Jogs X, Y or Z by a relative distance, or moves it to a position",
+   "dir": "Client → Printer",
+   "purpose": "Jogs X, Y or Z by a distance, or moves it to a position",
    "req": {
     "print": {
      "command": "xyz_ctrl",
@@ -558,7 +563,7 @@
      "result": 0
     }
    },
-   "notes": "Either <code>dir</code> and <code>distance</code> (a jog) or <code>position</code> (a move to a position, in G-code coordinates), for <code>axis</code> X, Y or Z. Apply <code>dir</code> as given. Refuse with -19 while printing, for an axis that is not homed and for a request with both forms or neither. The Slicer homes with <code>print.home</code>; extruding is <code>print.set_extrusion_length</code>.",
+   "notes": "Either <code>dir</code> and <code>distance</code>, a jog, or <code>position</code>, a move to a position in G-code coordinates. Answered <code>-19</code> in <code>PREPARE</code>, <code>SLICING</code> and <code>RUNNING</code>, for an axis that is not homed, and for a request with both forms or neither. Extruding is <code>print.set_extrusion_length</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -568,7 +573,7 @@
   {
    "name": "print.home",
    "group": "Motion and heat",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Homes axes",
    "req": {
     "print": {
@@ -584,7 +589,7 @@
      "result": 0
     }
    },
-   "notes": "<code>axes</code> holds the letters <code>x</code>, <code>y</code> and <code>z</code>; absent or <code>\"\"</code> homes all three. Refused with -19 while a job is preparing or printing, for <code>z</code> while a job is paused, and while another homing runs. Answered once the homing command was successfully sent to the firmware; status <code>home_state</code> then reports <code>homing</code>, <code>idle</code> or <code>failed</code>, and <code>homed_axes</code> the homed axes.",
+   "notes": "<code>axes</code> holds the letters <code>x</code>, <code>y</code> and <code>z</code>; absent or <code>\"\"</code> homes all three. Answered <code>-19</code> in <code>PREPARE</code>, <code>SLICING</code> and <code>RUNNING</code>, in <code>PAUSE</code> when it includes <code>z</code>, and while an earlier homing has not ended. How a homing ends shows in status <code>home_state</code> and <code>homed_axes</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -594,7 +599,7 @@
   {
    "name": "print.set_extrusion_length",
    "group": "Motion and heat",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Extrudes or retracts on the current tool",
    "req": {
     "print": {
@@ -612,7 +617,7 @@
      "result": 0
     }
    },
-   "notes": "<code>length</code> is in millimetres, negative to retract; <code>speed</code>, optional, in mm/s. <code>extruder_index</code> must be the current tool, or the Printer refuses with -19, as it does while printing and for an extrusion the firmware would refuse.",
+   "notes": "<code>length</code> is in millimetres, negative to retract, and <code>speed</code>, optional, in mm/s. <code>extruder_index</code> names the current tool. Answered <code>-19</code> for any other tool, in <code>PREPARE</code>, <code>SLICING</code> and <code>RUNNING</code>, and for an extrusion the firmware would refuse.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -622,7 +627,7 @@
   {
    "name": "print.motors_off",
    "group": "Motion and heat",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Turns the stepper motors off",
    "req": {
     "print": {
@@ -637,7 +642,7 @@
      "result": 0
     }
    },
-   "notes": "No request fields. Afterwards <code>homed_axes</code> reports no axis homed. Refused with -19 while a job is printing or paused.",
+   "notes": "No request fields. Afterwards <code>homed_axes</code> reports no axis homed. Answered <code>-19</code> while a job is in progress.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -647,8 +652,8 @@
   {
    "name": "print.gcode_line",
    "group": "G-code",
-   "dir": "Slicer → Printer",
-   "purpose": "Runs raw G-code lines: a console passthrough",
+   "dir": "Client → Printer",
+   "purpose": "Runs a G-code script on the firmware",
    "req": {
     "print": {
      "command": "gcode_line",
@@ -663,7 +668,7 @@
      "result": 0
     }
    },
-   "notes": "Pass the script to the firmware unchanged and answer once it was successfully sent; no message reports its end. What the firmware prints shows in status <code>console</code>. A client sends every standard control as its own command. A client that offers an emergency stop sends <code>print.emergency_stop</code>.",
+   "notes": "The Printer MUST pass the script to the firmware unchanged. No message says when it ends or whether it succeeded; a Printer that reports <code>console</code> lists the script there, with what the firmware prints.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -673,8 +678,8 @@
   {
    "name": "print.print_speed",
    "group": "Fans and lights",
-   "dir": "Slicer → Printer",
-   "purpose": "Selects the speed level: silent, standard, sport or ludicrous",
+   "dir": "Client → Printer",
+   "purpose": "Sets the speed level: silent, standard, sport or ludicrous",
    "req": {
     "print": {
      "command": "print_speed",
@@ -689,7 +694,7 @@
      "result": 0
     }
    },
-   "notes": "<code>param</code> is a string, <code>\"1\"</code> to <code>\"4\"</code>. Report the level in <code>spd_lvl</code> and the speed factor in <code>spd_mag</code>.",
+   "notes": "<code>param</code> is a string, <code>\"1\"</code> to <code>\"4\"</code>. Status <code>spd_lvl</code> reports the level and <code>spd_mag</code> the speed factor in effect.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -699,7 +704,7 @@
   {
    "name": "print.print_option",
    "group": "Fans and lights",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Turns the Printer's standing options on and off, such as prompt sounds and detection switches",
    "req": {
     "print": {
@@ -715,17 +720,17 @@
      "result": 0
     }
    },
-   "notes": "Each field is a setting the Printer keeps for every job until it is changed again, offered by its own flag. The Slicer sends one option per request; a Printer reports each setting back in <code>print_options</code>.",
+   "notes": "Each field is a setting that the Printer keeps for every job until it is changed again, and has a flag of its own. The settings in effect show in status <code>print_options</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "one flag per field: <code>auto_recovery</code> <code>support_auto_recovery_step_loss</code>, <code>sound_enable</code> <code>support_prompt_sound</code>, <code>filament_tangle_detect</code> <code>support_filament_tangle_detect</code>, <code>auto_switch_filament</code> <code>support_filament_backup</code> (manifest or status); <code>nozzle_blob_detect</code> <code>support_nozzle_blob_detect</code>, <code>air_print_detect</code> <code>support_air_print_detect</code>, <code>air_purification</code> <code>support_air_purification</code> <code>1</code> or more (manifest) (<code>print.print_option</code>)",
+   "gate": "one flag per field (<a href=\"05-commands.md#printprint_option\"><code>print.print_option</code></a>)",
    "anchor": "05-commands.md#printprint_option",
    "gateNote": ""
   },
   {
    "name": "print.set_fan",
    "group": "Fans and lights",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Sets the speed of one fan",
    "req": {
     "print": {
@@ -742,17 +747,17 @@
      "result": 0
     }
    },
-   "notes": "<code>fan_index</code> <code>1</code> is the active tool's part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage, 0 to 100, which the Printer rounds to its fan's steps. Answer -19 for a fan the Printer does not have or cannot set.",
+   "notes": "<code>fan_index</code> <code>1</code> is the current tool's part-cooling fan, <code>2</code> the auxiliary fan and <code>3</code> the chamber fan; <code>speed</code> is a percentage. Answered <code>-19</code> for a fan the Printer does not have or cannot set.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> with the manifest flags <code>support_aux_fan</code> and <code>support_chamber_fan</code> (<code>print.set_fan</code>)",
+   "gate": "per <code>fan_index</code>: <code>1</code> unless the current tool's <code>part_fan</code> in the manifest's <code>topology.tools[]</code> is <code>false</code>; <code>2</code> and <code>3</code> with the manifest flags <code>support_aux_fan</code> and <code>support_chamber_fan</code> (<a href=\"05-commands.md#printset_fan\"><code>print.set_fan</code></a>)",
    "anchor": "05-commands.md#printset_fan",
    "gateNote": ""
   },
   {
    "name": "print.close_air_filt",
    "group": "Fans and lights",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Stops the chamber-air purification after a print",
    "req": {
     "print": {
@@ -767,28 +772,24 @@
      "result": 0
     }
    },
-   "notes": "No request fields. Offered while <code>stg_cur</code> is <code>66</code>, Purifying the chamber air. Outside stage 66 it changes nothing and is answered -19.",
+   "notes": "No request fields. Status leaves stage <code>66</code> once the purification has stopped. Outside stage <code>66</code> the command changes nothing, and the Printer SHOULD answer it <code>-19</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "manifest flag <code>support_air_purification</code> <code>1</code> or more, while status <code>stg_cur</code> is <code>66</code> (<code>print.close_air_filt</code>)",
+   "gate": "manifest flag <code>support_air_purification</code> <code>1</code> or more, while status <code>stg_cur</code> is <code>66</code> (<a href=\"05-commands.md#printclose_air_filt\"><code>print.close_air_filt</code></a>)",
    "gateNote": "",
    "anchor": "05-commands.md#printclose_air_filt"
   },
   {
    "name": "system.ledctrl",
    "group": "Fans and lights",
-   "dir": "Slicer → Printer",
-   "purpose": "Switches a light on or off",
+   "dir": "Client → Printer",
+   "purpose": "Switches one light on or off, or makes it flash",
    "req": {
     "system": {
      "command": "ledctrl",
      "sequence_id": "20046",
      "led_node": "chamber_light",
-     "led_mode": "on",
-     "led_on_time": 500,
-     "led_off_time": 500,
-     "loop_times": 1,
-     "interval_time": 1000
+     "led_mode": "on"
     }
    },
    "res": {
@@ -798,7 +799,7 @@
      "result": 0
     }
    },
-   "notes": "One request per light; a client may switch <code>chamber_light</code> and <code>chamber_light2</code> together, and a Printer with one light answers the other with -19. <code>toolhead_light</code> is the active tool's light; <code>work_light</code> is answered -19 by a Printer without one, and -1 means the lights are not ready yet.",
+   "notes": "<code>led_node</code> is <code>chamber_light</code>, <code>chamber_light2</code>, <code>toolhead_light</code>, the current tool's light, or <code>work_light</code>. Answered <code>-19</code> for a light the Printer does not have, and <code>-1</code> while it cannot yet tell which light is which.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "",
@@ -808,7 +809,7 @@
   {
    "name": "print.calibration",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Runs the printer's built-in calibration routines",
    "req": {
     "print": {
@@ -824,17 +825,17 @@
      "result": 0
     }
    },
-   "notes": "<code>option</code> is a bit mask: bit 1 bed levelling, bit 2 vibration compensation, bit 3 motor noise, and so on.",
+   "notes": "<code>option</code> is a bit mask of the steps to run, such as bit 1 bed levelling and bit 2 vibration compensation. The Printer ignores bits it does not implement.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "",
+   "gate": "flags per <code>option</code> bit, none for bit 2 (<a href=\"05-commands.md#printcalibration\"><code>print.calibration</code></a>)",
    "anchor": "05-commands.md#printcalibration",
-   "gateNote": "Each <code>option</code> bit has its own flag, <code>print.calibration</code>"
+   "gateNote": ""
   },
   {
    "name": "print.extrusion_cali_set",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Stores pressure-advance values",
    "req": {
     "print": {
@@ -863,17 +864,17 @@
      "result": 0
     }
    },
-   "notes": "Coefficients inside <code>filaments[]</code> are strings. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; <code>extruder_id</code> and <code>nozzle_id</code> say where the result is stored.",
+   "notes": "The coefficients inside <code>filaments[]</code> are strings. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; <code>extruder_id</code> and <code>nozzle_id</code> name the tool and the nozzle the result is stored for.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>cali_version</code> ≥ 0 (Calibration)",
+   "gate": "status <code>cali_version</code> ≥ 0 (<a href=\"05-commands.md#calibration\">Calibration</a>)",
    "anchor": "05-commands.md#printextrusion_cali_set",
    "gateNote": ""
   },
   {
    "name": "print.extrusion_cali_del",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Deletes a stored pressure-advance entry",
    "req": {
     "print": {
@@ -893,17 +894,17 @@
      "result": 0
     }
    },
-   "notes": "",
+   "notes": "<code>cali_idx</code>, <code>filament_id</code> and <code>nozzle_diameter</code> name the entry.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>cali_version</code> ≥ 0 (Calibration)",
+   "gate": "status <code>cali_version</code> ≥ 0 (<a href=\"05-commands.md#calibration\">Calibration</a>)",
    "anchor": "05-commands.md#printextrusion_cali_del",
    "gateNote": ""
   },
   {
    "name": "print.extrusion_cali_get",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Reads the Printer's pressure-advance table, whole or narrowed to a filament, a diameter, a tool or a nozzle",
    "req": {
     "print": {
@@ -941,18 +942,18 @@
      ]
     }
    },
-   "notes": "A read with <code>filament_id</code> <code>\"\"</code> and no other field returns the whole table, each entry with its own <code>nozzle_diameter</code>. A client reads it this way whenever <code>cali_version</code> changes and picks each tool's entries itself, so a nozzle swap needs no new read. <code>nozzle_diameter</code>, <code>extruder_id</code> and <code>nozzle_id</code> narrow a read. A Printer whose whole table does not fit in a reply answers <code>-1</code>, and the client then reads once per diameter in <code>device.nozzle</code>.",
+   "notes": "With <code>filament_id</code> <code>\"\"</code> and no other field it returns the whole table, each entry with its own <code>nozzle_diameter</code>. <code>nozzle_diameter</code>, <code>extruder_id</code> and <code>nozzle_id</code> narrow a read. Status <code>cali_version</code> changes whenever the table does. A Printer whose reply would not fit answers <code>-1</code>, and a narrowed read returns a part.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>cali_version</code> ≥ 0 (Calibration)",
+   "gate": "status <code>cali_version</code> ≥ 0 (<a href=\"05-commands.md#calibration\">Calibration</a>)",
    "anchor": "05-commands.md#printextrusion_cali_get",
    "gateNote": ""
   },
   {
    "name": "print.refresh_nozzle",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
-   "purpose": "Re-reads nozzle information after a nozzle change",
+   "dir": "Client → Printer",
+   "purpose": "Asks the Printer to read its nozzles again, after a nozzle change",
    "req": {
     "print": {
      "command": "refresh_nozzle",
@@ -966,7 +967,7 @@
      "result": 0
     }
    },
-   "notes": "",
+   "notes": "No request fields. A change the Printer finds shows in status <code>device.nozzle</code> and in each tool's <code>hnow</code>.",
    "level": "3",
    "levelName": "3 · Controllable",
    "gate": "<code>support_refresh_nozzle</code> <code>true</code> (manifest or status)",
@@ -976,8 +977,8 @@
   {
    "name": "upgrade.upgrade_confirm",
    "group": "Firmware",
-   "dir": "Slicer → Printer",
-   "purpose": "Confirms an update the printer is waiting on",
+   "dir": "Client → Printer",
+   "purpose": "Starts the update the Printer offers, or the one it needs before it prints",
    "req": {
     "upgrade": {
      "command": "upgrade_confirm",
@@ -992,18 +993,18 @@
      "result": 0
     }
    },
-   "notes": "Sent after the user agrees to an update the Printer offers: status <code>upgrade_state.new_version_state</code> <code>1</code>, or <code>upgrade_state.force_upgrade</code> <code>true</code>.",
+   "notes": "<code>src_id</code> <code>1</code> says that a Client confirms the update. Status <code>upgrade_state</code> then shows the update. Answered <code>-19</code> when the Printer neither offers an update nor needs one.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "status <code>upgrade_state.force_upgrade</code> <code>true</code>, or status <code>upgrade_state.new_version_state</code> <code>1</code> without <code>dis_state</code> and with a <code>status</code> neither in progress nor finished (Firmware and upgrade)",
+   "gate": "status <code>upgrade_state</code> offers an update or has <code>force_upgrade</code> <code>true</code> (<a href=\"05-commands.md#firmware-and-upgrade\">Firmware and upgrade</a>)",
    "anchor": "05-commands.md#upgradeupgrade_confirm",
    "gateNote": ""
   },
   {
    "name": "system.print_cache_set",
    "group": "System",
-   "dir": "Slicer → Printer",
-   "purpose": "Sets whether files printed from a vendor's cloud service stay on the printer's storage",
+   "dir": "Client → Printer",
+   "purpose": "Sets whether the Printer keeps the file of a job from a vendor's cloud service",
    "req": {
     "system": {
      "command": "print_cache_set",
@@ -1018,18 +1019,18 @@
      "result": 0
     }
    },
-   "notes": "",
+   "notes": "<code>config</code> <code>true</code> keeps the files. No status field reports the setting.",
    "level": "3",
    "levelName": "3 · Controllable",
-   "gate": "<code>support_save_remote_print_file_to_storage</code> <code>true</code> (manifest or status) (Capability flags)",
+   "gate": "<code>support_save_remote_print_file_to_storage</code> <code>true</code> (manifest or status)",
    "anchor": "05-commands.md#systemprint_cache_set",
    "gateNote": ""
   },
   {
    "name": "print.project_file",
    "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Starts one plate of a sliced project, a .gcode.3mf already in the gcodes root",
+   "dir": "Client → Printer",
+   "purpose": "Starts one plate of a sliced project, a .gcode.3mf in the gcodes root",
    "req": {
     "print": {
      "command": "project_file",
@@ -1056,18 +1057,18 @@
      "result": 0
     }
    },
-   "notes": "How the Slicer starts its jobs. <code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>; a project sent for one plate keeps that plate's number. <code>file</code> is the archive's path relative to the <code>gcodes</code> root. The Printer refuses a file that is not a <code>.gcode.3mf</code> and a plate the archive holds no G-code for, and reports the plate's N as <code>plate_idx</code> while the job runs. <code>filament_mapping</code> works as on <code>print.gcode_file</code>. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
+   "notes": "<code>param</code> names the plate by its G-code in the archive, <code>Metadata/plate_&lt;N&gt;.gcode</code>, and <code>file</code> the archive by its path in the <code>gcodes</code> root. The Printer reports the plate as <code>plate_idx</code> while the job runs. Answered <code>-19</code> for a file that is not a <code>.gcode.3mf</code>, a plate the archive holds no G-code for, a job option the Printer's flags do not offer, and while a job is in progress.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
+   "gate": "<code>filament_mapping</code> with manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5); each job option by its flag (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>)",
    "anchor": "05-commands.md#printproject_file",
    "gateNote": ""
   },
   {
    "name": "print.gcode_file",
    "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Starts printing a plain .gcode already in the gcodes root, the legacy form",
+   "dir": "Client → Printer",
+   "purpose": "Starts a plain .gcode in the gcodes root",
    "req": {
     "print": {
      "command": "gcode_file",
@@ -1092,17 +1093,17 @@
      "result": 0
     }
    },
-   "notes": "<code>param</code> is relative to the <code>gcodes</code> root, where the upload put it. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and <code>print.gcode_file</code> refuses one with -19. The Slicer sends <code>filament_mapping</code> only when <code>support_filament_mapping</code> is <code>true</code>, and does not wait for the reply. Each mapping entry names a slot, and its tool in <code>extruder_id</code>, which is required for a slot that reaches several tools. A start may carry job options, each only when its flag offers it: <code>timelapse</code>, <code>auto_bed_leveling</code>, <code>extrude_cali_flag</code> and <code>nozzle_offset_cali</code>; one the Printer does not offer is refused with <code>-19</code>.",
+   "notes": "<code>param</code> is the file's path in the <code>gcodes</code> root. A <code>.gcode.3mf</code> starts only with <code>print.project_file</code>, and is answered <code>-19</code> here. <code>filament_mapping</code> and the job options work as on <code>print.project_file</code>.",
    "level": "4",
    "levelName": "4 · Printable",
-   "gate": "manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5) for mapped starts; each job option by its flag (Job options)",
+   "gate": "<code>filament_mapping</code> with manifest flag <code>support_filament_mapping</code> <code>true</code> (level 5); each job option by its flag (<a href=\"07-files-and-print-jobs.md#job-options\">Job options</a>)",
    "anchor": "05-commands.md#printgcode_file",
    "gateNote": ""
   },
   {
    "name": "files.space",
    "group": "Files",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Reports the free space in the gcodes root",
    "req": {
     "files": {
@@ -1118,7 +1119,7 @@
      "free_bytes": 31457280000
     }
    },
-   "notes": "No request fields. <code>free_bytes</code> counts the bytes available in the <code>gcodes</code> root, a nonnegative integer never truncated to 32 bits; -4 when the Printer cannot determine it. The Slicer sends it before it uploads a job, and fails closed when the command fails, the reply is malformed or the space is smaller than the file.",
+   "notes": "No request fields. <code>free_bytes</code> is a nonnegative integer of up to 64 bits. It is advisory and reserves nothing. Answered <code>-4</code> when the Printer cannot determine it.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",
@@ -1128,7 +1129,7 @@
   {
    "name": "files.list",
    "group": "Files",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Lists one directory level of the gcodes or timelapse root, filtered, sorted and a page at a time",
    "req": {
     "files": {
@@ -1172,7 +1173,7 @@
      "truncated": false
     }
    },
-   "notes": "<code>root</code> is <code>gcodes</code> (default) or <code>timelapse</code>; an omitted or empty <code>path</code> names the root. Never recursive. <code>filter</code>, an RE2 regular expression, keeps the files whose names match it and every directory; <code>sort</code> (<code>name</code>, <code>modified</code> or <code>size</code>) and <code>order</code> (<code>asc</code> or <code>desc</code>) order directories first, then files; <code>offset</code> skips that many entries. <code>total</code> counts the entries after the filter. The whole reply stays within 56 KiB: the Printer ends <code>entries</code> early and sets <code>truncated</code>, and the client reads on with a larger <code>offset</code>. A <code>path</code> that names a file, an unknown <code>sort</code> or <code>order</code>, and an invalid <code>filter</code> fail with -19.",
+   "notes": "<code>filter</code>, an RE2 expression, keeps the files whose names match it and every directory. <code>sort</code> is <code>name</code>, <code>modified</code> or <code>size</code> and <code>order</code> <code>asc</code> or <code>desc</code>; directories come first. <code>total</code> counts the entries after the filter. The Printer MUST keep the whole reply within the limit that <a href=\"07-files-and-print-jobs.md#listing-a-directory\">Listing a directory</a> gives: <code>truncated</code> says that entries were left out to fit, and the same request with a larger <code>offset</code> gives them.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",
@@ -1182,7 +1183,7 @@
   {
    "name": "files.metadata",
    "group": "Files",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Reports the print time, filament and first-layer temperatures of one file, or of several at once",
    "req": {
     "files": {
@@ -1207,7 +1208,7 @@
      "nozzle_temp": 220
     }
    },
-   "notes": "<code>path</code> names one file, as the list gives it, in the <code>gcodes</code> or <code>timelapse</code> root. The Printer derives the values from the file: <code>estimated_time</code> in seconds, <code>filament_total</code> in millimetres, <code>filament_weight_total</code> in grams; a value the file does not give is left out, and a client reads it as 0. A <code>path</code> that names a directory fails with -19. With <code>support_files_batch</code>, a client may send <code>paths</code>, 1 to 20 paths, in place of <code>path</code>. The reply's <code>results</code> holds one entry for each entry of <code>paths</code> the Printer handled, in the order of <code>paths</code>, a repeated entry each time it appears: its <code>path</code> as sent, its own <code>result</code> and, on 0, the fields of a single reply; a missing file or a directory is an entry with -19. The files the Printer did not reach within 10 s or 64 KiB are in <code>deferred</code>, always the tail of the request, and the client asks for them again; a deferred file is no failure. <code>results</code> then <code>deferred</code> give back every entry of <code>paths</code>, so a reply to <code>paths</code> is never answered -1 for its size. The top-level <code>result</code> is 0 when every entry in <code>results</code> is 0, otherwise the first failing entry's; a reply with a failing entry still carries <code>results</code> and <code>deferred</code>, and the client takes the files read from it. Both <code>path</code> and <code>paths</code>, or a <code>paths</code> outside 1 to 20 entries, fail with -19 and no <code>results</code>. So do entries of <code>paths</code> that come to more than 48 KiB together, written as JSON strings the way the Printer's replies write them: the request is refused whole with <code>\"paths too long\"</code>, and nothing is read.",
+   "notes": "The values are those the file's G-code states; one it does not state is left out. With <code>support_files_batch</code>, <code>paths</code> names several files in place of <code>path</code> (<a href=\"07-files-and-print-jobs.md#metadata-of-several-files\">Metadata of several files</a>): <code>results</code> then has one entry for each file handled, with a <code>result</code> of its own, and <code>deferred</code> lists the files the Printer did not reach within the reply time and the size limit of a reply.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "<code>paths</code> with manifest flag <code>support_files_batch</code> <code>true</code>",
@@ -1217,8 +1218,8 @@
   {
    "name": "files.delete",
    "group": "Files",
-   "dir": "Slicer → Printer",
-   "purpose": "Deletes a regular file in the gcodes root, or a timelapse video with its picture, or several files at once",
+   "dir": "Client → Printer",
+   "purpose": "Deletes a file, or a timelapse video with its picture, or several files at once",
    "req": {
     "files": {
      "command": "delete",
@@ -1235,7 +1236,7 @@
      "path": "Cube.gcode"
     }
    },
-   "notes": "Takes the <code>gcodes</code> and the <code>timelapse</code> root. In <code>timelapse</code> the file is a video, and its picture goes with it; a picture's path, and the video the Printer is still recording, answer -19. A directory fails, and so does a write the Printer refuses while a job is loaded. The reply echoes <code>path</code>. With <code>support_files_batch</code>, a client may send <code>paths</code>, 1 to 50 paths, in place of <code>path</code>. The Printer handles them in order, each by the rules of a single delete, and counts a file that does not exist as deleted, so a repeated request is harmless. When every entry is deleted, the reply carries <code>result</code> 0 alone. Otherwise <code>result</code> is the first failing entry's (-19 or -4), <code>failed</code> lists every entry not known to be deleted, as sent and in request order, an entry repeated in the request as often as it was sent, and <code>reason</code> names them for people; every other entry is gone. The Printer replies within the reply time of 10 s: it starts no entry once too little of that time is left, answers -4, or the result of an earlier entry that failed, with every entry it did not finish in <code>failed</code>, and starts no entry after it replies. A deletion under way when it replied may still complete, which is why <code>failed</code> means not known to be deleted; since a missing file counts as deleted, sending <code>failed</code> again is always safe. <code>failed</code> is never shortened: the Printer shortens <code>reason</code>, or leaves it out, to keep the reply under 64 KiB, so a reply to <code>paths</code> is never answered -1 for its size. A failure reply without <code>failed</code> deleted nothing: both <code>path</code> and <code>paths</code>, or a <code>paths</code> outside 1 to 50 entries, fail with -19, and so do entries of <code>paths</code> that come to more than 48 KiB together, written as JSON strings the way the Printer's replies write them, with <code>\"paths too long\"</code>.",
+   "notes": "In the <code>timelapse</code> root the file is a video, and its picture goes with it; the video that is still being recorded answers <code>-19</code>. With <code>support_files_batch</code>, <code>paths</code> names several files in place of <code>path</code> (<a href=\"07-files-and-print-jobs.md#deleting-several-files\">Deleting several files</a>): a file already gone counts as deleted, and <code>failed</code> lists every entry not known to be deleted.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "<code>paths</code> with manifest flag <code>support_files_batch</code> <code>true</code>",
@@ -1245,8 +1246,8 @@
   {
    "name": "files.move",
    "group": "Files",
-   "dir": "Slicer → Printer",
-   "purpose": "Renames or moves a file inside the gcodes root",
+   "dir": "Client → Printer",
+   "purpose": "Renames or moves a file or a directory inside the gcodes root",
    "req": {
     "files": {
      "command": "move",
@@ -1265,7 +1266,7 @@
      "to": "archive/Cube.gcode"
     }
    },
-   "notes": "Only in the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. <code>to</code> is the destination, relative to the same root: it must not exist yet, and its parent directory must. The reply echoes <code>path</code> and <code>to</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
+   "notes": "<code>to</code> is the whole new path, relative to the same root. The Printer MUST refuse a destination that already exists, or whose parent directory does not. A Printer without the command answers <code>-19</code>.",
    "level": "4",
    "levelName": "4 · Printable (optional)",
    "gate": "",
@@ -1275,7 +1276,7 @@
   {
    "name": "files.mkdir",
    "group": "Files",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Creates a directory in the gcodes root, with any missing parents",
    "req": {
     "files": {
@@ -1293,7 +1294,7 @@
      "path": "archive/2026"
     }
    },
-   "notes": "Only in the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. An existing directory is a success. The reply echoes <code>path</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
+   "notes": "An existing directory is a success. A Printer without the command answers <code>-19</code>.",
    "level": "4",
    "levelName": "4 · Printable (optional)",
    "gate": "",
@@ -1303,7 +1304,7 @@
   {
    "name": "files.rmdir",
    "group": "Files",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Removes one empty directory from the gcodes root",
    "req": {
     "files": {
@@ -1321,7 +1322,7 @@
      "path": "archive/2026"
     }
    },
-   "notes": "Only in the <code>gcodes</code> root: another <code>root</code> answers -19 <code>\"only the gcodes root is writable\"</code>. A regular file, a directory that is not empty, and the root itself fail with -19. The reply echoes <code>path</code>. A Printer without it answers -19 <code>\"unsupported command\"</code>.",
+   "notes": "A regular file, a directory that is not empty, and the root itself fail with <code>-19</code>, as does the command on a Printer without it.",
    "level": "4",
    "levelName": "4 · Printable (optional)",
    "gate": "",
@@ -1331,7 +1332,7 @@
   {
    "name": "info.get_print_history",
    "group": "Print history",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Reads the print jobs the Printer keeps, newest first, searched and a page at a time, with totals",
    "req": {
     "info": {
@@ -1376,7 +1377,7 @@
      "truncated": false
     }
    },
-   "notes": "The history lives on the Printer. Jobs newest first, with status <code>printing</code>, <code>paused</code>, <code>completed</code>, <code>cancelled</code>, <code>failed</code> or <code>interrupted</code>; <code>ended_time</code> is null only while printing or paused, <code>duration_seconds</code> also when the Printer recorded no time, and a job found cut off (for example by a restart) is <code>interrupted</code> with <code>ended_time</code> when it was found. A job's <code>id</code> is 1 to 64 characters, stable on this Printer and never reused for another job. A query narrows the jobs: <code>filter</code>, an RE2 pattern of at most 256 characters, matched against <code>file_name</code> as <code>files.list</code> matches names; <code>status</code>, a list of at most 6 statuses; <code>since</code> and <code>until</code>, inclusive bounds on <code>started_time</code> in Unix seconds; <code>offset</code>, how many matching jobs to skip; <code>limit</code> 1–50, default 50. <code>total</code> counts every job that matches. An invalid <code>filter</code>, <code>status</code> (over 6 entries too), <code>since</code>, <code>until</code> or <code>offset</code> fails with -19, as does a numeric string for <code>since</code>, <code>until</code> or <code>offset</code>; <code>since</code> after <code>until</code>, or an <code>offset</code> at or past <code>total</code>, answers no jobs. The <code>info</code> object stays within 48 KiB: the Printer ends <code>jobs</code> early and sets <code>truncated</code>, and the client reads on with <code>offset</code> raised by the jobs it received. <code>stats</code> count every finished job the Printer keeps or deleted with <code>info.delete_print_history</code>, whatever the query leaves out. Answered from all the history the Printer keeps, never from a cached copy, also while the firmware is disconnected; a Printer with no jobs answers with <code>jobs</code> <code>[]</code> and <code>total</code> <code>0</code>, and every total in <code>stats</code> <code>0</code> unless deleted jobs are still counted there.",
+   "notes": "Jobs come newest first, narrowed by <code>filter</code>, <code>status</code>, <code>since</code> and <code>until</code>, from <code>offset</code> on, at most <code>limit</code> of them. <code>total</code> counts every job that matches, and <code>stats</code> every finished job, deleted ones included, whatever the query leaves out. The Printer MUST keep the <code>info</code> object within a size limit of its own: <code>truncated</code> says that jobs were left out to fit, and the same request with a larger <code>offset</code> gives them. Answered also while the firmware is not connected.",
    "level": "4",
    "levelName": "4 · Printable",
    "gate": "",
@@ -1386,7 +1387,7 @@
   {
    "name": "info.delete_print_history",
    "group": "Print history",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Deletes jobs from the print history by id, by start time or all at once",
    "req": {
     "info": {
@@ -1410,9 +1411,9 @@
      ]
     }
    },
-   "notes": "Takes exactly one form: <code>ids</code>, 1 to 50 job ids of 1 to 64 characters, as <code>info.get_print_history</code> gives them; a range, <code>since</code>, <code>until</code> or both, inclusive bounds on <code>started_time</code> in Unix seconds; or <code>all</code> <code>true</code>. Unlike other booleans, <code>all</code> takes only <code>true</code>, because it deletes every job; any other value fails with -19. Deletion is permanent, and reaches only the jobs that <code>info.get_print_history</code> returns to the same sender. A job that is printing or paused is never deleted: named by id it fails with -19, and a range or <code>all</code> leaves it in place. An id the Printer does not hold, or one the history would not return to this sender, counts as deleted. By ids, success is <code>result</code> 0 alone; otherwise <code>result</code> is the first failing id's, <code>failed</code> lists the ids not known to be deleted, as sent and in request order, an id repeated in the request as often as it was sent, and <code>reason</code> names them for people. The Printer replies within the reply time of 10 s: it starts no id once too little of that time is left, answers -4, or the result of an earlier id that failed, with every id it did not finish in <code>failed</code>, and starts no id after it replies. A deletion under way when it replied may still complete; since an id already gone counts as deleted, sending <code>failed</code> again is always safe. By range or <code>all</code>, the reply gives <code>deleted</code>, how many jobs the Printer knows it deleted, 0 when none matched. A Printer that runs short of the reply time answers -4 with <code>deleted</code> so far, as it does after a history-store failure; it starts no deletion after it replies, though one under way may still complete, and the client sends the request again to delete the rest. None or several forms, an <code>ids</code> outside 1 to 50 entries or with an invalid id, or a <code>since</code> or <code>until</code> that is not a JSON integer, fail with -19 and delete nothing. Deleting jobs does not change <code>stats</code>, which go on counting the deleted jobs. An Action: not safe to repeat blindly, since a repeated range or <code>all</code> can delete jobs that finished in between.",
+   "notes": "A request carries exactly one form: <code>ids</code>, a list of job ids; a range, <code>since</code>, <code>until</code> or both, on <code>started_time</code>; or <code>all</code> <code>true</code>. A job that is printing or paused is never deleted. By <code>ids</code>, an id already gone counts as deleted, and <code>failed</code> lists the ids not known to be deleted; by a range or <code>all</code>, <code>deleted</code> counts the deleted jobs. Deleted jobs stay counted in <code>stats</code>.",
    "level": "4",
-   "levelName": "4 · Printable (optional)",
+   "levelName": "4 · Printable",
    "gate": "manifest flag <code>support_print_history_delete</code> <code>true</code>",
    "anchor": "05-commands.md#infodelete_print_history",
    "gateNote": ""
@@ -1420,8 +1421,8 @@
   {
    "name": "print.ams_change_filament",
    "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Loads a slot into the tool, or unloads the tool",
+   "dir": "Client → Printer",
+   "purpose": "Loads a slot into a tool, or unloads a tool",
    "req": {
     "print": {
      "command": "ams_change_filament",
@@ -1440,7 +1441,7 @@
      "result": 0
     }
    },
-   "notes": "Load the slot <code>(ams_id, slot_id)</code> into the tool <code>extruder_id</code>; <code>slot_id</code> 255 unloads the tool <code>extruder_id</code>. Tool <em>n</em>'s external spool is <code>ams_id</code> 255 − <em>n</em>, <code>slot_id</code> 0. Refuse with -19 a slot that cannot reach the tool; ignore <code>target</code>. Report progress in <code>ams_status</code> and the tool's <code>star</code> and <code>snow</code> in <code>device.extruder</code>.",
+   "notes": "A load names the slot in <code>ams_id</code> and <code>slot_id</code> and the tool in <code>extruder_id</code>; <code>slot_id</code> <code>255</code> unloads that tool. Tool <em>n</em>'s external slot is <code>ams_id</code> 255 − <em>n</em>, <code>slot_id</code> 0. Answered <code>-19</code> for a slot that cannot reach the tool. The change shows in <code>device.extruder</code>, in the tool's <code>star</code> and <code>snow</code>, and its step in <code>ams_status</code>.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_fms</code> <code>true</code>",
@@ -1450,8 +1451,8 @@
   {
    "name": "print.ams_control",
    "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Resumes, retries or aborts a filament change in progress",
+   "dir": "Client → Printer",
+   "purpose": "Acts on the filament change that runs",
    "req": {
     "print": {
      "command": "ams_control",
@@ -1466,7 +1467,7 @@
      "result": 0
     }
    },
-   "notes": "<code>param</code> is <code>resume</code>, <code>reset</code>, <code>pause</code>, <code>done</code> or <code>abort</code>.",
+   "notes": "<code>param</code> is <code>\"resume\"</code>, <code>\"reset\"</code>, <code>\"pause\"</code>, <code>\"done\"</code> or <code>\"abort\"</code>. <code>\"done\"</code> says that the user has seen the filament come out of the nozzle.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_fms</code> <code>true</code>",
@@ -1476,8 +1477,8 @@
   {
    "name": "print.ams_user_setting",
    "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Sets box RFID and remaining-filament options",
+   "dir": "Client → Printer",
+   "purpose": "Sets the units' options: reading spool tags at power-on and on insertion, and estimating the filament left",
    "req": {
     "print": {
      "command": "ams_user_setting",
@@ -1495,7 +1496,7 @@
      "result": 0
     }
    },
-   "notes": "The Slicer sends <code>ams_id</code> -1, meaning all boxes.",
+   "notes": "<code>ams_id</code> <code>-1</code>, the only value, means every unit. Status reports the options in <code>ams</code> as <code>power_on_flag</code>, <code>insert_flag</code> and <code>calibrate_remain_flag</code>.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_fms</code> <code>true</code>",
@@ -1505,8 +1506,8 @@
   {
    "name": "print.ams_filament_setting",
    "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Records the filament loaded in one slot",
+   "dir": "Client → Printer",
+   "purpose": "Records the filament in a slot",
    "req": {
     "print": {
      "command": "ams_filament_setting",
@@ -1535,7 +1536,7 @@
      "nozzle_temp_max": 270
     }
    },
-   "notes": "Address by <code>ams_id</code>/<code>slot_id</code> and ignore <code>tray_id</code>. Reply (SHOULD) with the complete slot as stored; a failure reply carries no slot fields. Then publish the new <code>ams</code> or <code>vir_slot</code>.",
+   "notes": "The slot is named by <code>ams_id</code> and <code>slot_id</code>; the Printer ignores <code>tray_id</code>. On success it SHOULD reply with the complete slot as stored; a failure reply MUST NOT carry <code>ams_id</code>. Status then carries the record in the slot group.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_filament_slots</code> <code>true</code>",
@@ -1545,8 +1546,8 @@
   {
    "name": "print.ams_get_rfid",
    "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Re-reads the RFID tag of a slot",
+   "dir": "Client → Printer",
+   "purpose": "Reads the spool tag of a slot again",
    "req": {
     "print": {
      "command": "ams_get_rfid",
@@ -1562,7 +1563,7 @@
      "result": 0
     }
    },
-   "notes": "Address the slot by <code>ams_id</code> and <code>slot_id</code>; ignore <code>tray_id</code>. The tray's <code>rfid_state</code> shows the read.",
+   "notes": "The slot is named by <code>ams_id</code> and <code>slot_id</code>; the Printer ignores <code>tray_id</code>. The tray's <code>rfid_state</code> shows the read.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_fms</code> <code>true</code>, for a slot of a unit whose topology entry has <code>rfid</code> <code>true</code>",
@@ -1572,8 +1573,8 @@
   {
    "name": "print.auto_stop_ams_dry",
    "group": "Filament",
-   "dir": "Slicer → Printer",
-   "purpose": "Stops box drying",
+   "dir": "Client → Printer",
+   "purpose": "Stops the drying of every unit",
    "req": {
     "print": {
      "command": "auto_stop_ams_dry",
@@ -1587,7 +1588,7 @@
      "result": 0
     }
    },
-   "notes": "No request fields.",
+   "notes": "No request fields. <code>print.ams_filament_drying</code> stops one unit.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_fms</code> <code>true</code>",
@@ -1597,7 +1598,7 @@
   {
    "name": "print.ams_filament_drying",
    "group": "Filament",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Starts or stops drying one unit",
    "req": {
     "print": {
@@ -1621,7 +1622,7 @@
      "result": 0
     }
    },
-   "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours, 1 to 24; <code>mode</code> <code>0</code> stops. The unit reports <code>dry_status</code>, <code>dry_sub_status</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code> in <code>ams.ams[]</code>.",
+   "notes": "<code>mode</code> <code>1</code> dries at <code>temp</code>, within the unit's <code>dry_temp_min</code> to <code>dry_temp_max</code>, for <code>duration</code> hours; <code>mode</code> <code>0</code> stops. The unit's entry in <code>ams.ams[]</code> shows the drying in <code>dry_status</code>, <code>dry_sub_status</code>, <code>dry_setting</code>, <code>dry_time</code> and <code>dry_sf_reason</code>.",
    "level": "5",
    "levelName": "5 · Multi-material",
    "gate": "manifest flag <code>support_remote_dry</code> <code>true</code>, for a unit whose topology entry has <code>dryer</code> <code>true</code>",
@@ -1631,7 +1632,7 @@
   {
    "name": "camera.ipcam_record_set",
    "group": "Camera",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Turns video recording during prints on or off",
    "req": {
     "camera": {
@@ -1647,7 +1648,7 @@
      "result": 0
     }
    },
-   "notes": "Report the value in <code>ipcam.ipcam_record</code>.",
+   "notes": "Status <code>ipcam.ipcam_record</code> reports the setting in effect. A Printer whose camera cannot record answers <code>-19</code>.",
    "level": "6",
    "levelName": "6 · Camera",
    "gate": "status <code>ipcam.ipcam_dev</code> <code>\"1\"</code> or absent, and status <code>sdcard</code> <code>true</code>",
@@ -1657,8 +1658,8 @@
   {
    "name": "camera.ipcam_timelapse",
    "group": "Camera",
-   "dir": "Slicer → Printer",
-   "purpose": "Turns timelapse capture on or off",
+   "dir": "Client → Printer",
+   "purpose": "Turns the standing timelapse setting on or off",
    "req": {
     "camera": {
      "command": "ipcam_timelapse",
@@ -1673,7 +1674,7 @@
      "result": 0
     }
    },
-   "notes": "Report the value in <code>ipcam.timelapse</code>.",
+   "notes": "The setting holds for each print whose start carries no <code>timelapse</code> job option. Status <code>ipcam.timelapse</code> reports it.",
    "level": "6",
    "levelName": "6 · Camera",
    "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status)",
@@ -1683,7 +1684,7 @@
   {
    "name": "camera.ipcam_resolution_set",
    "group": "Camera",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Sets the camera resolution to 720p or 1080p",
    "req": {
     "camera": {
@@ -1699,7 +1700,7 @@
      "result": 0
     }
    },
-   "notes": "Report the value in <code>ipcam.resolution</code>.",
+   "notes": "Status <code>ipcam.resolution</code> reports the resolution in effect.",
    "level": "6",
    "levelName": "6 · Camera",
    "gate": "<code>support_1080dpi</code> <code>true</code> (manifest or status) and more than one status <code>ipcam.resolution_supported</code> value",
@@ -1709,7 +1710,7 @@
   {
    "name": "camera.ipcam_cap_pic_set",
    "group": "Camera",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Turns print snapshots sent to a vendor's cloud service on or off",
    "req": {
     "camera": {
@@ -1726,7 +1727,7 @@
      "control": "enable"
     }
    },
-   "notes": "Report the value in <code>ipcam.cap_pic</code>; a Printer without the feature leaves the field out.",
+   "notes": "Status <code>ipcam.cap_pic</code> reports the setting; a Printer without the feature leaves the field out.",
    "level": "6",
    "levelName": "6 · Camera",
    "gate": "status <code>ipcam.cap_pic</code> present",
@@ -1736,7 +1737,7 @@
   {
    "name": "camera.ipcam_get_media_info",
    "group": "Camera",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Asks whether the timelapse storage has room for a print's video",
    "req": {
     "camera": {
@@ -1755,17 +1756,17 @@
      "file_count": 6
     }
    },
-   "notes": "Sent before a print while <code>ipcam.timelapse</code> is <code>\"enable\"</code>. A success reply carries <code>is_enough</code> and <code>file_count</code>; a failure may omit them. A reply need not echo <code>sub_command</code>. A client that gets no reply, or a negative <code>result</code>, sends the print.",
+   "notes": "<code>total_layer</code> is the layer count of the plate, <code>0</code> when unknown. <code>is_enough</code> says whether the free room holds a video of that many layers, and <code>file_count</code> how many videos are stored. The check is no condition of a print start.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), before a print that records a timelapse",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status)",
    "gateNote": "",
    "anchor": "05-commands.md#camera-and-ai-detection"
   },
   {
    "name": "camera.ipcam_delete_oldest_timelapse",
    "group": "Camera",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Deletes the oldest timelapse videos until a print's video fits",
    "req": {
     "camera": {
@@ -1781,18 +1782,18 @@
      "result": 0
     }
    },
-   "notes": "The Printer replies once the room is free, or earlier when the deletions would take long, and status <code>device.cam.tl_free_kb</code> reports it; a client sends the print after the reply.",
+   "notes": "The Printer MUST delete the oldest videos first, only until the video fits. When deleting every video would not make enough room, it MUST delete nothing and answer <code>-19</code>. Status <code>device.cam.tl_free_kb</code> reports the room.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status), before a print that records a timelapse",
+   "gate": "<code>support_timelapse</code> <code>true</code> (manifest or status)",
    "gateNote": "",
    "anchor": "05-commands.md#camera-and-ai-detection"
   },
   {
    "name": "xcam.xcam_control_set",
    "group": "Camera",
-   "dir": "Slicer → Printer",
-   "purpose": "Turns an AI-detection module on or off",
+   "dir": "Client → Printer",
+   "purpose": "Turns an AI detector on or off, and sets the sensitivity of AI print monitoring",
    "req": {
     "xcam": {
      "command": "xcam_control_set",
@@ -1811,18 +1812,18 @@
      "result": 0
     }
    },
-   "notes": "Accept the aliases, and report canonical module names in the <code>xcam</code> status object.",
+   "notes": "<code>module_name</code> names the detector, and <code>control</code> is its new state. Status <code>xcam</code> reports each detector under its module name. Answered <code>-19</code> for a detector the Printer does not have.",
    "level": "6",
    "levelName": "6 · Camera",
-   "gate": "per module (manifest or status): <code>printing_monitor</code> <code>support_ai_monitoring</code>, <code>first_layer_inspector</code> <code>support_first_layer_inspect</code>, <code>buildplate_marker_detector</code> <code>support_build_plate_marker_detect</code> or status <code>xcam.buildplate_marker_detector</code>; the other detectors have no OPCP signal",
+   "gate": "per module, as <a href=\"08-camera.md#camera-ai-modules-xcam\">Camera AI modules</a> gives it",
    "anchor": "05-commands.md#camera-and-ai-detection",
    "gateNote": ""
   },
   {
    "name": "print.skip_objects",
    "group": "Print control",
-   "dir": "Slicer → Printer",
-   "purpose": "Skips objects of the running print",
+   "dir": "Client → Printer",
+   "purpose": "Skips objects of the job in progress",
    "req": {
     "print": {
      "command": "skip_objects",
@@ -1840,18 +1841,18 @@
      "result": 0
     }
    },
-   "notes": "<code>obj_list</code> names each object by its <code>identify_id</code> in the running job's <code>Metadata/slice_info.config</code>. A client sends it only during a <code>print.project_file</code> job whose plate has <code>label_object_enabled</code> <code>true</code>; status <code>s_obj</code> then lists the skipped ids.",
+   "notes": "<code>obj_list</code> names each object by its <code>identify_id</code> in the job's <code>Metadata/slice_info.config</code>, which <code>GET /files/project_file</code> serves. Status <code>s_obj</code> then lists every object the job skips.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "manifest flag <code>support_skip_objects</code> <code>true</code>, while a <code>print.project_file</code> job whose plate labels its objects runs",
+   "gate": "manifest flag <code>support_skip_objects</code> <code>true</code>, while a <code>print.project_file</code> job whose plate labels its objects is in progress",
    "anchor": "05-commands.md#printskip_objects",
    "gateNote": ""
   },
   {
    "name": "print.select_extruder",
    "group": "Motion and heat",
-   "dir": "Slicer → Printer",
-   "purpose": "Switches the active tool on a multi-tool printer",
+   "dir": "Client → Printer",
+   "purpose": "Switches the current tool of a multi-tool Printer",
    "req": {
     "print": {
      "command": "select_extruder",
@@ -1866,7 +1867,7 @@
      "result": 0
     }
    },
-   "notes": "The manifest flag <code>support_tool_select</code> says whether the Printer accepts it. Refused while a job is printing or paused and for a tool the Printer cannot switch to.",
+   "notes": "The Printer MUST answer <code>-19</code> while a job is in progress and for a tool it has no way to switch to. Status <code>device.extruder.state</code> gives the current tool once the switch has ended.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_tool_select</code> <code>true</code>",
@@ -1876,7 +1877,7 @@
   {
    "name": "print.extrusion_cali",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Starts pressure-advance calibration",
    "req": {
     "print": {
@@ -1906,7 +1907,7 @@
      "result": 0
     }
    },
-   "notes": "<code>nozzle_diameter</code> is a string. Each entry names its slot by <code>ams_id</code> and <code>slot_id</code>; for a slot that reaches several tools, its <code>extruder_id</code> decides.",
+   "notes": "Each entry of <code>filaments[]</code> names a slot by <code>ams_id</code> and <code>slot_id</code>; for a slot that reaches several tools, its <code>extruder_id</code> decides. While the run is in progress, status reports it as a calibration run.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_pa_calibration</code> <code>1</code> or more",
@@ -1916,7 +1917,7 @@
   {
    "name": "print.extrusion_cali_get_result",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Fetches the result of the last pressure-advance run",
    "req": {
     "print": {
@@ -1944,7 +1945,7 @@
      ]
     }
    },
-   "notes": "",
+   "notes": "<code>filaments</code> has one entry per calibrated slot, and is <code>[]</code> when the Printer holds no result for that <code>nozzle_diameter</code>. <code>confidence</code> <code>0</code> marks a usable result.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_pa_calibration</code> <code>1</code> or more",
@@ -1954,8 +1955,8 @@
   {
    "name": "print.extrusion_cali_sel",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
-   "purpose": "Selects a stored pressure-advance entry for a slot",
+   "dir": "Client → Printer",
+   "purpose": "Selects an entry of the pressure-advance table for a slot",
    "req": {
     "print": {
      "command": "extrusion_cali_sel",
@@ -1974,17 +1975,17 @@
      "result": 0
     }
    },
-   "notes": "Apply it or answer -19.",
+   "notes": "<code>cali_idx</code> <code>-1</code> selects none. The slot's <code>cali_idx</code> in status, when the Printer reports it, then gives the selected entry.",
    "level": "",
    "levelName": "Outside the levels",
-   "gate": "status <code>cali_version</code> ≥ 0",
+   "gate": "status <code>cali_version</code> ≥ 0 (<a href=\"05-commands.md#calibration\">Calibration</a>)",
    "anchor": "05-commands.md#printextrusion_cali_sel",
    "gateNote": ""
   },
   {
    "name": "print.flowrate_cali",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Starts flow-ratio calibration",
    "req": {
     "print": {
@@ -2015,7 +2016,7 @@
      "result": 0
     }
    },
-   "notes": "",
+   "notes": "Each entry of <code>filaments[]</code> names a slot by <code>ams_id</code> and <code>slot_id</code>. While the run is in progress, status reports it as a calibration run.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_flow_ratio_calibration</code> <code>true</code>",
@@ -2025,8 +2026,8 @@
   {
    "name": "print.flowrate_get_result",
    "group": "Calibration",
-   "dir": "Slicer → Printer",
-   "purpose": "Fetches flow-ratio calibration results",
+   "dir": "Client → Printer",
+   "purpose": "Fetches the result of the last flow-ratio run",
    "req": {
     "print": {
      "command": "flowrate_get_result",
@@ -2047,12 +2048,12 @@
        "filament_id": "OFDSrzZ8",
        "setting_id": "",
        "flow_ratio": "0.975",
-       "confidence": 1
+       "confidence": 0
       }
      ]
     }
    },
-   "notes": "",
+   "notes": "<code>filaments</code> has one entry per calibrated slot, and is <code>[]</code> when the Printer holds no result for that <code>nozzle_diameter</code>. <code>confidence</code> <code>0</code> marks a usable result.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_flow_ratio_calibration</code> <code>true</code>",
@@ -2062,8 +2063,8 @@
   {
    "name": "system.set_door_stat",
    "group": "System",
-   "dir": "Slicer → Printer",
-   "purpose": "Sets what happens when the door opens",
+   "dir": "Client → Printer",
+   "purpose": "Sets what the Printer does when its door opens",
    "req": {
     "system": {
      "command": "set_door_stat",
@@ -2078,7 +2079,7 @@
      "result": 0
     }
    },
-   "notes": "<code>config</code>: 0 ignore, 1 warn, 2 pause the print.",
+   "notes": "<code>config</code>: <code>0</code> ignore, <code>1</code> warn, <code>2</code> pause the print. No status field reports the setting.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "manifest flag <code>support_door_check</code> <code>true</code>",
@@ -2088,7 +2089,7 @@
   {
    "name": "system.ext_cmd",
    "group": "System",
-   "dir": "Slicer → Printer",
+   "dir": "Client → Printer",
    "purpose": "Carries a command for one of the Printer's extensions",
    "req": {
     "system": {
@@ -2113,7 +2114,7 @@
      }
     }
    },
-   "notes": "In <code>extension</code>, <code>name</code> is the extension the command is for, as the manifest lists it, and <code>action</code> is what it is to do; the other fields are the extension's own. The reply repeats both. A Printer without that extension, or an extension without that action, answers <code>-19</code>.",
+   "notes": "In <code>extension</code>, <code>name</code> is the extension the command is for, as the manifest lists it, and <code>action</code> what it is to do; every other field is the extension's own. The reply repeats both. Answered <code>-19</code> when the Printer has no such extension, or the extension no such action.",
    "level": "",
    "levelName": "Outside the levels",
    "gate": "manifest <code>extensions</code> lists the extension",

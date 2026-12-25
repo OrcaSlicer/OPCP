@@ -106,7 +106,7 @@
     },
     {
      "value": "24",
-     "from": "04 Minimal conforming Printer"
+     "from": "02 Handshake"
     },
     {
      "value": "14418080",
@@ -142,7 +142,7 @@
      "text": "the Printer has a current reading for bit 1"
     }
    ],
-   "rest": "sent as 0 by a Printer, and ignored by a client",
+   "rest": "no meaning in OPCP 1.1, and sent as 0",
    "examples": [
     {
      "value": "65546",
@@ -159,8 +159,8 @@
  "device.extruder.info[].snow": [
   {
    "label": "snow, star and spre",
-   "section": "Filament system (06), Active slot",
-   "anchor": "06-filament.md#active-slot",
+   "section": "Status reporting and data model (04), Tool status",
+   "anchor": "04-status-reporting.md#tool-status",
    "kind": "slot",
    "width": 16,
    "parts": [
@@ -181,11 +181,11 @@
    "examples": [
     {
      "value": "65280",
-     "from": "06 Active slot: tool 0's external spool"
+     "from": "06 Active slot: tool 0's external slot"
     },
     {
      "value": "65535",
-     "from": "06 Active slot: none, on every tool"
+     "from": "04 Tool status: none, on every tool"
     },
     {
      "value": "1",
@@ -281,16 +281,12 @@
      "text": "chamber fan (big_fan2), PWM 0–255"
     }
    ],
-   "note": "When fan_gear is present, cooling_fan_speed, big_fan1_speed and big_fan2_speed are ignored.",
+   "note": "fan_gear, when present, gives the speeds of the three fans; cooling_fan_speed, big_fan1_speed and big_fan2_speed then carry nothing.",
    "rest": "not defined by OPCP",
    "examples": [
     {
      "value": "128",
      "from": "04 Example: full snapshot"
-    },
-    {
-     "value": "0",
-     "from": "04 Minimal conforming Printer"
     }
    ]
   }
@@ -311,11 +307,11 @@
      "values": {
       "3": "motion controller",
       "5": "mainboard and system",
-      "7": "filament boxes",
+      "7": "filament units",
       "12": "camera and vision",
       "16": "print file checks",
-      "18": "Bambu's AMS and AMS lite",
-      "24": "Bambu's AMS-HT",
+      "18": "filament units of some Bambu models (AMS, AMS lite)",
+      "24": "filament units of some Bambu models (AMS-HT)",
       "26": "hotend rack",
       "41": "air filtration"
      },
@@ -353,12 +349,12 @@
     "50348044": "0x0300400C, the cancel code: the job ended by a user cancel, not by a fault"
    },
    "zero": "0: no condition",
-   "note": "The same layout carries a reply's err_code and an HTTP error's code. The Error codes section reads a code as a client does, catalogue text included.",
+   "note": "The same layout carries a reply's err_code and an HTTP error's code. The Error codes section decodes a code and shows its catalogue text.",
    "rest": "not defined by OPCP",
    "examples": [
     {
      "value": "0x07018011",
-     "from": "14 Boxes and slots: box 1 ran out"
+     "from": "14 Boxes and slots: unit 1 ran out"
     },
     {
      "value": "0x0300400C",
@@ -370,7 +366,7 @@
     },
     {
      "value": "0",
-     "from": "04 Minimal conforming Printer"
+     "from": "04 Example: full snapshot"
     }
    ]
   }
@@ -391,11 +387,11 @@
      "values": {
       "3": "motion controller",
       "5": "mainboard and system",
-      "7": "filament boxes",
+      "7": "filament units",
       "12": "camera and vision",
       "16": "print file checks",
-      "18": "Bambu's AMS and AMS lite",
-      "24": "Bambu's AMS-HT",
+      "18": "filament units of some Bambu models (AMS, AMS lite)",
+      "24": "filament units of some Bambu models (AMS-HT)",
       "26": "hotend rack",
       "41": "air filtration"
      },
@@ -405,7 +401,7 @@
     {
      "lo": 16,
      "hi": 23,
-     "name": "Number",
+     "name": "Unit",
      "ams": true,
      "hex": true
     },
@@ -428,7 +424,7 @@
    "examples": [
     {
      "value": "0x07012005",
-     "from": "14 Boxes and slots: box 1, slot 5"
+     "from": "14 Boxes and slots: unit 1, slot 5"
     }
    ]
   },
@@ -455,7 +451,7 @@
     {
      "lo": 0,
      "hi": 15,
-     "name": "Message",
+     "name": "Condition",
      "text": "what happened, numbered within its module",
      "hex": true
     }

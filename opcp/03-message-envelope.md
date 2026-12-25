@@ -2,30 +2,13 @@
 
 Part of the [Orca Printing Communication Protocol](README.md) specification.
 
-Every OPCP command, reply, status report and event is one JSON object carried as a single MQTT message. This chapter defines that object: how a request is addressed, how the Printer answers it and how the reply is matched to its request, how failures are reported, how repeated requests are handled, and the value conventions every field follows. An implementer needs it before writing any command handler. Requests travel on `device/{device_id}/request`, and replies, status reports and events on `device/{device_id}/report` ([Topics and QoS](02-lan-connection.md#topics-and-qos)).
+Every OPCP message is one UTF-8 JSON object, carried in one MQTT message ([Transport stack](02-lan-connection.md#transport-stack)). A Client publishes its requests on the request topic. The Printer publishes replies, status reports, manifest pushes and events on the report topic ([Topics and QoS](02-lan-connection.md#topics-and-qos)).
 
-## What a Printer must do
-
-1. MUST accept a message only when it has exactly one known namespace key whose object carries a non-empty string `command`, and MUST ignore any other top-level key ([Envelope](#envelope)).
-2. MUST read `sequence_id` as a string of decimal digits of any length, and MUST echo it, with the namespace and `command`, unchanged in the reply ([`sequence_id`](#sequence_id)).
-3. SHOULD number the status reports of state you originate from one counter in the Printer band `30000`–`999999999`, normally one value per report, and SHOULD leave `sequence_id` off the idle keep-alive ([`sequence_id`](#sequence_id)).
-4. MUST answer each accepted request with exactly one reply on the report topic (a `pushing.pushall` with a full snapshot instead), carrying `command`, `sequence_id` and `result` ([Reply fields](#reply-fields)).
-5. SHOULD NOT echo request parameters in a reply beyond the reply fields the command defines ([Reply fields](#reply-fields)).
-6. MUST report a failure as a negative `result`: `-19` (rejected), `-4` (firmware failure), `-1` (subsystem unavailable) or `-6020` (firmware disconnected) ([Error model](#error-model)).
-7. MUST NOT set or clear status `print_error` or `hms` by a reply's outcome, nor choose a reply's `result` by a related device condition ([Error model](#error-model)).
-8. MUST NOT execute a malformed request, and SHOULD drop it or answer it as the table in [Malformed requests](#malformed-requests) says; item 9 makes the answer to a command you do not implement a MUST.
-9. MUST answer every command you do not implement with `-19`, never with silence, and MUST ignore request fields you do not know ([Unknown fields and forward compatibility](#unknown-fields-and-forward-compatibility)).
-10. SHOULD execute one client's commands in arrival order, SHOULD let an emergency stop bypass any queue and any command rate limit, and SHOULD reply within 10 s ([Ordering and timeouts](#ordering-and-timeouts)).
-11. MUST execute every request, repeated `sequence_id`s included; MAY suppress an exact repeat only as [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) allows.
-12. MUST encode values as [Value conventions](#value-conventions) lists them.
-13. SHOULD accept numeric strings for integers and `0`/`1` for booleans ([Value conventions](#value-conventions)).
-14. MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB on the LAN, and MUST keep every reply and status report under 64 KiB serialized ([Size limits](#size-limits)).
-15. MUST leave out a field that has no value and MUST NOT send `null` for it, unless the field's definition allows `null` ([Value conventions](#value-conventions)).
-16. MUST answer a firmware command as soon as it has successfully sent the command to the printer firmware, without waiting for the firmware's result, and MUST answer it as a failure only when the command was not sent to the firmware and never will be ([Firmware commands](#firmware-commands)).
+This chapter defines the envelope that these messages share, how a reply is matched to its request and what it says, how failures are reported, in which order requests are handled, what happens to a repeated request, and the value, time and size conventions of every message. It applies from level 2 ([What a printer has to implement](README.md#what-a-printer-has-to-implement)).
 
 ## Envelope
 
-A message is a JSON object with exactly one **namespace key**. The value of that key is an object whose `command` field names the operation.
+A message is a JSON object with one **namespace key**. The value of that key is an object whose `command` field names the operation.
 
 ```json
 {
@@ -39,22 +22,26 @@ A message is a JSON object with exactly one **namespace key**. The value of that
 
 Rules:
 
-- The object MUST contain exactly one key from the namespace table below. A Printer ignores any other top-level key, so optional metadata (`protocol_version`, `schema_version`, `sent_at_utc_ms`, `source`, and on a status report `t_utc`, [Timestamps](#timestamps)) MAY ride alongside the namespace.
-- The namespace value MUST be an object with a non-empty string `command`. The `event` namespace is the exception: it carries `event` (the event name) instead of `command` and has no `sequence_id`.
+- A sender MUST put exactly one key from the namespace table below in each message. A receiver MUST ignore every other top-level key that it does not know, so a sender MAY put optional metadata beside the namespace key, such as `t_utc` on a status report ([Timestamps](#timestamps)).
+- A sender MUST send the namespace value as an object with a non-empty string `command`. The `event` namespace is the exception: it carries `event`, the name of the event, instead of `command` and has no `sequence_id`.
 - The fully qualified command name is `<namespace>.<command>`, for example `print.pause`. The same command name in two namespaces is two different commands.
 - Namespace and command names are case-sensitive: `PRINT` is not a namespace, and `SET_BED_TEMP` is an unknown command.
 
-| Namespace | Direction | Carries |
+A request travels Client → Printer, and its reply returns Printer → Client in the same namespace. `pushing.pushall` is the exception: a status report, in `print`, answers it.
+
+| Namespace | Requests | Sent by the Printer on its own |
 |---|---|---|
-| `pushing` | Slicer → Printer | the request for a full snapshot (`pushall`) |
-| `info` | Slicer → Printer, reply | `get_version`, `get_capabilities`, `get_print_history`, `delete_print_history` |
-| `print` | both | job control, motion, temperature, fans, filament, calibration, and the outbound `push_status` stream |
-| `system` | Slicer → Printer | lights, printer options and commands for extensions (`ext_cmd`) |
-| `camera` | Slicer → Printer | recording, timelapse, resolution, print snapshots, timelapse storage |
-| `xcam` | Slicer → Printer | AI-detection modules |
-| `upgrade` | Slicer → Printer | firmware update |
-| `files` | Slicer → Printer | printer file storage: free space, listing, metadata, and deleting, moving and organising files |
-| `event` | Printer → Slicer | service availability |
+| `pushing` | the request for a full snapshot (`pushall`) | — |
+| `info` | versions, the capability manifest, the print history | manifest pushes |
+| `print` | job control, motion, temperature, fans, filament, calibration | status reports (`push_status`) |
+| `system` | lights, printer options and commands for extensions (`ext_cmd`) | — |
+| `camera` | recording, timelapse, resolution, print snapshots, timelapse storage | — |
+| `xcam` | AI-detection modules | — |
+| `upgrade` | firmware update | — |
+| `files` | printer file storage: free space, listing, metadata, and deleting, moving and organising files | — |
+| `event` | — | service availability |
+
+A Printer knows every namespace of this table, whatever levels it implements.
 
 ## `sequence_id`
 
@@ -62,37 +49,30 @@ Rules:
 
 | Rule | Detail |
 |---|---|
-| Type | JSON **string** of decimal digits (`"20007"`, never `20007`). A Printer rejects any other form (see [Malformed requests](#malformed-requests)). |
-| Required | On every request and every reply. A status report that carries state SHOULD carry the Printer's own value; the idle keep-alive SHOULD carry none. Events and a pushed manifest have none. |
-| Echo | A reply MUST repeat the request's namespace, `command` and `sequence_id` unchanged. |
-| Length | Unbounded. |
+| Type | A JSON **string** of one or more decimal digits (`"20007"`, never `20007`). A Client MUST send this form; [Malformed requests](#malformed-requests) gives what a Printer does with any other. |
+| Required | On every request and every reply. Events and manifest pushes have none. The rules for status reports are below. |
+| Echo | A Printer MUST repeat the request's namespace, `command` and `sequence_id` unchanged in its reply. |
+| Length | Any number of digits. A Printer MUST accept and echo a `sequence_id` whatever its length. |
 
-A Printer numbers the status reports of state it originates from one counter. The counter normally goes up by one for every `print.push_status` that reports state, whatever caused it (an answer to `pushing.pushall` or a change). The [idle keep-alive](02-lan-connection.md#keep-alive-and-liveness) says that nothing has changed since the last report, so it is not a report of state: it SHOULD carry no `sequence_id` at all and takes no value from the counter, and a Printer that idles for years never uses the band up. The values lie in the Printer band `30000`–`999999999`, which starts above the Slicer's band. A Printer that hands out `999999999` continues at its first value. One report every second would need 31 years to get there. A Printer MAY start its counter anywhere in the band, restart it when its process restarts, skip values, or repeat a value. A status report's `sequence_id` is no evidence of a missing report. When processing an otherwise valid `print.push_status` as telemetry, a receiver MUST NOT discard it solely because its `sequence_id` is absent, repeated, out of order, or outside the recommended sender range. It MUST NOT treat a repeated value as a duplicate, and MUST NOT infer order or loss from the values.
+A Printer SHOULD give each status report of state a `sequence_id` that it chooses itself, in the **Printer band** `30000`–`999999999`. The [idle keep-alive](02-lan-connection.md#keep-alive-and-liveness) reports no state: a Printer SHOULD send it without a `sequence_id`.
 
-Each producer uses its own band:
+A receiver MUST NOT discard an otherwise valid `print.push_status` solely because its `sequence_id` is absent, repeated, out of order or outside the Printer band, nor an idle keep-alive solely because it carries one. It MUST NOT treat a repeated value as a duplicate, and MUST NOT infer order or loss from the values.
 
-| Producer | Band |
-|---|---|
-| Slicer | `20000`–`29999` |
-| Printer status reports of state | `30000`–`999999999`, one counter, normally one value per report |
-| Printer idle keep-alive | no `sequence_id` |
-| Printer manifest push | no `sequence_id` |
-
-A `sequence_id` is not unique across sessions. A Slicer's ids recur: it may begin anywhere in its band at each launch, wraps within the band, and may reuse the same ids on every connection. Several Slicers may talk to one Printer, and a Printer that restarts its counter issues its first values again. [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) gives the only rule a Printer may apply to repeated ids.
+A `sequence_id` is not unique: the same value can come from several Clients, and from one Client more than once. The namespace, the `command` and the `sequence_id` of a reply together name the request it answers, so two Clients that send the same command under the same number cannot tell their replies apart. [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) says what a Printer does with a repeated one.
 
 ## Message classes
 
 | Class | Direction | Recognised by |
 |---|---|---|
-| Request | Slicer → Printer, request topic | namespace + `command` + `sequence_id`, no `result` |
-| Reply (ack or error) | Printer → Slicer, report topic | same namespace and `command` as the request, echoed `sequence_id`, a `result` field |
-| Status report | Printer → Slicer, report topic | `print.command == "push_status"`, `msg` `0` (full snapshot) or `1` (diff); a Printer-owned `sequence_id` on a report of state, none on the idle keep-alive; never a `result` field |
-| Event | Printer → Slicer, report topic | `event.event` string, no `command` |
-| Manifest push | Printer → Slicer, report topic | `info.command == "get_capabilities"`, `result` `0`, no `sequence_id`: a new manifest no request asked for ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)) |
+| Request | Client → Printer, request topic | namespace + `command` + `sequence_id`, no `result` |
+| Reply (success or failure) | Printer → Client, report topic | same namespace and `command` as the request, echoed `sequence_id`, a `result` field |
+| Status report | Printer → Client, report topic | `print.command == "push_status"`, `msg` `0` (full snapshot) or `1` (diff), no `result` |
+| Event | Printer → Client, report topic | `event.event` string, no `command` |
+| Manifest push | Printer → Client, report topic | `info.command == "get_capabilities"`, `result` `0`, no `sequence_id`: a new manifest no request asked for ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)) |
 
-The Slicer routes every inbound message by namespace and `command` name, not by topic order. It tells a status report from a reply by `command == "push_status"`; everything else in `print` is a reply. A reply always carries `result` and a status report never does, so any reader can also tell the two apart by that field alone. This chapter fixes only the envelope fields `command`, `msg` and `sequence_id` of a status report; its payload and diff semantics are in [`print.push_status`](04-status-reporting.md#printpush_status).
+In `print`, `result` tells a reply from a status report: a reply always carries it and a status report never does. The `-19` that answers a `push_status` sent to the Printer is therefore a reply, although its `command` is `push_status`. This chapter defines only the envelope of a status report; its fields and the rules of snapshots and diffs are in [`print.push_status`](04-status-reporting.md#printpush_status).
 
-Event:
+An event:
 
 ```json
 {"event":{"event":"client.disconnected"}}
@@ -100,16 +80,18 @@ Event:
 
 ## Reply fields
 
-A Printer MUST send exactly one reply per accepted request, on the report topic. The exception is `pushing.pushall`, which is answered by a full status report instead of an ack. A [malformed request](#malformed-requests) is not accepted, and its table says which of them get an error reply. Every subscriber receives every reply.
+A Printer MUST send exactly one reply, on the report topic, to every request that is not [malformed](#malformed-requests); that section says which malformed requests get an error reply. There are two exceptions. A `pushing.pushall` is answered by a full status report instead, and a request that the Printer drops because it is over one of its bounds on commands gets no reply ([Rate limiting](11-security.md#rate-limiting)). Every Client receives every reply, whichever Client sent the request ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `command` | string | Yes | The request's command name. |
 | `sequence_id` | string | Yes | The request's `sequence_id`, unchanged. |
-| `result` | integer | Yes | `0` when the Printer carried the command out, or successfully sent it to the printer firmware ([Firmware commands](#firmware-commands)), or accepted timelapse deletions that it finishes after the reply ([Ordering and timeouts](#ordering-and-timeouts)); a negative code from the [error table](#error-model) when it did not. Receivers treat any unrecognized nonzero value as failure. |
-| `reason` | string | No | Supplemental human-readable text, on success or failure. MUST NOT contain an absolute path on the Printer's host: every subscriber reads it. |
-| `err_code` | integer | No | A device condition related to this request, on success or failure, in the layout of [Device conditions](14-error-identifiers.md#device-conditions). It does not decide `result`, and it does not set or clear status `print_error` or `hms`. It opens none of the [error-dialog commands](05-commands.md#error-dialog), which answer status `print_error` alone. |
-| command data | any | Per command | Result data (`module`, `free_bytes`, `entries`, …) as listed in the [Command reference](05-commands.md). |
+| `result` | integer | Yes | `0` for success, a negative code of the [error table](#error-model) for failure. Success means that the Printer carried the command out, unless the command's own section says otherwise; for a [firmware command](#firmware-commands) it means that the command was successfully sent to the firmware. |
+| `reason` | string | No | Text for people, on success or failure. A Printer MUST NOT put an absolute path on its host in it, because every Client receives it. |
+| `err_code` | integer | No | A device condition related to this request, on success or failure, in the layout of [Device conditions](14-error-identifiers.md#device-conditions). `result` alone gives the outcome of the request: a Printer MUST NOT choose it by such a condition, and MUST NOT set or clear status `print_error` or `hms` by a reply's outcome. |
+| command data | any | Per command | Result data (`module`, `free_bytes`, `entries`, …) as the command's definition gives it ([Command reference](05-commands.md)). |
+
+A **plain ack** is a reply with `result` `0` and no command data.
 
 Success reply:
 
@@ -123,7 +105,7 @@ Error reply:
 {"print":{"command":"xyz_ctrl","sequence_id":"20013","result":-19}}
 ```
 
-A rejected chamber request with an applicable OPCP condition, without explanatory text:
+Error reply with a device condition:
 
 ```json
 {"print":{"command":"set_ctt","sequence_id":"20014","result":-19,"err_code":50384898}}
@@ -131,43 +113,36 @@ A rejected chamber request with an applicable OPCP condition, without explanator
 
 Rules:
 
-- A reply carries the reply fields its command defines (for example `nozzle_diameter` in the `print.extrusion_cali_get` reply) and otherwise SHOULD NOT echo the request's parameters: a client may take echoed parameters as the new state, and a partial or early echo can then show wrong values until the next status report. Two commands are exceptions. The success reply of `print.ams_filament_setting` SHOULD carry the complete slot as stored, which a client shows the edit from ([Slot editing](06-filament.md#slot-editing)). The reply of a `camera.*` command MAY echo `control` or `resolution`, which a client then takes as the new value ([Camera control commands](08-camera.md#camera-control-commands)). For every other command a plain ack is always safe.
-- A success reply to a firmware command says that the command was successfully sent to the firmware, not that it has ended ([Firmware commands](#firmware-commands)).
-- Replies to different requests MAY arrive in any order. The Slicer never waits on one reply before sending the next request.
+- A reply carries the reply fields its command defines, for example `nozzle_diameter` in the `print.extrusion_cali_get` reply. A Printer SHOULD NOT repeat other parameters of the request in it: a repeated parameter has no defined meaning, and a Client can take it for the value now in effect.
+- A Printer MAY send the replies to different requests in any order. A Client MAY send a request before the reply to an earlier one has arrived.
 
 ## Error model
 
-A negative `result` reports a failure. A receiver MUST treat any nonzero `result` it does not know as a failure, not a success. An optional `reason` explains the failure in words.
+`result` gives the outcome of a request. A Printer MUST report a failure with one of the negative codes of this table, and a receiver MUST treat any nonzero `result` it does not know as a failure.
 
-Decisions are made from codes, not from text. A Printer SHOULD report a related device condition in `err_code` when one applies, and a failure of the request alone needs none ([Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text)).
+| `result` | Meaning |
+|---|---|
+| `0` | Success ([Reply fields](#reply-fields)). |
+| `-19` | The Printer refused the request: an unknown or unsupported command, a missing or invalid field, a file not found, a capability it lacks, an action not allowed in its current state, or a `sequence_id` sent as a whole number. |
+| `-4` | The firmware or the Printer's storage failed the action, or the firmware failed while the Printer fetched data for the reply. For a [firmware command](#firmware-commands): the Printer could not send the command to the firmware, or could not check whether it may. |
+| `-1` | A part of the Printer that the command needs, such as the one that provides the manifest, keeps the settings or updates the firmware, is unavailable or failed, or the reply was too large ([Size limits](#size-limits)). |
+| `-6020` | The firmware is not connected to the Printer. |
 
-| `result` | Meaning | Retry |
-|---|---|---|
-| `0` | Success. In a reply to a firmware command, the command was successfully sent to the firmware. | — |
-| `-19` | Request rejected: unknown or unsupported command, missing or invalid field, file not found, capability not available, action not allowed in the current printer state, malformed `sequence_id`. | No |
-| `-4` | The printer firmware or storage failed the action (an I/O or record-store failure, or a firmware error while the Printer fetched data for the reply). In a reply to a firmware command, the Printer could not send the command to the firmware, or could not check whether it may. | Only when the cause is transient |
-| `-1` | A Printer subsystem needed by the command is unavailable or failed (capability source, settings or update manager), or a reply was too large ([Size limits](#size-limits)). | Later |
-| `-6020` | The printer firmware is not connected to the Printer service. | Yes, after reconnect |
-
-The reply has no machine-readable retry flag; retry policy is the client's decision.
-
-`-4` means a firmware or storage failure on every command. A notice that a chamber or a box is too warm, or that a chamber target turned control off, is a device condition in `err_code`, and it does not choose the `result` ([Temperature notifications](14-error-identifiers.md#temperature-notifications)).
+A Printer SHOULD report a related device condition in `err_code` when one applies; a failure of the request alone has none. [Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text) gives the rules for these codes and for `reason`.
 
 ### Malformed requests
 
-A Printer MUST NOT execute a malformed request. The error replies to an unknown command, to a command the Printer lacks the capability for and to an inbound `print.push_status` are required ([Unknown fields and forward compatibility](#unknown-fields-and-forward-compatibility), [`print.push_status`](05-commands.md#printpush_status)); for the other rows a Printer SHOULD do as the table says. Every reply carries a `sequence_id` of digits, so a request that has none the Printer can echo in that form gets no reply.
+A Printer MUST NOT execute a malformed request, and SHOULD treat one as the table says. Every reply carries a `sequence_id` of decimal digits, so a request that gives the Printer none to echo gets no reply.
 
 | Request | Printer behaviour |
 |---|---|
-| Not JSON, not an object, no known namespace key (`{}`, `{"bogus":{…}}`, `{"PRINT":{…}}`), or more than one known namespace key | Dropped, no reply. An unknown key beside one known namespace is ignored and the request is processed. |
-| Namespace value not an object, or `command` missing, empty or not a string | Dropped, no reply. |
+| Not JSON, not an object, no known namespace key (`{}`, `{"bogus":{…}}`, `{"PRINT":{…}}`), or more than one known namespace key | Dropped, no reply. |
+| Namespace value not an object, or `command` missing (as in an `event` object), empty or not a string | Dropped, no reply. |
 | `sequence_id` absent | Dropped, no reply. |
-| `sequence_id` a JSON number that is a whole number of zero or more (`21001`) | Error reply, `result -19`, with `sequence_id` the number's digits as a string (`"21001"`). A `reason`, if sent, can say `"sequence_id must be numeric string"`. No client relies on it: the Slicer sends only digit strings. |
-| `sequence_id` any other value that is not a string of digits (`null`, `""`, `"abc"`, `"-5"`, `-5`, `2.5`, `true`) | Dropped, no reply: it has no digits to echo. |
-| Known namespace, unknown command | Error reply, `result -19`; optional `reason` may say `"unsupported command"`. |
-| `print.push_status` sent to the Printer | Error reply, `result -19`; optional `reason` may say `"push_status is outbound-only"`. |
-| An `event` object sent to the Printer, which carries `event` instead of `command` | Dropped, no reply: it has no `command` and no `sequence_id`. |
-| Command known but the Printer lacks the capability | Error reply, `result -19`. |
+| `sequence_id` a JSON number that is a whole number of zero or more (`21001`) | Error reply, `result` `-19`, with `sequence_id` the number's digits as a string (`"21001"`). |
+| `sequence_id` any other value that is not a string of decimal digits (`null`, `""`, `"abc"`, `"-5"`, `-5`, `2.5`, `true`) | Dropped, no reply: it has no digits to echo. |
+
+A command the Printer does not implement and a `print.push_status` sent to the Printer are not malformed: each gets an error reply ([Unknown fields and forward compatibility](#unknown-fields-and-forward-compatibility)).
 
 The reply to a `print.pause` whose `sequence_id` is the number `21001`:
 
@@ -179,76 +154,63 @@ A request that succeeds, followed by an unknown command, a numeric `sequence_id`
 
 ```mermaid
 sequenceDiagram
-    participant Slicer
+    participant Client
     participant Printer
-    participant Firmware
-    Slicer->>Printer: {"print":{"command":"set_bed_temp","sequence_id":"20012","temp":60}}
-    Printer->>Firmware: set bed target 60 °C
-    Printer-->>Slicer: {"print":{"command":"set_bed_temp","sequence_id":"20012","result":0}}
-    Printer-->>Slicer: push_status msg=1 (bed_target_temper: 60)
-    Slicer->>Printer: {"print":{"command":"teleport","sequence_id":"20013"}}
-    Printer-->>Slicer: result -19, "unsupported command"
-    Slicer->>Printer: {"print":{"command":"pause","sequence_id":20014}}
-    Printer-->>Slicer: result -19, "sequence_id must be numeric string"
-    Slicer->>Printer: {"print":{"command":"pause"}}
+    Client->>Printer: {"print":{"command":"set_bed_temp","sequence_id":"20012","temp":60}}
+    Printer-->>Client: {"print":{"command":"set_bed_temp","sequence_id":"20012","result":0}}
+    Printer-->>Client: push_status msg=1 (bed_target_temper: 60)
+    Client->>Printer: {"print":{"command":"teleport","sequence_id":"20013"}}
+    Printer-->>Client: result -19, "unsupported command"
+    Client->>Printer: {"print":{"command":"pause","sequence_id":20014}}
+    Printer-->>Client: result -19, "sequence_id must be numeric string"
+    Client->>Printer: {"print":{"command":"pause"}}
     Note over Printer: no sequence_id: dropped, no reply
 ```
 
 ## Unknown fields and forward compatibility
 
-- A Printer MUST ignore request fields it does not know. The Slicer sends extra fields (`param: ""`, `led_on_time`, `mode`, `version`, `push_target`, …) that a Printer may not use.
-- The Slicer ignores reply and status fields it does not know, and a reply that lacks a field it would read is treated as "no data", not an error.
-- New fields and new commands are additive. A Printer says which optional features it has with the flags of its capability manifest. The Slicer sends a gated command only when the flag its gate names is `true`, and sends every other command without a gate; a Printer answers a command it does not implement with `-19` ([Command gating](04-status-reporting.md#command-gating)).
-- Commands outside the Printer's list MUST still get a `-19` reply, never silence; `reason` is optional.
+- A receiver MUST ignore every field it does not know, in a request, a reply, a status report or the capability manifest. The section that defines a field can make an exception. For example, a Printer refuses a print start that carries a non-empty `filament_mapping` ([Mapping rules](06-filament.md#mapping-rules)) or a job option ([Job options](07-files-and-print-jobs.md#job-options)) that it does not support.
+- New fields and new commands are additive ([Compatibility within 1.x](12-versioning.md#compatibility-within-1x)). The flags of the capability manifest say which optional features a Printer has, and the Gate column of the [command summary](05-commands.md#summary) names the commands that depend on one.
+- A Printer MUST answer every command it does not implement, in a namespace it knows, with `result` `-19`. That includes a gated command whose gate it does not meet ([Command gating](04-status-reporting.md#command-gating)), a command for a capability it lacks and a command this protocol does not define.
+- A Printer MUST answer a `print.push_status` sent to it with `result` `-19`.
 
 ## Ordering and timeouts
 
-- A Printer SHOULD execute commands from one client in arrival order.
-- `print.emergency_stop` SHOULD bypass any queue and any command rate limit, and a Printer MAY bound emergency stops separately (see [`print.emergency_stop`](05-commands.md#printemergency_stop), [Rate limiting](11-security.md#rate-limiting)).
-- A reply SHOULD be sent within 10 s, the reply time.
-- `files.delete` with `paths` and `info.delete_print_history` reply within the reply time with every entry they cannot confirm as deleted in `failed`, or with the count they can confirm in `deleted` ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [`info.delete_print_history`](05-commands.md#infodelete_print_history)), and `files.metadata` with `paths` defers the files it does not reach ([Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)).
-- A Printer MAY answer a `camera.ipcam_delete_oldest_timelapse` with `result` `0` before its deletions have ended, when they would outlast the reply time. A client sends its print on that reply, so the Printer finishes the deletions before that print records its timelapse; `device.cam.tl_free_kb` reports the room they free ([Timelapse storage](08-camera.md#timelapse-storage)).
+- A Printer SHOULD handle one Client's commands in the order they arrive. A firmware command counts as handled once it was successfully sent to the firmware ([Firmware commands](#firmware-commands)).
+- A Printer MAY handle a command that needs nothing from the firmware, such as a read or a file command, before an earlier one that does. The entry of [`print.emergency_stop`](05-commands.md#printemergency_stop) gives the other exception to arrival order.
+- A Printer SHOULD send the reply to a request within 10 s. These 10 s are the **reply time**.
+- For a command whose work can outlast the reply time, the command's own section says what the Printer then does ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files), [`info.delete_print_history`](05-commands.md#infodelete_print_history), [`camera.ipcam_delete_oldest_timelapse`](08-camera.md#cameraipcam_delete_oldest_timelapse)).
 
-A Slicer publishes a command and learns from the reply whether it was accepted, and from the status reports how it ended ([Outcome after the reply](#outcome-after-the-reply)). It does not time out or retry ordinary commands; the table gives the exceptions. A client that does time a reply learns nothing from its absence: the Printer may have dropped the request, at its rate limit for example, or carried it out and the reply was lost, so the client does not send an action again on its own ([Retries, duplicates and idempotency](#retries-duplicates-and-idempotency)). What a Printer sees of the Slicer's timing:
-
-| Slicer behaviour | Value |
-|---|---|
-| `pushing.pushall` | at connect, and again at any time, for example when it cannot apply a diff ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)) |
-| `info.get_capabilities` | at connect; again once 10 s have passed since its last request while it has no usable manifest ([Manifest lifetime](04-status-reporting.md#manifest-lifetime)) |
-| A `files.*` command | waits 15 s for the reply, then fails the operation; a reply that comes later is ignored |
-| Online state | any inbound message other than a `files.*` reply marks the printer online; `event.client.disconnected` marks it offline |
-
-[Keep-alive and liveness](02-lan-connection.md#keep-alive-and-liveness) states the liveness rule.
+A reply that does not come says nothing about its request: the Printer can have dropped the request, for example because it was over a bound ([Rate limiting](11-security.md#rate-limiting)), or it carried the request out and the reply was lost. [Retries, duplicates and idempotency](#retries-duplicates-and-idempotency) gives the rule for sending one again.
 
 ## Firmware commands
 
-A **firmware command** is one that the Printer sends on to the printer firmware to carry out: G-code, motion, heating, fans and lights, job control, a print start, a filament change, a calibration run. Which commands these are depends on the Printer; `print.gcode_line` always is one. A command the Printer carries out itself, such as a file command, a slot edit or a setting it keeps, is not, and neither is one whose reply carries data from the firmware, such as [`print.extrusion_cali_get`](05-commands.md#printextrusion_cali_get), which is answered once the Printer has the data.
+A **firmware command** is one that the Printer hands to the firmware to carry out: G-code, motion, heating, fans and lights, job control, an emergency stop, a print start, a filament change, a calibration run. Which commands these are depends on the Printer and does not show on the wire; `print.gcode_line` always is one. A command the Printer carries out itself, such as a file command, a slot edit or a setting it keeps, is not, and neither is one whose reply carries data from the firmware, such as [`print.extrusion_cali_get`](05-commands.md#printextrusion_cali_get), which is answered once the Printer has the data.
 
-A command is **successfully sent to the firmware** once the Printer has written the whole of it to its connection with the firmware without an error, or, in a Printer that is its own firmware, once it has queued the command to run. The firmware need not have started the command, finished it or answered it.
+A command is **successfully sent to the firmware** once the Printer has handed the whole of it to the firmware to run. The firmware need not have started the command, finished it or answered it.
 
-Firmware may report a command's result only when the whole macro, homing or script has finished, and a heat-and-wait, a homing or a resume that reheats the nozzle and purges can take minutes. The reply to a firmware command therefore says whether the command was successfully sent to the firmware, and nothing about how it ends:
+A firmware command can take minutes to end: a heat-and-wait, a homing, a resume that reheats the nozzle and purges. The reply therefore says whether the command was successfully sent to the firmware, and nothing about how it ends:
 
 | What happened | Reply |
 |---|---|
 | The Printer refused the command by its own checks: a missing or invalid field, the job state, an axis that is not homed | `-19`, or the code the command's entry gives |
-| The firmware is not connected, or the connection broke before the whole command was written | `-6020` |
+| The firmware is not connected, or the connection was lost before the whole command was sent | `-6020` |
 | The Printer could not send the command to the firmware, or could not check whether it may | `-4` |
 | The command was successfully sent to the firmware | `0` |
 
-- The Printer MUST reply as soon as the command was successfully sent to the firmware. It MUST NOT wait for the firmware's result.
-- A failure reply means that the command was not sent to the firmware and never will be. A Printer that cannot send a command within the reply time MUST drop it for good before it answers, and MUST NOT send a command that it has answered as a failure.
-- When the connection to the firmware breaks before the whole command was written, the command was not sent, and the reply is `-6020`. Only a Printer that cannot rule out that the firmware received the whole command treats it as sent and answers `0`.
-- The Printer SHOULD send commands to the firmware in the order they arrive, whichever client they come from, and SHOULD NOT hold one back until an earlier one has ended: the firmware runs the commands it receives in order. A command that waits for nothing from the firmware, such as a read or a file command, SHOULD NOT wait behind one that does.
-- The Printer checks a command against the state at the time it handles it, not the state an earlier command will leave. A client that homes an axis and then moves it waits until `home_state` leaves `"homing"`.
+- A Printer MUST reply once the command is successfully sent to the firmware, and MUST NOT wait for the firmware's result.
+- A Printer MUST answer a firmware command as a failure only when the command was not sent to the firmware and never will be. It MUST NOT send a command to the firmware after the [reply time](#ordering-and-timeouts) has passed, or after it has answered the command as a failure. A Printer that cannot rule out that the firmware received the whole command MUST answer `0`, not a failure.
+- A Printer SHOULD NOT hold a firmware command back until an earlier one has ended.
+- A Printer judges a command by its state at the time it handles the command, not by the state an earlier command will leave. Status shows when that state is reached ([Outcome after the reply](#outcome-after-the-reply)).
 
 ## Outcome after the reply
 
-A command gets one reply, and no message reports how a firmware command ended after it. A client follows status instead:
+A command gets one reply, and no message reports how a firmware command ended after it. Status shows the outcome instead:
 
 - What the command changes shows in status: `gcode_state` for a pause, a resume, a stop or a print start, `home_state` and `homed_axes` for a homing, the reported target for a temperature.
 - A fault of the printer shows in `print_error` and `hms` ([Errors](04-status-reporting.md#errors)). It names no command.
 
-A command that the firmware refuses or fails after the reply, and that neither changes status nor raises such a fault, shows at most as text in the Printer's [console output](04-status-reporting.md#console-output), which does not say which command it answers either: a move the firmware refuses, for example, or a script with a wrong line. A Printer therefore checks what it can before it sends a command, so that the client still gets a failure with a `reason`.
+A command that the firmware refuses or fails after the reply can also change nothing in status and raise no fault, such as a move the firmware refuses or a script with a wrong line. It then shows at most as text in the Printer's [console output](04-status-reporting.md#console-output), which does not say which command it answers either.
 
 Two commands sent while the firmware is busy:
 
@@ -270,73 +232,47 @@ sequenceDiagram
 
 ## Retries, duplicates and idempotency
 
-This is the one rule for repeated requests; the other chapters refer to it:
+- A Printer MUST treat every request as a new one, to be executed or refused on its own merits, whether or not it has seen its `sequence_id` before. The only exception is the suppression that this list allows.
+- A Printer that answers a `pushing.pushall`, an `info.get_version`, an `info.get_capabilities` or an `info.get_print_history` MUST answer it with its current state.
+- A Printer MAY suppress an exact repeat of an Action or Job-start command (same namespace, `command` and `sequence_id`) by replaying its first reply, but only for a repeat that arrives on the same LAN session within 10 s of the first. It MUST NOT suppress any other request.
+- A Client SHOULD NOT send an Action or Job-start command again on its own because no reply came: if the first one did arrive, the Printer can execute both.
+- A request that only reads, such as `files.list`, or that sets a target value, such as `print.set_bed_temp`, is safe to repeat: a second one changes nothing more.
 
-- A Printer executes every request it receives. Repeated `sequence_id`s are normal: a Slicer may begin anywhere in `20000`–`29999` at each launch, wraps within that band and may reuse the same ids on every connection.
-- A Printer MUST NOT answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` or `info.get_print_history` from a cache. Every such request gets the current state.
-- A Printer MAY suppress an exact repeat of an Action or Job-start command (same namespace, `command` and `sequence_id`) by replaying its first reply, but only for a repeat that arrives on the same LAN session within a few seconds of the first, and never more than 10 s after it. It MUST NOT suppress anything across LAN sessions.
+The Action and Job-start commands:
 
-The command classes:
-
-| Class | Commands | Safe to repeat |
-|---|---|---|
-| Read | `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `info.get_print_history`, `files.space`, `files.list`, `files.metadata` | Yes |
-| Set-point | `set_bed_temp`, `set_nozzle_temp`, `set_ctt`, `print_speed`, `print_option`, `ledctrl`, `camera.*`, `xcam.*`, `system.set_*` | Yes, by target value |
-| Action | `pause`, `resume`, `stop`, `xyz_ctrl`, `home`, `set_extrusion_length`, `motors_off`, `gcode_line`, `ams_change_filament`, `skip_objects`, `info.delete_print_history`, `system.ext_cmd` | No |
-| Job start | `project_file`, `gcode_file` | No |
+| Class | Commands |
+|---|---|
+| Action | `print.pause`, `print.resume`, `print.stop`, `print.xyz_ctrl`, `print.home`, `print.set_extrusion_length`, `print.motors_off`, `print.gcode_line`, `print.ams_change_filament`, `print.skip_objects`, `info.delete_print_history`, `system.ext_cmd` |
+| Job start | `print.project_file`, `print.gcode_file` |
 
 ## Value conventions
 
+A field's own definition gives its type. Where it gives none, a Printer MUST encode the value as this table says.
+
 | Kind | Encoding |
 |---|---|
-| Temperatures | Degrees Celsius, JSON number (the Slicer sends integers). |
+| Temperatures | Degrees Celsius, JSON number. |
 | Lengths and distances | Millimetres, JSON number. |
-| Speed level (`print.print_speed`) | **String** `"1"`–`"4"`. |
-| Nozzle diameter in calibration commands | **String** of a decimal number of millimetres, such as `"0.4"`; `"0"` when the sender has no diameter to give. |
-| Calibration coefficients inside `filaments[]` (`k_value`, `n_coef`, `max_volumetric_speed`, `def_flow_ratio`) | **Strings** of decimal numbers. |
-| Device error codes (`err`) | **String**. `system.uiop` carries 8 upper-case hex digits (`"0300400C"`); the error-dialog commands `print.resume`, `print.stop`, `print.ignore` and `print.idle_ignore` carry the same code in decimal (`"50348044"`). |
-| Colours (`tray_color`) | **String** `RRGGBBAA`, 8 hex digits. |
 | Booleans | JSON `true` / `false`. |
-| Enumerations | Lower-case strings as listed per command (`"enable"`, `"on"`, `"720p"`). |
-| Feeder addresses | `ams_id` and `slot_id` integers, always as a pair; `ams_id` 255 − n addresses tool n's external spool, 255 down to 241 ([Slot identity](06-filament.md#slot-identity)). |
+| Enumerations | Strings, spelled exactly as each field's definition lists them (`"enable"`, `"720p"`, `"RUNNING"`). |
 
-A Printer SHOULD accept a numeric string where an integer is expected and `0`/`1` where a boolean is expected, because clients mix both forms, except where a field's definition says otherwise: `since`, `until` and `offset` of `info.get_print_history`, and `since` and `until` of `info.delete_print_history`, take only JSON integers, and `all` takes only `true` ([`info.get_print_history`](05-commands.md#infoget_print_history), [`info.delete_print_history`](05-commands.md#infodelete_print_history)).
+A Printer SHOULD accept a numeric string where an integer is expected and `0`/`1` where a boolean is expected, except where a field's definition says otherwise.
 
-A field that has no value is left out. Neither side sends `null` for a field unless that field's definition allows it, as the capability flags and the topology field `unit_name` do ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), [Units](06-filament.md#units)): a client may ignore the rest of a report in which a field it reads carries an unexpected `null`.
+A sender MUST leave out a field that has no value, and MUST NOT send `null` for it unless the field's definition allows `null`, as the capability flags do ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). An empty value (`""`, `0`, `false`, `[]`) is a value, not a missing one: a sender sends it where the field's definition or the rules of a diff ask for it ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
 
 ## Timestamps
 
-- A status report MAY carry `t_utc`, an integer of **milliseconds** since the Unix epoch, at the **top level** of the message, beside `print`, like the optional metadata of the [envelope](#envelope): `{"print":{"command":"push_status","msg":1,"print_percent":26},"t_utc":1763020800000}`. A client reads it only there. It is informational: a Slicer timestamps messages on arrival ([`print.push_status`](04-status-reporting.md#printpush_status)). A client may stop reading a report whose `t_utc` is not a number, so a Printer MUST send it as an integer.
-- The time `t` of an entry in status `console` is in **milliseconds** since the Unix epoch, an integer ([Console output](04-status-reporting.md#console-output)).
-- File times (`modified` in `files.list` entries and the `files.metadata` reply, [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)) are **seconds** since the Unix epoch, JSON number.
-- Requests and replies carry no timestamp.
+- A Printer MAY put `t_utc`, the time it captured the state, in a status report, at the **top level** of the message, beside `print` and not inside it: `{"print":{"command":"push_status","msg":1,"print_percent":26},"t_utc":1763020800000}`. A Printer that sends it MUST send it as an integer, in **milliseconds** since the Unix epoch. Nothing in the protocol depends on its value.
+- Other times do not share one unit: some count milliseconds since the Unix epoch and some seconds. Each field's definition gives its unit, for example in [Console output](04-status-reporting.md#console-output), [Listing a directory](07-files-and-print-jobs.md#listing-a-directory) and [`info.get_print_history`](05-commands.md#infoget_print_history).
+- This protocol defines no timestamp for a request or a reply itself.
 
 ## Size limits
 
-| Limit | Value | Where enforced |
+| Limit | Value | Rule |
 |---|---|---|
-| Any MQTT packet or WebSocket message on the LAN | at most 16 MiB | Slicer drops the connection on a larger one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)) |
-| Any reply or status report | under 64 KiB serialized | Printer: a reply that would not fit is answered with `result` `-1`, except the replies with limits of their own below; a status report leaves out `console` entries first, and is dropped when it still would not fit (below) |
-| `files.list` reply | within 56 KiB serialized, entries dropped from the end and `truncated` set | Printer ([Listing a directory](07-files-and-print-jobs.md#listing-a-directory)) |
-| `info.get_print_history` reply | `info` object within 48 KiB serialized, `jobs` ended early and `truncated` set | Printer ([`info.get_print_history`](05-commands.md#infoget_print_history)) |
-| `paths` of a `files.delete` or `files.metadata` request | entries at most 48 KiB together, written as JSON strings the way the Printer's replies write them | Printer: a request over it is refused whole with `-19` ([File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers)) |
-| `files.metadata` reply with `paths` | under 64 KiB serialized, the files the Printer does not reach listed in `deferred` | Printer ([Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files)) |
-| `files.delete` reply with `paths` | under 64 KiB serialized, `reason` shortened or left out, never `failed` | Printer ([Deleting several files](07-files-and-print-jobs.md#deleting-several-files)) |
+| An MQTT packet or a WebSocket message | at most 16 MiB | A Printer MUST NOT send a larger one; a Client MAY close a connection that carries one. |
+| A reply or a status report, serialized | under 64 KiB | A Printer MUST keep each under it, so that a Client can buffer any of them with one bounded size. |
 
-On the LAN a Printer MUST NOT send an MQTT packet or a WebSocket message larger than 16 MiB: a Slicer drops a connection that carries one ([Multiple clients and flow control](02-lan-connection.md#multiple-clients-and-flow-control)). A Printer MUST keep every reply and status report under 64 KiB serialized, so that every client can buffer any message with one bounded size. A Printer whose reply would exceed that limit SHOULD send instead a reply for the same namespace, `command` and `sequence_id`, with `result` `-1` and a short `reason`, so the sender is still answered ([Error model](#error-model)); a status report over the limit is dropped instead of published. A Printer leaves entries out of `console` before that happens ([Console output](04-status-reporting.md#console-output)). The `files.list` and `info.get_print_history` replies have tighter limits of their own within the 64 KiB, which the Printer meets by ending the list of entries or jobs early rather than by failing. A `files.metadata` reply with `paths` meets the 64 KiB in the same way, by deferring the files it does not reach, and a `files.delete` reply with `paths` by shortening `reason`, never `failed`. Neither is answered `-1` for its size, because a request whose `paths` come to more than 48 KiB is refused with `-19`.
+A Printer whose reply would not fit SHOULD send instead a reply for the same namespace, `command` and `sequence_id` with `result` `-1` ([Error model](#error-model)). A status report that would not fit is not published; a Printer leaves entries out of `console` first ([Console output](04-status-reporting.md#console-output)).
 
-## Implementation checklist
-
-- [ ] Parse exactly one known namespace key; ignore other top-level keys.
-- [ ] Require a string `command` and a digit-string `sequence_id`. Execute no malformed request: answer a `sequence_id` sent as a whole number with `result -19`, and drop messages without a `command`, without a `sequence_id`, or with any other `sequence_id` that is not a digit string.
-- [ ] Number every status report of state you originate from one counter in `30000`–`999999999`, normally one value per report, and leave `sequence_id` off the idle keep-alive.
-- [ ] Reply once per request on the report topic with `command`, echoed `sequence_id`, `result` (`0`, or a negative code on failure); `reason` is optional.
-- [ ] Do not echo request parameters in replies, except the stored slot in a `print.ams_filament_setting` success reply (SHOULD) and `control` or `resolution` in a `camera.*` reply (MAY).
-- [ ] Use `-19` for rejected requests, `-4` for firmware or storage failures, `-1` for unavailable subsystems, and `-6020` when the firmware is disconnected. Send a related device condition in `err_code`, and never let it choose the `result`.
-- [ ] Answer unknown commands and inbound `push_status` with `result -19`.
-- [ ] Ignore unknown request fields; accept numeric strings and `0`/`1` booleans except where a field takes only JSON integers or another value.
-- [ ] Execute one client's commands in arrival order, let `print.emergency_stop` bypass any queue and any command rate limit, and reply within 10 s.
-- [ ] Answer a firmware command with `result` `0` as soon as it was successfully sent to the firmware, without waiting for the firmware's result, and with a failure only when it was not sent and never will be.
-- [ ] Execute every request. Never answer `pushing.pushall`, `info.get_version`, `info.get_capabilities` or `info.get_print_history` from a cache; suppress a repeated action only within one LAN session and a few seconds (at most 10 s).
-- [ ] If you send `t_utc` (milliseconds, an integer), put it at the top level of a status report, beside `print`.
-- [ ] Never send an MQTT packet or a WebSocket message over 16 MiB on the LAN. Keep every reply and status report under 64 KiB serialized: `files.list` within 56 KiB, `info.get_print_history` within 48 KiB with `jobs` ended early and `truncated` set, a `files.metadata` reply with `paths` by deferring files, and a `files.delete` reply with `paths` by shortening `reason`, never `failed`. Send any other reply that would not fit as a reply with `result` `-1` instead. Leave entries out of `console` until a status report fits, and drop one that still would not.
+Some commands have size limits of their own, which their sections give: [Listing a directory](07-files-and-print-jobs.md#listing-a-directory), [`info.get_print_history`](05-commands.md#infoget_print_history), [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers), [Metadata of several files](07-files-and-print-jobs.md#metadata-of-several-files) and [Deleting several files](07-files-and-print-jobs.md#deleting-several-files).

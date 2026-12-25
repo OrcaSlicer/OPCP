@@ -2,94 +2,87 @@
 
 **Protocol version:** 1.1 &nbsp;·&nbsp; **Status:** draft
 
-The Orca Printing Communication Protocol (OPCP) is how a slicer finds a 3D printer on its local network, connects to it, watches its status, sends it jobs and controls it. Any printer can implement it, whatever its firmware.
+Until the first public release of the protocol, the specification changes in place, under the same `protocol_version`. From that release on, the protocol only grows within major version 1 ([Compatibility within 1.x](12-versioning.md#compatibility-within-1x)).
 
-This specification is written for printer manufacturers and community developers who want a printer to work with the programs that speak OPCP, such as OrcaSlicer's built-in **Orca** printer agent. Everything a printer has to do on the wire is described here: discovery, the connection handshake, the message format, status reporting, every command, file transfer and camera. Nothing but this document is needed to implement the protocol; the JSON Schema and reference traces that help to check an implementation are published with it ([Conformance artifacts](13-conformance.md#conformance-artifacts)). [Implementations](#implementations) names the programs that implement the roles; nothing in the protocol depends on any of them.
+The Orca Printing Communication Protocol (OPCP) is how a Client on the local network finds a 3D printer, connects to it, watches its status, sends it jobs and controls it. Any printer can implement it, whatever its firmware, and any program can be a Client.
 
-The [Orca Protocol Explorer](orca-protocol-explorer.html) is an interactive companion to this document. It animates every message flow, shows a message byte by byte, lets you experiment with status synchronisation, plays changes to a printer's filament units and nozzles message by message, and shows what a client reads of a printer's extensions. Open it in a browser alongside the text.
+This specification is the contract between the two roles, Client and Printer ([The system at a glance](#the-system-at-a-glance)): what each sends, accepts and answers on the wire, in discovery, the LAN session, the message format, status reporting, the commands, file transfer and the camera. It is written for anyone who builds a Printer or a Client. Some values come from registries outside it: the printer model ([Device identity](01-discovery.md#device-identity)), the filament id ([Filament identity](06-filament.md#filament-identity)), the material type ([Generic filaments](06-filament.md#generic-filaments)), and the error codes that OPCP takes from a catalogue other than its own ([Codes and explanatory text](14-error-identifiers.md#codes-and-explanatory-text)). The JSON Schema and the reference traces that help to check an implementation are published with it ([Conformance artifacts](13-conformance.md#conformance-artifacts)).
+
+The [Orca Protocol Explorer](orca-protocol-explorer.html) is an interactive companion that animates the message flows of this specification. It is informative.
 
 ## The system at a glance
 
 ```mermaid
 flowchart LR
     subgraph LAN["Local network"]
-        S["Slicer"]
-        P["Printer<br/>firmware or a companion service"]
+        C["Client"]
+        P["Printer"]
     end
-    S -- "1 · SSDP search, HTTP identity" --> P
-    S <-- "2 · MQTT over WebSocket<br/>commands, file commands and reports" --> P
-    S -- "3 · HTTP downloads and uploads" --> P
+    C -- "1 · SSDP search, HTTP identity" --> P
+    C <-- "2 · MQTT over WebSocket<br/>commands and reports" --> P
+    C -- "3 · HTTP downloads and uploads" --> P
 ```
 
-| Role | What it is | In this document |
+| Role | What it is | In the protocol |
 |---|---|---|
-| **Slicer** | The client on the local network: a slicer, or any other program that speaks the protocol. | Sends commands, receives reports. |
-| **Printer** | The printer-side implementation: firmware, or a companion service running beside the firmware. | Answers discovery, hosts the LAN session, executes commands, reports status. |
-| **Firmware** | The motion controller behind the Printer (for example Klipper). | Outside the protocol. |
+| **Client** | Any program that speaks the client side of the protocol: a slicer, a web page, a relay, a test tool. | Sends commands, receives replies and reports. |
+| **Printer** | The printer-side implementation, built into the printer or running as a service beside its firmware. | Answers discovery, hosts the LAN session, executes commands, reports status. |
 
-A Slicer reaches a Printer on the local network like this:
+The **firmware** is the motion controller behind the Printer. It is outside the protocol.
 
-| | LAN |
-|---|---|
-| How the Slicer finds the Printer | SSDP search, or an address typed by the user |
-| Who connects to whom | Slicer connects to the Printer |
-| Transport | MQTT 3.1.1 over WebSocket, `ws://{printer}:8280/mqtt` |
-| Authentication | User name and the printer's access code in MQTT CONNECT |
-| Topics | `device/{device_id}/request`, `device/{device_id}/report` |
-| Messages | JSON, one command or report per MQTT PUBLISH |
-| Files | File commands on the MQTT session; downloads and uploads over HTTP at the Printer's address |
-| Camera | Stream URLs the Slicer opens itself |
+[Transport stack](02-lan-connection.md#transport-stack) gives the layers of the LAN session, and the table below every network endpoint.
 
 ## Ports and endpoints at a glance
 
-Everything a Printer listens on, answers or sends. The downloads and uploads use the LAN session port, normally TCP 8280. The identity page follows the port the Printer advertises or the user types, and the camera streams the URLs the Printer advertises.
+The network endpoints of a Printer, and the announcements it can send. The table is an index: the section in its last column defines each entry.
 
-| Endpoint | Transport and port | Direction | Needed for | Defined in |
-|---|---|---|---|---|
-| SSDP search: `M-SEARCH` to `239.255.255.250:1900`, unicast `200 OK` with the identity back | UDP 1900 | Printer listens | Level 1, automatic discovery | [SSDP search](01-discovery.md#ssdp-search) |
-| SSDP announcements, mDNS / DNS-SD | UDP multicast 1900; UDP `224.0.0.251:5353` | Printer sends | Optional; a Slicer takes an `ssdp:alive` announcement as a discovery answer and uses no mDNS | [Discovery](01-discovery.md#mechanisms-at-a-glance) |
-| Identity page `GET /` | HTTP, TCP 8280 or the port the user types | Printer listens | Level 1, add by IP | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
-| LAN session `GET /mqtt`: WebSocket, MQTT 3.1.1 | Plain `ws://`, TCP 8280 (MUST) | Printer listens | Level 2 | [Addressing](02-lan-connection.md#addressing) |
-| File commands: `files.space`, `files.list`, `files.metadata`, `files.delete` and the optional `files.move`, `files.mkdir`, `files.rmdir`; `files.metadata` and `files.delete` also for several files with `support_files_batch` | MQTT on the LAN session | Printer answers | Level 4, the free-space check and the file browser | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
-| Byte transfers: `GET /files/download`, for a file or its picture, and the upload `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | HTTP(S), LAN session port | Printer listens | Level 4, prints, uploads and downloads | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
-| Camera streams advertised in `ipcam.streams` | HTTP MJPEG or snapshots, or RTSP, on any port, without credentials | Printer listens | Level 6 | [LAN playback](08-camera.md#lan-playback) |
+| Endpoint | Transport and port | Needed for | Defined in |
+|---|---|---|---|
+| SSDP search: `M-SEARCH` to `239.255.255.250:1900`, answered with a unicast `200 OK` that carries the identity | UDP 1900 | Level 1 | [SSDP search](01-discovery.md#ssdp-search) |
+| SSDP `ssdp:alive` announcements, sent by the Printer | UDP, multicast to `239.255.255.250:1900` | Optional | [Announcements](01-discovery.md#announcements-optional) |
+| Identity page `GET /` | HTTP, TCP 8280 or the port given with the Printer's address | Level 1 | [Manual add by IP address](01-discovery.md#manual-add-by-ip-address) |
+| LAN session `GET /mqtt`: WebSocket, MQTT 3.1.1 | `ws://`, TCP 8280 | Level 2 | [Addressing](02-lan-connection.md#addressing) |
+| Download `GET /files/download`; upload `POST /files/uploads`, `PUT /files/uploads/{upload_id}`, `POST /files/uploads/{upload_id}/commit` | HTTP, on the session's host and port | Level 4 | [File commands and transfers](07-files-and-print-jobs.md#file-commands-and-transfers) |
+| A file of the current job's project: `GET /files/project_file` | HTTP, on the session's host and port | `support_skip_objects` | [Files of the current project](07-files-and-print-jobs.md#files-of-the-current-project) |
+| Camera streams, at the URLs in `ipcam.streams` | MJPEG or snapshots over HTTP or HTTPS, or RTSP or RTSPS, on any port, without credentials | Level 6 | [LAN playback](08-camera.md#lan-playback) |
+| The job's picture, at the URL in `thumbnail_url` | HTTP or HTTPS, on any port, without credentials | Optional | [Job and progress](04-status-reporting.md#job-and-progress) |
 
 ## A LAN session in ten steps
 
-This is the whole conversation that connects a Slicer to a Printer. Each step is specified in the chapter named beside it.
+This is the conversation that connects a Client to a Printer, in outline. The chapters named below the diagram specify each step.
 
 ```mermaid
 sequenceDiagram
-    participant Slicer
+    participant Client
     participant Printer
-    Slicer->>Printer: 1. M-SEARCH (UDP multicast 239.255.255.250:1900)
-    Printer-->>Slicer: 2. 200 OK (device id, name, model)
-    Note over Slicer: the user picks the printer and enters its access code
-    Slicer->>Printer: 3. GET /mqtt (WebSocket upgrade, subprotocol mqtt)
-    Slicer->>Printer: 4. MQTT CONNECT (user name, access code)
-    Printer-->>Slicer: 5. CONNACK
-    Slicer->>Printer: 6. SUBSCRIBE device/{device_id}/report
-    Slicer->>Printer: 7. pushing.pushall, info.get_version, info.get_capabilities
-    Printer-->>Slicer: 8. print.push_status (full snapshot), version, capabilities
-    Printer-->>Slicer: 9. print.push_status (diffs, whenever something changes)
-    Slicer->>Printer: 10. commands (print.pause, print.gcode_line, ...) and their replies
+    Client->>Printer: 1. M-SEARCH (UDP multicast 239.255.255.250:1900)
+    Printer-->>Client: 2. 200 OK (device id, name, model)
+    Note over Client: the Client has the Printer's access code
+    Client->>Printer: 3. GET /mqtt (WebSocket upgrade, subprotocol mqtt), then MQTT CONNECT (user name, access code)
+    Printer-->>Client: 4. CONNACK
+    Client->>Printer: 5. SUBSCRIBE device/{device_id}/report
+    Printer-->>Client: 6. SUBACK
+    Client->>Printer: 7. pushing.pushall, info.get_version, info.get_capabilities
+    Printer-->>Client: 8. print.push_status (full snapshot), version, capabilities
+    Printer-->>Client: 9. print.push_status (diffs, whenever something changes)
+    Client->>Printer: 10. commands (print.pause, print.gcode_line, ...), each answered on the report topic
 ```
 
 Steps 1 and 2 are [Discovery](01-discovery.md). Steps 3 to 7 are the [LAN connection and handshake](02-lan-connection.md). Steps 8 and 9 are [Status reporting](04-status-reporting.md). Step 10 uses the [Message envelope](03-message-envelope.md) and the [Command reference](05-commands.md).
 
-A request and its reply look like this. The Slicer publishes to `device/{device_id}/request`:
+The Client publishes a request to `device/{device_id}/request`:
 
 ```json
 {"print": {"command": "pause", "sequence_id": "20017"}}
 ```
 
-The Printer publishes the reply to `device/{device_id}/report`, echoing the command and the `sequence_id`:
+The Printer publishes the reply to `device/{device_id}/report`, with the `command` and the `sequence_id` of the request:
 
 ```json
 {"print": {"command": "pause", "sequence_id": "20017", "result": 0}}
 ```
 
-Status travels on the same report topic. A full snapshot carries `"msg": 0` and every field; a diff carries `"msg": 1` and only the fields that changed:
+Status travels on the same report topic. A full snapshot carries `"msg": 0` and every field the Printer reports; a diff carries `"msg": 1` and only what changed:
 
 ```json
 {"print": {"command": "push_status", "msg": 1, "sequence_id": "31004", "gcode_state": "PAUSE"}}
@@ -97,71 +90,51 @@ Status travels on the same report topic. A full snapshot carries `"msg": 0` and 
 
 ## What a printer has to implement
 
-The protocol is layered. Each level builds on the ones above it and lets a client do more.
+The protocol has six levels, each of which includes the levels before it.
 
-| Level | A Printer implements | What a client can then do | Chapters |
+| Level | Name | What it adds | Chapters |
 |---|---|---|---|
-| 1. Visible | SSDP search response, identity page | Find the printer, or add it by address | [1](01-discovery.md) |
-| 2. Connected | The `/mqtt` WebSocket endpoint, MQTT 3.1.1 session, access-code check, `pushing.pushall`, `info.get_version`, `info.get_capabilities`, `print.push_status` | Show live state, temperatures and progress | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
-| 3. Controllable | Print control, temperature, motion, speed, light and error-dialog commands, G-code passthrough, and the optional controls that the Printer's flags and status enable | Pause, resume and stop a job, and use the manual controls | [5](05-commands.md) |
-| 4. Printable | The file commands for free space, listing, metadata and delete; the download and upload transfers; `print.project_file` and `print.gcode_file` | Print and send files, and browse and download the printer's files | [7](07-files-and-print-jobs.md) |
-| 5. Multi-material | Filament slots in status, slot editing, per-print filament mapping | Sync filament and map a print's filaments to slots | [6](06-filament.md) |
-| 6. Camera | Stream URLs in status, the `camera` and `xcam` commands | Show the camera on the LAN, and change camera and AI-detection settings | [8](08-camera.md) |
+| 1 | Visible | The SSDP search response and the identity page | [1](01-discovery.md) |
+| 2 | Connected | The LAN session and its handshake, the message envelope, status reports, version and capability reporting | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
+| 3 | Controllable | Job control, motion, temperature, lights and speed, G-code passthrough, the error-dialog commands, and the gated controls the Printer reports, such as its fans | [5](05-commands.md), [7](07-files-and-print-jobs.md) |
+| 4 | Printable | The file commands, the byte transfers, the print starts and the print history | [5](05-commands.md), [7](07-files-and-print-jobs.md) |
+| 5 | Multi-material | The slot group in status, the topology, and the gated filament features the Printer reports: slot editing, per-print filament mapping, loading and unloading, unit control and drying | [6](06-filament.md) |
+| 6 | Camera | The stream URLs in status, and the camera and AI-detection commands | [8](08-camera.md) |
 
-Levels 1 and 2 together are the smallest useful implementation. Levels 1 to 4 make a complete single-tool printer, whose connect-time answers the [Minimal conforming Printer](04-status-reporting.md#minimal-conforming-printer) gives in full.
-
-Start building from the [Implementation guide](implementation-guide.md). It lists, level by level, everything a Printer listens on, answers, reports and declares, each line with its requirement keyword and a link to the section that specifies it. These six levels are the only level vocabulary of the specification: the Level column of the [command summary](05-commands.md#summary) agrees with the guide. Each chapter ends with an implementation checklist, and [Conformance and testing](13-conformance.md) explains how to check an implementation against the schema, the reference traces, the test tool and the simulator.
+Some commands belong to no level ([Commands outside the levels](05-commands.md#commands-outside-the-levels)). [Conformance](13-conformance.md) defines what conformance means for a Printer and for a Client, and [Levels](13-conformance.md#levels) lists, per level, what belongs to it.
 
 ## Chapters
 
-A printer engineer keeps the [Implementation guide](implementation-guide.md) open as the build sheet, reads chapters 1 to 5 in order, then the chapters for the levels the printer supports. Each chapter opens with the list of what a Printer must do.
-
 | | Chapter | Covers |
 |---|---|---|
-| | [Implementation guide](implementation-guide.md) | The build sheet: per level, every endpoint, message, status field, manifest entry and optional control, with its keyword and the section that specifies it |
 | 1 | [Discovery](01-discovery.md) | SSDP search, device identity, adding a printer by address |
-| 2 | [LAN connection and handshake](02-lan-connection.md) | WebSocket and MQTT session, authentication, topics, the connect sequence, keep-alive, reconnection, the LAN HTTP surface |
-| 3 | [Message envelope and conventions](03-message-envelope.md) | Namespaces, `sequence_id`, replies, errors, value conventions, limits |
+| 2 | [LAN connection and handshake](02-lan-connection.md) | WebSocket and MQTT session, authentication, topics, the handshake, keep-alive, reconnection, the LAN HTTP surface |
+| 3 | [Message envelope and conventions](03-message-envelope.md) | Namespaces, `sequence_id`, replies, errors, firmware commands, retries, value conventions, limits |
 | 4 | [Status reporting and data model](04-status-reporting.md) | Full snapshots and diffs, the print state machine, the status field registry, version and capability reporting |
-| 5 | [Command reference](05-commands.md) | Every command with its request, reply and errors |
-| 6 | [Filament system](06-filament.md) | Filament slots, multi-material units, slot editing, per-print filament mapping |
-| 7 | [Files and print jobs](07-files-and-print-jobs.md) | Upload, print start, job control, the file browser |
-| 8 | [Camera](08-camera.md) | Stream URLs on the LAN, camera commands |
-| 11 | [Security](11-security.md) | Trust model, credentials, transport security, what an implementation must protect |
-| 12 | [Versioning and extensions](12-versioning.md) | Version numbers, compatibility rules, extensions |
-| 13 | [Conformance and testing](13-conformance.md) | Conformance levels, schemas, reference traces, how to validate an implementation |
-| 14 | [Error identifiers](14-error-identifiers.md) | Device conditions and HMS health items: Bambu's code layouts, boxes and slots in a code, and the OPCP catalogue |
-| | [Glossary](glossary.md) | Every term the specification uses, with a link to the section that defines it |
+| 5 | [Command reference](05-commands.md) | Every command with its level and its gate, and its request, reply and errors or a link to the section that defines them |
+| 6 | [Filament system](06-filament.md) | Filament slots and units, the topology, slot editing, per-print filament mapping, loading, drying |
+| 7 | [Files and print jobs](07-files-and-print-jobs.md) | File commands, byte transfers, print start, job control, timelapse videos |
+| 8 | [Camera](08-camera.md) | Stream URLs on the LAN, camera and AI-detection commands |
+| 11 | [Security](11-security.md) | Trust model, credentials, permissions, transport security, secrets, rate limiting, input validation |
+| 12 | [Versioning and extensions](12-versioning.md) | Version identifiers, compatibility rules, feature negotiation, extensions |
+| 13 | [Conformance](13-conformance.md) | The two conformance targets, the levels and what belongs to each, the published artifacts |
+| 14 | [Error identifiers](14-error-identifiers.md) | Device conditions and HMS items: the code layouts, how a code names a unit or a slot, and the OPCP catalogue |
+| | [Glossary](glossary.md) | The terms of the specification, each with a link to the section that defines it |
+
+Chapter numbers 9 and 10 are not assigned.
 
 ## Conventions
 
-**Requirement keywords.** MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119 and RFC 8174, and only in capitals. A MUST is something a Slicer depends on; an implementation that ignores it will not interoperate. Every item of a chapter's "What a Printer must do" list begins with its keyword.
+**Roles.** Each requirement is stated on the role that has to meet it, Client or Printer. "Sender" and "receiver" name whichever side writes or reads a message, for a rule that binds both. How a program implements a role is outside this specification. Where a program and this specification disagree, this specification governs.
 
-**Schema.** This text is normative. The JSON Schema published with this specification ([Conformance artifacts](13-conformance.md#conformance-artifacts)) is a machine-readable aid: a Printer's messages SHOULD validate against it, and where the schema and this text differ, the text wins.
+**Requirement keywords.** MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119 and RFC 8174, and only in capitals.
 
-**Client behaviour.** Where a Printer rule exists because of what a client does, the chapter states that behaviour on the role (Slicer, client) as the rule's reason, without naming a program. How a program implements a role, and where it departs from this specification, is documented in that program's own repository.
+**Normative text.** The bodies of the numbered chapters are normative, read with these conventions. Each rule, and each interval, timeout and size limit, is defined in the section of its subject, and other places refer to that section. Examples, diagrams and overview tables (tables that only name what other sections define) are informative, except where a rule of a chapter refers to one for its content, as the rules on the levels do to the [command summary](05-commands.md#summary). The [Glossary](glossary.md) and the Protocol Explorer are informative. Where an informative part differs from the text of a chapter, the chapter governs. A message that a chapter requires to be sent as shown is part of the rule and not an example.
 
-**Example values.** Examples use the device id `printer-0a1b2c3d4e`, the printer address `192.0.2.10`, the slicer address `192.0.2.20`, host names under `example.com`, and the placeholder `<access-code>`. Slicer `sequence_id`s in examples start at 20001 and Printer status `sequence_id`s at 30001.
+**Field tables.** The Required column of a field table binds the sender of the message: "Yes" means that it MUST send the field, "No" that it MAY leave the field out, and a condition that it MUST send the field when the condition holds. The table of a command's reply describes a reply with `result` `0`: a failure reply needs only the common [reply fields](03-message-envelope.md#reply-fields) and those that the command's section gives for a failure. A requirement keyword in the column applies as it stands. A field's description can narrow what the column says. Where a section gives the column another value or meaning, that section governs, as the [Field registry](04-status-reporting.md#field-registry) does for the fields of a status report.
 
-**JSON.** Messages are UTF-8 JSON objects. Several numeric fields are sent as strings; each field table gives the exact type. Unknown fields MUST be ignored by both sides.
+**Schema.** The JSON Schema published with this specification is a machine-readable aid: where it and this text differ, the text wins. [Conformance artifacts](13-conformance.md#conformance-artifacts) gives the rule for validating a Printer's messages against it.
 
-## Implementations
+**Example values.** Examples use the device id `printer-0a1b2c3d4e`, the Printer's address `192.0.2.10` and the placeholder `<access-code>`. They number requests from 20001 and status reports from 30001.
 
-Two programs implement the roles: [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) implements the Slicer role through its Orca printer agent, and [OrcaSonar](https://github.com/OrcaSlicer/OrcaSonar) implements the Printer role beside Klipper. OrcaSonar also ships the protocol test tool and a simulator of a complete printer ([Conformance and testing](13-conformance.md)). How each program behaves, and where it departs from this specification, is documented in its own repository. When this document and an implementation disagree, this document is the specification and the difference is a defect in one of them.
-
-## Glossary
-
-The terms a first-time reader needs are below. The [Glossary](glossary.md) defines every term the specification uses.
-
-| Term | Meaning |
-|---|---|
-| Access code | The printer's LAN secret. It is the MQTT password of the LAN session. |
-| Capability manifest | The reply to `info.get_capabilities`: the features a Printer has, as flags, and its hardware. The Slicer uses it to enable or refuse optional commands ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). |
-| Device id | The Printer's stable identifier on the LAN. It appears in discovery and in the topic names. |
-| Diff | A `print.push_status` report with `msg` 1 that carries only changed fields. |
-| Full snapshot | A `print.push_status` report with `msg` 0 that carries every field the Printer reports. |
-| Namespace | The one namespace key at the top level of a message (`print`, `pushing`, `info`, `system`, `camera`, …), which groups related commands; only optional metadata, such as a status report's `t_utc`, rides beside it. |
-| Report topic | `device/{id}/report`. The Printer publishes replies, status reports and events here. |
-| Request topic | `device/{id}/request`. Clients publish commands here. |
-| `sequence_id` | A string of digits chosen by the sender of a request and echoed in the reply. |
-| Slot | One filament position: a lane of a multi-material unit, or an external spool. |
+**JSON.** Messages are UTF-8 JSON objects. Several numeric fields are sent as strings; each field table gives the exact type. A receiver MUST ignore fields it does not know, except where the section that defines a field says otherwise ([Unknown fields and forward compatibility](03-message-envelope.md#unknown-fields-and-forward-compatibility)).

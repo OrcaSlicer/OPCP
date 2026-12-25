@@ -1,0 +1,58 @@
+{
+ "cols": [
+  "Endpoint",
+  "Transport and port",
+  "Needed for",
+  "Defined in"
+ ],
+ "rows": [
+  [
+   "SSDP search: <code>M-SEARCH</code> to <code>239.255.255.250:1900</code>, answered with a unicast <code>200 OK</code> that carries the identity",
+   "UDP 1900",
+   "Level 1",
+   "<a href=\"01-discovery.md#ssdp-search\">SSDP search</a>"
+  ],
+  [
+   "SSDP <code>ssdp:alive</code> announcements, sent by the Printer",
+   "UDP, multicast to <code>239.255.255.250:1900</code>",
+   "Optional",
+   "<a href=\"01-discovery.md#announcements-optional\">Announcements</a>"
+  ],
+  [
+   "Identity page <code>GET /</code>",
+   "HTTP, TCP 8280 or the port given with the Printer's address",
+   "Level 1",
+   "<a href=\"01-discovery.md#manual-add-by-ip-address\">Manual add by IP address</a>"
+  ],
+  [
+   "LAN session <code>GET /mqtt</code>: WebSocket, MQTT 3.1.1",
+   "<code>ws://</code>, TCP 8280",
+   "Level 2",
+   "<a href=\"02-lan-connection.md#addressing\">Addressing</a>"
+  ],
+  [
+   "Download <code>GET /files/download</code>; upload <code>POST /files/uploads</code>, <code>PUT /files/uploads/{upload_id}</code>, <code>POST /files/uploads/{upload_id}/commit</code>",
+   "HTTP, on the session's host and port",
+   "Level 4",
+   "<a href=\"07-files-and-print-jobs.md#file-commands-and-transfers\">File commands and transfers</a>"
+  ],
+  [
+   "A file of the current job's project: <code>GET /files/project_file</code>",
+   "HTTP, on the session's host and port",
+   "<code>support_skip_objects</code>",
+   "<a href=\"07-files-and-print-jobs.md#files-of-the-current-project\">Files of the current project</a>"
+  ],
+  [
+   "Camera streams, at the URLs in <code>ipcam.streams</code>",
+   "MJPEG or snapshots over HTTP or HTTPS, or RTSP or RTSPS, on any port, without credentials",
+   "Level 6",
+   "<a href=\"08-camera.md#lan-playback\">LAN playback</a>"
+  ],
+  [
+   "The job's picture, at the URL in <code>thumbnail_url</code>",
+   "HTTP or HTTPS, on any port, without credentials",
+   "Optional",
+   "<a href=\"04-status-reporting.md#job-and-progress\">Job and progress</a>"
+  ]
+ ]
+}

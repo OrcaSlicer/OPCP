@@ -4,7 +4,7 @@
 Every example is a printer the specification or a reference trace describes: its topology, from its capability
 manifest, and its status are copied from the JSON blocks and trace steps named below, never written by hand. A diff is merged into the
 snapshot before it the way a receiver merges it ([Full snapshots and diffs] in the status chapter), so a state
-after a diff shows what a client holds. Where an example gives part of its status only in words, the words are
+after a diff shows what a receiver holds. Where an example gives part of its status only in words, the words are
 quoted and checked against the chapter. The terms of the filament chapter's slot identity table and the rules
 listed below come with their links, every one checked against the headings it names.
 
@@ -42,20 +42,20 @@ EXAMPLES = [
     {"id": "one-tool-spool", "title": "One tool, its spool loaded",
      "summary": [md(STATUS, "Example: full snapshot", 0)],
      "states": [{"topology": md(STATUS, CAPABILITY, 1, TOPOLOGY), "status": md(STATUS, "Example: full snapshot", 0, PRINT)}]},
-    {"id": "one-tool-no-box", "title": "One tool, no box",
+    {"id": "one-tool-no-box", "title": "One tool, no unit",
      "summary": [md(FILAMENT, "Example: single tool, no box", 0)],
      "states": [{"topology": md(FILAMENT, "Example: single tool, no box", 0, ("topology",)), "status": md(FILAMENT, "Example: single tool, no box", 1, PRINT)}]},
-    {"id": "one-box", "title": "One tool, one 4-slot box",
+    {"id": "one-box", "title": "One tool, one 4-slot unit",
      "summary": [md(FILAMENT, "Example: one 4-slot box", 0)],
      "states": [{"topology": md(FILAMENT, "Example: one 4-slot box", 0, ("topology",)), "status": md(FILAMENT, "Example: one 4-slot box", 1, PRINT)}]},
-    {"id": "two-tools", "title": "Two tools, a box on each",
+    {"id": "two-tools", "title": "Two tools, a unit on each",
      "summary": [md(FILAMENT, "Example: two tools, a box on each", 0)],
      "states": [{"topology": md(FILAMENT, "Example: two tools, a box on each", 0, ("topology",)), "status": md(FILAMENT, "Example: two tools, a box on each", 1, PRINT)}]},
-    {"id": "toolchanger-lanes", "title": "Four tools, lanes to different tools",
+    {"id": "toolchanger-lanes", "title": "Four tools, slots to different tools",
      "summary": [md(FILAMENT, "Units", 0)],
      "states": [{"topology": md(FILAMENT, "Units", 0, ("topology",)),
                  "stated": {"quote": "Its `ams` lists the trays of each unit present under the same ids, nine for unit 1, and `vir_slot` one external slot per tool, `\"255\"` to `\"252\"`."}}]},
-    {"id": "idex-unit", "title": "Two tools, a 6-lane unit on T0",
+    {"id": "idex-unit", "title": "Two tools, a 6-slot unit on T0",
      "summary": [trace("golden/06_filament_slots.jsonl", 2), trace("golden/06_filament_slots.jsonl", 8)],
      "states": [{"topology": trace("golden/06_filament_slots.jsonl", 2, path=TOPOLOGY),
                  "status": trace("golden/06_filament_slots.jsonl", 8, path=PRINT)}]},
@@ -77,13 +77,15 @@ EXAMPLES = [
                  "status": trace("negative/08_slot_tool_reach.jsonl", 2, path=PRINT)}]},
     {"id": "sixteen-tools", "title": "16 tools: tool 0 alone",
      "summary": ["A toolchanger with 16 tools reports as a single-tool Printer: status carries tool 0 alone, one "
-                 "vir_slot entry and only units 0 and 2, whose lanes reach T0; unit 1 feeds T5 alone and is left "
+                 "vir_slot entry and only units 0 and 2, whose slots reach T0; unit 1 feeds T5 alone and is left "
                  "out. Its manifest's topology still lists every tool and unit, and its flags have support_tool_select false."],
      "states": [
          {"label": "Unit 2 routed to T0", "flags": trace("negative/09_more_than_15_tools.jsonl", 1, path=MANIFEST),
           "topology": trace("negative/09_more_than_15_tools.jsonl", 1, path=TOPOLOGY),
           "status": trace("negative/09_more_than_15_tools.jsonl", 2, path=PRINT)},
-         {"label": "Unit 2 routed to T15", "summary": [trace("negative/09_more_than_15_tools.jsonl", 16, path=("internal", "note"))],
+         {"label": "Unit 2 routed to T15",
+          "summary": ["Unit 2's switch feeds T15 now, so status leaves its tool_now out. Its slots still reach T0, and a load into "
+                      "tool 0 routes the switch there."],
           "flags": trace("negative/09_more_than_15_tools.jsonl", 1, path=MANIFEST),
           "topology": trace("negative/09_more_than_15_tools.jsonl", 1, path=TOPOLOGY),
           "status": trace("negative/09_more_than_15_tools.jsonl", 2, 15, path=PRINT)}]},
@@ -91,34 +93,34 @@ EXAMPLES = [
 
 # The rules a reader needs to read a drawing, each with the sections that state it.
 RULES = [
-    ("Every slot is addressed as <code>(ams_id, slot_id)</code>. A box has an <code>ams_id</code> from 0 to 239, "
+    ("Every slot is addressed as <code>(ams_id, slot_id)</code>. A unit has an <code>ams_id</code> from 0 to 239, "
      "unique on the Printer and kept for the unit, and its slots are <code>slot_id</code> 0 to <code>lane_count</code> − 1, at most 63.",
      ["06-filament.md#slot-identity"]),
-    ("Tool <em>n</em>'s external slot, its spool holder, is <code>(255 − n, 0)</code>: 255 for tool 0 down to 241 for tool 14; "
+    ("Tool <em>n</em>'s external slot is <code>(255 − n, 0)</code>: 255 for tool 0 down to 241 for tool 14; "
      "<code>ams_id</code> 240 stays unused. In status it is the <code>vir_slot</code> entry whose <code>id</code> is the string "
      "<code>\"255\"</code>, <code>\"254\"</code>, …, one entry per tool.",
      ["06-filament.md#slot-identity", "06-filament.md#external-slots-vir_slot"]),
-    ("A Printer reports at most 15 tools, numbered 0 to <em>n</em> − 1, and at most 64 box slots in all; a unit has 1 to 64 lanes.",
+    ("A Printer reports at most 15 tools, numbered 0 to <em>n</em> − 1, and at most 64 unit slots in all; a unit has 1 to 64 slots.",
      ["04-status-reporting.md#tool-status", "06-filament.md#slot-identity"]),
     ("Each tool's <code>snow</code> (loaded now), <code>star</code> (being loaded) and <code>spre</code> (loaded before) pack a slot as "
      "<code>(ams_id &lt;&lt; 8) | slot_id</code>. None, or unknown, is 65535 on every tool, and a value whose <code>slot_id</code> is <code>0xFF</code> reads as none.",
      ["06-filament.md#active-slot", "04-status-reporting.md#tool-status"]),
-    ("A box slot reaches the tool of its lane's <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool "
+    ("A unit's slot reaches the tool of its <code>lane_feeds</code> entry or, when the unit has no <code>lane_feeds</code>, every tool "
      "in <code>feeds</code>. An external slot reaches its own tool only. A unit behind a switch reports the tool it is routed to now as <code>tool_now</code>.",
      ["06-filament.md#units"]),
     ("A unit or tray listed in status is present now; no bit mask lists units or slots. Every unit in <code>ams.ams[]</code> has a "
      "topology entry with the same <code>ams_id</code>, and a unit the topology lists and <code>ams</code> does not is absent now, or, on a "
-     "Printer with more than 15 tools, not reported because none of its lanes reaches tool 0.",
+     "Printer with more than 15 tools, not reported because none of its slots reaches tool 0.",
      ["06-filament.md#slot-identity", "06-filament.md#units"]),
     ("The slot group, <code>ams</code> and <code>vir_slot</code>, travels whole, "
-     "and a receiver replaces each of its keys whole: a unit, tray or spool holder a report leaves out is gone.",
+     "and a receiver replaces each of its keys whole: a unit or a tray that a report leaves out is gone.",
      ["06-filament.md#the-slot-group"]),
     ("The topology is in the manifest, and status names units and tools only by id. When its topology changes, the Printer "
-     "pushes its whole new manifest before any status shows the change, so a client never reads status against an older topology.",
+     "pushes its whole new manifest before any status shows the change.",
      ["06-filament.md#topology", "06-filament.md#topology-changes", "04-status-reporting.md#manifest-lifetime"]),
     ("A Printer with more than 15 tools reports as a single-tool Printer: tool 0 alone in <code>device.extruder</code> and "
-     "<code>device.nozzle</code>, one <code>vir_slot</code> entry, <code>\"255\"</code>, and only the units with a lane that reaches tool 0. "
-     "Its topology still lists every tool and unit, and a client offers only the lanes that reach T0.",
+     "<code>device.nozzle</code>, one <code>vir_slot</code> entry, <code>\"255\"</code>, and only the units with a slot that reaches tool 0. "
+     "Its topology still lists every tool and unit.",
      ["04-status-reporting.md#tool-status", "06-filament.md#slot-identity"]),
 ]
 
@@ -190,8 +192,7 @@ class Sources:
             return inline(re.sub(r":$", ".", " ".join(para or last)), self.spec, chapter)
         number = src["steps"][0]
         step = self.steps(src["trace"])[number]
-        text = dig(step["message"], src["path"]) if src["path"] else step.get("expectation") or step.get("expected_result")
-        return f"Step {number}: " + html.escape(text, quote=False)
+        return f"Step {number}: " + html.escape(step.get("expectation") or step.get("expected_result"), quote=False)
 
 
 def main() -> None:

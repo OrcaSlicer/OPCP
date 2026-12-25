@@ -1,15 +1,15 @@
 """Check every message the specification shows against the message schema, and against the rules the schema
 cannot express.
 
-Schema: each trace message a Printer or client sends, each JSON example in opcp/*.md, and each message in the
+Schema: each trace message a Printer or a Client sends, each JSON example in opcp/*.md, and each message in the
 Protocol Explorer's flows, printer lab, command reference and manifest page. A case that is invalid on purpose is
 listed below and must fail; an example that is not a message is listed below and skipped.
 
-Agreement, the checks Conformance's "Limits of the artifacts" leaves to the reader: in each status report, the tool
-count in device.extruder.state matches its info entries; tool ids run 0 to n - 1; snow, star and spre name a box slot,
-a reported tool's external slot with slot_id 0, or 65535, the one value a Printer sends for none; a tool with a
-nozzle mounted names a device.nozzle entry; vir_slot lists each reported tool's spool holder once; and a full snapshot
-carries both device blocks or neither.
+Agreement, whether the fields of one message fit together, which testing.md ("Limits of the artifacts") names as beyond
+the schema: in each status report, the tool count in device.extruder.state matches its info entries; tool ids run 0 to
+n - 1; snow, star and spre name a unit's slot, a reported tool's external slot with slot_id 0, or 65535, the one value a
+Printer sends for none; a tool with a nozzle mounted names a device.nozzle entry; vir_slot lists each reported tool's
+external slot once; and a full snapshot carries both device blocks or neither.
 
 Run from the repository root: python3 tools/spec_lint/check_messages.py. Needs jsonschema 4.0 or later.
 """
@@ -47,10 +47,9 @@ TRACE_STEPS_MEANT_TO_FAIL = {
     ("negative/11_batch_requests.jsonl", 29),
     ("negative/11_batch_requests.jsonl", 31),
 }
-# JSON examples in the chapters that are not messages the schema defines, found by a string the block holds.
-NOT_SCHEMA_MESSAGES = [
-    ("07-files-and-print-jobs.md", '"upload_id"', "an HTTP response body"),
-]
+# JSON examples in the chapters that are not messages the schema defines: (chapter file, a string the block holds,
+# what it is). An HTTP exchange is not listed: the chapters show it in an http block, body included.
+NOT_SCHEMA_MESSAGES = []
 # The explorer flow that shows malformed requests: its steps by number, and whether each must pass.
 MALFORMED_FLOW = ("malformed-requests", {1: False, 2: True, 3: False, 4: False, 5: False, 6: False})
 
@@ -79,7 +78,7 @@ def expect(where, errs, valid=True):
 
 
 def agree(where, p, sent=True):
-    """The rules between the parts of one status report. p is the print object; sent is false for a client's copy,
+    """The rules between the parts of one status report. p is the print object; sent is false for a Client's copy,
     which has no msg."""
     if not isinstance(p, dict):
         return
@@ -121,11 +120,11 @@ def agree(where, p, sent=True):
                         problems.append(f"{where}: tool {n} {key} is {v}; a Printer sends 65535 for none")
                 elif ams_id >= 241:
                     if slot_id != 0:
-                        problems.append(f"{where}: tool {n} {key} is {v}; a Printer sends slot_id 0 for a spool holder")
+                        problems.append(f"{where}: tool {n} {key} is {v}; a Printer sends slot_id 0 for an external slot")
                     elif 255 - ams_id not in ids:
-                        problems.append(f"{where}: tool {n} {key} names spool holder {ams_id}, whose tool is not reported")
+                        problems.append(f"{where}: tool {n} {key} names external slot {ams_id}, whose tool is not reported")
                     elif holders is not None and str(ams_id) not in holders:
-                        problems.append(f"{where}: tool {n} {key} names spool holder {ams_id}, which vir_slot does not list")
+                        problems.append(f"{where}: tool {n} {key} names external slot {ams_id}, which vir_slot does not list")
                 elif ams_id <= 239 and slot_id <= 63:
                     if units is not None and ams_id not in units:
                         problems.append(f"{where}: tool {n} {key} names unit {ams_id}, which ams.ams does not list")
@@ -136,7 +135,7 @@ def agree(where, p, sent=True):
             if isinstance(e.get("info"), int) and e["info"] & 8 and nozzle_ids is not None and e.get("hnow") not in nozzle_ids:
                 problems.append(f"{where}: tool {n} has a nozzle mounted, and its hnow {e.get('hnow')} names no device.nozzle entry")
         if holders is not None and len(info) <= 15 and sorted(holders) != sorted(str(255 - i) for i in ids if isinstance(i, int)):
-            problems.append(f"{where}: vir_slot lists {holders}, not one spool holder for each of tools {ids}")
+            problems.append(f"{where}: vir_slot lists {holders}, not one external slot for each of tools {ids}")
     if isinstance(noz, dict):
         ids = [z.get("id") for z in noz.get("info", [])]
         if len(ids) != len(set(ids)):
@@ -236,7 +235,7 @@ def explorer():
         if n > len(flows.get(flow_id, {}).get("steps", [])):
             problems.append(f"flows.json {flow_id}: has no step {n}; update the list in this script")
     changes = load("changes.json")
-    # The printer lab's printers before a change are a client's copy, not messages: only the agreement checks apply.
+    # The printer lab's printers before a change are a Client's copy, not messages: only the agreement checks apply.
     for pid, printer in changes["printers"].items():
         if isinstance(printer.get("state"), dict):
             agree(f"changes.json printer {pid} state", printer["state"], sent=False)
@@ -261,7 +260,7 @@ def explorer():
     for item in load("extensions.json")["messages"]:
         message(f"extensions.json {item['title']}", item["payload"])
         count += 1
-    # The printer lab's starting states are a client's copy, not messages: only the agreement checks apply.
+    # The printer lab's starting states are a Client's copy, not messages: only the agreement checks apply.
     for e, ex in enumerate(load("topology.json")["examples"]):
         for n, st in enumerate(ex.get("states", []), 1):
             if isinstance(st.get("status"), dict):

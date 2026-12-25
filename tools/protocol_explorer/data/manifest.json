@@ -1,14 +1,14 @@
 {
- "lede": "Status reports what the printer is doing; the capability manifest says what it is: which optional features it has, as flags, and its hardware, as the topology. It is the reply to info.get_capabilities, which the Slicer sends at every connect, and the Printer pushes a new one whenever it changes. The Slicer reads it to decide which optional controls to offer, and to know what each unit and tool that status names is. Walk through when it is asked for, open each part of an example, and switch parts on and off to see what the Slicer offers.",
+ "lede": "The manifest says what the printer is; status says what it is doing now. Walk through when the manifest is sent, open each part of an example, and switch flags on and off to see which gates they open.",
  "life": {
-  "caption": "One connection, from the first request to a box plugged in mid-session. Select a step.",
+  "caption": "One connection, from the first request to a unit plugged in mid-session. Select a step.",
   "steps": [
    {
-    "dir": "s2p",
+    "dir": "c2p",
     "label": "info.get_capabilities",
     "gates": "closed",
-    "title": "Asked for at every connect",
-    "html": "Right after <code>pushing.pushall</code> and <code>info.get_version</code>, the Slicer asks for the manifest. Until a usable reply arrives it sends no gated command: a reply with a negative <code>result</code> advertises nothing, and the Slicer asks again once 10 s have passed since its last request. <a href=\"02-lan-connection.md#handshake\">Handshake</a>, <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+    "title": "The handshake asks for it",
+    "html": "The manifest is one of the three things a Client asks for after the SUBACK, and it MAY ask again at any time. A reply with a negative <code>result</code> carries no manifest and says nothing about the Printer's features. <a href=\"02-lan-connection.md#handshake\">Handshake</a>, <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
     "payload": {
      "info": {
       "command": "get_capabilities",
@@ -17,35 +17,35 @@
     }
    },
    {
-    "dir": "p2s",
+    "dir": "p2c",
     "label": "the manifest, result 0",
     "gates": "open",
-    "title": "A usable reply opens the gated controls",
-    "html": "A reply is usable when it carries <code>result</code> <code>0</code>. It holds until the Printer sends another. The next part of this section opens the reply up. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+    "title": "The reply carries the manifest",
+    "html": "A manifest has <code>result</code> <code>0</code>. It holds until the Printer sends another, which replaces it whole. The next part of this section opens the reply up. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
     "payload": "{\"info\":{\"command\":\"get_capabilities\",\"sequence_id\":\"20004\",\"result\":0,\"protocol_version\":\"1.1.0\",…,\"capabilities\":{\"flags\":{…},\"topology\":{…},…}}}"
    },
    {
-    "dir": "p2s",
+    "dir": "p2c",
     "label": "push_status, the slot group",
     "gates": "open",
     "title": "Status names the hardware by id",
-    "html": "Status sends the slot group, <code>ams</code> and <code>vir_slot</code>: what is in each unit and on each spool holder. It names each unit by its <code>ams_id</code> and each tool by its number, and the Slicer reads what they are from the manifest's topology. The payload is shortened here; status always sends the slot group whole. <a href=\"06-filament.md#the-slot-group\">The slot group</a>",
+    "html": "Status sends the slot group, <code>ams</code> and <code>vir_slot</code>: what is in each unit and in each tool's external slot. It names each unit by its <code>ams_id</code> and each tool by its number; what they are is in the manifest's topology. The payload is shortened here; status always sends the slot group whole. <a href=\"06-filament.md#the-slot-group\">The slot group</a>",
     "payload": "{\"print\":{\"command\":\"push_status\",\"msg\":0,\"sequence_id\":\"30001\",…,\"ams\":{\"ams\":[{\"id\":\"0\",\"tray\":[…]}]},\"vir_slot\":[…]}}"
    },
    {
-    "dir": "p2s",
+    "dir": "p2c",
     "label": "info.get_capabilities, pushed",
     "gates": "open",
-    "title": "A box is plugged in: a new manifest first",
-    "html": "This Printer counts a unit plugged in, moved or removed as a change to its topology, so it publishes its whole new manifest, unasked and without a <code>sequence_id</code>, before any status shows the unit. The Slicer replaces its manifest: here the topology adds unit 1, a 4-lane box on <code>T0</code> without a dryer. <a href=\"06-filament.md#topology-changes\">Topology changes</a>, <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
+    "title": "A unit is plugged in: a new manifest first",
+    "html": "The topology changed, so the Printer publishes its whole new manifest, unasked and without a <code>sequence_id</code>, before the first status report that shows the unit. Here the topology adds unit 1, with 4 slots on <code>T0</code> and no dryer. <a href=\"06-filament.md#topology-changes\">Topology changes</a>, <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>. In the Lab: <a href=\"#topology\">A unit is plugged in</a>.",
     "payload": "{\"info\":{\"command\":\"get_capabilities\",\"result\":0,…,\"capabilities\":{\"flags\":{…},\"topology\":{…,\"material_units\":[{\"ams_id\":0,…},{\"ams_id\":1,\"model\":\"Box 4\",\"lane_count\":4,\"feeds\":[\"T0\"],\"dryer\":false,\"rfid\":false}]}}}}"
    },
    {
-    "dir": "p2s",
+    "dir": "p2c",
     "label": "push_status with the new unit",
     "gates": "open",
     "title": "Then status shows it",
-    "html": "The next report of the slot group lists unit 1 in <code>ams.ams[]</code> with its trays, and the Slicer shows it as the new topology describes it, with its controls. It does not ask for the manifest again. <a href=\"06-filament.md#topology-changes\">Topology changes</a>",
+    "html": "The next report of the slot group lists unit 1 in <code>ams.ams[]</code> with its trays. The topology the Printer pushed already describes it. <a href=\"06-filament.md#topology-changes\">Topology changes</a>. In the Lab: <a href=\"#topology\">A unit is plugged in</a>.",
     "payload": "{\"print\":{\"command\":\"push_status\",\"msg\":1,\"sequence_id\":\"30011\",\"ams\":{\"ams\":[{\"id\":\"0\",…},{\"id\":\"1\",\"tray\":[…]}]},\"vir_slot\":[…]}}"
    },
    {
@@ -53,13 +53,13 @@
     "label": "any change, the same way",
     "gates": "open",
     "title": "A new manifest for any change",
-    "html": "A flag that changes, such as a fan the owner remaps, goes out the same way: the Printer pushes the whole new manifest before any status that depends on it, and the Slicer gates by the new flags from then on. A command sent under the old manifest for a feature that is gone answers <code>-19</code>. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>"
+    "html": "A flag that changes, such as a fan the owner remaps, goes out the same way: the whole new manifest, before the first status report that reflects the change. A command for a feature that the newest manifest no longer reports is answered <code>-19</code>, also when it was sent before that manifest arrived. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>"
    }
   ]
  },
  "gateText": {
-  "closed": "No gated command yet",
-  "open": "Gated controls follow the manifest"
+  "closed": "No manifest yet",
+  "open": "The gates follow the manifest"
  },
  "example": {
   "info": {
@@ -128,8 +128,8 @@
    ],
    "title": "The reply envelope",
    "need": "Required",
-   "reads": "The Slicer, to match the reply and to know it is usable",
-   "html": "The manifest is merged into a success ack: <code>command</code> and <code>sequence_id</code> echo the request, and <code>result</code> <code>0</code> marks success. A reply with a negative <code>result</code> advertises nothing.",
+   "purpose": "Matches the reply to its request; result 0 marks a manifest",
+   "html": "The manifest's keys stand in the <code>info</code> object, beside <code>command</code>, <code>result</code> and, in a reply, the <code>sequence_id</code> of the request. A reply with a negative <code>result</code> carries no manifest.",
    "link": [
     "04-status-reporting.md#capability-reporting-infoget_capabilities",
     "Capability reporting"
@@ -143,7 +143,7 @@
    ],
    "title": "Versions",
    "need": "Required",
-   "reads": "Nobody: informational",
+   "purpose": "Informational",
    "html": "Three dotted numbers, <code>\"1.1.0\"</code>.",
    "link": [
     "04-status-reporting.md#capability-reporting-infoget_capabilities",
@@ -157,7 +157,7 @@
    ],
    "title": "Implementation id",
    "need": "Optional",
-   "reads": "Nobody: informational",
+   "purpose": "Informational",
    "html": "An id for the implementation that answers.",
    "link": [
     "04-status-reporting.md#capability-reporting-infoget_capabilities",
@@ -171,8 +171,8 @@
    ],
    "title": "Feature flags",
    "need": "Optional",
-   "reads": "The Slicer, to decide which optional commands to send",
-   "html": "Each flag is named <code>support_</code>… and says the Printer has a feature. The flags are the gates: a gated command goes out only when the flag its gate names is <code>true</code>, and the manifest lists no commands. Here <code>support_filament_slots</code>, <code>support_fms</code> and <code>support_filament_mapping</code> open slot editing, loading and unloading, and the mapping field of a print; <code>support_remote_dry</code> opens drying for a unit with a dryer; <code>support_air_purification</code> the skip of the purification in stage 66; <code>support_timelapse</code> the timelapse room check before a print; <code>support_chamber_temp_edit</code> <code>{min, max}</code> the chamber temperature within that range; <code>support_aux_fan</code> and <code>support_chamber_fan</code> the auxiliary and chamber fan controls. Flags that describe how the Printer is built, such as <code>support_fms</code>, are sent in the manifest only; the others also in <code>push_status</code>, with the same value. Flags are tristate: <code>true</code>, <code>false</code>, an integer or an object is authoritative; <code>null</code> or absent means unknown, and a client treats it as not supported until it learns otherwise. Here <code>support_ai_monitoring</code> is <code>null</code>: not known yet.",
+   "purpose": "Say which optional features the Printer has, and gate their commands",
+   "html": "Each flag is named <code>support_</code>… and says that the Printer has a feature. The manifest lists no commands: a command's gate names the flag, and the value that opens it is <code>true</code>, or a value such as <code>1</code> or more. Here <code>support_remote_dry</code> <code>true</code> opens the drying of the unit, whose <code>dryer</code> is <code>true</code>, and <code>support_air_purification</code> <code>1</code> the command that stops the chamber-air purification of stage 66. Some flags, such as <code>support_fms</code>, are reported in the manifest only; the others also in <code>push_status</code>, with the same value. <code>null</code>, or no key, means that the Printer does not know, and an unknown flag opens no gate: here <code>support_ai_monitoring</code>.",
    "link": [
     "04-status-reporting.md#command-gating",
     "Command gating"
@@ -185,8 +185,8 @@
    ],
    "title": "The hardware",
    "need": "Required at level 5",
-   "reads": "The Slicer, to know what each unit and tool in status is and which slots reach which tool",
-   "html": "The tools, the units and which tools each unit can feed. Status names a unit or a tool only by its id, and the Slicer looks the rest up here: a unit's model, its lanes and the tools they reach, whether it dries and in what range, and whether each tool has its own part-cooling fan. Here one tool with a part-cooling fan and a filament sensor, fed by a 4-lane box that dries at 45 to 65 °C.",
+   "purpose": "Says what each unit and tool in status is, and which slots reach which tool",
+   "html": "The tools, the units and which tools each unit can feed. Status names a unit or a tool only by its id. The rest is here: a unit's model, its slots and the tools they reach, whether it dries and in what range, and whether each tool has its own part-cooling fan. Here one tool with a part-cooling fan and a filament sensor, fed by a unit of 4 slots that dries at 45 to 65 °C.",
    "link": [
     "06-filament.md#topology",
     "Topology"
@@ -199,8 +199,8 @@
    ],
    "title": "The printer's model",
    "need": "Optional",
-   "reads": "The Slicer, for its model check before a print",
-   "html": "The model as the operator declared it. A client takes the Printer's model from a non-empty <code>model_id</code>, which follows discovery's rules for <code>model_id</code> and should equal the one discovery carries. A value it does not recognise leaves the model unknown, so it makes no model check before a print; an absent or empty one leaves the model as it was. <code>name</code> is informational.",
+   "purpose": "The printer's model, by model_id",
+   "html": "<code>model_id</code> follows discovery's rules for <code>model_id</code> and SHOULD equal the one discovery carries; where the two differ, this one names the Printer's model. An absent or empty one says nothing about the model. <code>name</code> is the model's name, for display.",
    "link": [
     "04-status-reporting.md#capability-reporting-infoget_capabilities",
     "Capability reporting"
@@ -213,8 +213,8 @@
    "path": "extensions",
    "title": "The Printer's extensions",
    "need": "Optional",
-   "reads": "Clients that know an extension by its name",
-   "html": "One entry beside <code>capabilities</code> for each extension the Printer has, under the extension's own name, <code>{}</code> when it has nothing to say here. OPCP defines no key inside an entry, and a client ignores an extension it does not know. Status carries the state of each extension the same way, and <code>system.ext_cmd</code> carries a command for one of them.",
+   "purpose": "For Clients that know an extension by its name",
+   "html": "One entry beside <code>capabilities</code> for each extension the Printer has, under the extension's own name, <code>{}</code> when it has nothing to say here. OPCP defines no key inside an entry, and a receiver ignores an extension it does not know. Status carries the state of each extension the same way, and <code>system.ext_cmd</code> carries a command for one of them.",
    "snippet": {
     "extensions": {
      "acme": {
@@ -234,7 +234,7 @@
   }
  ],
  "lab": {
-  "lede": "The Slicer's controls for the example printer above. Switch an entry of the manifest, or what status says right now, and see which controls the Slicer offers and why. Gates that status alone decides are left out."
+  "lede": "The main gates that a manifest opens. Switch an entry of the manifest, or what status says right now, and see which gates are open and why. A Printer answers -19 to a command whose gate it does not meet. The list of commands on this page gives the gate of every command."
  },
  "vs": {
   "cols": [
@@ -249,13 +249,13 @@
     "Each tool's temperatures and filament state in <code>device.extruder</code>"
    ],
    [
-    "Which units, how many lanes, which tools they reach?",
+    "Which units, how many slots, which tools they reach?",
     "<code>topology.material_units[]</code>: <code>lane_count</code>, <code>feeds</code>, <code>lane_feeds</code>",
     "The units present now, their trays and climate in <code>ams.ams[]</code>"
    ],
    [
     "Can a unit dry, and in what range?",
-    "<code>support_remote_dry</code>: the Printer accepts a remote start; <code>topology.material_units[]</code>: <code>dryer</code>, <code>dry_temp_min</code>, <code>dry_temp_max</code>",
+    "<code>support_remote_dry</code>: the Printer accepts <code>print.ams_filament_drying</code>; <code>topology.material_units[]</code>: <code>dryer</code>, <code>dry_temp_min</code>, <code>dry_temp_max</code>",
     "<code>dry_status</code>, <code>dry_time</code>, <code>dry_setting</code> in <code>ams.ams[]</code>"
    ],
    [
@@ -264,7 +264,7 @@
     "—"
    ],
    [
-    "Which fans can the user set?",
+    "Which fans can be set?",
     "<code>support_aux_fan</code>, <code>support_chamber_fan</code>: the auxiliary and chamber fans; <code>topology.tools[].part_fan</code>: each tool's part-cooling fan",
     "The speeds in <code>fan_gear</code>"
    ],
@@ -281,11 +281,8 @@
   ]
  },
  "rules": [
-  "The Slicer asks at every connect and keeps asking, every 10 s, until a reply carries <code>result</code> <code>0</code>. Until then it sends no gated command. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
-  "The manifest holds until the Printer sends another. Whenever anything in it changes, its topology or a flag, the Printer pushes the whole new manifest, without a <code>sequence_id</code>, before any status that reflects the change. <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>",
-  "The manifest lists no commands. A gated command goes out only when the flag its gate names is <code>true</code>; a client sends any other command, and a Printer answers one it does not implement with <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
-  "Flags are tristate: <code>null</code> or absent is unknown, never <code>false</code>, and a client treats unknown as not supported. <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
-  "A Printer should report the same values in the manifest and in <code>push_status</code>: a client may apply either. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
-  "Keys the specification does not define are allowed and ignored. The reply should validate against the message schema, <code>orca_printer_comm_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>"
+  "The manifest lists no commands. A gate is the signal by which a Printer says that it accepts a command: a flag that is <code>true</code> or has the value the gate asks for, a field of the topology, an entry in <code>extensions</code>, or a status field. A command whose gate is not met is answered <code>-19</code>. <a href=\"04-status-reporting.md#command-gating\">Command gating</a>",
+  "A Printer SHOULD report a flag with the same value in the manifest and in <code>push_status</code>, except one that is reported in the manifest only: a flag is known when either gives it a value. <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>",
+  "A receiver ignores keys it does not know. A Printer's messages SHOULD validate against the message schema, <code>orca_printer_comm_v1_1.schema.json</code>, and where the schema and the text differ, the text wins. <a href=\"03-message-envelope.md#unknown-fields-and-forward-compatibility\">Unknown fields and forward compatibility</a>, <a href=\"13-conformance.md#conformance-artifacts\">Conformance artifacts</a>"
  ]
 }
