@@ -6,7 +6,7 @@
    "keys": [
     "access code"
    ],
-   "html": "The printer's LAN secret: 8 to 12 ASCII letters and digits, used as the MQTT password of the LAN session (<a href=\"02-lan-connection.md#lan-authentication-and-the-access-code\">LAN authentication and the access code</a>)."
+   "html": "The Printer's one shared secret on the LAN: the MQTT password of the LAN session and the <code>X-Api-Key</code> of every byte transfer (<a href=\"02-lan-connection.md#lan-authentication-and-the-access-code\">LAN authentication and the access code</a>)."
   },
   {
    "term": "Active slot",
@@ -16,39 +16,46 @@
    "html": "The slot loaded in a tool at a given moment, reported as the tool's <code>snow</code> in <code>device.extruder</code> (<a href=\"06-filament.md#active-slot\">Active slot</a>)."
   },
   {
-   "term": "Agent",
-   "keys": [
-    "agent"
-   ],
-   "html": "The part of a Slicer that speaks one printer protocol. The Slicer's <strong>Orca agent</strong> speaks this protocol."
-  },
-  {
    "term": "AMS",
    "keys": [
     "ams"
    ],
-   "html": "The name of the status object, <code>ams</code>, in which OPCP reports every box, whatever the hardware (<a href=\"06-filament.md#status-model\">Status model</a>)."
+   "html": "The name of the status object, <code>ams</code>, in which OPCP reports every unit, whatever the hardware (<a href=\"06-filament.md#status-model\">Status model</a>)."
+  },
+  {
+   "term": "Base",
+   "keys": [
+    "base"
+   ],
+   "html": "The last full snapshot, into which the diffs that follow it are merged. A new full snapshot replaces it (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a>)."
   },
   {
    "term": "Box",
    "keys": [
     "box"
    ],
-   "html": "A multi-material unit (an AMS, MMU or AFC unit) with a stable <code>ams_id</code>, 0 to 239, described in the <code>topology</code> with the tools it can feed (<a href=\"06-filament.md#units\">Units</a>)."
+   "html": "Another name for a unit (<a href=\"06-filament.md#units\">Units</a>)."
   },
   {
    "term": "Byte transfer",
    "keys": [
     "byte transfer"
    ],
-   "html": "An HTTP request on the LAN session's port that moves a file's bytes: a download, a file's picture or an upload, each with the access code as <code>X-Api-Key</code> (<a href=\"07-files-and-print-jobs.md#file-commands-and-transfers\">File commands and transfers</a>)."
+   "html": "An HTTP request, on the host and port of the LAN session, that moves a file's bytes: a download of a file, of its picture or of a file of the current project, or an upload (<a href=\"07-files-and-print-jobs.md#file-commands-and-transfers\">File commands and transfers</a>)."
   },
   {
-   "term": "Capabilities",
+   "term": "Cancel code",
+   "keys": [
+    "cancel code"
+   ],
+   "html": "The code in status <code>print_error</code> which says that a user cancelled the job, not that a fault ended it (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)."
+  },
+  {
+   "term": "capabilities",
    "keys": [
     "capabilities"
    ],
-   "html": "Two different things: the <strong>capability manifest</strong> and the manifest's <strong><code>capabilities.flags</code></strong> (each in this table)."
+   "html": "The object of the capability manifest that holds <code>flags</code>, <code>topology</code> and <code>machine_model</code> (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>)."
   },
   {
    "term": "Capability flags",
@@ -56,35 +63,56 @@
     "capabilities.flags",
     "capability flags"
    ],
-   "html": "The <code>support_*</code> hardware flags inside the capability manifest: <code>true</code>, <code>false</code>, an integer or an object is authoritative, <code>null</code> or absent means unknown (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>)."
+   "html": "The <code>support_*</code> flags by which a Printer reports its features: in the capability manifest, in status or in both (<a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>)."
   },
   {
    "term": "Capability manifest",
    "keys": [
     "capability manifest"
    ],
-   "html": "The reply to <code>info.get_capabilities</code>: the features a Printer has, as flags, and its hardware. The Slicer uses it to enable or refuse optional commands (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>)."
+   "html": "The message in which a Printer reports its optional features, as flags, its hardware, as the topology, and its extensions: the reply to <code>info.get_capabilities</code>, which the Printer also publishes unasked when it changes (<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\">Capability reporting</a>, <a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>)."
+  },
+  {
+   "term": "Client",
+   "keys": [
+    "client"
+   ],
+   "html": "The client role: any program that speaks the client side of the protocol (<a href=\"README.md#the-system-at-a-glance\">The system at a glance</a>)."
   },
   {
    "term": "Connectivity check",
    "keys": [
     "connectivity check"
    ],
-   "html": "The upload of a 16-byte <code>verify_job.gcode</code> with which the Slicer tests the LAN upload path before a LAN print or a send, and when the user re-enters a Printer's address after a failed send (<a href=\"07-files-and-print-jobs.md#connectivity-check-upload\">Connectivity check upload</a>)."
+   "html": "An ordinary upload of a small file named <code>verify_job.gcode</code>, with which a Client can test the upload path (<a href=\"07-files-and-print-jobs.md#connectivity-check-upload\">Connectivity check upload</a>)."
   },
   {
    "term": "Console output",
    "keys": [
     "console output"
    ],
-   "html": "What the printer firmware and the Printer's own service print, and the commands sent to the firmware, reported in status <code>console</code> for clients that show a console, one entry for each thing printed or sent in one go (<a href=\"04-status-reporting.md#console-output\">Console output</a>)."
+   "html": "What the firmware and the Printer's own service print, and the commands sent to the firmware, reported as the entries of status <code>console</code> (<a href=\"04-status-reporting.md#console-output\">Console output</a>)."
+  },
+  {
+   "term": "Current job",
+   "keys": [
+    "current job"
+   ],
+   "html": "The job the Printer started last. A job that has finished or failed stays current until the next job starts or <code>gcode_state</code> returns to <code>IDLE</code> (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)."
+  },
+  {
+   "term": "Device condition",
+   "keys": [
+    "device condition"
+   ],
+   "html": "A state of the printer, or an effect of a command, that a code names in status <code>print_error</code>, in a reply's <code>err_code</code> or in an HTTP error's <code>error.code</code> (<a href=\"14-error-identifiers.md#device-conditions\">Device conditions</a>)."
   },
   {
    "term": "Device id",
    "keys": [
     "device id"
    ],
-   "html": "The Printer's stable identifier on the LAN, <code>device_id</code>. It appears in discovery and in the LAN topic names (<a href=\"01-discovery.md#device-identity\">Device identity</a>)."
+   "html": "The Printer's stable identifier, <code>device_id</code>. It appears in discovery and in the topic names (<a href=\"01-discovery.md#device-identity\">Device identity</a>)."
   },
   {
    "term": "Diff",
@@ -94,67 +122,60 @@
    "html": "A <code>print.push_status</code> report with <code>msg</code> 1 that carries only changed fields (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a>)."
   },
   {
-   "term": "Diff base",
-   "keys": [
-    "diff base"
-   ],
-   "html": "The full snapshot a Printer's later diffs build on. Each new full snapshot replaces it (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a>)."
-  },
-  {
    "term": "Event",
    "keys": [
     "event"
    ],
-   "html": "A message the Printer publishes on its own initiative, with an <code>event</code> key instead of <code>command</code> and no <code>sequence_id</code>, such as <code>client.disconnected</code> (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>)."
+   "html": "A message of the <code>event</code> namespace, which the Printer publishes on its own initiative. It names an <code>event</code>, such as <code>client.disconnected</code>, instead of a <code>command</code> (<a href=\"03-message-envelope.md#message-classes\">Message classes</a>)."
   },
   {
    "term": "Extension",
    "keys": [
     "extension"
    ],
-   "html": "Something added to a Printer that OPCP does not define, by its manufacturer or by a plugin's author. It has a name of its own, under which its state and its capabilities stand in the <code>extensions</code> object of status and of the capability manifest, and by which <code>system.ext_cmd</code> addresses it (<a href=\"12-versioning.md#extensions\">Extensions</a>)."
+   "html": "A named addition to a Printer that OPCP does not define. Its state and its capabilities stand under its name in the <code>extensions</code> object of status and of the capability manifest, and <code>system.ext_cmd</code> addresses it by that name (<a href=\"12-versioning.md#extensions\">Extensions</a>)."
   },
   {
    "term": "External slot",
    "keys": [
     "external slot"
    ],
-   "html": "The spool holder of a tool, outside any box: <code>ams_id</code> 255 − tool number, <code>slot_id</code> 0 (<a href=\"06-filament.md#slot-identity\">Slot identity</a>)."
+   "html": "The filament position of a tool outside any unit (<a href=\"06-filament.md#slot-identity\">Slot identity</a>)."
   },
   {
    "term": "Filament id",
    "keys": [
     "filament id"
    ],
-   "html": "The <code>filament_id</code> of an OrcaSlicer filament preset, carried in <code>tray_info_idx</code>: the key between a spool and a preset (<a href=\"06-filament.md#filament-identity\">Filament identity</a>)."
+   "html": "The <code>filament_id</code> of an OrcaSlicer filament preset, carried in <code>tray_info_idx</code>: it says which filament a slot holds (<a href=\"06-filament.md#filament-identity\">Filament identity</a>)."
   },
   {
    "term": "Filament track switch",
    "keys": [
     "filament track switch"
    ],
-   "html": "An accessory that routes one box to either of two tools. The box's topology entry lists both tools in <code>feeds</code>, and status reports the tool it is routed to now as <code>tool_now</code> (<a href=\"06-filament.md#units\">Units</a>)."
-  },
-  {
-   "term": "Firmware command",
-   "keys": [
-    "firmware command"
-   ],
-   "html": "A command that the Printer sends on to the printer firmware to carry out, such as a move or a print start. It is answered once it was successfully sent to the firmware, not once it has ended (<a href=\"03-message-envelope.md#firmware-commands\">Firmware commands</a>)."
+   "html": "A device that routes a unit to one of several tools at a time. The unit's topology entry lists those tools in <code>feeds</code>, and status reports the tool it is routed to now as <code>tool_now</code> (<a href=\"06-filament.md#units\">Units</a>)."
   },
   {
    "term": "File command",
    "keys": [
     "file command"
    ],
-   "html": "An MQTT command in the <code>files</code> namespace that reports free space or lists, describes or changes the Printer's files, such as <code>files.list</code>, sent on the LAN session like any other command (<a href=\"07-files-and-print-jobs.md#file-commands-and-transfers\">File commands and transfers</a>)."
+   "html": "A command in the <code>files</code> namespace, such as <code>files.list</code>, that reports free space or lists, describes or changes the Printer's files (<a href=\"07-files-and-print-jobs.md#file-commands-and-transfers\">File commands and transfers</a>)."
   },
   {
-   "term": "support_fms",
+   "term": "Firmware",
    "keys": [
-    "support_fms"
+    "firmware"
    ],
-   "html": "The manifest flag that says the Printer bridges physical filament commands (load and unload, box control, RFID refresh, drying stop) (<a href=\"06-filament.md#capability-advertisement\">Capability advertisement</a>)."
+   "html": "The motion controller behind the Printer. It is outside the protocol (<a href=\"README.md#the-system-at-a-glance\">The system at a glance</a>)."
+  },
+  {
+   "term": "Firmware command",
+   "keys": [
+    "firmware command"
+   ],
+   "html": "A command that the Printer sends on to the firmware to carry out, such as a move or a print start. Its reply says that it was successfully sent to the firmware, not that it has ended (<a href=\"03-message-envelope.md#firmware-commands\">Firmware commands</a>)."
   },
   {
    "term": "Full snapshot",
@@ -164,11 +185,11 @@
    "html": "A <code>print.push_status</code> report with <code>msg</code> 0 that carries every field the Printer reports (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a>)."
   },
   {
-   "term": "Gate signal",
+   "term": "Gate",
    "keys": [
-    "gate signal"
+    "gate"
    ],
-   "html": "The field or flag whose value makes the Slicer offer a control and send its command, such as <code>support_prompt_sound</code> for <code>print.print_option</code> <code>sound_enable</code> (<a href=\"05-commands.md#summary\">Summary</a>, <a href=\"04-status-reporting.md#capability-flags\">Capability flags</a>)."
+   "html": "The signal in the capability manifest or in status by which a Printer says that it accepts a command or a part of a request, such as <code>support_prompt_sound</code> for the <code>sound_enable</code> of <code>print.print_option</code> (<a href=\"04-status-reporting.md#command-gating\">Command gating</a>, <a href=\"05-commands.md#summary\">Summary</a>)."
   },
   {
    "term": "gcodes root",
@@ -176,56 +197,105 @@
     "gcodes root",
     "gcodes"
    ],
-   "html": "The Printer's print-storage area, which every upload, move and print file path is relative to; <code>files.list</code>, <code>files.metadata</code>, <code>files.delete</code> and downloads also take the <code>timelapse</code> root, where the Printer keeps its timelapse videos (<a href=\"07-files-and-print-jobs.md#the-gcodes-root\">The <code>gcodes</code> root</a>)."
+   "html": "The Printer's print-storage area, to which a path is relative unless the request names another root (<a href=\"07-files-and-print-jobs.md#the-gcodes-root\">The <code>gcodes</code> root</a>)."
   },
   {
    "term": "Generic filament",
    "keys": [
     "generic filament"
    ],
-   "html": "One of the Orca filament library's <code>Generic …</code> presets, whose <code>filament_id</code> and type a Printer reports for a material it recognises (<a href=\"06-filament.md#generic-filaments\">Generic filaments</a>)."
+   "html": "One of the Orca filament library's <code>Generic …</code> presets, whose <code>filament_id</code> and type stand for a material and not for one product (<a href=\"06-filament.md#generic-filaments\">Generic filaments</a>)."
   },
   {
    "term": "Golden trace",
    "keys": [
     "golden trace"
    ],
-   "html": "A published JSON Lines file that shows a correct exchange for one flow (<a href=\"13-conformance.md#what-each-trace-covers\">What each trace covers</a>)."
+   "html": "A published JSON Lines file that shows a correct exchange for one flow (<a href=\"13-conformance.md#conformance-artifacts\">Conformance artifacts</a>)."
   },
   {
-   "term": "HMS",
+   "term": "Handshake",
    "keys": [
-    "hms"
+    "handshake"
    ],
-   "html": "Health-management items, reported in the <code>hms</code> status array (<a href=\"04-status-reporting.md#errors\">Errors</a>)."
+   "html": "The exchange that follows the SUBACK of a LAN session: the requests <code>pushing.pushall</code>, <code>info.get_version</code> and <code>info.get_capabilities</code>, and the Printer's answers to them (<a href=\"02-lan-connection.md#handshake\">Handshake</a>)."
+  },
+  {
+   "term": "HMS item",
+   "keys": [
+    "hms item"
+   ],
+   "html": "A health item: an entry of the status array <code>hms</code>, which names a condition of a part of the printer by its <code>attr</code> and <code>code</code> (<a href=\"14-error-identifiers.md#hms-health-items\">HMS health items</a>)."
   },
   {
    "term": "Identity page",
    "keys": [
     "identity page"
    ],
-   "html": "The <code>text/plain</code> page at <code>GET /</code> with <code>device_id=</code>, <code>model_id=</code> and <code>device_name=</code> lines, read when a printer is added by address (<a href=\"01-discovery.md#manual-add-by-ip-address\">Manual add by IP address</a>)."
+   "html": "The <code>text/plain</code> answer to <code>GET /</code>, which carries the Printer's <code>device_id</code>, and its <code>model_id</code> and <code>device_name</code> when it gives them. It identifies a Printer that is added by address (<a href=\"01-discovery.md#manual-add-by-ip-address\">Manual add by IP address</a>)."
+  },
+  {
+   "term": "Idle keep-alive",
+   "keys": [
+    "idle keep-alive"
+   ],
+   "html": "The diff a Printer publishes when it has nothing else to send. It reports no state (<a href=\"02-lan-connection.md#keep-alive-and-liveness\">Keep-alive and liveness</a>)."
+  },
+  {
+   "term": "Job in progress",
+   "keys": [
+    "job in progress"
+   ],
+   "html": "The current job until it has finished or failed. <code>gcode_state</code> says whether a job is in progress (<a href=\"04-status-reporting.md#print-state-machine\">Print state machine</a>)."
+  },
+  {
+   "term": "LAN session",
+   "keys": [
+    "lan session"
+   ],
+   "html": "The MQTT connection over WebSocket between a Client and a Printer, which carries every OPCP message between them (<a href=\"02-lan-connection.md#transport-stack\">Transport stack</a>). The port it uses is called the session's port (<a href=\"02-lan-connection.md#addressing\">Addressing</a>)."
+  },
+  {
+   "term": "Lane",
+   "keys": [
+    "lane"
+   ],
+   "html": "A slot of a unit, in the topology fields <code>lane_count</code> and <code>lane_feeds</code> (<a href=\"06-filament.md#units\">Units</a>)."
+  },
+  {
+   "term": "Level",
+   "keys": [
+    "level"
+   ],
+   "html": "One of the six levels of the protocol, 1 Visible to 6 Camera, each of which includes the levels before it (<a href=\"README.md#what-a-printer-has-to-implement\">What a printer has to implement</a>, <a href=\"13-conformance.md#levels\">Levels</a>)."
+  },
+  {
+   "term": "Manifest push",
+   "keys": [
+    "manifest push"
+   ],
+   "html": "A capability manifest that the Printer publishes unasked, because the manifest changed (<a href=\"04-status-reporting.md#manifest-lifetime\">Manifest lifetime</a>)."
   },
   {
    "term": "Merged document",
    "keys": [
     "merged document"
    ],
-   "html": "A client's copy of a Printer's state: the last full snapshot with every later diff merged in. Every report is read from it (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a>)."
+   "html": "The state a Printer reports, as one document: the base with every later diff merged into it. <code>console</code> is no part of it (<a href=\"04-status-reporting.md#full-snapshots-and-diffs\">Full snapshots and diffs</a>)."
   },
   {
    "term": "Namespace",
    "keys": [
     "namespace"
    ],
-   "html": "The one namespace key at the top level of a message (<code>print</code>, <code>pushing</code>, <code>info</code>, <code>system</code>, <code>camera</code>, …), which groups related commands; only optional metadata, such as a status report's <code>t_utc</code>, rides beside it (<a href=\"03-message-envelope.md#envelope\">Envelope</a>)."
+   "html": "The top-level key of a message that names its group of commands, such as <code>print</code> or <code>files</code>. Its value is the object that holds the command, reply, report or event. A message has exactly one; any other top-level key is optional metadata (<a href=\"03-message-envelope.md#envelope\">Envelope</a>)."
   },
   {
    "term": "Negative trace",
    "keys": [
     "negative trace"
    ],
-   "html": "A published JSON Lines file that shows a malformed or refused exchange and the required outcome (<a href=\"13-conformance.md#what-each-trace-covers\">What each trace covers</a>)."
+   "html": "A published JSON Lines file that shows a malformed or refused exchange and its required outcome (<a href=\"13-conformance.md#conformance-artifacts\">Conformance artifacts</a>)."
   },
   {
    "term": "ota module",
@@ -233,49 +303,63 @@
     "ota module",
     "ota"
    ],
-   "html": "The <code>info.get_version</code> module that carries the Printer's main firmware version. It needs no <code>sn</code> (<a href=\"04-status-reporting.md#version-reporting-infoget_version\">Version reporting</a>)."
+   "html": "The <code>info.get_version</code> module that carries the Printer's main firmware version (<a href=\"04-status-reporting.md#version-reporting-infoget_version\">Version reporting</a>)."
   },
   {
-   "term": "PA table",
+   "term": "Plain ack",
    "keys": [
-    "pa table"
+    "plain ack"
    ],
-   "html": "A Printer's table of pressure-advance calibration results, which the Slicer reads with <code>print.extrusion_cali_get</code> (<a href=\"05-commands.md#printextrusion_cali_get\"><code>print.extrusion_cali_get</code></a>)."
+   "html": "A reply with <code>result</code> <code>0</code> and no command data (<a href=\"03-message-envelope.md#reply-fields\">Reply fields</a>)."
+  },
+  {
+   "term": "Pressure-advance table",
+   "keys": [
+    "pressure-advance table"
+   ],
+   "html": "A Printer's table of pressure-advance (PA) calibration results, versioned by status <code>cali_version</code> and read with <code>print.extrusion_cali_get</code> (<a href=\"05-commands.md#printextrusion_cali_get\"><code>print.extrusion_cali_get</code></a>)."
   },
   {
    "term": "Print history",
    "keys": [
     "print history"
    ],
-   "html": "The jobs a Printer has printed, which it keeps itself, returns with <code>info.get_print_history</code>, searched and a page at a time, and deletes with <code>info.delete_print_history</code> when it reports <code>support_print_history_delete</code> (<a href=\"05-commands.md#infoget_print_history\"><code>info.get_print_history</code></a>, <a href=\"05-commands.md#infodelete_print_history\"><code>info.delete_print_history</code></a>)."
+   "html": "The print jobs the Printer keeps a record of, read with <code>info.get_print_history</code>. A Printer that reports <code>support_print_history_delete</code> deletes jobs from it on <code>info.delete_print_history</code> (<a href=\"05-commands.md#infoget_print_history\"><code>info.get_print_history</code></a>, <a href=\"05-commands.md#infodelete_print_history\"><code>info.delete_print_history</code></a>)."
+  },
+  {
+   "term": "Printer",
+   "keys": [
+    "printer"
+   ],
+   "html": "The printer-side role: the implementation built into the printer or running as a service beside its firmware (<a href=\"README.md#the-system-at-a-glance\">The system at a glance</a>)."
   },
   {
    "term": "Printer band",
    "keys": [
     "printer band"
    ],
-   "html": "The <code>sequence_id</code> range <code>30000</code>–<code>999999999</code> for the Printer's own status reports of state, taken from one counter, normally one value per report. The idle keep-alive carries no <code>sequence_id</code> (<a href=\"03-message-envelope.md#sequence_id\"><code>sequence_id</code></a>)."
-  },
-  {
-   "term": "Producer band",
-   "keys": [
-    "producer band"
-   ],
-   "html": "A <code>sequence_id</code> range reserved for one sender: the Slicer, or the Printer's status reports (<a href=\"03-message-envelope.md#sequence_id\"><code>sequence_id</code></a>)."
+   "html": "The range from which a Printer numbers its status reports of state (<a href=\"03-message-envelope.md#sequence_id\"><code>sequence_id</code></a>)."
   },
   {
    "term": "Reply",
    "keys": [
     "reply"
    ],
-   "html": "The Printer's one answer to a request, on the report topic, with the request's namespace, <code>command</code> and <code>sequence_id</code> plus <code>result</code> (<a href=\"03-message-envelope.md#reply-fields\">Reply fields</a>)."
+   "html": "The Printer's one answer to a request, on the report topic, with the request's namespace, <code>command</code> and <code>sequence_id</code> plus <code>result</code>. <code>pushing.pushall</code> is answered by a full snapshot instead (<a href=\"03-message-envelope.md#reply-fields\">Reply fields</a>)."
+  },
+  {
+   "term": "Reply time",
+   "keys": [
+    "reply time"
+   ],
+   "html": "The time the protocol gives a Printer to answer a request (<a href=\"03-message-envelope.md#ordering-and-timeouts\">Ordering and timeouts</a>)."
   },
   {
    "term": "Report topic",
    "keys": [
     "report topic"
    ],
-   "html": "<code>device/{id}/report</code>. The Printer publishes replies, status reports and events here (<a href=\"02-lan-connection.md#topics-and-qos\">Topics and QoS</a>)."
+   "html": "<code>device/{device_id}/report</code>, on which the Printer publishes replies, status reports, manifest pushes and events (<a href=\"02-lan-connection.md#topics-and-qos\">Topics and QoS</a>)."
   },
   {
    "term": "Request",
@@ -289,49 +373,42 @@
    "keys": [
     "request topic"
    ],
-   "html": "<code>device/{id}/request</code>. Clients publish commands here (<a href=\"02-lan-connection.md#topics-and-qos\">Topics and QoS</a>)."
+   "html": "<code>device/{device_id}/request</code>, on which Clients publish requests (<a href=\"02-lan-connection.md#topics-and-qos\">Topics and QoS</a>)."
   },
   {
    "term": "sequence_id",
    "keys": [
     "sequence_id"
    ],
-   "html": "A string of digits chosen by the sender of a request and echoed in the reply (<a href=\"03-message-envelope.md#sequence_id\"><code>sequence_id</code></a>)."
-  },
-  {
-   "term": "Serial prefix",
-   "keys": [
-    "serial prefix"
-   ],
-   "html": "The first three characters of a device id, by which the Slicer looks up error texts (<a href=\"04-status-reporting.md#errors\">Errors</a>)."
-  },
-  {
-   "term": "Simulator",
-   "keys": [
-    "simulator"
-   ],
-   "html": "A simulated complete Printer to compare a Printer's answers against. It is not part of this specification (<a href=\"13-conformance.md#test-tools-outside-this-specification\">Test tools outside this specification</a>)."
+   "html": "A string of decimal digits that ties a reply to its request: the sender of the request chooses it, and the reply repeats it. A status report of state carries one of the Printer's own (<a href=\"03-message-envelope.md#sequence_id\"><code>sequence_id</code></a>)."
   },
   {
    "term": "Slot",
    "keys": [
     "slot"
    ],
-   "html": "One filament position: a lane of a box, or an external spool, always named by the pair <code>(ams_id, slot_id)</code> (<a href=\"06-filament.md#slot-identity\">Slot identity</a>)."
+   "html": "One filament position, in a unit or as a tool's external slot, always named by the pair <code>(ams_id, slot_id)</code> (<a href=\"06-filament.md#slot-identity\">Slot identity</a>)."
   },
   {
    "term": "Slot group",
    "keys": [
     "slot group"
    ],
-   "html": "<code>ams</code> and <code>vir_slot</code>: the status keys a level-5 Printer sends together, and that a receiver replaces whole instead of merging them (<a href=\"06-filament.md#the-slot-group\">The slot group</a>)."
+   "html": "The status keys <code>ams</code> and <code>vir_slot</code>, which a report carries together and which replace the receiver's copy whole instead of being merged into it (<a href=\"06-filament.md#the-slot-group\">The slot group</a>)."
+  },
+  {
+   "term": "Slot record",
+   "keys": [
+    "slot record"
+   ],
+   "html": "What the Printer stores about the filament in a slot and reports in the slot's tray (<a href=\"06-filament.md#slot-editing\">Slot editing</a>)."
   },
   {
    "term": "Stage",
    "keys": [
     "stage"
    ],
-   "html": "The current step of a job (heating, levelling, printing, …), reported as <code>stg_cur</code>, whose label the Slicer shows (<a href=\"04-status-reporting.md#stage-fields\">Stage fields</a>)."
+   "html": "The current step of a job (heating, levelling, printing, …), reported as an id in <code>stg_cur</code> (<a href=\"04-status-reporting.md#stage-fields\">Stage fields</a>)."
   },
   {
    "term": "Status report",
@@ -341,32 +418,39 @@
    "html": "A <code>print.push_status</code> message: a full snapshot or a diff (<a href=\"04-status-reporting.md#printpush_status\"><code>print.push_status</code></a>)."
   },
   {
-   "term": "Topology",
+   "term": "Timelapse root",
    "keys": [
-    "topology"
+    "timelapse root"
    ],
-   "html": "<code>capabilities.topology</code> in the capability manifest: the Printer's tools, its units and which tools each unit can feed. Status names units and tools by id, and the Printer publishes a new manifest whenever its topology changes (<a href=\"06-filament.md#topology\">Topology</a>)."
+   "html": "The root <code>timelapse</code>, which holds the Printer's timelapse videos (<a href=\"07-files-and-print-jobs.md#timelapse\">Timelapse</a>)."
   },
   {
    "term": "Tool",
    "keys": [
     "tool"
    ],
-   "html": "An independent hotend, numbered from 0 like the G-code tool numbers. A Printer reports up to 15 tools in <code>device.extruder</code> (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>)."
+   "html": "An independent hotend, numbered from 0 like the G-code tool numbers (<a href=\"04-status-reporting.md#tool-status\">Tool status</a>)."
   },
   {
-   "term": "Virtual tray id",
+   "term": "Topology",
    "keys": [
-    "virtual tray id"
+    "topology"
    ],
-   "html": "An external slot's id in status: the string <code>\"255\"</code>, <code>\"254\"</code>, …, equal to its <code>ams_id</code> (<a href=\"06-filament.md#slot-identity\">Slot identity</a>)."
+   "html": "<code>capabilities.topology</code> in the capability manifest: the Printer's tools, its units and which tools each unit can feed (<a href=\"06-filament.md#topology\">Topology</a>)."
   },
   {
-   "term": "xm",
+   "term": "Tray",
    "keys": [
-    "xm"
+    "tray"
    ],
-   "html": "A module name that, like <code>ota</code>, needs no <code>sn</code> in an <code>info.get_version</code> reply. An OPCP Printer has no use for it (<a href=\"04-status-reporting.md#version-reporting-infoget_version\">Version reporting</a>)."
+   "html": "The status object of one slot, in <code>ams.ams[].tray[]</code> or <code>vir_slot[]</code> (<a href=\"06-filament.md#trays-amsamstray-and-vir_slot\">Trays</a>)."
+  },
+  {
+   "term": "Unit",
+   "keys": [
+    "unit"
+   ],
+   "html": "A multi-material unit: a device with one or more slots that feeds one or more tools. Also called a box. It has an <code>ams_id</code> and an entry in the topology's <code>material_units[]</code> (<a href=\"06-filament.md#units\">Units</a>)."
   }
  ]
 }

@@ -9,13 +9,12 @@
   <section class="intro">
     <div class="wrap">
       <div class="intro-text">
-        <h1>How OrcaSlicer talks to a printer</h1>
+        <h1>How a Client talks to a Printer</h1>
         <p class="lede" id="lede"></p>
       </div>
       <nav class="route" id="route" aria-label="Learning route"></nav>
       <div class="intro-foot">
         <p class="intro-ref" id="intro-ref"></p>
-        <dl class="facts" id="facts"></dl>
       </div>
     </div>
   </section>
@@ -24,7 +23,7 @@
     <div class="wrap">
       <div class="panel-head">
         <h2>Who talks to whom</h2>
-        <p>The Slicer and the Printer talk directly, over four links on the network they share; behind the Printer sits its firmware, which the protocol leaves to the implementation. Select a link to see what it carries.</p>
+        <p>Select a link to see what it carries. Behind the Printer sits its firmware, outside the protocol.</p>
       </div>
       <div class="map-grid">
         <figure class="card map-fig">
@@ -75,7 +74,7 @@
     <div class="wrap">
       <div class="panel-head">
         <h2>One message on the wire</h2>
-        <p>A command is a small JSON object inside an MQTT PUBLISH inside a WebSocket frame. Pick a message, select a layer to see what it adds, and read the exact bytes of the MQTT packet.</p>
+        <p>Pick a message, select a layer to see what it adds, and read the exact bytes of the MQTT packet.</p>
       </div>
       <div class="ana-tools">
         <select class="sel" id="ana-msg" aria-label="Message"></select>
@@ -119,7 +118,7 @@
         <h2>The capability manifest</h2>
         <p id="mf-lede"></p>
       </div>
-      <h3 class="sub">When the Slicer asks for it</h3>
+      <h3 class="sub">When it is sent</h3>
       <div class="mf-two">
         <figure class="card mf-fig"><div id="mf-life-svg"></div><figcaption class="note" id="mf-life-cap"></figcaption></figure>
         <div class="card mf-side" id="mf-life-side" aria-live="polite"></div>
@@ -129,7 +128,7 @@
         <div class="card mf-code" id="mf-code"></div>
         <div class="card mf-side" id="mf-part" aria-live="polite"></div>
       </div>
-      <h3 class="sub">What the Slicer offers because of it</h3>
+      <h3 class="sub">Which commands it gates</h3>
       <p class="mf-note" id="mf-lab-lede"></p>
       <div class="mf-lab">
         <div class="card mf-knobs" id="mf-knobs"></div>
@@ -201,7 +200,7 @@
       <div class="card tbl-wrap"><table class="grid err-travel" id="err-travel"></table></div>
       <h3 class="sub">How a code is built</h3>
       <figure class="card err-fig"><div id="err-svg"></div><figcaption class="note" id="err-cap"></figcaption></figure>
-      <h3 class="sub">Build a code, then read it as a client does</h3>
+      <h3 class="sub">Build a code and decode it</h3>
       <div class="scn err-pick" id="err-pick"></div>
       <div class="err-tool">
         <div class="card err-build" id="err-build"></div>
@@ -231,7 +230,7 @@
         <h2>Extensions</h2>
         <p id="ext-lede"></p>
       </div>
-      <h3 class="sub">What a client reads</h3>
+      <h3 class="sub">What a Client reads</h3>
       <p class="mf-note" id="ext-note"></p>
       <div class="ext-lab">
         <div class="card ext-side" id="ext-side"></div>
@@ -284,7 +283,7 @@
     <div class="wrap">
       <div class="panel-head">
         <h2>What a printer has to implement</h2>
-        <p>The protocol is layered so a printer can start small. The first two levels let a Slicer find the printer and show its live status. The specification's implementation guide lists, level by level, every endpoint, message, status field and manifest entry behind these items. Ticks are kept in this browser only.</p>
+        <p>Each level includes the levels before it. The lists are the index of the Conformance chapter: the name of everything that belongs to a level, whether the level requires it, and a link to the section that defines it. Ticks are kept in this browser only.</p>
       </div>
       <div class="levels" id="levels"></div>
     </div>

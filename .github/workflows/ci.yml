@@ -21,7 +21,7 @@ jobs:
       - name: Spec lint
         run: |
           python3 -m unittest discover -s tools/spec_lint -p 'test_*.py'
-          python3 tools/spec_lint/lint_spec.py opcp --also README.md conformance_checklist.md
+          python3 tools/spec_lint/lint_spec.py opcp --also README.md conformance_checklist.md testing.md
       - name: Schemas and traces are valid JSON
         run: |
           python3 - <<'PY'
@@ -46,7 +46,7 @@ jobs:
           python3 tools/spec_lint/check_messages.py
       - name: Protocol Explorer matches its sources
         run: |
-          for part in fields commands glossary topology; do
+          for part in fields commands glossary topology index; do
             python3 tools/protocol_explorer/sync_$part.py opcp
           done
           python3 tools/protocol_explorer/build.py opcp

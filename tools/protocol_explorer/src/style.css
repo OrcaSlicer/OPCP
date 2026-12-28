@@ -20,7 +20,6 @@
   --ch-ws: #6848c4;
   --ch-mqtt: #00796b;
   --ch-fix: #b3246d;
-  --ch-ui: #54676a;
   --ch-int: #76683f;
 
   --ok: #1d7a3c;
@@ -46,7 +45,7 @@
   :root:not([data-theme="light"]) {
     --bg: #0c1615; --surface: #13201e; --surface-2: #1a2a28; --ink: #e3eeec; --ink-2: #a8bcb8; --ink-3: #7a908c;
     --line: #2a3e3b; --line-2: #203230; --accent: #33c7b3; --accent-soft: #143b36; --accent-ink: #04211d; --route: #33c7b3;
-    --ch-ssdp: #f0a64d; --ch-http: #7fa9ff; --ch-ws: #b6a0ff; --ch-mqtt: #33c7b3; --ch-fix: #ff86c2; --ch-ui: #9fb1b0; --ch-int: #c9b77f;
+    --ch-ssdp: #f0a64d; --ch-http: #7fa9ff; --ch-ws: #b6a0ff; --ch-mqtt: #33c7b3; --ch-fix: #ff86c2; --ch-int: #c9b77f;
     --ok: #57c77a; --warn: #e3b341; --bad: #ff8a80;
     --tok-key: #7cc7ee; --tok-str: #e8bd78; --tok-num: #f09ad0; --tok-kw: #b6a0ff;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 22px rgba(0, 0, 0, .25);
@@ -56,7 +55,7 @@
 :root[data-theme="dark"] {
   --bg: #0c1615; --surface: #13201e; --surface-2: #1a2a28; --ink: #e3eeec; --ink-2: #a8bcb8; --ink-3: #7a908c;
   --line: #2a3e3b; --line-2: #203230; --accent: #33c7b3; --accent-soft: #143b36; --accent-ink: #04211d; --route: #33c7b3;
-  --ch-ssdp: #f0a64d; --ch-http: #7fa9ff; --ch-ws: #b6a0ff; --ch-mqtt: #33c7b3; --ch-fix: #ff86c2; --ch-ui: #9fb1b0; --ch-int: #c9b77f;
+  --ch-ssdp: #f0a64d; --ch-http: #7fa9ff; --ch-ws: #b6a0ff; --ch-mqtt: #33c7b3; --ch-fix: #ff86c2; --ch-int: #c9b77f;
   --ok: #57c77a; --warn: #e3b341; --bad: #ff8a80;
   --tok-key: #7cc7ee; --tok-str: #e8bd78; --tok-num: #f09ad0; --tok-kw: #b6a0ff;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 22px rgba(0, 0, 0, .25);
@@ -153,9 +152,6 @@ button, select, input { font: inherit; color: inherit; }
 .route a:hover b { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .intro-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .intro-ref { font-size: 15px; color: var(--ink-2); }
-.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--surface); border-radius: 0; }
-.facts div { padding: 10px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
-.facts dd { margin: 4px 0 0; font: 400 13px/1.4 var(--font-mono); overflow-wrap: anywhere; }
 
 /* ---------- stops ---------- */
 .stop-n {
@@ -189,11 +185,10 @@ a.next-stop:hover { background: var(--accent-soft); }
 }
 .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--ink-3)); }
 .chip.plain::before { display: none; }
-[data-ch="SSDP"], [data-ch="mDNS"], [data-ch="UDP"] { --c: var(--ch-ssdp); }
+[data-ch="SSDP"], [data-ch="UDP"] { --c: var(--ch-ssdp); }
 [data-ch="HTTP"], [data-ch="RTSP"] { --c: var(--ch-http); }
 [data-ch="WebSocket"], [data-ch="TLS"], [data-ch="TCP"] { --c: var(--ch-ws); }
 [data-ch="MQTT"] { --c: var(--ch-mqtt); }
-[data-ch="UI"] { --c: var(--ch-ui); }
 [data-ch="internal"] { --c: var(--ch-int); }
 
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 2px; gap: 2px; flex-wrap: wrap; }
@@ -304,6 +299,7 @@ h3.sub { font-size: 18px; margin: 26px 0 10px; }
 .insp .route { color: var(--ink); }
 .insp h4 { font: 500 15px/1.4 var(--font-mono); overflow-wrap: anywhere; }
 .insp .why { color: var(--ink-2); font-size: 14.5px; }
+.insp .links { font-size: 13px; }
 .insp .pay-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .insp .pay-head span { font: 600 var(--fs-small)/1.35 var(--font-body); color: var(--ink-2); }
 .insp pre.code { max-height: 340px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -649,7 +645,6 @@ footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var
   .route a { grid-template-columns: 34px minmax(0, 1fr); column-gap: 12px; }
   .route .dot { grid-row: span 2; }
   .route .short { grid-column: 2; }
-  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chg-left { border-right: 0; border-bottom: 1px solid var(--line); }
   .chg-pane { max-height: none; }
   .trace { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -659,7 +654,6 @@ footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var
 }
 @media (max-width: 560px) {
   .brand span { display: none; }
-  .facts { grid-template-columns: minmax(0, 1fr); }
   .panel { padding-block: 26px; }
   .panel-head h2 { font-size: 23px; }
   .scn-row > span { width: 100%; }

@@ -1,32 +1,32 @@
 {
- "lede": "An extension adds something to a printer that OPCP does not define, such as a maker's nozzle purge or a plugin's spool scale. A printer can have several, and each has a name of its own. Everything it adds stands under that name, so extensions never get in each other's way or in the protocol's.",
- "note": "This printer has two extensions. Choose which of them the client was written to work with, and see what it reads in each message and what it can show. The rest of every message is plain OPCP, which every client reads.",
+ "lede": "An extension adds something to a printer that OPCP does not define, such as a maker's nozzle purge or a plugin's spool scale. A printer can have several.",
+ "note": "This printer has two extensions. Choose which of them a Client knows, and see which parts of each message it reads and which it ignores. The rest of every message is plain OPCP, which every Client reads.",
  "list": [
   {
    "name": "acme",
    "from": "from the printer's maker",
    "known": true,
-   "shows": [
-    "Filter used for 118 h",
-    "A button that purges up to 100 mm"
+   "reads": [
+    "custom_capabilities.purge_length_max_mm: 100",
+    "extensions.acme.filter_hours: 118"
    ]
   },
   {
    "name": "spool_scale",
    "from": "from a plugin",
    "known": false,
-   "shows": [
-    "812 g left on the spool"
+   "reads": [
+    "extensions.spool_scale.weight_g: 812"
    ]
   }
  ],
  "always": [
-  "Printing, 42 %"
+  "print_percent: 42"
  ],
  "messages": [
   {
    "title": "Manifest",
-   "sub": "Printer to every client, at connect and whenever it changes",
+   "sub": "Printer to every Client, in a reply and whenever it changes",
    "payload": {
     "info": {
      "command": "get_capabilities",
@@ -54,7 +54,7 @@
   },
   {
    "title": "Status",
-   "sub": "Printer to every client",
+   "sub": "Printer to every Client",
    "payload": {
     "print": {
      "command": "push_status",
@@ -76,7 +76,7 @@
    "title": "Command",
    "sub": "Client to Printer",
    "needs": "acme",
-   "off": "Not sent: this client does not know acme.",
+   "off": "Not sent: this Client does not know acme.",
    "payload": {
     "system": {
      "command": "ext_cmd",
@@ -91,9 +91,9 @@
   },
   {
    "title": "Reply",
-   "sub": "Printer to every client",
+   "sub": "Printer to every Client",
    "needs": "acme",
-   "off": "Another client's command: this one ignores the reply.",
+   "off": "The reply to another Client's command, which this one ignores.",
    "payload": {
     "system": {
      "command": "ext_cmd",
@@ -139,22 +139,22 @@
  },
  "rules": [
   {
-   "html": "The manifest lists every extension the printer has. When one is added or removed, the Printer pushes the new manifest, and a client drops the state of one that is no longer listed.",
+   "html": "The manifest lists every extension the Printer has. When one is added or removed, the Printer pushes the new manifest, and the state of an extension that it no longer lists is void.",
    "href": "12-versioning.md#the-extensions-object",
    "link": "The extensions object"
   },
   {
-   "html": "A client reads the extensions it knows by name and ignores every other one.",
+   "html": "A receiver reads the extensions it knows by name and ignores every other one.",
    "href": "12-versioning.md#the-extensions-object",
    "link": "The extensions object"
   },
   {
-   "html": "A name is made of the lower-case letters a–z, digits, <code>_</code>, <code>-</code> and <code>.</code>, begins with a letter or a digit, and is unique on the printer.",
+   "html": "A name is made of the lower-case letters a–z, digits, <code>_</code>, <code>-</code> and <code>.</code>, and begins with a letter or a digit. An extension keeps its name.",
    "href": "12-versioning.md#the-extensions-object",
    "link": "The extensions object"
   },
   {
-   "html": "In status, <code>extensions</code> merges like any other object: a diff may carry one extension, and only the keys in it that changed.",
+   "html": "In status, <code>extensions</code> merges like any other object: a diff can carry one extension, and only the keys in it that changed.",
    "href": "04-status-reporting.md#full-snapshots-and-diffs",
    "link": "Full snapshots and diffs"
   },
@@ -164,9 +164,9 @@
    "link": "system.ext_cmd"
   },
   {
-   "html": "Every connected client can read an extension's entry, so it never holds a secret.",
-   "href": "11-security.md#secrets-in-logs-and-reports",
-   "link": "Secrets in logs and reports"
+   "html": "Every Client can read an extension's entry, so it holds no secret.",
+   "href": "11-security.md#secrets-on-the-wire",
+   "link": "Secrets on the wire"
   }
  ]
 }

@@ -63,7 +63,6 @@
   const md = (str) => esc(str).replace(/`([^`]+)`/g, '<code>$1</code>');
   $('#ver').textContent = D.version;
   $('#lede').textContent = D.lede;
-  $('#facts').replaceChildren(...D.facts.map(([k, v]) => h('div', {}, h('dt', { text: k }), h('dd', { text: v }))));
   $('#foot').innerHTML = D.footer;
 
   for (const sec of document.querySelectorAll('section.panel')) {
@@ -141,7 +140,7 @@
   let playFlow = () => {};
   (function map() {
     const NODES = {
-      slicer: { x: 40, y: 40, w: 190, h: 96 },
+      client: { x: 40, y: 40, w: 190, h: 96 },
       printer: { x: 730, y: 40, w: 190, h: 96 },
       firmware: { x: 790, y: 188, w: 130, h: 44, sub: true },
     };
@@ -150,7 +149,7 @@
       http: { d: 'M230 90 H730', lx: 480, ly: 84, heads: [[730, 90, 0]] },
       mqtt: { d: 'M230 120 H730', lx: 480, ly: 114, heads: [[730, 120, 0], [230, 120, 180]] },
       camera: { d: 'M135 136 C135 256 745 256 745 136', lx: 440, ly: 246, heads: [[745, 136, -90]], dash: '2 5' },
-      klipper: { d: 'M855 136 V188', lx: 846, ly: 167, anchor: 'end', heads: [[855, 188, 90], [855, 136, -90]], dash: '3 3' },
+      firmware: { d: 'M855 136 V188', lx: 846, ly: 167, anchor: 'end', heads: [[855, 188, 90], [855, 136, -90]], dash: '3 3' },
     };
     const svg = s('svg', { viewBox: '0 0 960 260', role: 'img', 'aria-label': D.mapCaption });
     const linkEls = {};
@@ -193,7 +192,7 @@
         h('div', {}, h('span', { class: 'chip', 'data-ch': link.ch, text: link.chLabel || link.ch })),
         h('h3', { text: link.title }),
         h('p', { text: link.text }),
-        h('dl', { class: 'kv' }, link.rows.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { html: v })])),
+        specLinks(h('dl', { class: 'kv' }, link.rows.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { html: v })]))),
       ];
       if (link.flow && D.flows[link.flow]) {
         kids.push(h('div', {}, h('button', { class: 'btn primary', type: 'button', text: 'Play “' + D.flows[link.flow].title + '”', onclick: () => playFlow(link.flow) })));
@@ -203,19 +202,17 @@
     select(current);
   })();
 
-  if (D.ports && D.ports.length) {
+  if (D.ports) {
     $('#ports').hidden = false;
     $('#ports-table').replaceChildren(
-      h('thead', {}, h('tr', {}, ['What', 'Where', 'Specified in'].map((t) => h('th', { text: t })))),
-      h('tbody', {}, D.ports.map(([what, where, file]) => h('tr', {},
-        h('td', { text: what }), h('td', { class: 'mono', style: 'font-size:12.5px', text: where }),
-        h('td', { class: 'note', text: file ? file.replace(/\.md$/, '') : '' })))));
+      h('thead', {}, h('tr', {}, D.ports.cols.map((c) => h('th', { html: c })))),
+      h('tbody', {}, D.ports.rows.map((r) => specLinks(h('tr', {}, r.map((c) => h('td', { html: c })))))));
   }
 
   /* ---------------- flow player ---------------- */
   (function player() {
-    const ORDER = ['user', 'slicer', 'printer', 'firmware'];
-    const SHORT = { WebSocket: 'WS', internal: 'INT' };
+    const ORDER = ['client', 'printer'];
+    const SHORT = { WebSocket: 'WS' };
     const body = $('#trace-body');
     let id = D.flowGroups[0].ids[0], cur = 0, playing = false, presenting = false, view = 'ladder', speed = 1, timer = null, raf = 0;
     let rows = [], geom = null;
@@ -250,17 +247,9 @@
         const g = s('g', { class: 'row', 'data-ch': st.channel, tabindex: 0, role: 'button', 'aria-label': `Step ${i + 1}: ${st.label}` });
         g.append(s('rect', { class: 'band', x: 2, y: y0 + 1, width: W - 4, height: rowH - 2, rx: 4 }),
           s('text', { class: 'num', x: gut - 10, y: y0 + rowH / 2 + 4, 'text-anchor': 'end', text: String(i + 1) }));
-        let lx;
-        if (st.from === st.to) {
-          g.append(s('rect', { class: 'selfbox', x: x1 - 7, y: y0 + 9, width: 14, height: rowH - 16, rx: 3 }));
-          lx = x1 + 16;
-        } else {
-          const dir = x2 > x1 ? 1 : -1;
-          const dash = st.channel === 'SSDP' || st.channel === 'mDNS' ? '6 4' : st.channel === 'internal' ? '2 3' : st.channel === 'UI' ? '1 4' : null;
-          g.append(s('line', { class: 'wire', x1, y1: y, x2: x2 - dir * 7, y2: y, 'stroke-dasharray': dash }),
-            s('polygon', { class: 'head', points: `${x2},${y} ${x2 - dir * 9},${y - 4.5} ${x2 - dir * 9},${y + 4.5}` }));
-          lx = Math.min(x1, x2) + 10;
-        }
+        const dir = x2 > x1 ? 1 : -1, lx = Math.min(x1, x2) + 10;
+        g.append(s('line', { class: 'wire', x1, y1: y, x2: x2 - dir * 7, y2: y, 'stroke-dasharray': st.channel === 'SSDP' ? '6 4' : null }),
+          s('polygon', { class: 'head', points: `${x2},${y} ${x2 - dir * 9},${y - 4.5} ${x2 - dir * 9},${y + 4.5}` }));
         const label = s('text', { class: 'lbl', x: lx, y: y0 + 21 },
           s('tspan', { fill: 'var(--c)', 'font-weight': 600, text: (SHORT[st.channel] || st.channel) + '  ' }),
           s('tspan', { text: st.label }));
@@ -291,7 +280,7 @@
         const tr = h('tr', { tabindex: 0 },
           h('td', { text: String(i + 1) }),
           h('td', { text: D.actors[st.from].name }),
-          h('td', { text: st.from === st.to ? '—' : D.actors[st.to].name }),
+          h('td', { text: D.actors[st.to].name }),
           h('td', {}, h('span', { class: 'chip', 'data-ch': st.channel, text: st.channel })),
           h('td', { class: 'info', text: st.label }));
         tr.addEventListener('click', () => { pause(); go(i, false); });
@@ -322,9 +311,10 @@
         h('div', { class: 'meta' },
           h('span', { text: `Step ${cur + 1} of ${f.steps.length}` }),
           h('span', { class: 'chip', 'data-ch': st.channel, text: st.channel }),
-          h('span', { class: 'route', text: st.from === st.to ? D.actors[st.from].name : `${D.actors[st.from].name} → ${D.actors[st.to].name}` })),
+          h('span', { class: 'route', text: `${D.actors[st.from].name} → ${D.actors[st.to].name}` })),
         h('h4', { text: st.label }),
         h('p', { class: 'why', text: st.detail }),
+        ...(st.see ? [specLinks(h('p', { class: 'links' }, 'In the spec: ', h('a', { href: st.see.href, text: st.see.text })))] : []),
       ];
       if (pv) {
         kids.push(h('div', { class: 'pay-head' }, h('span', { text: st.payloadTitle || 'On the wire' }), copyButton(() => pv.text)),
@@ -340,7 +330,6 @@
       if (old) old.remove();
       if (reduced || !geom) return;
       const st = flow().steps[i];
-      if (st.from === st.to) return;
       const y = geom.head + i * geom.rowH + 31, x1 = geom.xs[st.from], x2 = geom.xs[st.to];
       const dot = s('circle', { class: 'pkt', r: 6, cx: x1, cy: y });
       dot.style.setProperty('--c', getComputedStyle(rows[i].g).getPropertyValue('--c'));
@@ -491,7 +480,7 @@
   D.sync && (function sync() {
     const S = D.sync;
     $('#sync-lede').textContent = S.lede;
-    // printed holds the entries the Printer keeps, shown those the Slicer has. They are apart from the two copies of the
+    // printed holds the entries the Printer keeps, shown those the Client has. They are apart from the two copies of the
     // state, because console is not merged.
     let printer = {}, mirror = null, printed = [], shown = [], dropNext = false, seq = 0, log = [];
     const flashP = new Set(), flashM = new Set();
@@ -554,7 +543,7 @@
         if (m.kind === 'note') return h('div', { class: 'wmsg', style: '--c: var(--ink-3)', text: m.body });
         const pv = JSON.stringify(m.body);
         return h('div', { class: 'wmsg ' + (m.kind === 'up' ? 'up' : '') + (m.lost ? ' lost' : '') },
-          h('small', { text: (m.kind === 'up' ? 'Slicer → Printer · request' : 'Printer → Slicer · report') + (m.lost ? ' · LOST' : '') }), pv);
+          h('small', { text: (m.kind === 'up' ? 'Client → Printer · request' : 'Printer → Client · report') + (m.lost ? ' · LOST' : '') }), pv);
       }) : h('div', { class: 'wmsg', style: '--c: var(--ink-3)', text: 'Nothing sent yet. Press “Connect and pushall”.' }));
       const status = mirror == null
         ? h('div', { class: 'lab-status', text: S.text.idle })
@@ -577,9 +566,9 @@
             h('button', { class: 'btn', type: 'button', text: 'Reset', onclick: () => { init(); render(); } })),
           logBox),
         h('div', { class: 'card lab-col' },
-          h('h3', {}, 'Slicer', h('small', { text: 'mirror' })),
+          h('h3', {}, 'Client', h('small', { text: 'merged copy' })),
           stateBox(mirror, flashM, printer), mirror && consoleBox(shown, flashM), status,
-          h('p', { class: 'note', text: S.text.slicerNote })));
+          h('p', { class: 'note', text: S.text.clientNote })));
       for (const box of $('#lab').querySelectorAll('.wirelog, .con ol')) box.scrollTop = box.scrollHeight;
       flashP.clear(); flashM.clear();
     }
@@ -685,19 +674,19 @@
     if (slot === 0xFF) return v === 0xFFFF ? 'None, or unknown: 65535, the same on every tool.'
       : `None, or unknown: slot_id 0xFF is none whatever the ams_id, though a Printer sends 65535.`;
     if (ams <= 239) {
-      if (slot <= 63) return `Box slot (${ams}, ${slot}): unit ams_id ${ams}, slot_id ${slot}.`;
-      return `ams_id ${ams} is a box, and slot_id ${slot} is beyond its slots (0 to 63): not defined by OPCP.`;
+      if (slot <= 63) return `Slot (${ams}, ${slot}): unit ams_id ${ams}, slot_id ${slot}.`;
+      return `ams_id ${ams} is a unit, and slot_id ${slot} is beyond its slots (0 to 63): not defined by OPCP.`;
     }
     if (ams === 240) return 'ams_id 240, a sixteenth tool’s external slot, stays unused: not defined by OPCP.';
     const n = 255 - ams;
-    if (slot === 0) return `Tool ${n}’s external slot (${ams}, 0), its spool holder.`;
+    if (slot === 0) return `Tool ${n}’s external slot (${ams}, 0).`;
     return `Tool ${n}’s external slot: a Printer sends slot_id 0, and a receiver ignores the slot_id ${slot} here.`;
   }
-  // What an ams_id in a code's unit or number byte names (Error identifiers, Boxes and slots).
+  // What an ams_id in a code's unit byte names (Error identifiers, Boxes and slots).
   function amsMeaning(a) {
-    if (a <= 239) return `box ${a}, when the code concerns a box` + (a ? '' : '; 0x00 when it concerns none');
+    if (a <= 239) return `unit ${a}, when the code concerns a unit` + (a ? '' : '; 0x00 when it concerns none');
     if (a === 240) return 'ams_id 240 stays unused: not defined by OPCP';
-    return `tool ${255 - a}’s spool holder`;
+    return `tool ${255 - a}’s external slot`;
   }
   function decodeRows(def, v) {
     const kids = [];
@@ -775,48 +764,48 @@
   }
 
   /* ---------------- error codes ----------------
-     The layouts of Error identifiers, and a lookup in the OPCP catalogue as a client may make it: the bytes that name a
-     box and a slot are set to 00 to find the entry, and the entry's {box} and {slot} are filled from those bytes. */
+     The layouts of Error identifiers, and a lookup in the OPCP catalogue: the bytes that name a unit and a slot are set
+     to 00 to find the entry, and the entry's {box} and {slot} are filled from those bytes. */
   const ERR = (() => {
     const E = D.errors || {}, cat = (D.catalogue && D.catalogue.data) || {};
     const list = (kind) => (cat[kind] && cat[kind].en) || [];
     const dev = new Map(list('device_error').map((e) => [e.ecode, e.intro]));
     const hms = new Map(list('device_hms').map((e) => [e.ecode, e.intro]));
     const h8 = (v) => v.toString(16).toUpperCase().padStart(8, '0');
-    const amsName = (a) => (a <= 239 ? `box ${a}` : a >= 241 ? `tool ${255 - a}’s spool holder` : `ams_id ${a}`);
+    const amsName = (a) => (a <= 239 ? `unit ${a}` : a >= 241 ? `tool ${255 - a}’s external slot` : `ams_id ${a}`);
     const holes = (text) => new Set((String(text || '').match(/\{(\w+)\}/g) || []).map((x) => x.slice(1, -1)));
     const find = (arr, v) => (arr || []).find((x) => x.v === v);
     const inRange = (v) => Number.isSafeInteger(v) && v >= 0 && v <= 0x7FFFFFFF;
     function finish(e, text) {
       const names = holes(text);
       e.text = text;
-      e.ams = names.has('box') ? e.box : null;
+      e.ams = names.has('box') ? e.unit : null;
       e.slotId = names.has('slot') ? e.slot : null;
       e.shown = text == null ? null : (() => {
-        const out = text.replace(/\{box\}/g, amsName(e.box)).replace(/\{slot\}/g, String(e.slot));
+        const out = text.replace(/\{box\}/g, amsName(e.unit)).replace(/\{slot\}/g, String(e.slot));
         return out.charAt(0).toUpperCase() + out.slice(1);
       })();
       return e;
     }
     // A device condition: module, unit (the ams_id), level and condition.
     function device(v) {
-      const e = { kind: 'dev', v, ok: inRange(v), module: field(v, 24, 31), box: field(v, 16, 23), slot: 0, level: field(v, 12, 15),
+      const e = { kind: 'dev', v, ok: inRange(v), module: field(v, 24, 31), unit: field(v, 16, 23), slot: 0, level: field(v, 12, 15),
         cond: field(v, 0, 11), special: (E.specials || {})[v] };
-      e.key = h8(v - e.box * 0x10000);
+      e.key = h8(v - e.unit * 0x10000);
       e.lv = find(E.levels, e.level);
       return finish(e, e.ok ? dev.get(e.key) : undefined);
     }
-    // An HMS item: attr is module, number (the ams_id), part and slot (the slot_id); code is level and message.
+    // An HMS item: attr is module, unit (the ams_id), part and slot (the slot_id); code is level and condition.
     function item(attr, code) {
-      const e = { kind: 'hms', attr, code, ok: inRange(attr) && inRange(code), module: field(attr, 24, 31), box: field(attr, 16, 23),
-        part: field(attr, 8, 15), slot: field(attr, 0, 7), level: field(code, 16, 31), msg: field(code, 0, 15) };
-      e.key = h8(attr - e.box * 0x10000 - e.slot) + h8(code);
+      const e = { kind: 'hms', attr, code, ok: inRange(attr) && inRange(code), module: field(attr, 24, 31), unit: field(attr, 16, 23),
+        part: field(attr, 8, 15), slot: field(attr, 0, 7), level: field(code, 16, 31), cond: field(code, 0, 15) };
+      e.key = h8(attr - e.unit * 0x10000 - e.slot) + h8(code);
       e.lv = find(E.hmsLevels, e.level);
       return finish(e, e.ok ? hms.get(e.key) : undefined);
     }
     const module = (m) => (E.modules || []).find((x) => x.id === m);
 
-    // The lookup key, with the bytes that name a box or a slot shown as they were and as the key carries them.
+    // The lookup key, with the bytes that name a unit or a slot shown as they were and as the key carries them.
     function keyView(e) {
       const digits = e.kind === 'dev' ? h8(e.v) : h8(e.attr) + h8(e.code);
       const blanks = e.kind === 'dev' ? [2] : [2, 6];
@@ -836,7 +825,7 @@
       const kids = parts.map((t, i) => {
         if (!/^\{\w+\}$/.test(t)) return filled && i === 0 && t === '' ? '' : t;
         if (!filled) return h('span', { class: 'ph', text: t });
-        let v = t === '{box}' ? amsName(e.box) : String(e.slot);
+        let v = t === '{box}' ? amsName(e.unit) : String(e.slot);
         if (i === 1 && parts[0] === '') v = v.charAt(0).toUpperCase() + v.slice(1);
         return h('span', { class: 'fill', text: v });
       });
@@ -846,7 +835,7 @@
     }
     const wire = (e) => (e.kind === 'dev' ? `"print_error":${e.v}` : `"hms":[{"attr":${e.attr},"code":${e.code}}]`);
     const bitsDef = (name, i) => D.fields && D.fields.bits && (D.fields.bits[name] || [])[i || 0];
-    // The steps a client takes to read a code, as a numbered list. compact leaves out the bit strips.
+    // A code decoded step by step, down to its catalogue text. compact leaves out the bit strips.
     function read(e, compact) {
       const steps = [];
       const step = (title, ...body) => steps.push(h('li', {}, h('b', { text: title }), h('div', {}, body)));
@@ -857,26 +846,26 @@
         return h('ol', { class: 'err-steps' }, steps);
       }
       const facts = e.kind === 'dev'
-        ? [['Module', `${hex(e.module, 2)} · ${mod ? mod.name : 'not one of Bambu’s modules'}`], ['Unit', `${hex(e.box, 2)} · ams_id ${e.box}`],
+        ? [['Module', `${hex(e.module, 2)} · ${mod ? mod.name : 'not one of Bambu’s modules'}`], ['Unit', `${hex(e.unit, 2)} · ams_id ${e.unit}`],
           ['Level', `${hex(e.level)} · ${e.lv ? e.lv.name : 'not a level OPCP defines'}`], ['Condition', hex(e.cond, 3)]]
-        : [['Module', `${hex(e.module, 2)} · ${mod ? mod.name : 'not one of Bambu’s modules'}`], ['Number', `${hex(e.box, 2)} · ams_id ${e.box}`],
+        : [['Module', `${hex(e.module, 2)} · ${mod ? mod.name : 'not one of Bambu’s modules'}`], ['Unit', `${hex(e.unit, 2)} · ams_id ${e.unit}`],
           ['Part', hex(e.part, 2)], ['Slot', `${hex(e.slot, 2)} · slot_id ${e.slot}`],
-          ['Level', `${e.level} · ${e.lv ? e.lv.name : 'not a level OPCP defines'}`], ['Message', hex(e.msg, 4)]];
+          ['Level', `${e.level} · ${e.lv ? e.lv.name : 'not a level OPCP defines'}`], ['Condition', hex(e.cond, 4)]];
       const kv = h('dl', { class: 'kv' }, facts.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })]));
       const strips = compact ? [] : (e.kind === 'dev' ? [bitsDef('print_error')] : [bitsDef('hms', 0), bitsDef('hms', 1)])
         .map((def, i) => def && h('div', { class: 'dec-out' }, decodeRows(def, e.kind === 'dev' ? e.v : i ? e.code : e.attr))).filter(Boolean);
       step('Split the bits', kv, ...strips);
-      step('Set the box and slot bytes to 00: the lookup key', keyView(e),
-        h('p', { class: 'note', text: e.kind === 'dev' ? 'One entry serves every box: the unit byte becomes 00.' : 'One entry serves every box and slot: the number and slot bytes become 00.' }));
-      if (e.special) step('A code a client knows by itself', h('p', { text: e.special }));
-      else if (e.text == null) step('Look it up in the OPCP catalogue', h('p', { text: 'Not in the OPCP catalogue. A client shows the Printer’s own text, if it sent one, and the code.' }));
+      step(e.kind === 'dev' ? 'Set the unit byte to 00: the catalogue key' : 'Set the unit and slot bytes to 00: the catalogue key', keyView(e),
+        h('p', { class: 'note', text: e.kind === 'dev' ? 'One entry serves every unit.' : 'One entry serves every unit and slot.' }));
+      if (e.special) step('The cancel code', h('p', { text: e.special }));
+      else if (e.text == null) step('Look it up in the OPCP catalogue', h('p', { text: 'Not in the OPCP catalogue.' }));
       else {
         step('Look it up in the OPCP catalogue', textView(e, false));
-        const names = [e.ams != null && `{box} is ${amsName(e.box)}, from the ${e.kind === 'dev' ? 'unit' : 'number'} byte`,
+        const names = [e.ams != null && `{box} is ${amsName(e.unit)}, from the unit byte`,
           e.slotId != null && `{slot} is ${e.slot}, from the slot byte`].filter(Boolean);
-        step('Fill in the names: what the user reads', textView(e, true),
-          h('p', { class: 'note', text: (names.length ? names.join('; ') + '. ' : 'The text names no box or slot, so those bytes carry nothing. ')
-            + `Level ${e.kind === 'dev' ? hex(e.level) : e.level}, ${e.lv ? e.lv.name : 'unknown'}: the client chooses a dialog or a notification from it.` }));
+        step('The text, with the names filled in', textView(e, true),
+          h('p', { class: 'note', text: (names.length ? names.join('; ') + '. ' : 'The text names no unit or slot. ')
+            + `Level ${e.kind === 'dev' ? hex(e.level) : e.level}, ${e.lv ? e.lv.name : 'not defined by OPCP'}.` }));
       }
       return h('ol', { class: 'err-steps' }, steps);
     }
@@ -911,12 +900,12 @@
 
   function commandDetail(c) {
     const req = payloadView(c.req), res = payloadView(c.res);
-    return [h('dl', { class: 'kv' },
+    return [specLinks(h('dl', { class: 'kv' },
       h('dt', { text: 'Level' }), h('dd', { text: c.levelName || 'outside the levels' }),
-      c.gate ? h('dt', { text: 'Enabled by' }) : null, c.gate ? h('dd', { html: c.gate }) : null,
+      c.gate ? h('dt', { text: 'Gate' }) : null, c.gate ? h('dd', { html: c.gate }) : null,
       c.gateNote ? h('dt', { text: 'Not gated' }) : null, c.gateNote ? h('dd', { html: c.gateNote }) : null,
       c.notes ? h('dt', { text: 'Notes' }) : null, c.notes ? h('dd', { html: c.notes }) : null,
-      h('dt', { text: 'Specified in' }), h('dd', {}, c.anchor ? specLink(c.anchor, c.section || 'Commands (05), ' + c.name) : h('span', { class: 'note', text: c.section || 'Commands (05), under ' + c.name }))),
+      h('dt', { text: 'Specified in' }), h('dd', {}, c.anchor ? specLink(c.anchor, c.section || 'Commands (05), ' + c.name) : h('span', { class: 'note', text: c.section || 'Commands (05), under ' + c.name })))),
     h('div', { class: 'ex-grid' },
       req ? h('div', {}, h('h4', { text: 'Request, ' + c.dir }), h('pre', { class: 'code', html: req.html })) : null,
       res ? h('div', {}, h('h4', { text: 'Reply' }), h('pre', { class: 'code', html: res.html })) : null)];
@@ -991,9 +980,9 @@
   })();
 
   /* ---------------- capability manifest ----------------
-     When the Slicer asks for the manifest, the example reply opened part by part, and a lab that shows which
-     controls the Slicer offers for given manifest entries. The lab follows the status chapter's Command gating
-     table and print.set_fan's fan rules; gates that status alone decides are left out. */
+     When the manifest is sent, the example reply opened part by part, and a lab that shows which gates given manifest
+     entries open. The lab holds a selection of the gates in the Gate column of the command summary and the entries it
+     points to; the command list on the page has them all. */
   D.manifest && (function manifest() {
     const M = D.manifest;
     $('#mf-lede').textContent = M.lede;
@@ -1011,14 +1000,14 @@
       if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); }
     });
 
-    /* When the Slicer asks for it: one connection as a ladder, one row per step. */
+    /* When it is sent: one connection as a ladder, one row per step. */
     const GATE_C = { closed: '--ink-3', open: '--ok' };
     const steps = M.life.steps;
     let cur = 0;
     const W = 620, rowH = 40, top = 52, H = top + steps.length * rowH + 8, xs = 130, xp = W - 130;
     const ladder = s('svg', { class: 'ladder', width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: 'max-width:100%;height:auto',
       role: 'group', 'aria-label': 'Manifest requests over one connection' });
-    for (const [x, name] of [[xs, 'Slicer'], [xp, 'Printer']]) {
+    for (const [x, name] of [[xs, 'Client'], [xp, 'Printer']]) {
       ladder.append(s('g', { class: 'actor' }, s('rect', { x: x - 52, y: 12, width: 104, height: 28, rx: 5 }),
         s('text', { x, y: 31, 'text-anchor': 'middle', text: name })), s('line', { class: 'life', x1: x, y1: 40, x2: x, y2: H }));
     }
@@ -1032,7 +1021,7 @@
         g.append(s('rect', { class: 'selfbox', x: xs - 40, y: y0 + 8, width: xp - xs + 80, height: rowH - 16, rx: 4 }),
           s('text', { class: 'lbl', x: (xs + xp) / 2, y: mid + 4, 'text-anchor': 'middle', text: st.label }));
       } else {
-        const [x1, x2] = st.dir === 's2p' ? [xs, xp] : [xp, xs], dir = Math.sign(x2 - x1), y = mid + 7;
+        const [x1, x2] = st.dir === 'c2p' ? [xs, xp] : [xp, xs], dir = Math.sign(x2 - x1), y = mid + 7;
         g.append(s('text', { class: 'lbl', x: (xs + xp) / 2, y: y - 7, 'text-anchor': 'middle', text: st.label }),
           s('line', { class: 'wire', x1, y1: y, x2: x2 - dir * 8, y2: y }),
           s('polygon', { class: 'head', points: `${x2},${y} ${x2 - dir * 9},${y - 4.5} ${x2 - dir * 9},${y + 4.5}` }));
@@ -1131,14 +1120,14 @@
       $('#mf-part').replaceChildren(specLinks(h('div', { class: 'mf-side-in' },
         h('div', { class: 'meta' }, chip(p.need, p.need === 'Required' ? '--accent' : null), (p.keys || [p.path]).map((k) => h('code', { text: k }))),
         h('h3', { text: p.title }),
-        h('p', { class: 'mf-reads' }, h('b', { text: 'Read by: ' }), p.reads),
+        h('p', { class: 'mf-reads' }, h('b', { text: 'Purpose: ' }), p.purpose),
         h('p', { html: p.html }),
         p.snippet ? payloadBlock(p.snippet, 'In a manifest') : null,
         h('p', { class: 'note' }, 'Specification: ', h('a', { href: p.link[0], text: p.link[1] })))));
     }
     pick(sel);
 
-    /* What the Slicer offers: switches for manifest entries and status, and the controls they open. */
+    /* Which commands it gates: switches for manifest entries and status, and the gates they open. */
     $('#mf-lab-lede').textContent = M.lab.lede;
     // Text in the lab marks identifiers with backticks.
     const codeIds = (text) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -1146,11 +1135,11 @@
       manifest: true, f_slots: true, f_fms: true, f_map: true, f_dry: true, f_purge: true, f_tl: true,
       f_bed: '2', f_pa: '1', f_noz: '0',
       ctt: true, aux: true, chamber: true,
-      dryer: true, part_fan: 'true', stg66: false, tl: true,
+      dryer: true, part_fan: 'true', stg66: false,
     };
     const KNOBS = [
       ['The manifest', [
-        ['manifest', 'A usable reply has arrived', null],
+        ['manifest', 'The Printer has sent a manifest', null],
         ['f_slots', '`support_filament_slots`', 'flags'],
         ['f_fms', '`support_fms`', 'flags'],
         ['f_map', '`support_filament_mapping`', 'flags'],
@@ -1168,7 +1157,6 @@
       ]],
       ['Status right now', [
         ['stg66', '`stg_cur` is `66`: purifying the air', null],
-        ['tl', '`ipcam.timelapse` is `"enable"`: the standing setting', null],
       ]],
     ];
     $('#mf-knobs').replaceChildren(...KNOBS.map(([title, list]) => h('div', { class: 'grp' }, h('h4', { text: title }), list.map(([key, label, kind]) => {
@@ -1181,58 +1169,54 @@
       return h('label', { class: 'mf-knob' }, box, h('span', { html: codeIds(label) }), kind ? h('span', { class: 'note', text: kind }) : null);
     }))));
 
-    const STATE = { on: ['Offered', '--ok'], off: ['Not offered', '--ink-3'] };
-    const NO = 'No usable manifest yet: the Slicer sends no gated command.';
+    const STATE = { on: ['Gate open', '--ok'], off: ['Gate shut', '--ink-3'], none: ['No gate', '--ok'] };
+    const NO = 'No manifest yet, and only the manifest reports this gate.';
     function rows() {
       const m = L.manifest, out = [];
       const add = (name, cmd, state, why) => out.push({ name, cmd, state, why });
-      const slotGate = (open, whyOpen, whyShut) => (open ? ['on', whyOpen] : ['off', m ? whyShut : NO]);
-      add('Edit a slot’s filament', 'print.ams_filament_setting', ...(!m ? ['off', NO] : L.f_slots
-        ? ['on', '`support_filament_slots` is true.'] : ['off', '`support_filament_slots` is not true.']));
-      add('Load and unload filament', 'print.ams_change_filament', ...slotGate(m && L.f_fms,
-        '`support_fms` is true.', '`support_fms` is not true.'));
-      add('Map filaments to slots for a print', 'filament_mapping on print.gcode_file', ...slotGate(m && L.f_map,
-        '`support_filament_mapping` is true.', '`support_filament_mapping` is not true.'));
-      add('Dry the box', 'print.ams_filament_drying', ...slotGate(m && L.f_dry && L.dryer,
-        '`support_remote_dry` is true and the unit’s `dryer` is true; `support_fms` plays no part.', !L.f_dry ? '`support_remote_dry` is not true.' : 'The unit’s `dryer` is not true.'));
-      add('Emergency stop', 'print.emergency_stop', 'on', 'Every Printer implements it: no flag gates it.');
-      add('Chamber temperature', 'print.set_ctt', L.ctt ? 'on' : 'off',
-        L.ctt ? '`support_chamber_temp_edit` is true or a `{min, max}` range.' : '`support_chamber_temp_edit` is not true in the manifest or status.');
-      const FAN = { 1: 'Part-cooling fan', 2: 'Auxiliary fan', 3: 'Chamber fan' };
-      for (const f of [1, 2, 3]) {
-        const name = `${FAN[f]} (fan ${f})`, cmd = `print.set_fan fan_index ${f}`;
-        if (f === 1) {
-          const pf = m ? L.part_fan : 'absent';
-          add(name, cmd, pf === 'false' ? 'off' : 'on', pf === 'false' ? 'The tool’s `part_fan` is false.' : pf === 'true' ? 'The tool’s `part_fan` is true.' : !m ? 'No manifest yet, so `part_fan` is not known and the fan is offered.' : '`part_fan` is not known, so it is offered.');
-        } else {
-          const flag = f === 2 ? 'support_aux_fan' : 'support_chamber_fan', on = m && L[f === 2 ? 'aux' : 'chamber'];
-          add(name, cmd, on ? 'on' : 'off', !m ? 'No manifest yet, so nothing names this fan.' : `The manifest’s \`${flag}\` is ${on ? 'true' : 'not true'}.`);
-        }
+      const manifestGate = (name, cmd, open, whyOpen, whyShut) => add(name, cmd, m && open ? 'on' : 'off', !m ? NO : open ? whyOpen : whyShut);
+      manifestGate('Record the filament in a slot', 'print.ams_filament_setting', L.f_slots,
+        '`support_filament_slots` is true.', '`support_filament_slots` is not true.');
+      manifestGate('Load a slot into a tool, or unload a tool', 'print.ams_change_filament', L.f_fms,
+        '`support_fms` is true.', '`support_fms` is not true.');
+      manifestGate('Map the job’s filaments to slots', 'filament_mapping on print.project_file', L.f_map,
+        '`support_filament_mapping` is true.', '`support_filament_mapping` is not true.');
+      manifestGate('Dry a unit', 'print.ams_filament_drying', L.f_dry && L.dryer,
+        '`support_remote_dry` is true and the unit’s `dryer` is true; `support_fms` plays no part.', !L.f_dry ? '`support_remote_dry` is not true.' : 'The unit’s `dryer` is not true.');
+      add('Stop the printer at once', 'print.emergency_stop', 'none', 'Every Printer that implements level 3 accepts it.');
+      add('Set the chamber temperature', 'print.set_ctt', L.ctt ? 'on' : 'off',
+        L.ctt ? '`support_chamber_temp_edit` is true, or a `{min, max}` range in the manifest.' : '`support_chamber_temp_edit` is not true in the manifest or status, nor a range in the manifest.');
+      const pf = m ? L.part_fan : 'absent';
+      add('Set the part-cooling fan', 'print.set_fan fan_index 1', pf === 'false' ? 'off' : 'on',
+        pf === 'false' ? 'The current tool’s `part_fan` is false.' : 'The current tool’s `part_fan` is not false.');
+      for (const [f, fan, flag, on] of [[2, 'auxiliary fan', 'support_aux_fan', L.aux], [3, 'chamber fan', 'support_chamber_fan', L.chamber]]) {
+        manifestGate(`Set the ${fan}`, `print.set_fan fan_index ${f}`, on, `\`${flag}\` is true.`, `\`${flag}\` is not true.`);
       }
-      add('Skip the air purification', 'print.close_air_filt', m && L.f_purge && L.stg66 ? 'on' : 'off',
-        !m ? NO : !L.f_purge ? '`support_air_purification` is 0 or absent.' : L.stg66 ? '`support_air_purification` is 1 or more, and `stg_cur` is `66`.' : 'Only while `stg_cur` is `66`.');
-      add('Timelapse of this print', 'timelapse on print.project_file', L.f_tl ? 'on' : 'off',
-        L.f_tl ? '`support_timelapse` is true: on or off for this print, whatever `ipcam.timelapse` says.' : '`support_timelapse` is not true in the manifest or status.');
-      const level = (name, field, flag, v, needsManifest) => {
-        if (needsManifest && !m) return add(name, field + ' on print.project_file', 'off', NO);
-        if (v === '0') return add(name, field + ' on print.project_file', 'off', `\`${flag}\` is 0 or absent.`);
-        add(name, field + ' on print.project_file', 'on', v === '1' ? `\`${flag}\` is 1: on or off.` : `\`${flag}\` is 2: on, off or Auto.`);
+      manifestGate('Stop the chamber-air purification', 'print.close_air_filt', L.f_purge,
+        L.stg66 ? '`support_air_purification` is 1 or more, and `stg_cur` is `66`, so there is a purification to stop.'
+          : '`support_air_purification` is 1 or more. The command changes nothing until `stg_cur` is `66`.', '`support_air_purification` is 0 or absent.');
+      const TL = L.f_tl ? '`support_timelapse` is true.' : '`support_timelapse` is not true in the manifest or status.';
+      add('Record a timelapse of this print, or none', 'timelapse on print.project_file', L.f_tl ? 'on' : 'off', TL);
+      const level = (name, field, flag, v, manifestOnly) => {
+        const cmd = field + ' on print.project_file';
+        if (manifestOnly && !m) return add(name, cmd, 'off', NO);
+        add(name, cmd, v === '0' ? 'off' : 'on', v === '0' ? `\`${flag}\` is 0 or absent.`
+          : v === '1' ? `\`${flag}\` is 1: the values 0 and 1.` : `\`${flag}\` is 2: the values 0, 1 and 2, the last of which leaves the choice to the Printer.`);
       };
-      level('Bed leveling before this print', 'auto_bed_leveling', 'support_bed_leveling', L.f_bed, false);
-      level('Flow dynamics calibration before this print', 'extrude_cali_flag', 'support_pa_calibration', L.f_pa, true);
+      level('Bed levelling before this print', 'auto_bed_leveling', 'support_bed_leveling', L.f_bed, false);
+      level('Pressure-advance calibration before this print', 'extrude_cali_flag', 'support_pa_calibration', L.f_pa, true);
       level('Nozzle offset calibration before this print', 'nozzle_offset_cali', 'support_nozzle_offset_calibration', L.f_noz, false);
-      add('Check timelapse room before a print', 'camera.ipcam_get_media_info', L.f_tl ? 'on' : 'off',
-        !L.f_tl ? '`support_timelapse` is not true in the manifest or status.' : L.tl ? '`support_timelapse` is true; checked before a print that records, which is every print that does not say otherwise while `ipcam.timelapse` is `"enable"`.' : '`support_timelapse` is true; checked before a print whose `timelapse` is true.');
+      add('Ask whether a print’s video fits', 'camera.ipcam_get_media_info', L.f_tl ? 'on' : 'off', TL);
       return out;
     }
     function update() {
       const list = rows();
       const count = (st) => list.filter((r) => r.state === st).length;
       $('#mf-out-head').replaceChildren(
-        chip(L.manifest ? 'Manifest: usable reply' : 'Manifest: none yet', L.manifest ? '--ok' : '--ink-3'),
-        h('span', { class: 'note', text: `${count('on')} offered, ${count('off')} not offered` }));
+        chip(L.manifest ? 'Manifest: sent' : 'Manifest: none yet', L.manifest ? '--ok' : '--ink-3'),
+        h('span', { class: 'note', text: `${count('on')} gates open, ${count('off')} shut` }));
       $('#mf-out').replaceChildren(
-        h('thead', {}, h('tr', {}, ['Control and its command', 'The Slicer', 'Why'].map((t) => h('th', { text: t })))),
+        h('thead', {}, h('tr', {}, ['Command', 'Gate', 'Why'].map((t) => h('th', { text: t })))),
         h('tbody', {}, list.map((r) => h('tr', { class: 'mf-' + r.state },
           h('td', { class: 'mf-ctl' }, h('div', { text: r.name }), h('code', { text: r.cmd })),
           h('td', {}, chip(STATE[r.state][0], STATE[r.state][1])), h('td', { html: codeIds(r.why) })))));
@@ -1257,7 +1241,7 @@
        sideBox.replaceChildren(...kit.side(m));  // the selected part: fields, decoded values, its JSON
        legendBox.replaceChildren(...kit.legend());
 
-     Part keys: tool:n, ext:n (tool n's spool holder), unit:ams_id, lane:ams_id:slot_id, noz:id (a spare nozzle). */
+     Part keys: tool:n, ext:n (tool n's external slot), unit:ams_id, lane:ams_id:slot_id, noz:id (a spare nozzle). */
   function topoKit(T, getSel, onPick) {
     const toolNum = (id) => Number(String(id).slice(1));
     const rgba = (c) => {
@@ -1269,11 +1253,10 @@
     function trayState(tray, unit) {
       if (unit && unit.present === false) return { cls: 'absent', text: 'Not in status: the unit is not listed in ams.ams[]' };
       if (tray === undefined) return { cls: 'nostat', text: 'No status in this example' };
-      if (!tray) return { cls: 'unconf', text: 'Not configured: no tray entry; not selectable or mappable' };
-      if ('id' in tray && Object.keys(tray).every((k) => k === 'id' || k === 'rfid_state')) return { cls: 'unknown', text: 'State not known: a tray object with only id, and perhaps rfid_state' };
-      if (tray.tray_type && tray.tray_info_idx && tray.tray_color) return { cls: 'rec', text: 'Configured, filament recorded: known material, usable for sync and mapping' };
-      if (tray.tray_type === '' && tray.tray_info_idx === '' && tray.tray_color === '00000000' && /^0+$/.test(tray.tag_uid || '')) return { cls: 'empty', text: 'Configured, nothing loaded: empty' };
-      return { cls: 'other', text: 'None of the forms in Empty, unknown and unconfigured slots' };
+      if (!tray) return { cls: 'unconf', text: 'Not configured: no tray entry' };
+      if (tray.tray_type && 'tray_info_idx' in tray) return { cls: 'rec', text: tray.tray_info_idx ? 'Configured, holding the filament the tray records' : 'Configured, holding the filament the tray records; the Printer does not know its filament id' };
+      if (tray.tray_type === '' && tray.tray_info_idx === '' && tray.tray_color === '00000000' && /^0+$/.test(tray.tag_uid || '')) return { cls: 'empty', text: 'Configured, nothing loaded' };
+      return { cls: 'unknown', text: 'Configured, its contents unknown' };
     }
     // dry_status, from the filament chapter's Units table; DRY is the word the drawing shows while a unit is busy.
     const DRY_TEXT = { 0: 'off', 1: 'checking', 2: 'drying', 3: 'cooling down after drying', 4: 'stopping', 5: 'failed', 6: 'the heater runs out of control' };
@@ -1329,7 +1312,7 @@
           reach: (lane) => (m ? (m.lane_feeds ? [m.lane_feeds[lane]] : m.feeds) : null),
           tray: (lane) => (listed ? (s ? s.tray.find((t) => Number(t.id) === lane) || null : null) : undefined) };
       });
-      // With a vir_slot, the holders it lists; with no status at all, one holder per tool, contents unknown.
+      // With a vir_slot, the external slots it lists; with no status at all, one per tool, contents unknown.
       const exts = tools.filter((t) => t.n <= 14).map((t) => ({ n: t.n, ams: 255 - t.n,
         entry: vir ? vir.find((v) => Number(v.id) === 255 - t.n) || null : P ? null : undefined }))
         .filter((e) => (vir ? e.entry : !P));
@@ -1397,7 +1380,7 @@
         list.forEach((a, k) => { a.ex = tc(a.to) + (k - (list.length - 1) / 2) * step; });
       }
 
-      const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, role: 'group', 'aria-label': 'Tools, units and spool holders of the example printer' });
+      const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, role: 'group', 'aria-label': 'Tools, units and external slots of the example printer' });
       svg.style.minWidth = Math.round(W * 0.85) + 'px';
       const wires = s('g', { class: 'topo-wires' });
       const curve = (x1, y1, x2, y2) => { const k = (y2 - y1) / 2; return `M${x1} ${y1} C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2}`; };
@@ -1423,11 +1406,11 @@
       };
       if (!m.units.length) {
         svg.append(s('text', { class: 'topo-empty', x: W / 2, y: yU + unitH / 2, 'text-anchor': 'middle',
-          text: m.topo.material_units ? 'material_units is []: no box' : m.P && m.P.ams ? 'ams.ams is []: no box in status' : 'no unit in this example' }));
+          text: m.topo.material_units ? 'material_units is []: no unit' : m.P && m.P.ams ? 'ams.ams is []: no unit in status' : 'no unit in this example' }));
       }
       for (const u of m.units) {
         const x = ux.get(u.ams), w = unitW(u);
-        const sub = u.present === false ? 'not in status' : u.m ? (u.m.model || (u.m.lane_feeds ? 'lanes to several tools' : '')) : 'no topology entry';
+        const sub = u.present === false ? 'not in status' : u.m ? (u.m.model || (u.m.lane_feeds ? 'slots to several tools' : '')) : 'no topology entry';
         const lanes = [];
         for (let i = 0; i < u.lanes; i++) {
           const tray = u.tray(i), stt = trayState(tray, u), cx = laneX(u, i), key = `lane:${u.ams}:${i}`;
@@ -1479,7 +1462,7 @@
       if (m.spares.length) svg.append(s('text', { class: 'topo-row', x: 6, y: yN - 10, text: 'Spare nozzles, from device.nozzle' }));
       svg.append(s('text', { class: 'topo-row', x: 6, y: yU - 10, text: 'Units, from ams.ams[] and material_units[]' }),
         s('text', { class: 'topo-row', x: 6, y: yT - 10, text: 'Tools, from device.extruder' }),
-        m.exts.length ? s('text', { class: 'topo-row', x: 6, y: yE - 10, text: 'Spool holders, from vir_slot' }) : null);
+        m.exts.length ? s('text', { class: 'topo-row', x: 6, y: yE - 10, text: 'External slots, from vir_slot' }) : null);
       return svg;
     }
 
@@ -1538,13 +1521,13 @@
             mu.model ? ['model', mu.model] : null,
             'unit_name' in mu ? ['unit_name', code(JSON.stringify(mu.unit_name))] : null,
             mu.sn ? ['sn', code(mu.sn)] : null,
-            mu.lane_count != null ? ['lane_count', code(mu.lane_count)] : ['Lanes', `${u.lanes}, counted from the trays in status`],
+            mu.lane_count != null ? ['lane_count', code(mu.lane_count)] : ['Slots', `${u.lanes}, counted from the trays in status`],
             mu.feeds ? ['feeds', code(JSON.stringify(mu.feeds))] : ['feeds', 'not given in this example'],
-            mu.lane_feeds ? ['lane_feeds', h('span', {}, code(JSON.stringify(mu.lane_feeds)), ': each lane reaches the tool its entry names, in place of feeds')] : null,
+            mu.lane_feeds ? ['lane_feeds', h('span', {}, code(JSON.stringify(mu.lane_feeds)), ': each slot reaches the tool its entry names, in place of feeds')] : null,
             mu.feeds && mu.feeds.length > 1 && !mu.lane_feeds ? ['Switch', u.s && u.s.tool_now != null ? h('span', {}, 'routed to ', code('T' + u.s.tool_now), ' now (tool_now)') : 'route not reported: no tool_now in status'] : null,
             'dryer' in mu ? ['dryer', code(mu.dryer)] : null,
             'rfid' in mu ? ['rfid', code(mu.rfid)] : null,
-            ['In status', u.present == null ? 'no status in this example' : u.present ? 'listed in ams.ams[]: present now' : 'not listed: absent now, or on a Printer with more than 15 tools, a unit none of whose lanes reaches tool 0'],
+            ['In status', u.present == null ? 'no status in this example' : u.present ? 'listed in ams.ams[]: present now' : 'not listed: absent now, or on a Printer with more than 15 tools, a unit none of whose slots reaches tool 0'],
             u.s && u.s.temp != null ? ['temp', `${u.s.temp} °C`] : null,
             u.s && u.s.humidity != null ? ['humidity', `level ${u.s.humidity}, from 1 (wettest) to 5 (driest)`] : null,
             u.s && u.s.dry_status != null ? ['dry_status', `${u.s.dry_status}: ${DRY_TEXT[u.s.dry_status] || 'not defined by OPCP'}`] : null,
@@ -1553,7 +1536,7 @@
             u.s && u.s.dry_setting ? ['dry_setting', `${u.s.dry_setting.dry_filament} at ${u.s.dry_setting.dry_temperature} °C for ${u.s.dry_setting.dry_duration} h`] : null,
             u.s && u.s.dry_sf_reason ? ['dry_sf_reason', code(JSON.stringify(u.s.dry_sf_reason))] : null,
             u.s && u.s.tool_now != null ? ['tool_now', code('T' + u.s.tool_now)] : null]),
-          term('Box'), termsFrom(),
+          term('Unit'), termsFrom(),
           json(`Status · ams.ams[${u.index}]`, u.s));
       } else if (kind === 'lane') {
         const u = m.units.find((x) => x.ams === Number(a)), i = Number(b), tray = u.tray(i), stt = trayState(tray, u);
@@ -1565,7 +1548,7 @@
             ['Slot state', stt.text],
             tray && tray.tray_type ? ['Material', h('span', {}, code(tray.tray_type), ' ', code(tray.tray_info_idx), ' ', code(tray.tray_color))] : null,
             ['Loaded now', by != null ? `in T${by} (its snow)` : 'in no tool']]),
-          term('Box slot'), termsFrom(),
+          term('Slot'), termsFrom(),
           json(`Status · ams.ams[${u.index}].tray[${tray && u.s ? u.s.tray.indexOf(tray) : ''}]`, tray));
       } else if (kind === 'noz') {
         const e = m.spares.find((x) => x.id === Number(a));
@@ -1577,10 +1560,10 @@
         const n = Number(a), e = m.exts.find((x) => x.n === n), stt = trayState(e.entry), by = m.loaded.get(sel);
         kids.push(h('h3', { text: `External slot of T${n}` }),
           kv([['Address', h('span', {}, code(`ams_id ${255 - n}`), ', ', code('slot_id 0'))], packedRow(255 - n, 0),
-            ['Virtual tray id', code(`"${255 - n}"`)], ['Reaches', `T${n} only`], ['Slot state', stt.text],
+            ['Id in status', code(`"${255 - n}"`)], ['Reaches', `T${n} only`], ['Slot state', stt.text],
             e.entry && e.entry.tray_type ? ['Material', h('span', {}, code(e.entry.tray_type), ' ', code(e.entry.tray_info_idx), ' ', code(e.entry.tray_color))] : null,
             ['Loaded now', by != null ? `in T${by} (its snow)` : 'in no tool']]),
-          term('External slot'), term('Virtual tray id'), termsFrom(),
+          term('External slot'), termsFrom(),
           json(`Status · vir_slot[${m.P && m.P.vir_slot ? m.P.vir_slot.indexOf(e.entry) : ''}]`, e.entry));
       }
       return kids.map((k) => (k && k.nodeType ? specLinks(k) : k));
@@ -1592,7 +1575,7 @@
       const wire = (cls) => sw('topo-wire ' + cls, [s('path', { d: 'M1 8 H15' }), arrowHead(21, 8, 0, 6)]);
       return [
         [lane('rec swatch'), 'filament recorded, in its colour'], [lane('empty', s('path', { class: 'slash', d: 'M7 12 L15 4' })), 'empty'],
-        [lane('unknown', s('text', { class: 'q', x: 11, y: 12, 'text-anchor': 'middle', text: '?' })), 'state not known'],
+        [lane('unknown', s('text', { class: 'q', x: 11, y: 12, 'text-anchor': 'middle', text: '?' })), 'contents unknown'],
         [lane('unconf'), 'not configured'], [lane('nostat'), 'no status'], [lane('rec swatch loaded'), 'loaded now (snow)'],
         [wire('feed'), 'feeds'], [wire('alt'), 'can reach, through a switch routed elsewhere or not reported'], [wire('load'), 'feeding the loaded slot'],
         ...(player ? [[wire('star'), 'being loaded (star)'], [lane('rec swatch chg-sw'), 'changed by this message']] : []),
@@ -1602,7 +1585,7 @@
   }
 
   /* ---------------- printer lab ----------------
-     One printer at a time, drawn as the Slicer sees it. A printer from the specification's examples is a still: its
+     One printer at a time, drawn from its topology and its status. A printer from the specification's examples is a still: its
      topology and status as the spec prints them. A printer to play runs a change message by message: each message is
      merged into a copy of the printer's state as a receiver merges it, so every frame shows the printer after that
      message, the parts it changed, and why each key is in it or left out. */
@@ -1693,8 +1676,8 @@
       for (const u of (tb || {}).material_units || []) if (!ma.has(u.ams_id)) out.add('unit:' + u.ams_id);
       return out;
     }
-    // The box, spool holder or slot an error code names, as the drawing's keys: from a reply's err_code, a new
-    // print_error, and the health items of a changed hms. A code names what its catalogue text names.
+    // The unit, external slot or slot an error code names, as the drawing's keys: from a reply's err_code, a new
+    // print_error, and the items of a changed hms. A code names what its catalogue text names.
     function errorParts(before, after, step) {
       const out = new Set();
       const mark = (e) => {
@@ -1766,7 +1749,7 @@
       return `<span class="cl${l.includes('<mark>') ? ' on' : ''}" style="padding-left: calc(14px + ${ind + 4}ch); text-indent: -4ch">${l.slice(ind) || ' '}</span>`;
     }).join('') });
 
-    const WHO = { command: 'Slicer → Printer · request', reply: 'Printer → Slicer · reply', report: 'Printer → Slicer · status', manifest: 'Printer → Slicer · manifest' };
+    const WHO = { command: 'Client → Printer · request', reply: 'Printer → Client · reply', report: 'Printer → Client · status', manifest: 'Printer → Client · manifest' };
     const SYM = { changed: ['●', 'chg-on'], whole: ['○', 'chg-whole'], none: ['—', 'chg-none'] };
     const short = Object.fromEntries(C.keys.map((k) => [k.key, k.short]));
     const keyChips = (f) => {
@@ -1788,8 +1771,8 @@
       if (P.ams_status != null) chips.push(chip(P.ams_status ? '--warn' : '--ink-3', `ams_status ${P.ams_status}: ${amsStatusText(P.ams_status)}`));
       for (const t of m.tools) if (t.change) chips.push(chip('--warn', t.change === 'load' ? `T${t.n} loading ${kit.slotText(t.info.star)}` : `T${t.n} unloading`));
       for (const u of m.units) if (u.s && u.s.dry_status) chips.push(chip('--warn',
-        `box ${u.ams}: ${kit.DRY_TEXT[u.s.dry_status] || 'dry_status ' + u.s.dry_status}${u.s.dry_sub_status ? (u.s.dry_sub_status === 1 ? ', heating' : ', dehumidifying') : ''}${u.s.dry_time != null ? `, ${u.s.dry_time} min left` : ''}`));
-      for (const u of m.units) if (u.present === false) chips.push(chip('--ink-3', `box ${u.ams} absent`));
+        `unit ${u.ams}: ${kit.DRY_TEXT[u.s.dry_status] || 'dry_status ' + u.s.dry_status}${u.s.dry_sub_status ? (u.s.dry_sub_status === 1 ? ', heating' : ', dehumidifying') : ''}${u.s.dry_time != null ? `, ${u.s.dry_time} min left` : ''}`));
+      for (const u of m.units) if (u.present === false) chips.push(chip('--ink-3', `unit ${u.ams} absent`));
       if (P.print_error) {
         const e = ERR.device(P.print_error);
         chips.push(chip(e.special ? '--ink-3' : '--bad', `print_error ${hex(P.print_error, 8)}: ${e.special ? 'the cancel code' : e.shown || 'not in the OPCP catalogue'}`));
@@ -1814,8 +1797,8 @@
     }
     const sayP = (text) => h('p', { class: 'say', text });
     function paneMessage(f) {
-      if (!f.res) return [sayP(src.sc ? 'The state the Slicer holds before the change. Play, or step through, to see each message.' : 'Pick a change above to play it on this printer.'),
-        h('h4', { text: 'The Slicer’s copy now' }), codeBlock(f.state, f.state)];
+      if (!f.res) return [sayP(src.sc ? 'The state before the change. Play, or step through, to see each message.' : 'Pick a change above to play it on this printer.'),
+        h('h4', { text: 'The merged copy now' }), codeBlock(f.state, f.state)];
       const p = f.step.payload;
       let prev = p;
       if (f.step.kind === 'report') prev = { print: heldFor(f.before, p.print) };
@@ -1826,14 +1809,14 @@
     function paneKeys(f) {
       const sc = byId[src.sc], kids = [];
       if (!f.res) kids.push(sayP('No message yet. Step forward to see which keys each message carries, and why.'));
-      else if (f.step.kind === 'command') kids.push(sayP('A request changes nothing the Slicer holds. The Printer answers it, and the status reports after it carry the change.'));
-      else if (f.step.kind === 'reply') kids.push(sayP('A reply changes nothing the Slicer holds: the Slicer updates from the status reports that follow.'
-        + (f.step.payload.print.err_code != null ? ' Its err_code is a notice about this request, which the Slicer shows; it does not set print_error.' : '')));
+      else if (f.step.kind === 'command') kids.push(sayP('A request leaves the merged copy as it was. The Printer answers it, and the status reports after it carry the change.'));
+      else if (f.step.kind === 'reply') kids.push(sayP('A reply leaves the merged copy as it was: the status reports that follow carry the change.'
+        + (f.step.payload.print.err_code != null ? ' Its err_code is a notice about this request; it does not set print_error.' : '')));
       else kids.push(h('dl', { class: 'chg-keys' }, C.keys.map((k) => {
         const r = f.res[k.key];
         return h('div', {}, h('dt', {}, h('span', { class: SYM[r][1], text: SYM[r][0] }), h('code', { text: k.key })), h('dd', { text: k[r] || k.none }));
       })));
-      kids.push(h('h4', { text: 'What the client does' }), sayP(sc.client),
+      kids.push(h('h4', { text: 'What the messages leave' }), sayP(sc.after),
         specLinks(h('p', { class: 'links' }, 'In the spec: ', sc.links.flatMap((l, i) => [i ? ' · ' : '', h('a', { href: l.href, text: l.text })]))));
       return kids;
     }
@@ -1844,35 +1827,35 @@
           : [sayP('This example carries no status.')];
       }
       const kind = f.step && f.step.kind;
-      const how = kind !== 'report' ? (kind === 'manifest' ? 'a manifest push, which replaces the Slicer’s manifest and leaves this copy as it was'
+      const how = kind !== 'report' ? (kind === 'manifest' ? 'a manifest push, which replaces the manifest before it and leaves this copy as it was'
           : 'a command or its reply, which leaves this copy as it was')
         : f.step.payload.print.msg === 0 ? 'a full snapshot, the new base' : 'a report merged in key by key, the slot group replaced whole';
-      return [sayP(f.res ? `The Slicer’s copy after this message: ${how}. Marked values differ from its copy before the message.`
-        : 'The Slicer’s copy before the change.'), codeBlock(f.state, prevFrame ? prevFrame.state : f.state)];
+      return [sayP(f.res ? `The merged copy after this message: ${how}. Marked values differ from the copy before the message.`
+        : 'The merged copy before the change.'), codeBlock(f.state, prevFrame ? prevFrame.state : f.state)];
     }
     function paneDecode(m) {
       const bits = (D.fields && D.fields.bits) || {}, P = m.P || {}, kids = [];
       const one = (name, v) => { const def = (bits[name] || [])[0]; if (def && v != null) kids.push(h('div', { class: 'dec' }, h('div', { class: 'dec-head' }, h('h4', { text: `${name} = ${v}` })), h('div', { class: 'dec-out' }, decodeRows(def, v)))); };
-      // Error codes first: a reply's err_code, then the condition and the health items the Slicer holds.
+      // Error codes first: a reply's err_code, then the condition and the HMS items of the merged copy.
       const step = run[at].step, rp = step && step.kind === 'reply' ? step.payload.print : null;
       const errs = [];
       if (rp && rp.err_code != null) errs.push(['err_code in this reply', ERR.device(rp.err_code), 'reply']);
       if (P.print_error) errs.push(['print_error', ERR.device(P.print_error), true]);
       (P.hms || []).forEach((it, i) => errs.push([`hms[${i}]`, ERR.item(it.attr, it.code), true]));
       for (const [label, e, mode] of errs) kids.push(h('div', { class: 'dec' }, h('div', { class: 'dec-head' }, h('h4', { text: label }),
-        h('a', { href: '#errors', class: 'note', text: 'How a code is read' })), ERR.read(e, mode)));
+        h('a', { href: '#errors', class: 'note', text: 'How a code is built' })), ERR.read(e, mode)));
       one('device.extruder.state', m.ext && m.ext.state);
       one('ams_status', P.ams_status);
       const [kind, a] = sel.split(':');
       const t = kind === 'tool' && m.ext ? m.ext.info.find((x) => x.id === Number(a)) : null;
       if (t) { one('device.extruder.info[].info', t.info); one('device.extruder.info[].snow', t.star); }
       if (!kids.length) return [sayP('No packed field to decode in this frame.')];
-      kids.unshift(sayP((errs.length ? 'The error codes of this frame, read as a client reads them, then its other packed fields. ' : 'The packed fields of this frame. ')
+      kids.unshift(sayP((errs.length ? 'The error codes of this frame, decoded, then its other packed fields. ' : 'The packed fields of this frame. ')
         + (t ? `Below them, tool ${t.id}’s info and star, the slot it is loading, which equals snow when no change runs.` : 'Select a tool in the drawing to decode its info and star too.')));
       return kids;
     }
     // The printer's whole capabilities.topology, as its manifest carries it: one row per tool and per unit. The row of
-    // the selected part (a tool or its spool holder, a unit or one of its lanes) is marked, and a row selects its part.
+    // the selected part (a tool or its external slot, a unit or one of its slots) is marked, and a row selects its part.
     const mfInline = (v) => (Array.isArray(v) ? `[${v.map(mfInline).join(', ')}]`
       : v && typeof v === 'object' ? (Object.keys(v).length ? `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${mfInline(x)}`).join(', ')} }` : '{}')
         : JSON.stringify(v));
@@ -1936,7 +1919,7 @@
         sc ? h('p', { text: sc.summary }) : h('p', { text: 'Pick a change above to play it on this printer.' }),
         h('p', { class: 'printer' }, h('b', { text: 'Printer: ' + pr.name + '. ' }), pr.text))];
     }
-    const TABS = { play: [['msg', 'Message'], ['keys', 'Keys'], ['part', 'Selected part'], ['state', 'Slicer’s copy'], ['dec', 'Decode'], ['mf', 'Manifest']],
+    const TABS = { play: [['msg', 'Message'], ['keys', 'Keys'], ['part', 'Selected part'], ['state', 'Merged copy'], ['dec', 'Decode'], ['mf', 'Manifest']],
       rest: [['part', 'Selected part'], ['state', 'Status'], ['dec', 'Decode'], ['mf', 'Manifest']] };
 
     function paint(focusKey) {
@@ -1994,7 +1977,7 @@
       $('#lab-steps').replaceChildren(...(src.sc ? run.map((f, i) => {
         const li = h('li', { tabindex: 0, 'aria-label': i ? `Message ${i}: ${f.step.label}` : 'Before the change' },
           h('span', { class: 'n', text: String(i) }),
-          h('span', { class: 'who', text: i ? WHO[f.step.kind] : 'The Slicer’s copy' }),
+          h('span', { class: 'who', text: i ? WHO[f.step.kind] : 'The merged copy' }),
           h('span', {}, h('span', { class: 'lb', text: i ? f.step.label : 'Before the change' }), h('span', { class: 'ks' }, keyChips(f))));
         li.addEventListener('click', () => { setPlay(false); go(i); });
         li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPlay(false); go(i); } });
@@ -2045,8 +2028,8 @@
   })();
 
   /* ---------------- error codes section ----------------
-     Where codes travel, how one is built, and a tool that builds a code from its parts (or takes one typed in) and reads
-     it as a client does. */
+     Where codes travel, how one is built, and a tool that builds a code from its parts (or takes one typed in) and
+     decodes it. */
   D.errors && (function errorsSection() {
     const E = D.errors;
     $('#err-lede').textContent = E.lede;
@@ -2055,18 +2038,18 @@
       h('tbody', {}, E.travel.map((r) => h('tr', {}, h('td', { text: r.where }), h('td', {}, h('code', { text: r.field })), h('td', { text: r.says }),
         h('td', { class: 'ex', text: r.example }), h('td', {}, specLink(r.href, r.link))))));
 
-    // The three layouts, filled with box 1's run-out: print_error 0x07018011, and the health item for its slot 5.
+    // The three layouts, filled with unit 1's run-out: print_error 0x07018011, and the HMS item for its slot 5.
     (function drawing() {
       const X0 = 196, BW = 22, BH = 48;
       const rows = [
         { y: 26, label: 'Device condition', sub: 'print_error, err_code, error.code', parts: [
-          { bits: 8, name: 'Module', val: '07', hint: 'filament boxes' }, { bits: 8, name: 'Unit', val: '01', hint: 'ams_id: box 1', names: true },
+          { bits: 8, name: 'Module', val: '07', hint: 'filament units' }, { bits: 8, name: 'Unit', val: '01', hint: 'ams_id: unit 1', names: true },
           { bits: 4, name: 'Level', val: '8', hint: 'warning' }, { bits: 12, name: 'Condition', val: '011', hint: 'ran out' }] },
         { y: 136, label: 'HMS item: attr', sub: 'hms[].attr', parts: [
-          { bits: 8, name: 'Module', val: '07', hint: 'filament boxes' }, { bits: 8, name: 'Number', val: '01', hint: 'ams_id: box 1', names: true },
+          { bits: 8, name: 'Module', val: '07', hint: 'filament units' }, { bits: 8, name: 'Unit', val: '01', hint: 'ams_id: unit 1', names: true },
           { bits: 8, name: 'Part', val: '20', hint: 'the slot itself' }, { bits: 8, name: 'Slot', val: '05', hint: 'slot_id 5', names: true }] },
         { y: 246, label: 'HMS item: code', sub: 'hms[].code', parts: [
-          { bits: 16, name: 'Level', val: '0002', hint: 'serious' }, { bits: 16, name: 'Message', val: '0001', hint: 'ran out' }] },
+          { bits: 16, name: 'Level', val: '0002', hint: 'serious' }, { bits: 16, name: 'Condition', val: '0001', hint: 'ran out' }] },
       ];
       const svg = s('svg', { viewBox: '0 0 960 352', role: 'img', 'aria-label': 'The bytes of a device condition and of an HMS item' });
       for (const r of rows) {
@@ -2089,18 +2072,18 @@
       const lg = s('g', { class: 'eb names' });
       lg.style.setProperty('--c', 'var(--ink-3)');
       lg.append(s('rect', { x: X0 + 2, y: 322, width: 40, height: 18, rx: 4 }),
-        s('text', { class: 'hint', x: X0 + 52, y: 335, text: 'names a box or a slot: set to 00 to find the catalogue entry, then filled into {box} and {slot}' }));
+        s('text', { class: 'hint', x: X0 + 52, y: 335, text: 'names a unit or a slot: 00 in the catalogue entry, whose text has {box} and {slot} there' }));
       svg.append(lg);
       $('#err-svg').replaceChildren(svg);
-      $('#err-cap').textContent = 'Box 1 runs out during a print. print_error 0x07018011 (117538833) says so and names the box; the health item attr 0x07012005, code 0x00020001 names its slot 5 too. Every module is below 0x80, so bit 31 is always clear.';
+      $('#err-cap').textContent = 'Unit 1 runs out during a print. print_error 0x07018011 (117538833) says so and names the unit; the HMS item attr 0x07012005, code 0x00020001 names its slot 5 too. Every module is below 0x80, so bit 31 is always clear.';
     })();
 
     // The tool. st is the code being read: { kind: 'dev', v } or { kind: 'hms', attr, code }.
     let st = { kind: 'dev', v: 0x07018011 };
     const P2 = 2 ** 8, P3 = 2 ** 16, P4 = 2 ** 24;
-    const boxOptions = (cur) => {
-      const opts = [[0, '00 · box 0, or none'], ...[1, 2, 3, 4, 5, 6, 7].map((n) => [n, `${hex(n, 2).slice(2)} · box ${n}`]),
-        [254, 'FE · tool 1’s spool holder'], [255, 'FF · tool 0’s spool holder']];
+    const unitOptions = (cur) => {
+      const opts = [[0, '00 · unit 0, or none'], ...[1, 2, 3, 4, 5, 6, 7].map((n) => [n, `${hex(n, 2).slice(2)} · unit ${n}`]),
+        [254, 'FE · tool 1’s external slot'], [255, 'FF · tool 0’s external slot']];
       if (!opts.some(([v]) => v === cur)) opts.push([cur, `${hex(cur, 2).slice(2)} · ${ERR.amsName(cur)}`]);
       return opts;
     };
@@ -2130,19 +2113,19 @@
         const set = (k) => (v) => { f[k] = v; st.v = f.m * P4 + f.u * P3 + f.l * 2 ** 12 + f.c; render(); };
         const lv = (E.levels || []).map((l) => [l.v, `${hex(l.v).slice(2)} · ${l.name}`]);
         if (!lv.some(([v]) => v === f.l)) lv.push([f.l, `${hex(f.l).slice(2)} · not a level OPCP defines`]);
-        rows.push(['Module', select(mods(f.m), f.m, set('m'), 'Module')], ['Unit', select(boxOptions(f.u), f.u, set('u'), 'Unit: the ams_id')],
+        rows.push(['Module', select(mods(f.m), f.m, set('m'), 'Module')], ['Unit', select(unitOptions(f.u), f.u, set('u'), 'Unit: the ams_id')],
           ['Level', select(lv, f.l, set('l'), 'Level')], ['Condition', hexInput(f.c, 3, set('c'), 'Condition, three hex digits')]);
         raw.push(['print_error', st.v, (v) => { st.v = v; }]);
       } else {
-        const f = { m: field(st.attr, 24, 31), n: field(st.attr, 16, 23), p: field(st.attr, 8, 15), sl: field(st.attr, 0, 7), l: field(st.code, 16, 31), g: field(st.code, 0, 15) };
-        const set = (k) => (v) => { f[k] = v; st.attr = f.m * P4 + f.n * P3 + f.p * P2 + f.sl; st.code = f.l * P3 + f.g; render(); };
+        const f = { m: field(st.attr, 24, 31), u: field(st.attr, 16, 23), p: field(st.attr, 8, 15), sl: field(st.attr, 0, 7), l: field(st.code, 16, 31), c: field(st.code, 0, 15) };
+        const set = (k) => (v) => { f[k] = v; st.attr = f.m * P4 + f.u * P3 + f.p * P2 + f.sl; st.code = f.l * P3 + f.c; render(); };
         const lv = (E.hmsLevels || []).map((l) => [l.v, `${l.v} · ${l.name}`]);
         if (!lv.some(([v]) => v === f.l)) lv.push([f.l, `${f.l} · not a level OPCP defines`]);
         const slots = Array.from({ length: 64 }, (_, i) => [i, `${hex(i, 2).slice(2)} · slot_id ${i}${i ? '' : ', or none'}`]);
         if (f.sl > 63) slots.push([f.sl, `${hex(f.sl, 2).slice(2)} · beyond slot_id 63`]);
-        rows.push(['Module', select(mods(f.m), f.m, set('m'), 'Module')], ['Number', select(boxOptions(f.n), f.n, set('n'), 'Number: the ams_id')],
+        rows.push(['Module', select(mods(f.m), f.m, set('m'), 'Module')], ['Unit', select(unitOptions(f.u), f.u, set('u'), 'Unit: the ams_id')],
           ['Part', hexInput(f.p, 2, set('p'), 'Part, two hex digits')], ['Slot', select(slots, f.sl, set('sl'), 'Slot: the slot_id')],
-          ['Level', select(lv, f.l, set('l'), 'Level')], ['Message', hexInput(f.g, 4, set('g'), 'Message, four hex digits')]);
+          ['Level', select(lv, f.l, set('l'), 'Level')], ['Condition', hexInput(f.c, 4, set('c'), 'Condition, four hex digits')]);
         raw.push(['attr', st.attr, (v) => { st.attr = v; }], ['code', st.code, (v) => { st.code = v; }]);
       }
       // A value typed in decodes at once; the parts above follow when the field is left.
@@ -2155,11 +2138,11 @@
       $('#err-build').replaceChildren(h('h4', { text: 'Build it from its parts' }), kinds,
         h('div', { class: 'err-ctl' }, rows.flatMap(([k, el]) => [h('span', { text: k }), el])),
         h('h4', { text: 'Or type the number' }), ...rawEls,
-        h('p', { class: 'note', text: st.kind === 'dev' ? 'The unit byte holds the ams_id of the box or spool holder the condition concerns, and 00 when it concerns none.' : 'The number byte holds the ams_id, and the slot byte the slot_id, of what the item concerns; 00 when it concerns none.' }));
+        h('p', { class: 'note', text: st.kind === 'dev' ? 'The unit byte holds the ams_id of the unit or external slot the condition concerns, and 00 when it concerns none.' : 'The unit byte holds the ams_id, and the slot byte the slot_id, of what the item concerns; 00 when it concerns none.' }));
     }
     function paintRead() {
       const e = st.kind === 'dev' ? ERR.device(st.v) : ERR.item(st.attr, st.code);
-      $('#err-read').replaceChildren(h('h4', { text: 'Read it as a client does' }), ERR.read(e, false));
+      $('#err-read').replaceChildren(h('h4', { text: 'Decode it' }), ERR.read(e, false));
       for (const b of $('#err-pick').querySelectorAll('button[data-preset]')) {
         const pr = E.presets[Number(b.dataset.preset)];
         b.setAttribute('aria-pressed', String(pr.kind === st.kind && (pr.kind === 'dev' ? pr.v === st.v : pr.attr === st.attr && pr.code === st.code)));
@@ -2188,11 +2171,11 @@
           h('td', {}, l.name, l.note ? h('div', { class: 'note', text: l.note }) : null), h('td', { text: 'Bambu' }))),
       ]));
     $('#err-modules').replaceChildren(
-      h('thead', {}, h('tr', {}, ['Module', 'Part of the printer', 'What Bambu files there'].map((t) => h('th', { text: t })))),
+      h('thead', {}, h('tr', {}, ['Module', 'Part of the printer', 'What it covers'].map((t) => h('th', { text: t })))),
       h('tbody', {}, E.modules.map((m) => h('tr', {}, h('td', {}, h('code', { text: hex(m.id, 2).slice(2) })), h('td', { text: m.name }), h('td', { text: m.covers })))));
     const C = D.catalogue, devs = C.data.device_error.en, items = C.data.device_hms.en;
     $('#err-cat-note').replaceChildren(h('code', { text: 'catalogs/hms_en_opcp.json' }),
-      `, version ${C.ver}, in Bambu’s file format: ${devs.length} device conditions under data.device_error and ${items.length} health items under data.device_hms. Select an entry to read it in the tool above, with box 1 and slot 5 filled in.`);
+      `, version ${C.ver}: ${devs.length} device conditions under data.device_error and ${items.length} HMS items under data.device_hms. Select an entry to decode it in the tool above, with unit 1 and slot 5 filled in.`);
     const ph = (text) => String(text).split(/(\{\w+\})/).map((t) => (/^\{\w+\}$/.test(t) ? h('span', { class: 'ph', text: t }) : t));
     const catRow = (kind, en) => {
       const k = parseInt(en.ecode.slice(0, 8), 16), names = en.intro.match(/\{\w+\}/g) || [];
@@ -2258,7 +2241,8 @@
     render();
   })();
 
-  /* ---------------- checklist ---------------- */
+  /* ---------------- index of the levels ----------------
+     The names and links of the conformance chapter, one card per level, with ticks kept in this browser. */
   D.checklist && (function checklist() {
     const KEY = 'opcp-explorer-checklist';
     let done = {};
@@ -2271,17 +2255,18 @@
           h('h3', {}, lv.title, h('small', { text: `${n} / ${lv.items.length}` })),
           h('div', { class: 'meter' }, h('i', { style: `width:${(100 * n) / lv.items.length}%` })),
           h('p', { text: lv.blurb }),
+          h('p', { class: 'note' }, specLink(lv.anchor, lv.section)),
           h('ul', {}, lv.items.map((it) => h('li', {}, h('label', {},
             h('input', { type: 'checkbox', id: 'chk-' + it.id, checked: !!done[it.id], onchange: (e) => { done[it.id] = e.target.checked; save(); render(); } }),
-            h('span', { html: it.text }))))));
+            specLinks(h('span', { html: it.text })))))));
       }));
     }
     render();
   })();
 
   /* ---------------- extensions ----------------
-     One printer with two extensions. The reader chooses which of them the client knows, and each message shows whose
-     every line is and whether that client reads it. */
+     One printer with two extensions. The reader chooses which of them the Client knows, and each message shows whose
+     every line is and whether that Client reads it. */
   D.extensions && (function extensions() {
     const X = D.extensions;
     const known = new Set(X.list.filter((x) => x.known).map((x) => x.name));
@@ -2325,14 +2310,14 @@
     });
     $('#ext-msgs').replaceChildren(...cards.map((c) => c.card));
 
-    const shows = h('ul', { class: 'ext-shows', 'aria-live': 'polite' });
+    const reads = h('ul', { class: 'ext-shows', 'aria-live': 'polite' });
     $('#ext-side').replaceChildren(
-      h('div', { class: 'grp' }, h('h4', { text: 'The client knows' }), X.list.map((x) => {
+      h('div', { class: 'grp' }, h('h4', { text: 'The Client knows' }), X.list.map((x) => {
         const box = h('input', { type: 'checkbox', onchange: () => { known[box.checked ? 'add' : 'delete'](x.name); paint(); } });
         box.checked = known.has(x.name);
         return tinted(h('label', { class: 'ext-pick' }, box, h('span', {}, h('code', { class: 'nolink', text: x.name }), ' ', x.from)), x.name);
       })),
-      h('div', { class: 'grp' }, h('h4', { text: 'So it can show' }), shows),
+      h('div', { class: 'grp' }, h('h4', { text: 'So it reads' }), reads),
       D.flows['use-an-extension'] ? h('button', { class: 'btn primary', type: 'button', text: `Play “${D.flows['use-an-extension'].title}”`, onclick: () => playFlow('use-an-extension') }) : null);
 
     function paint() {
@@ -2341,8 +2326,8 @@
         if (off) off.hidden = known.has(m.needs);
         card.classList.toggle('off', !!m.needs && !known.has(m.needs));
       }
-      shows.replaceChildren(...X.always.map((t) => h('li', { text: t })),
-        ...X.list.filter((x) => known.has(x.name)).flatMap((x) => x.shows.map((t) => tinted(h('li', { class: 'own', text: t }), x.name))));
+      reads.replaceChildren(...X.always.map((t) => h('li', { text: t })),
+        ...X.list.filter((x) => known.has(x.name)).flatMap((x) => x.reads.map((t) => tinted(h('li', { class: 'own', text: t }), x.name))));
     }
     paint();
 
