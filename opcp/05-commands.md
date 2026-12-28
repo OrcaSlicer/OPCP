@@ -36,8 +36,9 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.motors_off`](#printmotors_off) | 3 | C→P | Yes | — |
 | [`print.gcode_line`](#printgcode_line) | 3 | C→P | Yes | — |
 | [`print.print_speed`](#printprint_speed) | 3 | C→P | Yes | — |
-| [`print.print_option`](#printprint_option) | 3 | C→P | Yes | one flag per field ([`print.print_option`](#printprint_option)) |
+| [`print.print_option`](#printprint_option) | 3 | C→P | Yes | per field ([`print.print_option`](#printprint_option)) |
 | [`print.set_fan`](#printset_fan) | 3 | C→P | Yes | per `fan_index`: `1` unless the current tool's `part_fan` in the manifest's `topology.tools[]` is `false`; `2` and `3` with the manifest flags `support_aux_fan` and `support_chamber_fan` ([`print.set_fan`](#printset_fan)) |
+| [`print.set_airflow`](#printset_airflow) | 3 (optional) | C→P | Yes | — |
 | [`print.close_air_filt`](#printclose_air_filt) | 3 | C→P | Yes | manifest flag `support_air_purification` `1` or more, while status `stg_cur` is `66` ([`print.close_air_filt`](#printclose_air_filt)) |
 | [`system.ledctrl`](#systemledctrl) | 3 | C→P | Yes | — |
 | [`print.calibration`](#printcalibration) | 3 | C→P | Yes | flags per `option` bit, none for bit 2 ([`print.calibration`](#printcalibration)) |
@@ -46,6 +47,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.extrusion_cali_get`](#printextrusion_cali_get) | 3 | C→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
 | [`print.refresh_nozzle`](#printrefresh_nozzle) | 3 | C→P | Yes | `support_refresh_nozzle` `true` (manifest or status) |
 | [`upgrade.upgrade_confirm`](#upgradeupgrade_confirm) | 3 | C→P | Yes | status `upgrade_state` offers an update or has `force_upgrade` `true` ([Firmware and upgrade](#firmware-and-upgrade)) |
+| [`upgrade.consistency_confirm`](#upgradeconsistency_confirm) | 3 (optional) | C→P | Yes | — |
 | [`system.print_cache_set`](#systemprint_cache_set) | 3 | C→P | Yes | `support_save_remote_print_file_to_storage` `true` (manifest or status) |
 | [`print.project_file`](#printproject_file) | 4 | C→P | Yes | `filament_mapping` with manifest flag `support_filament_mapping` `true` (level 5); each job option by its flag ([Job options](07-files-and-print-jobs.md#job-options)) |
 | [`print.gcode_file`](#printgcode_file) | 4 | C→P | Yes | `filament_mapping` with manifest flag `support_filament_mapping` `true` (level 5); each job option by its flag ([Job options](07-files-and-print-jobs.md#job-options)) |
@@ -65,6 +67,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.ams_get_rfid`](#filament) | 5 | C→P | Yes | manifest flag `support_fms` `true`, for a slot of a unit whose topology entry has `rfid` `true` |
 | [`print.auto_stop_ams_dry`](#filament) | 5 | C→P | Yes | manifest flag `support_fms` `true` |
 | [`print.ams_filament_drying`](#filament) | 5 | C→P | Yes | manifest flag `support_remote_dry` `true`, for a unit whose topology entry has `dryer` `true` |
+| [`print.ams_zone_drying`](#filament) | 5 (optional) | C→P | Yes | — |
 | [`camera.ipcam_record_set`](#camera-and-ai-detection) | 6 | C→P | Yes | status `ipcam.ipcam_dev` `"1"` or absent, and status `sdcard` `true` |
 | [`camera.ipcam_timelapse`](#camera-and-ai-detection) | 6 | C→P | Yes | `support_timelapse` `true` (manifest or status) |
 | [`camera.ipcam_resolution_set`](#camera-and-ai-detection) | 6 | C→P | Yes | `support_1080dpi` `true` (manifest or status) and more than one status `ipcam.resolution_supported` value |
@@ -550,7 +553,7 @@ Client → Printer · Level 3, gated per field
 
 Each field is a setting the Printer keeps for every job until it is changed again, such as its prompt sounds or its tangle detection. A print start carries none of them; its own choices are the [job options](07-files-and-print-jobs.md#job-options).
 
-A request carries one or more of these fields, each gated by its own flag ([Capability flags](04-status-reporting.md#capability-flags)):
+A request carries one or more of these fields. The Gate column gives the flag, if any, that offers each field ([Capability flags](04-status-reporting.md#capability-flags)):
 
 | Field | Type | Required | Description | Gate |
 |---|---|---|---|---|
@@ -562,6 +565,7 @@ A request carries one or more of these fields, each gated by its own flag ([Capa
 | `nozzle_blob_detect` | boolean | No | Nozzle blob detection: the Printer watches for filament clumped on the nozzle. | `support_nozzle_blob_detect` `true` (manifest) |
 | `air_print_detect` | boolean | No | Air-printing detection: the Printer watches for a nozzle that extrudes nothing. | `support_air_print_detect` `true` (manifest) |
 | `air_purification` | integer | No | Chamber-air purification at the end of a print: `0` off, `1` filtered inside the build space, `2` exhausted out of the Printer. | `support_air_purification` `1` or more (manifest); the value `2` only when the flag is `2` |
+| `idle_heating_protection` | integer | No | Idle heating protection: `0` off, `1` on. Status `print_options.idle_heating_protection` is a boolean. | — (optional) |
 
 The settings in effect show in status `print_options` ([Homed axes and print options](04-status-reporting.md#homed-axes-and-print-options)).
 
@@ -595,6 +599,26 @@ Client → Printer · Level 3, gated per `fan_index`
 
 ```json
 {"print":{"command":"set_fan","sequence_id":"20049","result":0}}
+```
+
+### `print.set_airflow`
+
+Selects an airflow mode and optionally the filter.\
+Client → Printer · Level 3, optional
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `mode` | string | Yes | `cooling`, `heating`, `exhaust` or `full_cooling`. |
+| `cooling_filter_enabled` | boolean | No | Airflow filter selection. |
+
+**Reply:** plain ack.
+
+```json
+{"print":{"command":"set_airflow","sequence_id":"20050","mode":"cooling","cooling_filter_enabled":true}}
+```
+
+```json
+{"print":{"command":"set_airflow","sequence_id":"20050","result":0}}
 ```
 
 ### `print.close_air_filt`
@@ -897,6 +921,25 @@ Client → Printer · Level 3, gated
 {"upgrade":{"command":"upgrade_confirm","sequence_id":"20081","result":0}}
 ```
 
+### `upgrade.consistency_confirm`
+
+Confirms consistency recovery.\
+Client → Printer · Level 3, optional
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `src_id` | integer | Yes | Who confirms recovery: `1`, a Client. No other value is defined. |
+
+**Reply:** plain ack.
+
+```json
+{"upgrade":{"command":"consistency_confirm","sequence_id":"20082","src_id":1}}
+```
+
+```json
+{"upgrade":{"command":"consistency_confirm","sequence_id":"20082","result":0}}
+```
+
 ## System and settings
 
 ### `system.print_cache_set`
@@ -910,7 +953,7 @@ Client → Printer · Level 3, gated
 |---|---|---|---|
 | `config` | boolean | Yes | `true` keeps the files, `false` does not. |
 
-No status field reports the setting.
+When present, status `device.settings.save_remote_print_file_to_storage` reports the setting ([Device settings](04-status-reporting.md#device-settings)).
 
 **Reply:** plain ack.
 
@@ -924,7 +967,7 @@ No status field reports the setting.
 
 ## Starting a print
 
-[Starting a print](07-files-and-print-jobs.md#starting-a-print) defines the two commands: their fields, the checks the Printer makes, the job options, the reply and its errors. [Per-print filament mapping](06-filament.md#per-print-filament-mapping) defines `filament_mapping` and the errors it adds.
+[Starting a print](07-files-and-print-jobs.md#starting-a-print) defines the two commands: their fields, the checks the Printer makes, the job options, the reply and its errors. [Per-print filament mapping](06-filament.md#per-print-filament-mapping) defines `filament_mapping` and the errors it adds. Both requests can also carry the optional fields `pa_profile_mode` and `external_change_assist`.
 
 ### `print.project_file`
 
@@ -1123,17 +1166,18 @@ With `all`:
 
 ## Filament
 
-[Slot editing](06-filament.md#slot-editing) and [Loading, unloading and box control](06-filament.md#loading-unloading-and-box-control) define these commands. All are Client → Printer and belong to level 5; the [summary](#summary) gives the gate of each.
+[Slot editing](06-filament.md#slot-editing) and [Loading, unloading and box control](06-filament.md#loading-unloading-and-box-control) define these commands. All are Client → Printer and belong to level 5; the [summary](#summary) gives their gates, if any.
 
 | Command | Purpose |
 |---|---|
 | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | Load a slot into a tool, or unload a tool. |
 | [`print.ams_control`](06-filament.md#box-control-and-maintenance-commands) | Act on the filament change that runs. |
 | [`print.ams_user_setting`](06-filament.md#box-control-and-maintenance-commands) | Set the units' options: reading spool tags at power-on and on insertion, and estimating the filament left. |
-| [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | Record the filament in a slot. |
+| [`print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | Record the filament in a slot, with optional multicolour fields `cols` and `ctype`. |
 | [`print.ams_get_rfid`](06-filament.md#box-control-and-maintenance-commands) | Read the spool tag of a slot again. |
 | [`print.auto_stop_ams_dry`](06-filament.md#box-control-and-maintenance-commands) | Stop the drying of every unit. |
 | [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) | Start or stop drying one unit. |
+| [`print.ams_zone_drying`](06-filament.md#printams_zone_drying--dry-a-unit-zone) | Start or stop drying one zone of a unit. |
 
 ```json
 {"print":{"command":"ams_control","sequence_id":"20047","param":"resume"}}
@@ -1365,7 +1409,7 @@ Client → Printer · outside the levels
 |---|---|---|---|
 | `config` | integer | Yes | `0` ignore, `1` warn, `2` pause the print. A Printer also accepts a boolean. |
 
-No status field reports the setting.
+Status can report the door-open setting in `device.settings.door_open_check` ([Device settings](04-status-reporting.md#device-settings)).
 
 **Reply:** plain ack.
 

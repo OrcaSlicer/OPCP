@@ -96,12 +96,40 @@
     "text": "<a href=\"04-status-reporting.md#homed-axes-and-print-options\"><code>homed_axes</code>, <code>print_options</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
+    "id": "connected-print_optionsidle_heating_protection",
+    "text": "<a href=\"04-status-reporting.md#homed-axes-and-print-options\"><code>print_options.idle_heating_protection</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "connected-devicesettings",
+    "text": "<a href=\"04-status-reporting.md#device-settings\"><code>device.settings</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "connected-devicestorage-deviceupgrade_kit_installed-devicepower-devicefilament_switches-devicelinks-devicefirmware",
+    "text": "<a href=\"04-status-reporting.md#device-hardware-power-and-links\"><code>device.storage</code>, <code>device.upgrade_kit_installed</code>, <code>device.power</code>, <code>device.filament_switches</code>, <code>device.links</code>, <code>device.firmware</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "connected-devicemode-deviceextension_modules",
+    "text": "<a href=\"04-status-reporting.md#device-modes-and-extension-modules\"><code>device.mode</code>, <code>device.extension_modules</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "connected-devicenozzle-reader-fields-racks-exchange-and-per-nozzle-fields-including-material-and-flow_class",
+    "text": "<a href=\"04-status-reporting.md#nozzle-status\"><code>device.nozzle</code> reader fields, <code>racks</code>, <code>exchange</code> and per-nozzle fields including <code>material</code> and <code>flow_class</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
     "id": "connected-protocol_version-schema_version",
     "text": "<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\"><code>protocol_version</code>, <code>schema_version</code></a> <span class=\"note\">Manifest entry, required</span>"
    },
    {
     "id": "connected-capabilitiesflags-capabilitiestopology",
     "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>capabilities.flags</code></a>, <a href=\"06-filament.md#topology\"><code>capabilities.topology</code></a> <span class=\"note\">Manifest entry, optional</span>"
+   },
+   {
+    "id": "connected-capabilitiesdevice_modes-capabilitiesextension_types",
+    "text": "<a href=\"04-status-reporting.md#capability-reporting-infoget_capabilities\"><code>capabilities.device_modes</code>, <code>capabilities.extension_types</code></a> <span class=\"note\">Manifest entry, optional</span>"
+   },
+   {
+    "id": "connected-support_upgrade_kit",
+    "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>support_upgrade_kit</code></a> <span class=\"note\">Manifest entry, optional</span>"
    }
   ]
  },
@@ -141,6 +169,18 @@
     "text": "<a href=\"05-commands.md#summary\">The gated commands of this level</a> <span class=\"note\">Command, with the gate of each</span>"
    },
    {
+    "id": "controllable-printset_airflow",
+    "text": "<a href=\"05-commands.md#printset_airflow\"><code>print.set_airflow</code></a> <span class=\"note\">Command, optional</span>"
+   },
+   {
+    "id": "controllable-upgradeconsistency_confirm",
+    "text": "<a href=\"05-commands.md#upgradeconsistency_confirm\"><code>upgrade.consistency_confirm</code></a> <span class=\"note\">Command, optional</span>"
+   },
+   {
+    "id": "controllable-idle_heating_protection-of-printprint_option",
+    "text": "<a href=\"05-commands.md#printprint_option\"><code>idle_heating_protection</code> of <code>print.print_option</code></a> <span class=\"note\">Request field, optional</span>"
+   },
+   {
     "id": "controllable-home_state",
     "text": "<a href=\"04-status-reporting.md#homed-axes-and-print-options\"><code>home_state</code></a> <span class=\"note\">Status field, with <code>print.home</code></span>"
    },
@@ -153,8 +193,12 @@
     "text": "<a href=\"04-status-reporting.md#fans-speed-and-lights\"><code>fan_gear</code>, <code>cooling_fan_speed</code>, <code>big_fan1_speed</code>, <code>big_fan2_speed</code>, <code>spd_mag</code>, <code>spd_lvl</code>, <code>lights_report</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
-    "id": "controllable-stg-stg_cur",
-    "text": "<a href=\"04-status-reporting.md#stage-fields\"><code>stg</code>, <code>stg_cur</code></a> <span class=\"note\">Status field, optional</span>"
+    "id": "controllable-deviceairflow",
+    "text": "<a href=\"04-status-reporting.md#airflow\"><code>device.airflow</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "controllable-stg-stg_cur-stg_cd-gcode_line_number",
+    "text": "<a href=\"04-status-reporting.md#stage-fields\"><code>stg</code>, <code>stg_cur</code>, <code>stg_cd</code>, <code>gcode_line_number</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
     "id": "controllable-the-stage-of-the-chamber-air-purification",
@@ -169,12 +213,20 @@
     "text": "<a href=\"04-status-reporting.md#firmware-update-state\"><code>upgrade_state</code></a>, <a href=\"04-status-reporting.md#connectivity\"><code>online.version</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
+    "id": "controllable-upgrade_stateconsistency_request-upgrade_statemodule_profiles",
+    "text": "<a href=\"04-status-reporting.md#firmware-update-state\"><code>upgrade_state.consistency_request</code></a>, <a href=\"04-status-reporting.md#firmware-module-profiles\"><code>upgrade_state.module_profiles[]</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
     "id": "controllable-the-capability-flags-in-status",
     "text": "<a href=\"04-status-reporting.md#storage-and-status-level-capability-flags\">The capability flags in status</a> <span class=\"note\">Status field, optional</span>"
    },
    {
     "id": "controllable-the-flags-that-gate-commands-of-this-level-part_fan-of-a-tool-in-the-topology",
     "text": "<a href=\"04-status-reporting.md#capability-flags\">The flags that gate commands of this level</a>, <a href=\"06-filament.md#topology\"><code>part_fan</code> of a tool in the topology</a> <span class=\"note\">Manifest entry, optional</span>"
+   },
+   {
+    "id": "controllable-support_idle_heating_protection-support_airflow_control-support_cooling_filter-support_consistency_recovery",
+    "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>support_idle_heating_protection</code>, <code>support_airflow_control</code>, <code>support_cooling_filter</code>, <code>support_consistency_recovery</code></a> <span class=\"note\">Manifest entry, optional</span>"
    }
   ]
  },
@@ -226,6 +278,10 @@
     "text": "<a href=\"05-commands.md#summary\">The gated command of this level, and the gated fields of the commands above</a> <span class=\"note\">Command, with the gate of each</span>"
    },
    {
+    "id": "printable-pa_profile_mode-external_change_assist-of-printproject_file-and-printgcode_file",
+    "text": "<a href=\"07-files-and-print-jobs.md#printproject_file\"><code>pa_profile_mode</code>, <code>external_change_assist</code> of <code>print.project_file</code></a> and <a href=\"07-files-and-print-jobs.md#printgcode_file\"><code>print.gcode_file</code></a> <span class=\"note\">Request field, optional</span>"
+   },
+   {
     "id": "printable-sdcard-support_send_to_sd",
     "text": "<a href=\"07-files-and-print-jobs.md#storage-state-in-printpush_status\"><code>sdcard</code>, <code>support_send_to_sd</code></a> <span class=\"note\">Status field, required</span>"
    },
@@ -248,13 +304,17 @@
    {
     "id": "printable-support_send_to_sd-and-the-flags-that-gate-a-command-a-field-or-a-job-option-of-this-level",
     "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>support_send_to_sd</code>, and the flags that gate a command, a field or a job option of this level</a> <span class=\"note\">Manifest entry, optional</span>"
+   },
+   {
+    "id": "printable-support_pa_profile_mode-support_external_change_assist-support_internal_storage_print-support_remote_file_transfer-support_model_download",
+    "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>support_pa_profile_mode</code>, <code>support_external_change_assist</code>, <code>support_internal_storage_print</code>, <code>support_remote_file_transfer</code>, <code>support_model_download</code></a> <span class=\"note\">Manifest entry, optional</span>"
    }
   ]
  },
  {
   "id": "multi-material",
   "title": "5 · Multi-material",
-  "blurb": "The slot group in status, the topology, and the gated filament features the Printer reports: slot editing, per-print filament mapping, loading and unloading, unit control and drying.",
+  "blurb": "The slot group in status, the topology and the filament features the Printer offers: slot editing, per-print filament mapping, loading and unloading, unit control and drying.",
   "anchor": "13-conformance.md#level-5-multi-material",
   "section": "Conformance (13), Level 5: Multi-material",
   "items": [
@@ -275,8 +335,16 @@
     "text": "<a href=\"05-commands.md#summary\">The other commands of this level</a> <span class=\"note\">Command, optional</span>"
    },
    {
+    "id": "multi-material-printams_zone_drying",
+    "text": "<a href=\"06-filament.md#printams_zone_drying--dry-a-unit-zone\"><code>print.ams_zone_drying</code></a> <span class=\"note\">Command, optional</span>"
+   },
+   {
     "id": "multi-material-filament_mapping-of-a-print-start",
     "text": "<a href=\"06-filament.md#per-print-filament-mapping\"><code>filament_mapping</code> of a print start</a> <span class=\"note\">Request field, with <code>support_filament_mapping</code></span>"
+   },
+   {
+    "id": "multi-material-cols-ctype-of-printams_filament_setting",
+    "text": "<a href=\"06-filament.md#printams_filament_setting--write-a-slot-record\"><code>cols</code>, <code>ctype</code> of <code>print.ams_filament_setting</code></a> <span class=\"note\">Request and reply fields, optional</span>"
    },
    {
     "id": "multi-material-the-slot-group-ams-with-its-units-and-trays-and-vir_slot",
@@ -295,6 +363,14 @@
     "text": "<a href=\"06-filament.md#printams_filament_drying--dry-a-unit\">The drying fields of a unit</a> <span class=\"note\">Status field, with <code>support_remote_dry</code></span>"
    },
    {
+    "id": "multi-material-amsbackup_groups",
+    "text": "<a href=\"06-filament.md#backup-groups\"><code>ams.backup_groups[]</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "multi-material-unit-dry_fan1_on-dry_fan2_on-unit-zone_info",
+    "text": "<a href=\"06-filament.md#units\">Unit <code>dry_fan1_on</code>, <code>dry_fan2_on</code></a>, <a href=\"06-filament.md#drying-zones\">unit <code>zone_info[]</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
     "id": "multi-material-support_filament_slots-support_fms-support_filament_mapping-support_remote_dry",
     "text": "<a href=\"06-filament.md#capability-advertisement\"><code>support_filament_slots</code>, <code>support_fms</code>, <code>support_filament_mapping</code>, <code>support_remote_dry</code></a> <span class=\"note\">Manifest entry, required</span>"
    },
@@ -305,6 +381,18 @@
    {
     "id": "multi-material-support_update_remain",
     "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>support_update_remain</code></a> <span class=\"note\">Manifest entry, optional</span>"
+   },
+   {
+    "id": "multi-material-material_unitszones-toolsmaterial_support-nozzle_racks-in-the-topology",
+    "text": "<a href=\"06-filament.md#drying-zones\"><code>material_units[].zones[]</code></a>, <a href=\"06-filament.md#topology\"><code>tools[].material_support</code></a>, <a href=\"06-filament.md#nozzle-racks\"><code>nozzle_racks[]</code></a> in the topology <span class=\"note\">Manifest entry, optional</span>"
+   },
+   {
+    "id": "multi-material-capabilitiescalibrationpa_auto_method",
+    "text": "<a href=\"06-filament.md#calibration-capability\"><code>capabilities.calibration.pa_auto_method</code></a> <span class=\"note\">Manifest entry, optional</span>"
+   },
+   {
+    "id": "multi-material-support_manual_multicolor-support_filament_setting_while_printing-support_filament_change_abort-support_filament_32_colors-support_zone_drying",
+    "text": "<a href=\"06-filament.md#capability-advertisement\"><code>support_manual_multicolor</code>, <code>support_filament_setting_while_printing</code>, <code>support_filament_change_abort</code>, <code>support_filament_32_colors</code>, <code>support_zone_drying</code></a> <span class=\"note\">Manifest entry, optional</span>"
    }
   ]
  },
@@ -336,20 +424,32 @@
     "text": "<a href=\"08-camera.md#streams-entries\"><code>ipcam.streams</code></a> <span class=\"note\">Status field, required</span>"
    },
    {
-    "id": "camera-the-other-fields-of-ipcam",
-    "text": "<a href=\"08-camera.md#advertising-the-camera-in-status\">The other fields of <code>ipcam</code></a> <span class=\"note\">Status field, optional</span>"
+    "id": "camera-the-other-fields-of-ipcam-including-ipcamrecording-and-ipcamvirtual_camera",
+    "text": "<a href=\"08-camera.md#advertising-the-camera-in-status\">The other fields of <code>ipcam</code>, including <code>ipcam.recording</code> and <code>ipcam.virtual_camera</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
-    "id": "camera-devicecam",
-    "text": "<a href=\"08-camera.md#timelapse-storage\"><code>device.cam</code></a> <span class=\"note\">Status field, with <code>support_timelapse</code></span>"
+    "id": "camera-devicecamtl_free_kb-devicecamtl_total_kb",
+    "text": "<a href=\"08-camera.md#timelapse-storage\"><code>device.cam.tl_free_kb</code>, <code>device.cam.tl_total_kb</code></a> <span class=\"note\">Status field, with <code>support_timelapse</code></span>"
    },
    {
-    "id": "camera-xcam",
-    "text": "<a href=\"08-camera.md#camera-ai-modules-xcam\"><code>xcam</code></a> <span class=\"note\">Status field, with an AI detector</span>"
+    "id": "camera-devicecamhas_timelapse_kit",
+    "text": "<a href=\"08-camera.md#timelapse-storage\"><code>device.cam.has_timelapse_kit</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
+    "id": "camera-xcam-detector-states-including-additional-detector-states",
+    "text": "<a href=\"08-camera.md#camera-ai-modules-xcam\"><code>xcam</code> detector states</a>, including <a href=\"08-camera.md#additional-detector-names-and-status-field-shapes\">additional detector states</a> <span class=\"note\">Status field, with the corresponding detector</span>"
+   },
+   {
+    "id": "camera-additional-xcam-sensitivity-fields",
+    "text": "<a href=\"08-camera.md#additional-detector-names-and-status-field-shapes\">Additional <code>xcam</code> sensitivity fields</a> <span class=\"note\">Status field, optional</span>"
    },
    {
     "id": "camera-the-flags-that-gate-commands-of-this-level",
     "text": "<a href=\"04-status-reporting.md#capability-flags\">The flags that gate commands of this level</a> <span class=\"note\">Manifest entry, optional</span>"
+   },
+   {
+    "id": "camera-support_internal_timelapse-support_remote_liveview-and-the-support_xcam_-flags",
+    "text": "<a href=\"04-status-reporting.md#capability-flags\"><code>support_internal_timelapse</code>, <code>support_remote_liveview</code> and the <code>support_xcam_*</code> flags</a> <span class=\"note\">Manifest entry, optional</span>"
    }
   ]
  },

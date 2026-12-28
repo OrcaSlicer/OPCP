@@ -87,12 +87,13 @@ The project can also hold `Metadata/pick_<N>.png`, a picture of plate `N` from a
 
 ### Storage state in `print.push_status`
 
-Two `push_status` fields say whether the Printer can take a file. **Required** uses the values of the [field registry](04-status-reporting.md#field-registry).
+The first two `push_status` fields below say whether the Printer can take a file. The third describes the removable storage. **Required** uses the values of the [field registry](04-status-reporting.md#field-registry).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `sdcard` | boolean | print | The `gcodes` root is present and usable ([Storage and status-level capability flags](04-status-reporting.md#storage-and-status-level-capability-flags)) |
 | `support_send_to_sd` | boolean | print | The Printer accepts files sent to its storage ([Capability flags](04-status-reporting.md#capability-flags)) |
+| `device.storage.removable_state` | string | no | The state of the removable storage ([Device hardware, power and links](04-status-reporting.md#device-hardware-power-and-links)) |
 
 A Printer that implements level 4 MUST report `support_send_to_sd` `true`. Free space is not part of the status: `files.space` gives it ([Free space](#free-space)).
 
@@ -620,6 +621,8 @@ A Printer MUST do the following for every start. Steps 1 to 4 are checks, which 
 | `file` | string | yes | Path of the `.gcode.3mf`, relative to [the `gcodes` root](#the-gcodes-root); subdirectories are allowed |
 | `filament_mapping` | array of objects | no | Per-print filament-to-slot assignment. [Per-print filament mapping](06-filament.md#per-print-filament-mapping) defines its entries, its rules and its errors |
 | `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | [Job options](#job-options) |
+| `pa_profile_mode` | string | no | Pressure-advance profile scope: `shared` or `per_nozzle` |
+| `external_change_assist` | boolean | no | External filament-change assistance |
 
 ### `print.gcode_file`
 
@@ -644,6 +647,8 @@ A Printer MUST do the following for every start. Steps 1 to 4 are checks, which 
 | `param` | string | yes | Path of the `.gcode`, relative to [the `gcodes` root](#the-gcodes-root); subdirectories are allowed |
 | `filament_mapping` | array of objects | no | Per-print filament-to-slot assignment. [Per-print filament mapping](06-filament.md#per-print-filament-mapping) defines its entries, its rules and its errors |
 | `timelapse`, `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | boolean, integer | no | [Job options](#job-options) |
+| `pa_profile_mode` | string | no | As on [`print.project_file`](#printproject_file) |
+| `external_change_assist` | boolean | no | As on [`print.project_file`](#printproject_file) |
 
 ### Job options
 

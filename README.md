@@ -11,7 +11,7 @@ This repository holds the Orca Printing Communication Protocol (OPCP) and the fi
 [Conformance](opcp/13-conformance.md) defines what it means to conform to OPCP. These files help to check it:
 
 - `orca_printer_comm_v1_1.schema.json`: the message schema. The capability manifest and the topology are its `$defs/CapabilityManifest` and `$defs/Topology`.
-- `golden/*.jsonl`: traces of exchanges that follow the specification
+- `golden/*.jsonl`: example exchanges and individual message shapes
 - `negative/*.jsonl`: traces of malformed, refused and out-of-order exchanges
 - `catalogs/hms_en_opcp.json`: the codes that OPCP defines, each with an English text
 - [`testing.md`](testing.md): how to test an implementation, what each trace covers, and what the schema and the traces cannot check

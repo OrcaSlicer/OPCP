@@ -63,8 +63,15 @@ These chapters apply from this level: [LAN connection and handshake](02-lan-conn
 | Status field | [`console`](04-status-reporting.md#console-output) | optional |
 | Status field | [`wifi_signal`](04-status-reporting.md#connectivity) | optional |
 | Status field | [`homed_axes`, `print_options`](04-status-reporting.md#homed-axes-and-print-options) | optional |
+| Status field | [`print_options.idle_heating_protection`](04-status-reporting.md#homed-axes-and-print-options) | optional |
+| Status field | [`device.settings`](04-status-reporting.md#device-settings) | optional |
+| Status field | [`device.storage`, `device.upgrade_kit_installed`, `device.power`, `device.filament_switches`, `device.links`, `device.firmware`](04-status-reporting.md#device-hardware-power-and-links) | optional |
+| Status field | [`device.mode`, `device.extension_modules`](04-status-reporting.md#device-modes-and-extension-modules) | optional |
+| Status field | [`device.nozzle` reader fields, `racks`, `exchange` and per-nozzle fields including `material` and `flow_class`](04-status-reporting.md#nozzle-status) | optional |
 | Manifest entry | [`protocol_version`, `schema_version`](04-status-reporting.md#capability-reporting-infoget_capabilities) | required |
 | Manifest entry | [`capabilities.flags`](04-status-reporting.md#capability-flags), [`capabilities.topology`](06-filament.md#topology) | optional |
+| Manifest entry | [`capabilities.device_modes`, `capabilities.extension_types`](04-status-reporting.md#capability-reporting-infoget_capabilities) | optional |
+| Manifest entry | [`support_upgrade_kit`](04-status-reporting.md#capability-flags) | optional |
 
 ### Level 3: Controllable
 
@@ -79,15 +86,21 @@ This level adds the control of the printer and of a running job, in the [Command
 | Command | [`print.gcode_line`](05-commands.md#printgcode_line) | required |
 | Command | [`print.print_speed`](05-commands.md#printprint_speed), [`system.ledctrl`](05-commands.md#systemledctrl) | required |
 | Command | [The gated commands of this level](05-commands.md#summary) | with the gate of each |
+| Command | [`print.set_airflow`](05-commands.md#printset_airflow) | optional |
+| Command | [`upgrade.consistency_confirm`](05-commands.md#upgradeconsistency_confirm) | optional |
+| Request field | [`idle_heating_protection` of `print.print_option`](05-commands.md#printprint_option) | optional |
 | Status field | [`home_state`](04-status-reporting.md#homed-axes-and-print-options) | with `print.home` |
 | Status field | [`chamber_temper`, `ctt`](04-status-reporting.md#temperatures) | optional |
 | Status field | [`fan_gear`, `cooling_fan_speed`, `big_fan1_speed`, `big_fan2_speed`, `spd_mag`, `spd_lvl`, `lights_report`](04-status-reporting.md#fans-speed-and-lights) | optional |
-| Status field | [`stg`, `stg_cur`](04-status-reporting.md#stage-fields) | optional |
+| Status field | [`device.airflow`](04-status-reporting.md#airflow) | optional |
+| Status field | [`stg`, `stg_cur`, `stg_cd`, `gcode_line_number`](04-status-reporting.md#stage-fields) | optional |
 | Status field | [The stage of the chamber-air purification](05-commands.md#printclose_air_filt) | with `support_air_purification` |
 | Status field | [`cali_version`](04-status-reporting.md#fields-defined-in-other-chapters) | optional |
 | Status field | [`upgrade_state`](04-status-reporting.md#firmware-update-state), [`online.version`](04-status-reporting.md#connectivity) | optional |
+| Status field | [`upgrade_state.consistency_request`](04-status-reporting.md#firmware-update-state), [`upgrade_state.module_profiles[]`](04-status-reporting.md#firmware-module-profiles) | optional |
 | Status field | [The capability flags in status](04-status-reporting.md#storage-and-status-level-capability-flags) | optional |
 | Manifest entry | [The flags that gate commands of this level](04-status-reporting.md#capability-flags), [`part_fan` of a tool in the topology](06-filament.md#topology) | optional |
+| Manifest entry | [`support_idle_heating_protection`, `support_airflow_control`, `support_cooling_filter`, `support_consistency_recovery`](04-status-reporting.md#capability-flags) | optional |
 
 ### Level 4: Printable
 
@@ -105,16 +118,18 @@ This level adds the storage, the file commands, the byte transfers and the print
 | Command | [`info.get_print_history`](05-commands.md#infoget_print_history) | required |
 | Command | [`files.move`, `files.mkdir`, `files.rmdir`](07-files-and-print-jobs.md#deleting-and-moving-files) | optional |
 | Command | [The gated command of this level, and the gated fields of the commands above](05-commands.md#summary) | with the gate of each |
+| Request field | [`pa_profile_mode`, `external_change_assist` of `print.project_file`](07-files-and-print-jobs.md#printproject_file) and [`print.gcode_file`](07-files-and-print-jobs.md#printgcode_file) | optional |
 | Status field | [`sdcard`, `support_send_to_sd`](07-files-and-print-jobs.md#storage-state-in-printpush_status) | required |
 | Status field | [The status of a started job](07-files-and-print-jobs.md#job-status-in-printpush_status) | required |
 | Status field | [`gcode_file`, `plate_idx`](07-files-and-print-jobs.md#job-status-in-printpush_status) | optional |
 | Status field | [`layer_num`, `total_layer_num`, `gcode_file_prepare_percent`, `thumbnail_url`](04-status-reporting.md#job-and-progress) | optional |
 | Status field | [The stage of a job option](07-files-and-print-jobs.md#job-options) | with the flag of the option |
 | Manifest entry | [`support_send_to_sd`, and the flags that gate a command, a field or a job option of this level](04-status-reporting.md#capability-flags) | optional |
+| Manifest entry | [`support_pa_profile_mode`, `support_external_change_assist`, `support_internal_storage_print`, `support_remote_file_transfer`, `support_model_download`](04-status-reporting.md#capability-flags) | optional |
 
 ### Level 5: Multi-material
 
-[Filament system](06-filament.md) applies from this level. Every command of the level is gated.
+[Filament system](06-filament.md) applies from this level. The [command summary](05-commands.md#summary) gives the gates of the commands that have one.
 
 | Kind | Name | Needed |
 |---|---|---|
@@ -122,14 +137,21 @@ This level adds the storage, the file commands, the byte transfers and the print
 | Command | [`print.ams_change_filament`](06-filament.md#printams_change_filament--load-or-unload) | with `support_fms` |
 | Command | [`print.ams_filament_drying`](06-filament.md#printams_filament_drying--dry-a-unit) | with `support_remote_dry` |
 | Command | [The other commands of this level](05-commands.md#summary) | optional |
+| Command | [`print.ams_zone_drying`](06-filament.md#printams_zone_drying--dry-a-unit-zone) | optional |
 | Request field | [`filament_mapping` of a print start](06-filament.md#per-print-filament-mapping) | with `support_filament_mapping` |
+| Request and reply fields | [`cols`, `ctype` of `print.ams_filament_setting`](06-filament.md#printams_filament_setting--write-a-slot-record) | optional |
 | Status field | [The slot group](06-filament.md#the-slot-group): [`ams`](06-filament.md#the-ams-object) with its [units](06-filament.md#units) and [trays](06-filament.md#trays-amsamstray-and-vir_slot), and [`vir_slot`](06-filament.md#external-slots-vir_slot) | required |
 | Status field | [The active slot of each tool](06-filament.md#active-slot) | required |
 | Status field | [`ams_status`](04-status-reporting.md#filament-change-progress) | optional |
 | Status field | [The drying fields of a unit](06-filament.md#printams_filament_drying--dry-a-unit) | with `support_remote_dry` |
+| Status field | [`ams.backup_groups[]`](06-filament.md#backup-groups) | optional |
+| Status field | [Unit `dry_fan1_on`, `dry_fan2_on`](06-filament.md#units), [unit `zone_info[]`](06-filament.md#drying-zones) | optional |
 | Manifest entry | [`support_filament_slots`, `support_fms`, `support_filament_mapping`, `support_remote_dry`](06-filament.md#capability-advertisement) | required |
 | Manifest entry | [`capabilities.topology`](06-filament.md#topology), with its [units](06-filament.md#units) | required |
 | Manifest entry | [`support_update_remain`](04-status-reporting.md#capability-flags) | optional |
+| Manifest entry | [`material_units[].zones[]`](06-filament.md#drying-zones), [`tools[].material_support`](06-filament.md#topology), [`nozzle_racks[]`](06-filament.md#nozzle-racks) in the topology | optional |
+| Manifest entry | [`capabilities.calibration.pa_auto_method`](06-filament.md#calibration-capability) | optional |
+| Manifest entry | [`support_manual_multicolor`, `support_filament_setting_while_printing`, `support_filament_change_abort`, `support_filament_32_colors`, `support_zone_drying`](06-filament.md#capability-advertisement) | optional |
 
 ### Level 6: Camera
 
@@ -142,10 +164,13 @@ This level adds the storage, the file commands, the byte transfers and the print
 | Command | [`xcam.xcam_control_set`](08-camera.md#camera-ai-modules-xcam) | with an AI detector |
 | Command | [The other commands of this level](05-commands.md#summary) | optional |
 | Status field | [`ipcam.streams`](08-camera.md#streams-entries) | required |
-| Status field | [The other fields of `ipcam`](08-camera.md#advertising-the-camera-in-status) | optional |
-| Status field | [`device.cam`](08-camera.md#timelapse-storage) | with `support_timelapse` |
-| Status field | [`xcam`](08-camera.md#camera-ai-modules-xcam) | with an AI detector |
+| Status field | [The other fields of `ipcam`, including `ipcam.recording` and `ipcam.virtual_camera`](08-camera.md#advertising-the-camera-in-status) | optional |
+| Status field | [`device.cam.tl_free_kb`, `device.cam.tl_total_kb`](08-camera.md#timelapse-storage) | with `support_timelapse` |
+| Status field | [`device.cam.has_timelapse_kit`](08-camera.md#timelapse-storage) | optional |
+| Status field | [`xcam` detector states](08-camera.md#camera-ai-modules-xcam), including [additional detector states](08-camera.md#additional-detector-names-and-status-field-shapes) | with the corresponding detector |
+| Status field | [Additional `xcam` sensitivity fields](08-camera.md#additional-detector-names-and-status-field-shapes) | optional |
 | Manifest entry | [The flags that gate commands of this level](04-status-reporting.md#capability-flags) | optional |
+| Manifest entry | [`support_internal_timelapse`, `support_remote_liveview` and the `support_xcam_*` flags](04-status-reporting.md#capability-flags) | optional |
 
 ### Outside the levels
 
@@ -170,12 +195,12 @@ The artifacts are published in the repository of this specification, `https://gi
 | Artifact | Path | Kind |
 |---|---|---|
 | Message schema | `orca_printer_comm_v1_1.schema.json` | JSON Schema 2020-12: the messages, the capability manifest included |
-| Golden traces | `golden/*.jsonl` | JSON Lines: correct exchanges |
-| Negative traces | `negative/*.jsonl` | JSON Lines: malformed requests, refusals and recovery |
+| Golden traces | `golden/*.jsonl` | JSON Lines: example exchanges and individual message shapes |
+| Negative traces | `negative/*.jsonl` | JSON Lines: malformed messages, refusals and recovery |
 | Code catalogue | `catalogs/hms_en_opcp.json` | JSON: the codes that OPCP defines, with their texts ([The OPCP catalogue](14-error-identifiers.md#the-opcp-catalogue)) |
 | Conformance checklist | `conformance_checklist.md` | Form for the outcome of a check |
 | Testing document | `testing.md` | How to check an implementation, and what the artifacts cover |
 
 The text of this specification is normative: where an artifact and the text differ, the text wins. The codes of the catalogue and their meaning are themselves part of the specification.
 
-A Printer's messages SHOULD validate against the message schema. A message that validates can still break a rule that the schema does not express, and a trace is an example of an exchange, not a rule.
+A Printer's messages SHOULD validate against the message schema. A message that validates can still break a rule that the schema does not express, and a trace is an example, not a rule.

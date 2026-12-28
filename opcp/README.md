@@ -98,7 +98,7 @@ The protocol has six levels, each of which includes the levels before it.
 | 2 | Connected | The LAN session and its handshake, the message envelope, status reports, version and capability reporting | [2](02-lan-connection.md), [3](03-message-envelope.md), [4](04-status-reporting.md) |
 | 3 | Controllable | Job control, motion, temperature, lights and speed, G-code passthrough, the error-dialog commands, and the gated controls the Printer reports, such as its fans | [5](05-commands.md), [7](07-files-and-print-jobs.md) |
 | 4 | Printable | The file commands, the byte transfers, the print starts and the print history | [5](05-commands.md), [7](07-files-and-print-jobs.md) |
-| 5 | Multi-material | The slot group in status, the topology, and the gated filament features the Printer reports: slot editing, per-print filament mapping, loading and unloading, unit control and drying | [6](06-filament.md) |
+| 5 | Multi-material | The slot group in status, the topology and the filament features the Printer offers: slot editing, per-print filament mapping, loading and unloading, unit control and drying | [6](06-filament.md) |
 | 6 | Camera | The stream URLs in status, and the camera and AI-detection commands | [8](08-camera.md) |
 
 Some commands belong to no level ([Commands outside the levels](05-commands.md#commands-outside-the-levels)). [Conformance](13-conformance.md) defines what conformance means for a Printer and for a Client, and [Levels](13-conformance.md#levels) lists, per level, what belongs to it.

@@ -454,8 +454,8 @@
   {
    "key": "device.nozzle",
    "short": "nozzle",
-   "changed": "Sent whole: a nozzle entry changed, came or went.",
-   "none": "Not sent: no nozzle entry changed."
+   "changed": "Sent whole: part of device.nozzle changed.",
+   "none": "Not sent: nothing in device.nozzle changed."
   },
   {
    "key": "ams_status",
@@ -3272,7 +3272,7 @@
      "from": "printer",
      "kind": "report",
      "label": "push_status: tool 1 holds nozzle 3",
-     "detail": "Bit 3 is back and hnow is 3. No nozzle entry changed, so device.nozzle stays out; nozzle 1 is a spare now because no tool names it.",
+     "detail": "Bit 3 is back and hnow is 3. Nothing in device.nozzle changed, so it stays out; nozzle 1 is a spare now because no tool names it.",
      "payload": {
       "print": {
        "command": "push_status",
@@ -3707,7 +3707,7 @@
    ]
   },
   {
-   "html": "<code>device.nozzle</code> goes whole when an entry changes, comes or goes. A nozzle swap moves only a tool's <code>hnow</code>, so it sends <code>device.extruder</code> alone.",
+   "html": "The Printer sends <code>device.nozzle</code> whole whenever any part changes, including rack occupancy or exchange state. A swap between a mounted nozzle and a spare changes the tool's <code>hnow</code>. The diff can carry <code>device.extruder</code> alone if <code>device.nozzle</code> is unchanged.",
    "links": [
     {
      "href": "04-status-reporting.md#nozzle-status",

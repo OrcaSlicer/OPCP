@@ -258,7 +258,7 @@ A field's own definition gives its type. Where it gives none, a Printer MUST enc
 
 A Printer SHOULD accept a numeric string where an integer is expected and `0`/`1` where a boolean is expected, except where a field's definition says otherwise.
 
-A sender MUST leave out a field that has no value, and MUST NOT send `null` for it unless the field's definition allows `null`, as the capability flags do ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities)). An empty value (`""`, `0`, `false`, `[]`) is a value, not a missing one: a sender sends it where the field's definition or the rules of a diff ask for it ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
+A sender MUST leave out a field that has no value, and MUST NOT send `null` unless the field's definition allows it, as for the capability flags, `unit_name` and the nozzle fields `material` and `flow_class` ([Capability reporting](04-status-reporting.md#capability-reporting-infoget_capabilities), [Units](06-filament.md#units), [Nozzle status](04-status-reporting.md#nozzle-status)). An empty value (`""`, `0`, `false`, `[]`) is a value, not a missing one: a sender sends it where the field's definition or the rules of a diff ask for it ([Full snapshots and diffs](04-status-reporting.md#full-snapshots-and-diffs)).
 
 ## Timestamps
 

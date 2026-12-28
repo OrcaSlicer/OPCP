@@ -16,6 +16,8 @@ The Printer describes its camera in the `ipcam` object of `print.push_status`, u
 | `resolution` | string | No | `720p` or `1080p`: the current capture resolution. |
 | `resolution_supported` | array of string | No | The resolutions the Printer accepts in `camera.ipcam_resolution_set`. The field is part of the gate of that command ([Summary](05-commands.md#summary)). |
 | `ipcam_record` | string | No | `enable` / `disable`: record video while printing. |
+| `recording` | boolean | No | Whether the camera is recording now. |
+| `virtual_camera` | string | No | `enabled` / `disabled`: virtual camera mode. |
 | `timelapse` | string | No | `enable` / `disable`: the standing timelapse setting, for the prints whose start carries no `timelapse` job option ([Camera control commands](#camera-control-commands)). |
 | `ipcam_dev` | string | No | `"1"` camera present, `"0"` absent; a missing value counts as `"1"`. It is part of the gate of `camera.ipcam_record_set` ([Summary](05-commands.md#summary)). |
 | `rtsp_url` | string | No | An RTSP URL. It is not a playback source: an RTSP stream is advertised in `streams`. It MUST NOT carry credentials ([Secrets on the wire](11-security.md#secrets-on-the-wire)), and its host is never a loopback or unspecified one, as in [`streams` entries](#streams-entries). |
@@ -86,7 +88,7 @@ A Printer MUST include `streams` in every full snapshot while it has a stream to
 
 ### Other camera signals
 
-`ipcam.streams` is the only signal that a Printer has a camera to watch. The camera flags, such as `support_timelapse` and `support_1080dpi`, and `ipcam_dev` gate commands only.
+`ipcam.streams` is the only signal that a Printer has a camera to watch over the LAN. Neither `ipcam_dev` nor a camera capability flag advertises a stream.
 
 ### Camera orientation
 
@@ -226,8 +228,9 @@ The timelapse storage is where the Printer saves its timelapse videos, those tha
 |---|---|---|---|
 | `device.cam.tl_free_kb` | integer | with `support_timelapse` `true` | Free room in the timelapse storage, KiB. |
 | `device.cam.tl_total_kb` | integer | with `support_timelapse` `true` | The size of the timelapse storage, KiB. |
+| `device.cam.has_timelapse_kit` | boolean | optional | The Printer has the timelapse hardware kit. |
 
-The Printer MUST send both fields in every full snapshot, and in a diff when either changes.
+A Printer that reports `support_timelapse` `true` MUST send `device.cam.tl_free_kb` and `device.cam.tl_total_kb` in every full snapshot and in a diff when either changes.
 
 With the two commands a Client can make room for the video of a print that records a timelapse, by its job option or by the standing setting ([Job options](07-files-and-print-jobs.md#job-options)). Neither command is a condition of the print start: a Client MAY send the start whatever the answer, and without one.
 
@@ -240,7 +243,7 @@ sequenceDiagram
     Client->>Printer: camera.ipcam_delete_oldest_timelapse {total_layer 250}
     Note over Printer: deletes the oldest videos until the video fits
     Printer-->>Client: result 0
-    Printer-->>Client: push_status device.cam.tl_free_kb
+    Printer-->>Client: push_status device.cam.tl_free_kb and device.cam.tl_total_kb
     Client->>Printer: print.project_file
 ```
 
@@ -301,7 +304,7 @@ The report of the room after the deletions:
 Sets one AI detector with `xcam.xcam_control_set`.\
 Client → Printer · Level 6, gated
 
-A Printer that has one of the detectors below MUST implement the command for it, and MUST report its state in `xcam` under its module name.
+A Printer MUST implement the command for each detector it has and MUST report that detector's state in `xcam` under its module name. The Gate column below lists the signals that offer the command.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -319,9 +322,12 @@ The command is gated per detector, by a capability flag ([Capability flags](04-s
 | `spaghetti_detector` | Spaghetti detection | No signal offers it |
 | `first_layer_inspector` | First-layer inspection | `support_first_layer_inspect` `true` |
 | `buildplate_marker_detector` | Build-plate marker detection | `support_build_plate_marker_detect` `true`, or status `xcam.buildplate_marker_detector` present |
-| `pileup_detector` | Purge-chute pile-up detection | No signal offers it |
-| `clump_detector` | Nozzle-clumping detection | No signal offers it |
-| `airprint_detector` | Air-printing detection | No signal offers it |
+| `pileup_detector` | Purge-chute pile-up detection | No command gate is defined |
+| `clump_detector` | Nozzle-clumping detection | No command gate is defined |
+| `airprint_detector` | Air-printing detection | No command gate is defined |
+| `plate_offset_switch` | Plate-offset switch detection | No command gate is defined |
+| `fod_check` | Foreign-object debris check | No command gate is defined |
+| `model_movement_check` | Model-movement check | No command gate is defined |
 
 On success the Printer replies with `result` `0` and reports the detector's new state in `xcam`. **Errors:** `-19` for a detector the Printer does not have, and for a request with neither `control` nor `enable`.
 
@@ -345,6 +351,22 @@ A Printer MUST send each of these fields it reports with exactly the JSON type t
 ```json
 {"print":{"command":"push_status","msg":1,"sequence_id":"31008","xcam":{"printing_monitor":true,"halt_print_sensitivity":"medium","first_layer_inspector":false}}}
 ```
+
+### Additional detector names and status field shapes
+
+The manifest's `support_xcam_*` flags describe detector capabilities ([Capability flags](04-status-reporting.md#capability-flags)). Neither these flags nor the status fields below gate `xcam.xcam_control_set`. The state of each detector the Printer has is required; its sensitivity field is optional:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `pileup_detector` | boolean | With the detector | Purge-chute pile-up detection on or off |
+| `pileup_detector_sensitivity` | string or null | No | `low`, `medium` or `high`, or `null` |
+| `clump_detector` | boolean | With the detector | Nozzle-clumping detection on or off |
+| `clump_detector_sensitivity` | string or null | No | `low`, `medium` or `high`, or `null` |
+| `airprint_detector` | boolean | With the detector | Air-printing detection on or off |
+| `airprint_detector_sensitivity` | string or null | No | `low`, `medium` or `high`, or `null` |
+| `plate_offset_switch` | boolean | With the detector | Plate-offset switch detection on or off |
+| `fod_check` | boolean | With the detector | Foreign-object debris check on or off |
+| `model_movement_check` | boolean | With the detector | Model-movement check on or off |
 
 ## Security considerations
 

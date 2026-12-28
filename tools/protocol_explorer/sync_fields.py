@@ -39,10 +39,12 @@ SOURCES_AFTER_REGISTRY = [
     (STATUS, "Capability flags", 0, ""),
     (FILAMENT, "The `ams` object", 0, "ams."),
     (FILAMENT, "Units", 0, "ams.ams[]."),                     # the second table there is the manifest's
+    (FILAMENT, "Drying zones", 1, "ams.ams[].zone_info[]."),  # first table is the topology zone entries
     (FILAMENT, "Trays (`ams.ams[].tray[]` and `vir_slot[]`)", 0, "ams.ams[].tray[]."),
     (CAMERA, "Advertising the camera in status", 0, "ipcam."),
     (CAMERA, "`streams` entries", 0, "ipcam.streams[]."),
     (CAMERA, "Camera AI modules (`xcam`)", 1, "xcam."),        # the first table there is the request's
+    (CAMERA, "Additional detector names and status field shapes", 0, "xcam."),
 ]
 # A table that names fields specified elsewhere. Its rows attach to those fields instead of adding rows.
 ALSO = [
