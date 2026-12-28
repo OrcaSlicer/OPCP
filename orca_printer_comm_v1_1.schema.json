@@ -1097,7 +1097,7 @@
         "humidity_raw": { "type": "string" },
         "dry_time": { "type": "integer", "minimum": 0 },
         "dry_status": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6], "description": "0 off, 1 checking, 2 drying, 3 cooling down after drying, 4 stopping, 5 failed, 6 the heater runs out of control and the unit cannot stop it (OPCP, Filament system: Units; print.ams_filament_drying)." },
-        "dry_sub_status": { "type": "integer", "enum": [0, 1, 2], "description": "While dry_status is 2: 1 heating, 2 dehumidifying; 0 otherwise." },
+        "dry_sub_status": { "type": "integer", "enum": [0, 1, 2], "description": "While dry_status is 2: 0 neither, 1 heating, 2 dehumidifying; absent, the stage is not reported." },
         "dry_setting": {
           "type": "object",
           "description": "The drying that runs: the filament type, °C and hours.",

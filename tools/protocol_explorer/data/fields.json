@@ -5653,7 +5653,7 @@
    "type": "integer",
    "req": "cond",
    "reqHtml": "when <a href=\"06-filament.md#printams_filament_drying--dry-a-unit\">drying</a> requires it",
-   "html": "While <code>dry_status</code> is <code>2</code>: <code>1</code> heating, <code>2</code> dehumidifying. Absent means <code>0</code>, neither.",
+   "html": "While <code>dry_status</code> is <code>2</code>: <code>0</code> neither, <code>1</code> heating, <code>2</code> dehumidifying. Absent while <code>dry_status</code> is <code>2</code>: the Printer does not report the stage.",
    "group": "Units",
    "section": "Filament system (06), Units",
    "anchor": "06-filament.md#units",
