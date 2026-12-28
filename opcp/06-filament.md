@@ -184,7 +184,7 @@ Each unit in `ams.ams[]`:
 | `humidity_raw` | string (decimal) | no | Relative humidity, percent. |
 | `dry_time` | integer | when [drying](#printams_filament_drying--dry-a-unit) requires it | Remaining drying time, minutes. |
 | `dry_status` | integer | when [drying](#printams_filament_drying--dry-a-unit) requires it | The unit's drying: `0` off, `1` checking, `2` drying, `3` cooling down after drying, `4` stopping, `5` failed, `6` the heater runs out of control and the unit cannot stop it. |
-| `dry_sub_status` | integer | when [drying](#printams_filament_drying--dry-a-unit) requires it | While `dry_status` is `2`: `1` heating, `2` dehumidifying. Absent means `0`, neither. |
+| `dry_sub_status` | integer | when [drying](#printams_filament_drying--dry-a-unit) requires it | While `dry_status` is `2`: `0` neither, `1` heating, `2` dehumidifying. Absent while `dry_status` is `2`: the Printer does not report the stage. |
 | `dry_setting` | object | when [drying](#printams_filament_drying--dry-a-unit) requires it | The drying that runs: `dry_filament` (string, the filament type), `dry_temperature` (integer, °C) and `dry_duration` (integer, hours). |
 | `dry_sf_reason` | array of integer | when [drying](#printams_filament_drying--dry-a-unit) requires it | The conditions that hold now and, `6` excepted, stop the unit from starting to dry. Absent or `[]` when none holds. |
 | `dry_fan1_on` | boolean | no | Whether drying fan 1 is on. |
@@ -908,17 +908,17 @@ It also answers `result` `-19` to an `ams_id` that names no unit, to a `mode` ot
 
 **Reply:** plain ack, once the start or the stop was successfully sent to the firmware ([Firmware commands](03-message-envelope.md#firmware-commands)). The unit's `ams.ams[]` entry then shows what the command did, also when the unit fails to start or to stop ([Units](#units)).
 
-A Printer that reports `support_remote_dry` `true` MUST report the drying in the `ams.ams[]` entry of every unit whose topology entry has `dryer` `true`:
+A Printer that reports `support_remote_dry` `true` MUST report `dry_status` in the `ams.ams[]` entry of every unit whose topology entry has `dryer` `true`, and `dry_sf_reason` while a reason below holds. It SHOULD report the other three fields while they apply, when it knows them:
 
 | Field | Reported |
 |---|---|
 | `dry_status` | always |
-| `dry_time` | while the unit dries |
-| `dry_sub_status` | while `dry_status` is `2` |
-| `dry_setting` | while `dry_status` is not `0` |
 | `dry_sf_reason` | while a reason below holds |
+| `dry_time` | while the unit dries, when the Printer knows it |
+| `dry_sub_status` | while `dry_status` is `2`, when the Printer knows it |
+| `dry_setting` | while `dry_status` is not `0`, when the Printer knows it |
 
-It leaves out each of the last three while it has nothing to report, and the field is then gone, because the slot group is replaced whole ([The slot group](#the-slot-group)). A Printer that does not report `support_remote_dry` `true` MAY send any of the five fields.
+It leaves out each field but `dry_status` while it has nothing to report, and the field is then gone, because the slot group is replaced whole ([The slot group](#the-slot-group)). `dry_status` alone tells whether the unit dries: a unit without `dry_time` or `dry_setting` can be drying. A Printer that does not report `support_remote_dry` `true` MAY send any of the five fields.
 
 `dry_sf_reason` lists every condition that holds. Each but `6` stops the unit from starting to dry:
 
