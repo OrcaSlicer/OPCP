@@ -5138,6 +5138,25 @@
    ]
   },
   {
+   "name": "support_nozzle_rack_control",
+   "names": [
+    "support_nozzle_rack_control"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "boolean, manifest",
+   "req": "",
+   "reqHtml": "",
+   "html": "Accepts <a href=\"05-commands.md#printnozzle_rack_move\"><code>print.nozzle_rack_move</code></a>, <a href=\"05-commands.md#printnozzle_rack_read\"><code>print.nozzle_rack_read</code></a> and <a href=\"05-commands.md#printnozzle_rack_confirm\"><code>print.nozzle_rack_confirm</code></a> for the racks its topology lists",
+   "group": "Capability flags",
+   "section": "Status reporting and data model (04), Capability flags",
+   "anchor": "04-status-reporting.md#capability-flags",
+   "also": [],
+   "groups": [
+    "Capability flags"
+   ]
+  },
+  {
    "name": "support_save_remote_print_file_to_storage",
    "names": [
     "support_save_remote_print_file_to_storage"

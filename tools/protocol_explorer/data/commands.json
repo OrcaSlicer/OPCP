@@ -2147,6 +2147,87 @@
    "gateNote": ""
   },
   {
+   "name": "print.nozzle_rack_move",
+   "group": "Nozzle rack",
+   "dir": "Client → Printer",
+   "purpose": "Moves a nozzle rack to a position",
+   "req": {
+    "print": {
+     "command": "nozzle_rack_move",
+     "sequence_id": "20203",
+     "rack_id": "rack-a",
+     "position": "a_top"
+    }
+   },
+   "res": {
+    "print": {
+     "command": "nozzle_rack_move",
+     "sequence_id": "20203",
+     "result": 0
+    }
+   },
+   "notes": "The Printer moves the named rack to <code>center</code>, <code>a_top</code> or <code>b_top</code>. Status <code>device.nozzle.racks[].position</code> and <code>device.nozzle.racks[].state</code> report the move.",
+   "level": "",
+   "levelName": "Outside the levels",
+   "gate": "manifest flag <code>support_nozzle_rack_control</code> <code>true</code>",
+   "anchor": "05-commands.md#printnozzle_rack_move",
+   "gateNote": ""
+  },
+  {
+   "name": "print.nozzle_rack_read",
+   "group": "Nozzle rack",
+   "dir": "Client → Printer",
+   "purpose": "Asks the Printer to read the nozzles of a rack, or of one rack position",
+   "req": {
+    "print": {
+     "command": "nozzle_rack_read",
+     "sequence_id": "20204",
+     "rack_id": "rack-a",
+     "position_id": 1
+    }
+   },
+   "res": {
+    "print": {
+     "command": "nozzle_rack_read",
+     "sequence_id": "20204",
+     "result": 0
+    }
+   },
+   "notes": "<code>position_id</code> is one position id of the rack topology; absent reads every position of the rack. Status <code>device.nozzle.reader_state</code>, <code>reading_count</code> and <code>reading_index</code> report the read, and <code>device.nozzle.info[]</code> the nozzles found.",
+   "level": "",
+   "levelName": "Outside the levels",
+   "gate": "manifest flag <code>support_nozzle_rack_control</code> <code>true</code>",
+   "anchor": "05-commands.md#printnozzle_rack_read",
+   "gateNote": ""
+  },
+  {
+   "name": "print.nozzle_rack_confirm",
+   "group": "Nozzle rack",
+   "dir": "Client → Printer",
+   "purpose": "Tells the Printer that the user confirms the nozzle information of a rack, or of one rack position",
+   "req": {
+    "print": {
+     "command": "nozzle_rack_confirm",
+     "sequence_id": "20205",
+     "rack_id": "rack-a",
+     "position_id": 1
+    }
+   },
+   "res": {
+    "print": {
+     "command": "nozzle_rack_confirm",
+     "sequence_id": "20205",
+     "result": 0
+    }
+   },
+   "notes": "<code>position_id</code> is one position id of the rack topology; absent confirms every position of the rack. Status <code>device.nozzle.info[]</code> reports <code>metadata_reliable</code> as the Printer then knows it.",
+   "level": "",
+   "levelName": "Outside the levels",
+   "gate": "manifest flag <code>support_nozzle_rack_control</code> <code>true</code>",
+   "anchor": "05-commands.md#printnozzle_rack_confirm",
+   "gateNote": ""
+  },
+  {
    "name": "system.set_door_stat",
    "group": "System",
    "dir": "Client → Printer",

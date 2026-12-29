@@ -82,6 +82,9 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.extrusion_cali_sel`](#printextrusion_cali_sel) | — | C→P | Yes | status `cali_version` ≥ 0 ([Calibration](#calibration)) |
 | [`print.flowrate_cali`](#printflowrate_cali) | — | C→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
 | [`print.flowrate_get_result`](#printflowrate_get_result) | — | C→P | Yes | manifest flag `support_flow_ratio_calibration` `true` |
+| [`print.nozzle_rack_move`](#printnozzle_rack_move) | — | C→P | Yes | manifest flag `support_nozzle_rack_control` `true` |
+| [`print.nozzle_rack_read`](#printnozzle_rack_read) | — | C→P | Yes | manifest flag `support_nozzle_rack_control` `true` |
+| [`print.nozzle_rack_confirm`](#printnozzle_rack_confirm) | — | C→P | Yes | manifest flag `support_nozzle_rack_control` `true` |
 | [`system.set_door_stat`](#systemset_door_stat) | — | C→P | Yes | manifest flag `support_door_check` `true` |
 | [`system.ext_cmd`](#systemext_cmd) | — | C→P | Yes | manifest `extensions` lists the extension |
 
@@ -1397,6 +1400,72 @@ Client → Printer · outside the levels
 ```
 
 </details>
+
+### `print.nozzle_rack_move`
+
+Moves a nozzle rack to a position.\
+Client → Printer · outside the levels
+
+**Gate:** the manifest flag `support_nozzle_rack_control` `true` ([Capability flags](04-status-reporting.md#capability-flags)).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `rack_id` | string | Yes | The rack to move, one of the ids in `capabilities.topology.nozzle_racks[]` ([Nozzle racks](06-filament.md#nozzle-racks)). |
+| `position` | string | Yes | Where to move the rack: `center`, `a_top` or `b_top`, the positions status `device.nozzle.racks[].position` reports. |
+
+**Reply:** plain ack; status `device.nozzle.racks[].position` and `device.nozzle.racks[].state` report the move ([Nozzle status](04-status-reporting.md#nozzle-status)). **Errors:** `-19`, with the rack left where it is, when the gate is not met, for a `rack_id` that names no rack of the topology, for a `position` other than the three above, and while a job is printing or paused or another rack operation is running ([Print state machine](04-status-reporting.md#print-state-machine)).
+
+```json
+{"print":{"command":"nozzle_rack_move","sequence_id":"20203","rack_id":"rack-a","position":"a_top"}}
+```
+
+```json
+{"print":{"command":"nozzle_rack_move","sequence_id":"20203","result":0}}
+```
+
+### `print.nozzle_rack_read`
+
+Asks the Printer to read the nozzles of a rack, or of one rack position.\
+Client → Printer · outside the levels
+
+**Gate:** the manifest flag `support_nozzle_rack_control` `true` ([Capability flags](04-status-reporting.md#capability-flags)).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `rack_id` | string | Yes | The rack to read, one of the ids in `capabilities.topology.nozzle_racks[]`. |
+| `position_id` | integer | No | The position to read, one of the ids in `capabilities.topology.nozzle_racks[].positions[]`; absent reads every position of the rack. |
+
+**Reply:** plain ack; status `device.nozzle.reader_state`, `reading_count` and `reading_index` report the read while it runs, and `device.nozzle.info[]` reports the nozzles it found ([Nozzle status](04-status-reporting.md#nozzle-status)). **Errors:** `-19`, with nothing read, when the gate is not met, for a `rack_id` or `position_id` that the topology does not list, and while a job is printing or paused ([Print state machine](04-status-reporting.md#print-state-machine)).
+
+```json
+{"print":{"command":"nozzle_rack_read","sequence_id":"20204","rack_id":"rack-a","position_id":1}}
+```
+
+```json
+{"print":{"command":"nozzle_rack_read","sequence_id":"20204","result":0}}
+```
+
+### `print.nozzle_rack_confirm`
+
+Tells the Printer that the user confirms the nozzle information of a rack, or of one rack position.\
+Client → Printer · outside the levels
+
+**Gate:** the manifest flag `support_nozzle_rack_control` `true` ([Capability flags](04-status-reporting.md#capability-flags)).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `rack_id` | string | Yes | The rack whose nozzles are confirmed, one of the ids in `capabilities.topology.nozzle_racks[]`. |
+| `position_id` | integer | No | The position whose nozzle is confirmed; absent confirms every position of the rack. |
+
+**Reply:** plain ack; status `device.nozzle.info[]` reports `metadata_reliable` as the Printer then knows it ([Nozzle status](04-status-reporting.md#nozzle-status)). **Errors:** `-19`, with nothing confirmed, when the gate is not met, for a `rack_id` or `position_id` that the topology does not list, and while a job is printing or paused ([Print state machine](04-status-reporting.md#print-state-machine)).
+
+```json
+{"print":{"command":"nozzle_rack_confirm","sequence_id":"20205","rack_id":"rack-a","position_id":1}}
+```
+
+```json
+{"print":{"command":"nozzle_rack_confirm","sequence_id":"20205","result":0}}
+```
 
 ### `system.set_door_stat`
 
