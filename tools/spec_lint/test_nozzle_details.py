@@ -27,15 +27,18 @@ def nozzle_entries(record):
 
 
 class DeclaredFields(unittest.TestCase):
-    def test_each_field_is_optional_and_an_open_non_empty_string_or_null(self):
+    def test_nozzle_items_require_only_id_and_diameter_and_have_no_type(self):
+        self.assertEqual(set(ENTRY.get("required", [])), {"id", "diameter"})
+        self.assertNotIn("type", ENTRY["properties"])
+
+    def test_each_field_is_optional_and_a_plain_string(self):
         for field in FIELDS:
             with self.subTest(field=field):
                 prop = ENTRY["properties"][field]
                 self.assertNotIn(field, ENTRY.get("required", []))
-                self.assertEqual(set(prop["type"]), {"string", "null"})
-                self.assertGreaterEqual(prop.get("minLength", 0), 1)
-                self.assertNotIn("enum", prop)
-                self.assertNotIn("const", prop)
+                self.assertEqual(prop["type"], "string")
+                for keyword in ("enum", "const", "minLength", "maxLength", "pattern"):
+                    self.assertNotIn(keyword, prop)
 
 
 @unittest.skipUnless(jsonschema, "jsonschema is not installed")
@@ -47,8 +50,7 @@ class FieldValues(unittest.TestCase):
         cls.validator = jsonschema.Draft202012Validator(SCHEMA)
 
     def entry(self, **fields):
-        # N/A keeps arbitrary material and flow strings from implying a contradicting type code.
-        entry = {"id": 0, "diameter": 0.4, "type": "N/A"}
+        entry = {"id": 0, "diameter": 0.4}
         entry.update(fields)
         return entry
 
@@ -57,43 +59,40 @@ class FieldValues(unittest.TestCase):
                   "t_utc": 1760822700000}
         return not list(self.validator.iter_errors(report))
 
-    def test_non_empty_strings_from_known_and_extended_vocabularies_are_accepted(self):
-        for field, values in (
-            ("material", ("brass", "hardened_steel", "tungsten_carbide", "acme_ceramic")),
-            ("flow_class", ("standard", "high_flow", "tpu_high_flow", "e3d_high_flow", "ultra_high")),
-        ):
-            for value in values:
+    def test_arbitrary_strings_and_omission_are_accepted(self):
+        for field in FIELDS:
+            for value in ("", "brass", "hardened_steel", "acme_ceramic", "ultra_high"):
                 with self.subTest(field=field, value=value):
                     self.assertTrue(self.valid([self.entry(**{field: value})]))
-
-    def test_null_and_omitted_fields_are_accepted(self):
         self.assertTrue(self.valid([self.entry()]))
+
+    def test_null_is_refused(self):
         for field in FIELDS:
             with self.subTest(field=field):
-                self.assertTrue(self.valid([self.entry(**{field: None})]))
+                self.assertFalse(self.valid([self.entry(**{field: None})]))
 
-    def test_empty_strings_and_wrong_types_are_refused(self):
+    def test_wrong_types_are_refused(self):
         for field in FIELDS:
-            for value in ("", 0, 0.4, True, [], {}, ["brass"]):
+            for value in (0, 0.4, True, [], {}, ["brass"]):
                 with self.subTest(field=field, value=value):
                     self.assertFalse(self.valid([self.entry(**{field: value})]))
 
 
 class GoldenTrace(unittest.TestCase):
-    """The trace shows canonical, extended, unknown and omitted details, and sends the array whole."""
+    """The trace shows both, material-only, flow_class-only and omitted details, and sends the array whole."""
 
     @classmethod
     def setUpClass(cls):
         cls.records = [json.loads(line) for line in GOLDEN.read_text(encoding="utf-8").splitlines() if line.strip()]
 
-    def test_known_extended_unknown_and_omitted_details_appear(self):
+    def test_both_material_only_flow_only_and_neither_appear(self):
         entries = [entry for record in self.records for entry in nozzle_entries(record)]
-        for type_code, flow_class in (("HS01", "standard"), ("HH01", "high_flow"),
-                                      ("HH01", "tpu_high_flow"), ("hardened_steel", "ultra_high")):
-            with self.subTest(type=type_code, flow_class=flow_class):
-                self.assertTrue(any(e.get("type") == type_code and e.get("flow_class") == flow_class for e in entries))
-        self.assertTrue(any("material" in e and "flow_class" in e and e["material"] is None and e["flow_class"] is None
-                            for e in entries))
+        self.assertTrue(all("type" not in e for e in entries))
+        for field in FIELDS:
+            self.assertTrue(all(isinstance(e[field], str) for e in entries if field in e))
+        self.assertTrue(any("material" in e and "flow_class" in e for e in entries))
+        self.assertTrue(any("material" in e and "flow_class" not in e for e in entries))
+        self.assertTrue(any("material" not in e and "flow_class" in e for e in entries))
         self.assertTrue(any("material" not in e and "flow_class" not in e for e in entries))
 
     def test_spares_and_a_whole_nozzle_array_are_reported(self):
@@ -101,10 +100,11 @@ class GoldenTrace(unittest.TestCase):
                         if record["message"].get("print", {}).get("msg") == 0)["message"]["print"]
         nozzles = snapshot["device"]["nozzle"]["info"]
         mounted = {tool["hnow"] for tool in snapshot["device"]["extruder"]["info"] if tool.get("info", 0) & 8}
-        self.assertTrue(any(e["id"] not in mounted and e.get("type") == "HH01" and e.get("flow_class") == "tpu_high_flow"
-                            for e in nozzles))
-        self.assertTrue(any(e["id"] not in mounted and "material" in e and "flow_class" in e
-                            and e["material"] is None and e["flow_class"] is None for e in nozzles))
+        spares = [e for e in nozzles if e["id"] not in mounted]
+        self.assertTrue(any("material" in e and "flow_class" in e for e in spares))
+        self.assertTrue(any("material" in e and "flow_class" not in e for e in spares))
+        self.assertTrue(any("material" not in e and "flow_class" in e for e in spares))
+        self.assertTrue(any("material" not in e and "flow_class" not in e for e in spares))
         last = self.records[-1]["message"]["print"]
         self.assertEqual(set(last["device"]), {"nozzle"})
         self.assertEqual([e["id"] for e in last["device"]["nozzle"]["info"]], [e["id"] for e in nozzles])

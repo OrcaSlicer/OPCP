@@ -168,12 +168,14 @@
        {
         "id": 0,
         "diameter": 0.4,
-        "type": "HS01"
+        "material": "hardened_steel",
+        "flow_class": "standard"
        },
        {
         "id": 1,
         "diameter": 0.4,
-        "type": "HS01"
+        "material": "hardened_steel",
+        "flow_class": "standard"
        }
       ]
      }
@@ -247,22 +249,26 @@
        {
         "id": 0,
         "diameter": 0.4,
-        "type": "HS01"
+        "material": "hardened_steel",
+        "flow_class": "standard"
        },
        {
         "id": 1,
         "diameter": 0.4,
-        "type": "HS01"
+        "material": "hardened_steel",
+        "flow_class": "standard"
        },
        {
         "id": 2,
         "diameter": 0.4,
-        "type": "HH01"
+        "material": "hardened_steel",
+        "flow_class": "high_flow"
        },
        {
         "id": 3,
         "diameter": 0.6,
-        "type": "HS00"
+        "material": "stainless_steel",
+        "flow_class": "standard"
        }
       ]
      }
@@ -395,12 +401,14 @@
        {
         "id": 0,
         "diameter": 0.4,
-        "type": "HS01"
+        "material": "hardened_steel",
+        "flow_class": "standard"
        },
        {
         "id": 1,
         "diameter": 0.4,
-        "type": "HS01"
+        "material": "hardened_steel",
+        "flow_class": "standard"
        }
       ]
      }
@@ -3197,12 +3205,13 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           },
           {
            "id": 1,
            "diameter": 0.6,
-           "type": "brass"
+           "material": "brass"
           }
          ]
         }
@@ -3218,7 +3227,7 @@
    "title": "A tool swaps nozzles from its rack",
    "printer": "B",
    "summary": "Tool 1 puts nozzle 1 back in the rack and takes nozzle 3, the 0.6 mm one.",
-   "after": "Tool 1's hnow names nozzle 3 of the device.nozzle list last sent: 0.6 mm HS00.",
+   "after": "Tool 1's hnow names nozzle 3 of the device.nozzle list last sent: 0.6 mm, stainless_steel, standard flow.",
    "links": [
     {
      "href": "04-status-reporting.md#tool-status",
@@ -3338,17 +3347,20 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           },
           {
            "id": 1,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           },
           {
            "id": 3,
            "diameter": 0.6,
-           "type": "HS00"
+           "material": "stainless_steel",
+           "flow_class": "standard"
           }
          ]
         }

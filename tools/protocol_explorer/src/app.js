@@ -1435,7 +1435,7 @@
         let loadedText = t.info ? slotText(t.info.snow) : t.inStatus === false ? 'not in status' : '';
         if (t.change === 'load') loadedText = (narrow ? '→ ' : 'loading ') + slotText(t.info.star);
         else if (t.change === 'unload') loadedText = 'unloading';
-        const noz = t.nozzle ? (narrow ? `${t.nozzle.diameter}` : `${t.nozzle.diameter} ${t.nozzle.type}`)
+        const noz = t.nozzle ? `${t.nozzle.diameter}`
           : t.mounted === false ? (narrow ? '∅' : 'no nozzle') : t.inStatus === false ? '' : '—';
         svg.append(focusable(`tool:${t.n}`, `Tool ${t.id}`, 'topo-tool' + (t.inStatus === false ? ' ghost' : '') + (t.current ? ' current' : '') + (t.change ? ' busy' : ''), [
           s('rect', { class: 'box', x, y: yT, width: toolW, height: toolH, rx: 8 }),
@@ -1457,7 +1457,7 @@
         const x = (W - sparesW) / 2 + i * (nozW + nozGap);
         svg.append(focusable(`noz:${e.id}`, `Spare nozzle ${e.id}`, 'topo-noz', [
           s('rect', { class: 'box', x, y: yN, width: nozW, height: nozH, rx: nozH / 2 }),
-          s('text', { class: 't', x: x + nozW / 2, y: yN + 17, 'text-anchor': 'middle', text: `#${e.id} ${e.diameter} ${e.type}` })]));
+          s('text', { class: 't', x: x + nozW / 2, y: yN + 17, 'text-anchor': 'middle', text: `#${e.id} ${e.diameter}` })]));
       });
       if (m.spares.length) svg.append(s('text', { class: 'topo-row', x: 6, y: yN - 10, text: 'Spare nozzles, from device.nozzle' }));
       svg.append(s('text', { class: 'topo-row', x: 6, y: yU - 10, text: 'Units, from ams.ams[] and material_units[]' }),
@@ -1478,6 +1478,10 @@
     const termsFrom = () => h('p', { class: 'note' }, 'Terms from ', specLink(T.termsAnchor, T.termsSection));
     const kv = (rows) => h('dl', { class: 'kv' }, rows.filter(Boolean).flatMap(([k, v]) => [h('dt', { text: k }), h('dd', {}, v)]));
     const code = (t) => h('code', { text: String(t) });
+    const nozzleFields = (e) => [
+      e.material != null ? [', material ', code(e.material)] : null,
+      e.flow_class != null ? [', flow_class ', code(e.flow_class)] : null,
+    ].filter(Boolean);
     const packedRow = (ams, slot) => ['Packed', h('span', {}, code(`(${ams} << 8) | ${slot}`), ' = ', code(ams * 256 + slot), ` (${hex(ams * 256 + slot, 4)})`)];
     const reachers = (m, n) => {
       const out = [];
@@ -1505,7 +1509,7 @@
             info ? ['Loaded now', h('span', {}, code(`snow ${info.snow}`), ' ', slotMeaning(info.snow))] : null,
             info ? ['Being loaded', h('span', {}, code(`star ${info.star}`), ' ', info.star === info.snow ? 'equals snow: no change runs on this tool' : slotMeaning(info.star))] : null,
             info ? ['Loaded before', h('span', {}, code(`spre ${info.spre}`), ' ', slotMeaning(info.spre))] : null,
-            t.nozzle ? ['Nozzle', h('span', {}, `${t.nozzle.diameter} mm, `, code(t.nozzle.type), ` (device.nozzle id ${t.nozzle.id}, named by hnow)`)] : null,
+            t.nozzle ? ['Nozzle', h('span', {}, `${t.nozzle.diameter} mm`, ...nozzleFields(t.nozzle).flat(), ` (device.nozzle id ${t.nozzle.id}, named by hnow)`)] : null,
             t.inStatus === false ? ['In status', 'not reported: a Printer with more than 15 tools reports tool 0 alone'] : null,
             n <= 14 ? ['External slot', h('span', {}, code(`(${255 - n}, 0)`), ', packed ', code((255 - n) * 256), '; none is ', code(65535), ', as on every tool')] : ['External slot', 'none: ams_id 240 stays unused, and a sixteenth tool has no external slot id'],
             ['Can be fed from', reachers(m, n)]]),
@@ -1553,7 +1557,9 @@
       } else if (kind === 'noz') {
         const e = m.spares.find((x) => x.id === Number(a));
         kids.push(h('h3', { text: `Nozzle ${e.id}` }),
-          kv([['id', code(e.id)], ['diameter', `${e.diameter} mm`], ['type', code(e.type)],
+          kv([['id', code(e.id)], ['diameter', `${e.diameter} mm`],
+            e.material != null ? ['material', code(e.material)] : null,
+            e.flow_class != null ? ['flow_class', code(e.flow_class)] : null,
             ['On a tool', 'no: no tool’s hnow names it, so it is a spare']]),
           json('Status · device.nozzle.info entry', e));
       } else if (kind === 'ext') {

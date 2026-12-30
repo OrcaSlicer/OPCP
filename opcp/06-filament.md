@@ -387,8 +387,8 @@ Its status, with other `push_status` fields trimmed. `state` 2 says two tools, t
       },
       "nozzle": {
         "info": [
-          { "id": 0, "diameter": 0.4, "type": "HS01" },
-          { "id": 1, "diameter": 0.4, "type": "HS01" }
+          { "id": 0, "diameter": 0.4, "material": "hardened_steel", "flow_class": "standard" },
+          { "id": 1, "diameter": 0.4, "material": "hardened_steel", "flow_class": "standard" }
         ]
       }
     },

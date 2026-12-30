@@ -166,7 +166,8 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           }
          ]
         }
@@ -401,12 +402,14 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           },
           {
            "id": 1,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           }
          ]
         }
@@ -807,7 +810,8 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           }
          ]
         }
@@ -935,7 +939,8 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           }
          ]
         }
@@ -1037,22 +1042,26 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           },
           {
            "id": 1,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           },
           {
            "id": 2,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           },
           {
            "id": 3,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           }
          ]
         }
@@ -1271,7 +1280,8 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           }
          ]
         }
@@ -1511,7 +1521,8 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01"
+           "material": "hardened_steel",
+           "flow_class": "standard"
           }
          ]
         }
@@ -1793,7 +1804,8 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01",
+           "material": "hardened_steel",
+           "flow_class": "standard",
            "home_position": {
             "rack_id": "rack-a",
             "position_id": 0
@@ -1806,7 +1818,8 @@
           {
            "id": 1,
            "diameter": 0.4,
-           "type": "HS01",
+           "material": "hardened_steel",
+           "flow_class": "standard",
            "home_position": {
             "rack_id": "rack-a",
             "position_id": 1
@@ -1819,7 +1832,8 @@
           {
            "id": 2,
            "diameter": 0.6,
-           "type": "HS00",
+           "material": "stainless_steel",
+           "flow_class": "standard",
            "home_position": {
             "rack_id": "rack-a",
             "position_id": 1
@@ -2015,7 +2029,8 @@
           {
            "id": 0,
            "diameter": 0.4,
-           "type": "HS01",
+           "material": "hardened_steel",
+           "flow_class": "standard",
            "home_position": {
             "rack_id": "rack-a",
             "position_id": 0
@@ -2028,7 +2043,8 @@
           {
            "id": 1,
            "diameter": 0.4,
-           "type": "HS01",
+           "material": "hardened_steel",
+           "flow_class": "standard",
            "home_position": {
             "rack_id": "rack-a",
             "position_id": 1
@@ -2041,7 +2057,8 @@
           {
            "id": 2,
            "diameter": 0.6,
-           "type": "HS00",
+           "material": "stainless_steel",
+           "flow_class": "standard",
            "home_position": {
             "rack_id": "rack-a",
             "position_id": 1
