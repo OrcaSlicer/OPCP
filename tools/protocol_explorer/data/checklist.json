@@ -481,6 +481,10 @@
     "text": "<a href=\"05-commands.md#printflowrate_cali\"><code>print.flowrate_cali</code></a>, <a href=\"05-commands.md#printflowrate_get_result\"><code>print.flowrate_get_result</code></a> <span class=\"note\">Command, with <code>support_flow_ratio_calibration</code></span>"
    },
    {
+    "id": "outside-printnozzle_rack_move-printnozzle_rack_read-printnozzle_rack_confirm",
+    "text": "<a href=\"05-commands.md#printnozzle_rack_move\"><code>print.nozzle_rack_move</code></a>, <a href=\"05-commands.md#printnozzle_rack_read\"><code>print.nozzle_rack_read</code></a>, <a href=\"05-commands.md#printnozzle_rack_confirm\"><code>print.nozzle_rack_confirm</code></a> <span class=\"note\">Command, with <code>support_nozzle_rack_control</code>; goes with it: Rack topology <a href=\"06-filament.md#nozzle-racks\"><code>nozzle_racks[]</code></a> and status <a href=\"04-status-reporting.md#nozzle-status\"><code>device.nozzle</code></a></span>"
+   },
+   {
     "id": "outside-systemset_door_stat",
     "text": "<a href=\"05-commands.md#systemset_door_stat\"><code>system.set_door_stat</code></a> <span class=\"note\">Command, with <code>support_door_check</code></span>"
    },

@@ -183,6 +183,7 @@ No level requires the commands of this table. The requirements on them bind a Pr
 | [`print.extrusion_cali`](05-commands.md#printextrusion_cali), [`print.extrusion_cali_get_result`](05-commands.md#printextrusion_cali_get_result) | — | `support_pa_calibration` |
 | [`print.extrusion_cali_sel`](05-commands.md#printextrusion_cali_sel) | — | status `cali_version` |
 | [`print.flowrate_cali`](05-commands.md#printflowrate_cali), [`print.flowrate_get_result`](05-commands.md#printflowrate_get_result) | — | `support_flow_ratio_calibration` |
+| [`print.nozzle_rack_move`](05-commands.md#printnozzle_rack_move), [`print.nozzle_rack_read`](05-commands.md#printnozzle_rack_read), [`print.nozzle_rack_confirm`](05-commands.md#printnozzle_rack_confirm) | Rack topology [`nozzle_racks[]`](06-filament.md#nozzle-racks) and status [`device.nozzle`](04-status-reporting.md#nozzle-status) | `support_nozzle_rack_control` |
 | [`system.set_door_stat`](05-commands.md#systemset_door_stat) | — | `support_door_check` |
 | [`system.ext_cmd`](05-commands.md#systemext_cmd) | [`extensions`](12-versioning.md#the-extensions-object) in status and in the manifest | the extension's entry in the manifest's `extensions` |
 

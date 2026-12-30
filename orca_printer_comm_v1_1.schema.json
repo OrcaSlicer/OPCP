@@ -49,6 +49,9 @@
     { "$ref": "#/$defs/PrintIdleIgnore" },
     { "$ref": "#/$defs/PrintIgnore" },
     { "$ref": "#/$defs/PrintRefreshNozzle" },
+    { "$ref": "#/$defs/PrintNozzleRackMove" },
+    { "$ref": "#/$defs/PrintNozzleRackRead" },
+    { "$ref": "#/$defs/PrintNozzleRackConfirm" },
     { "$ref": "#/$defs/PrintBuzzerCtrl" },
     { "$ref": "#/$defs/SystemLedCtrl" },
     { "$ref": "#/$defs/SystemSetDoorStat" },
@@ -336,7 +339,8 @@
                 "support_xcam_airprint_detector": { "type": ["boolean", "null"] },
                 "support_xcam_plate_offset_switch": { "type": ["boolean", "null"] },
                 "support_xcam_fod_check": { "type": ["boolean", "null"] },
-                "support_xcam_model_movement_check": { "type": ["boolean", "null"] }
+                "support_xcam_model_movement_check": { "type": ["boolean", "null"] },
+                "support_nozzle_rack_control": { "type": ["boolean", "null"] }
               },
               "additionalProperties": { "type": ["boolean", "integer", "object", "null"] }
             },
@@ -2141,6 +2145,72 @@
           "properties": {
             "command": { "const": "refresh_nozzle" },
             "sequence_id": { "$ref": "#/$defs/SequenceId" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintNozzleRackMove": {
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["rack_id", "position"] },
+          "properties": {
+            "command": { "const": "nozzle_rack_move" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "rack_id": { "type": "string", "minLength": 1 },
+            "position": { "type": "string", "enum": ["center", "a_top", "b_top"] }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintNozzleRackRead": {
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["rack_id"] },
+          "properties": {
+            "command": { "const": "nozzle_rack_read" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "rack_id": { "type": "string", "minLength": 1 },
+            "position_id": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintNozzleRackConfirm": {
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["rack_id"] },
+          "properties": {
+            "command": { "const": "nozzle_rack_confirm" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "rack_id": { "type": "string", "minLength": 1 },
+            "position_id": { "type": "integer", "minimum": 0 }
           },
           "additionalProperties": true
         }

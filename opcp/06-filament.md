@@ -1048,7 +1048,7 @@ A Printer that implements level 3 SHOULD report `part_fan` for each tool, and so
 
 ### Nozzle racks
 
-`capabilities.topology.nozzle_racks[]` describes the physical racks and their positions. Status `device.nozzle` reports live occupancy, nozzle home positions and exchanges ([Nozzle status](04-status-reporting.md#nozzle-status)).
+`capabilities.topology.nozzle_racks[]` describes the physical racks and their positions. Status `device.nozzle` reports live occupancy, nozzle home positions and exchanges ([Nozzle status](04-status-reporting.md#nozzle-status)). A Printer that reports `support_nozzle_rack_control` `true` accepts [`print.nozzle_rack_move`](05-commands.md#printnozzle_rack_move), [`print.nozzle_rack_read`](05-commands.md#printnozzle_rack_read) and [`print.nozzle_rack_confirm`](05-commands.md#printnozzle_rack_confirm) for the racks its topology lists.
 
 ### Topology changes
 
