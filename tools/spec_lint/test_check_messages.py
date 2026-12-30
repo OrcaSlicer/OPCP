@@ -49,23 +49,25 @@ class FieldShapeTests(unittest.TestCase):
                 self.assertInvalid(status(gcode_line_number=value))
 
     def test_nozzle_port_and_telemetry_shapes(self):
-        good = [{"id": 0, "diameter": 0.4, "type": "HS01", "material": "hardened_steel",
+        good = [{"id": 0, "diameter": 0.4, "material": "hardened_steel",
                  "flow_class": "standard", "p_t": 0, "c_t": 2147483647,
                  "metadata_reliable": True, "condition": "normal",
                  "thermal_state": "holding", "wear_percent": 12.5,
                  "home_position": {"rack_id": "rack-a", "position_id": 0}},
-                {"id": 1, "diameter": 0.4, "type": "N/A", "material": None, "flow_class": None}]
+                {"id": 1, "diameter": 0.4, "material": "acme_material", "flow_class": "arbitrary_flow"},
+                {"id": 2, "diameter": 0.4}]
         self.assertValid(status(device={"nozzle": {"info": good}}))
-        for value in ("", 1, True, []):
-            with self.subTest(value=value):
-                self.assertInvalid(status(device={"nozzle": {"info": [
-                    {"id": 0, "diameter": 0.4, "type": "N/A", "material": value}]}}))
-        for entry in ({"id": 0, "diameter": 0.4, "type": "N/A", "p_t": -1},
-                      {"id": 0, "diameter": 0.4, "type": "N/A", "c_t": 2147483648},
-                      {"id": 0, "diameter": 0.4, "type": "N/A", "condition": "broken"},
-                      {"id": 0, "diameter": 0.4, "type": "N/A", "thermal_state": "warm"},
-                      {"id": 0, "diameter": 0.4, "type": "N/A", "wear_percent": 101},
-                      {"id": 0, "diameter": 0.4, "type": "N/A", "home_position": {"rack_id": "rack-a"}}):
+        for field in ("material", "flow_class"):
+            for value in (None, 1, True, []):
+                with self.subTest(field=field, value=value):
+                    self.assertInvalid(status(device={"nozzle": {"info": [
+                        {"id": 0, "diameter": 0.4, field: value}]}}))
+        for entry in ({"id": 0, "diameter": 0.4, "p_t": -1},
+                      {"id": 0, "diameter": 0.4, "c_t": 2147483648},
+                      {"id": 0, "diameter": 0.4, "condition": "broken"},
+                      {"id": 0, "diameter": 0.4, "thermal_state": "warm"},
+                      {"id": 0, "diameter": 0.4, "wear_percent": 101},
+                      {"id": 0, "diameter": 0.4, "home_position": {"rack_id": "rack-a"}}):
             with self.subTest(entry=entry):
                 self.assertInvalid(status(device={"nozzle": {"info": [entry]}}))
 
@@ -75,7 +77,7 @@ class FieldShapeTests(unittest.TestCase):
                              "calibrated": True,
                              "positions": [{"id": 0, "occupied": True, "nozzle_id": 0, "connected": True}]}],
                   "exchange": {"tool_id": "T0", "source_nozzle_id": 0, "target_nozzle_id": 1},
-                  "info": [{"id": 0, "diameter": 0.4, "type": "HS01"}]}
+                  "info": [{"id": 0, "diameter": 0.4}]}
         self.assertValid(status(device={"nozzle": nozzle}))
         self.assertValid(status(device={"nozzle": {**nozzle, "exchange": None}}))
         for bad in ({"reader_state": "scanning"}, {"reading_count": 16}, {"reading_index": -1},
@@ -83,7 +85,7 @@ class FieldShapeTests(unittest.TestCase):
                     {"exchange": {"source_nozzle_id": 0}}):
             with self.subTest(bad=bad):
                 self.assertInvalid(status(device={"nozzle": {"info": [
-                    {"id": 0, "diameter": 0.4, "type": "HS01"}], **bad}}))
+                    {"id": 0, "diameter": 0.4}], **bad}}))
 
     def test_drying_fans_zones_and_backup_groups_shapes(self):
         unit = {"id": "0", "tray": [], "dry_fan1_on": True, "dry_fan2_on": False,

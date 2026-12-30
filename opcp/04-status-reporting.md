@@ -109,7 +109,7 @@ A single-tool Printer mid-print, with one external slot and an MJPEG camera. Its
         "state": 1,
         "info": [{ "id": 0, "temp": 13762770, "info": 65546, "snow": 65280, "star": 65280, "spre": 65535, "hnow": 0 }]
       },
-      "nozzle": { "info": [{ "id": 0, "diameter": 0.4, "type": "HS01" }] }
+      "nozzle": { "info": [{ "id": 0, "diameter": 0.4, "material": "hardened_steel", "flow_class": "standard" }] }
     },
     "fan_gear": 128,
     "cooling_fan_speed": "8",
@@ -385,9 +385,8 @@ A Printer MUST list every nozzle it knows in `device.nozzle`, beside `device.ext
 | `device.nozzle.info` | array of object | **yes** | One entry per nozzle, at most 64, in any order. An empty list when the Printer has no nozzle to report |
 | `info[].id` | integer | **yes** | The nozzle's number, 0 to 63, which no other entry has. It is an index with no other meaning: a nozzle keeps its number for as long as the Printer knows it, through a swap, and the numbers can have gaps |
 | `info[].diameter` | number | **yes** | Millimetres, greater than 0, such as `0.4` |
-| `info[].type` | string | **yes** | A four-character code such as `HS01`, whose second character is the flow (`S` standard, `H` high flow) and whose last two are the material (`00` stainless steel, `01` hardened steel, `05` tungsten carbide); the material's name, `"brass"`, `"stainless_steel"`, `"hardened_steel"` or `"tungsten_carbide"`, when the code does not describe the flow; `"N/A"` when the type cannot express the known information or the Printer does not know the nozzle |
-| `info[].material` | string or null | no | Nozzle material, not filament material. A non-empty string, or `null` when unknown |
-| `info[].flow_class` | string or null | no | Nozzle flow class. A non-empty string, or `null` when unknown |
+| `info[].material` | string | no | Nozzle material, not filament material |
+| `info[].flow_class` | string | no | Nozzle flow class |
 | `info[].p_t` | integer | no | Accumulated nozzle printing time in seconds, `0` to `2147483647` |
 | `info[].c_t` | integer | no | Nozzle switch count, `0` to `2147483647` |
 | `info[].home_position` | object | no | The nozzle's home position in a rack: `{rack_id, position_id}` ([Nozzle racks](06-filament.md#nozzle-racks)). |
@@ -415,28 +414,26 @@ A Printer MUST list every nozzle it knows in `device.nozzle`, beside `device.ext
 | `exchange.source_nozzle_id` | integer | no | Source nozzle id `0`–`63`. |
 | `exchange.target_nozzle_id` | integer | no | Target nozzle id `0`–`63`. |
 
-The material values are `brass`, `stainless_steel`, `hardened_steel` and `tungsten_carbide`. The flow classes are `standard`, `high_flow`, `tpu_high_flow` and `e3d_high_flow`. Both vocabularies are extensible: a Printer MAY send another non-empty string. A Client that passes a value on MUST preserve an unfamiliar value and MUST NOT infer its properties. A brand name is not a nozzle material.
+The optional `material` and `flow_class` fields are strings. The protocol defines, reserves and constrains no values for them. A Printer omits a field when its value is unknown.
 
-The optional fields report material and flow independently. For each field, a Client uses its value when present; `null` means unknown and MUST NOT be replaced with a value inferred from `type`. When a field is absent, a Client may use the information that `type` expresses for it. Since `info` is an array, every update replaces each entry whole: an omitted field does not retain its value from an earlier entry.
-
-`type` remains required and may express less detail than the optional fields. A Printer MUST NOT send a `type` that contradicts a known `material` or `flow_class`. A material-only `type` does not assert that flow is unknown: it omits the flow when the code cannot represent the combination. A high-flow code may describe a more specific known high-flow class. When `type` cannot express any known material or flow, the Printer sends `"N/A"`; this does not make independently reported fields unknown. For example, `type` `"brass"` can accompany `material` `"brass"` and `flow_class` `"standard"`, and `"N/A"` can accompany an unfamiliar material. An explicit unknown in an optional field takes precedence over `type` for that field.
+Since `info` is an array, every update replaces each entry whole: an omitted field does not retain its value from an earlier entry.
 
 - The `hnow` of each tool with a nozzle mounted MUST name an entry of the `device.nozzle` last sent, the one in the same report included, and no two tools name the same entry. An entry that no tool names is a spare. Optional `device.nozzle.racks` reports rack occupancy; [Nozzle racks](06-filament.md#nozzle-racks) defines the tools each position can serve.
 - A tool's `hnow` that names no entry leaves that tool's nozzle unknown; the rest of the block still holds.
 - A swap between a mounted nozzle and a spare changes the tool's `hnow` in `device.extruder`. If nothing in `device.nozzle` changes, the diff can carry `device.extruder` alone.
 
-A Printer MUST report a mounted nozzle only with a diameter greater than 0: the one it identified, or else the one it is configured for. It MUST report a nozzle it cannot identify with `type` `"N/A"`. A Client MAY ignore a `device.nozzle` block in which any diameter is not greater than 0, and keep the nozzles it had before.
+A Printer MUST report a mounted nozzle only with a diameter greater than 0: the one it identified, or else the one it is configured for. The Printer omits `material` and `flow_class` independently, each when it does not know that value. A Client MAY ignore a `device.nozzle` block in which any diameter is not greater than 0, and keep the nozzles it had before.
 
 A diff from a two-tool Printer whose nozzles stay on their tools, after a 0.6 mm brass nozzle was fitted to tool 1, whose `hnow` is 1:
 
 ```json
-{"print":{"command":"push_status","msg":1,"sequence_id":"31006","device":{"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"HS01"},{"id":1,"diameter":0.6,"type":"brass"}]}}}}
+{"print":{"command":"push_status","msg":1,"sequence_id":"31006","device":{"nozzle":{"info":[{"id":0,"diameter":0.4,"material":"hardened_steel","flow_class":"standard"},{"id":1,"diameter":0.6,"material":"brass"}]}}}}
 ```
 
 A two-tool Printer with two spare nozzles in a rack reports four nozzles. Its full snapshot, with other `push_status` fields trimmed, shows tool 0 holding nozzle 0 and tool 1 holding nozzle 1; nozzles 2 and 3 are spares:
 
 ```json
-{"print":{"command":"push_status","msg":0,"sequence_id":"31010","gcode_state":"IDLE","device":{"extruder":{"state":2,"info":[{"id":0,"temp":25,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0},{"id":1,"temp":25,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":1}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"type":"HS01"},{"id":1,"diameter":0.4,"type":"HS01"},{"id":2,"diameter":0.4,"type":"HH01"},{"id":3,"diameter":0.6,"type":"HS00"}]}}}}
+{"print":{"command":"push_status","msg":0,"sequence_id":"31010","gcode_state":"IDLE","device":{"extruder":{"state":2,"info":[{"id":0,"temp":25,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":0},{"id":1,"temp":25,"info":8,"snow":65535,"star":65535,"spre":65535,"hnow":1}]},"nozzle":{"info":[{"id":0,"diameter":0.4,"material":"hardened_steel","flow_class":"standard"},{"id":1,"diameter":0.4,"material":"hardened_steel","flow_class":"standard"},{"id":2,"diameter":0.4,"material":"hardened_steel","flow_class":"high_flow"},{"id":3,"diameter":0.6,"material":"stainless_steel","flow_class":"standard"}]}}}}
 ```
 
 Tool 1 then swaps nozzle 1 for nozzle 3. In this example nothing in `device.nozzle` changes, so the diff carries `device.extruder` alone, with tool 1's `hnow` 3; nozzle 1 is now a spare:
@@ -448,7 +445,7 @@ Tool 1 then swaps nozzle 1 for nozzle 3. In this example nothing in `device.nozz
 A nozzle reader update with the optional reader and telemetry fields:
 
 ```json
-{"print":{"command":"push_status","msg":1,"sequence_id":"31012","device":{"nozzle":{"reader_state":"refreshing","reading_count":4,"reading_index":1,"info":[{"id":0,"diameter":0.4,"type":"HS01","p_t":123456,"c_t":42},{"id":1,"diameter":0.4,"type":"HS01"},{"id":2,"diameter":0.4,"type":"HH01"},{"id":3,"diameter":0.6,"type":"HS00"}]}}}}
+{"print":{"command":"push_status","msg":1,"sequence_id":"31012","device":{"nozzle":{"reader_state":"refreshing","reading_count":4,"reading_index":1,"info":[{"id":0,"diameter":0.4,"material":"hardened_steel","flow_class":"standard","p_t":123456,"c_t":42},{"id":1,"diameter":0.4,"material":"hardened_steel","flow_class":"standard"},{"id":2,"diameter":0.4,"material":"hardened_steel","flow_class":"high_flow"},{"id":3,"diameter":0.6,"material":"stainless_steel","flow_class":"standard"}]}}}}
 ```
 
 ### Filament change progress

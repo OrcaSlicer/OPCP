@@ -888,13 +888,12 @@
           "maxItems": 64,
           "items": {
             "type": "object",
-            "required": ["id", "diameter", "type"],
+            "required": ["id", "diameter"],
             "properties": {
               "id": { "type": "integer", "minimum": 0, "maximum": 63, "description": "The nozzle's number, an index unique in the block, kept for as long as the Printer knows the nozzle." },
               "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "Millimetres, above 0." },
-              "type": { "type": "string" },
-              "material": { "type": ["string", "null"], "minLength": 1, "description": "Nozzle material; null means unknown (OPCP, Status reporting: Nozzle status)." },
-              "flow_class": { "type": ["string", "null"], "minLength": 1, "description": "Nozzle flow class; null means unknown (OPCP, Status reporting: Nozzle status)." },
+              "material": { "type": "string", "description": "Nozzle material (OPCP, Status reporting: Nozzle status)." },
+              "flow_class": { "type": "string", "description": "Nozzle flow class (OPCP, Status reporting: Nozzle status)." },
               "p_t": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Accumulated nozzle printing time in seconds (OPCP, Status reporting: Nozzle status)." },
               "c_t": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Nozzle switch count (OPCP, Status reporting: Nozzle status)." },
               "home_position": { "$ref": "#/$defs/NozzleHomePosition", "description": "The nozzle's home position in a rack (OPCP, Status reporting: Nozzle status)." },
