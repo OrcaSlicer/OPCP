@@ -189,6 +189,10 @@
     "text": "<a href=\"04-status-reporting.md#temperatures\"><code>chamber_temper</code>, <code>ctt</code></a> <span class=\"note\">Status field, optional</span>"
    },
    {
+    "id": "controllable-filament_box_heaters",
+    "text": "<a href=\"04-status-reporting.md#filament-box-heaters\"><code>filament_box_heaters</code></a> <span class=\"note\">Status field, optional</span>"
+   },
+   {
     "id": "controllable-fan_gear-cooling_fan_speed-big_fan1_speed-big_fan2_speed-spd_mag-spd_lvl-lights_report",
     "text": "<a href=\"04-status-reporting.md#fans-speed-and-lights\"><code>fan_gear</code>, <code>cooling_fan_speed</code>, <code>big_fan1_speed</code>, <code>big_fan2_speed</code>, <code>spd_mag</code>, <code>spd_lvl</code>, <code>lights_report</code></a> <span class=\"note\">Status field, optional</span>"
    },

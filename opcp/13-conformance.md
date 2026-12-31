@@ -91,6 +91,7 @@ This level adds the control of the printer and of a running job, in the [Command
 | Request field | [`idle_heating_protection` of `print.print_option`](05-commands.md#printprint_option) | optional |
 | Status field | [`home_state`](04-status-reporting.md#homed-axes-and-print-options) | with `print.home` |
 | Status field | [`chamber_temper`, `ctt`](04-status-reporting.md#temperatures) | optional |
+| Status field | [`filament_box_heaters`](04-status-reporting.md#filament-box-heaters) | optional |
 | Status field | [`fan_gear`, `cooling_fan_speed`, `big_fan1_speed`, `big_fan2_speed`, `spd_mag`, `spd_lvl`, `lights_report`](04-status-reporting.md#fans-speed-and-lights) | optional |
 | Status field | [`device.airflow`](04-status-reporting.md#airflow) | optional |
 | Status field | [`stg`, `stg_cur`, `stg_cd`, `gcode_line_number`](04-status-reporting.md#stage-fields) | optional |

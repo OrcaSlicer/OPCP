@@ -16,6 +16,7 @@
     { "$ref": "#/$defs/PrintSetBedTemp" },
     { "$ref": "#/$defs/PrintSetNozzleTemp" },
     { "$ref": "#/$defs/PrintSetCtt" },
+    { "$ref": "#/$defs/PrintSetFilamentBoxTemp" },
     { "$ref": "#/$defs/PrintXyzCtrl" },
     { "$ref": "#/$defs/PrintHome" },
     { "$ref": "#/$defs/PrintMotorsOff" },
@@ -819,7 +820,8 @@
                 "additionalProperties": true
               }
             },
-            "lights_report": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            "lights_report": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+            "filament_box_heaters": { "type": "array", "items": { "$ref": "#/$defs/FilamentBoxHeater" } }
           },
           "dependentRequired": {
             "ams": ["vir_slot"],
@@ -905,6 +907,18 @@
             "additionalProperties": true
           }
         }
+      },
+      "additionalProperties": true
+    },
+    "FilamentBoxHeater": {
+      "description": "One filament box heater in print.filament_box_heaters (OPCP, Status reporting: Filament box heaters).",
+      "type": "object",
+      "required": ["id", "temp", "target", "max"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 0, "description": "The heater's id, unique and stable while the Printer reports it." },
+        "temp": { "type": "integer", "description": "Current temperature, °C." },
+        "target": { "type": "integer", "minimum": 0, "description": "Target temperature, °C; 0 turns the heater off." },
+        "max": { "type": "integer", "minimum": 0, "description": "Highest target the heater takes, °C." }
       },
       "additionalProperties": true
     },
@@ -1341,6 +1355,28 @@
             "sequence_id": { "$ref": "#/$defs/SequenceId" },
             "ctt": { "type": "number" },
             "ctt_val": { "type": "number" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "PrintSetFilamentBoxTemp": {
+      "allOf": [{ "$ref": "#/$defs/EnvelopeMetadata" }],
+      "type": "object",
+      "required": ["print"],
+      "properties": {
+        "print": {
+          "allOf": [{ "$ref": "#/$defs/AckErrorFields" }],
+          "type": "object",
+          "required": ["command", "sequence_id"],
+          "if": { "required": ["result"] },
+          "else": { "required": ["id", "temp"] },
+          "properties": {
+            "command": { "const": "set_filament_box_temp" },
+            "sequence_id": { "$ref": "#/$defs/SequenceId" },
+            "id": { "type": "integer", "minimum": 0 },
+            "temp": { "type": "integer", "minimum": 0 }
           },
           "additionalProperties": true
         }

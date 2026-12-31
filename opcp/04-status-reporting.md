@@ -53,7 +53,7 @@ A diff that arrives before any full snapshot has no base and cannot be applied; 
 What a diff carries:
 
 - A diff MUST carry each changed field with its absolute value, never as a change from the value before. Nothing in a report lets a Client detect a lost diff, so a field missed in one diff stays stale until it changes again or a full snapshot arrives.
-- A diff MAY carry a nested object partially (`"upgrade_state": {"progress": "40"}`) or whole; both merge the same way. `device.extruder` and `device.nozzle` are always sent whole ([Tool status](#tool-status)). A Printer MUST send an array complete (`lights_report`, `hms`, `vir_slot`, `ams.ams`), and an array that has become empty as `[]`. The one exception is `console`, of which a diff carries only the new entries.
+- A diff MAY carry a nested object partially (`"upgrade_state": {"progress": "40"}`) or whole; both merge the same way. `device.extruder` and `device.nozzle` are always sent whole ([Tool status](#tool-status)). A Printer MUST send an array complete (`lights_report`, `hms`, `vir_slot`, `ams.ams`, `filament_box_heaters`), and an array that has become empty as `[]`. The one exception is `console`, of which a diff carries only the new entries.
 - A diff cannot remove a field, except inside the slot group or under the clearing rules of the error `message`. To clear any other value in a diff, a Printer MUST send the clearing value its field defines, such as `""`, `0`, `false`, `[]` or, where expressly allowed, `null`, never leave the field out.
 
 Besides its answers to [`pushing.pushall`](#pushingpushall), a Printer MUST send a full snapshot:
@@ -342,6 +342,18 @@ While a Printer purifies the chamber air after a print, it reports `stg_cur` `66
 | `bed_temperature_limit` | integer | no | Highest allowed bed target, °C, when `bed_temp_range` is absent |
 
 `nozzle_temper` and `nozzle_target_temper` report tool 0 with decimals. Every tool's temperatures, tool 0's included, are also in `device.extruder`, in whole degrees ([Tool status](#tool-status)).
+
+### Filament box heaters
+
+A filament box heater is a heater in a filament box. A Printer that has one reports it in `filament_box_heaters`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `filament_box_heaters` | array of object | no | One entry per heater the Printer reports. A Printer with none leaves the field out. It SHOULD send `[]` after reporting a heater |
+| `filament_box_heaters[].id` | integer | **yes** | The heater's id, 0 or more. Ids are unique and stay the same while the Printer reports the heater; [`print.set_filament_box_temp`](05-commands.md#printset_filament_box_temp) names the heater by it |
+| `filament_box_heaters[].temp` | integer | **yes** | Current temperature, °C |
+| `filament_box_heaters[].target` | integer | **yes** | Target temperature, °C; `0` turns the heater off |
+| `filament_box_heaters[].max` | integer | **yes** | Highest target the heater takes, °C |
 
 ### Tool status
 
