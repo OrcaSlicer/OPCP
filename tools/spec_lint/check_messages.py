@@ -148,6 +148,13 @@ TRACE_STEPS_MEANT_TO_FAIL = {
     ("negative/24_telemetry_routing_power_links.jsonl", 12),
     ("negative/24_telemetry_routing_power_links.jsonl", 13),
     ("negative/24_telemetry_routing_power_links.jsonl", 14),
+    ("negative/25_filament_box_heaters.jsonl", 1),
+    ("negative/25_filament_box_heaters.jsonl", 2),
+    ("negative/25_filament_box_heaters.jsonl", 3),
+    ("negative/25_filament_box_heaters.jsonl", 4),
+    ("negative/25_filament_box_heaters.jsonl", 5),
+    ("negative/25_filament_box_heaters.jsonl", 6),
+    ("negative/25_filament_box_heaters.jsonl", 7),
 }
 # JSON examples in the chapters that are not messages the schema defines: (chapter file, a string the block holds,
 # what it is). An HTTP exchange is not listed: the chapters show it in an http block, body included.

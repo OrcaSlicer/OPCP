@@ -542,6 +542,33 @@
    "gateNote": ""
   },
   {
+   "name": "print.set_filament_box_temp",
+   "group": "Motion and heat",
+   "dir": "Client → Printer",
+   "purpose": "Sets a filament box heater target temperature",
+   "req": {
+    "print": {
+     "command": "set_filament_box_temp",
+     "sequence_id": "20051",
+     "id": 0,
+     "temp": 50
+    }
+   },
+   "res": {
+    "print": {
+     "command": "set_filament_box_temp",
+     "sequence_id": "20051",
+     "result": 0
+    }
+   },
+   "notes": "<code>id</code> is one of the <code>id</code> values in status <code>filament_box_heaters</code>; <code>temp</code> is in °C and <code>0</code> turns the heater off. Status <code>filament_box_heaters[].target</code> reports the new target and <code>.temp</code> the current temperature.",
+   "level": "3",
+   "levelName": "3 · Controllable",
+   "gate": "status <code>filament_box_heaters[]</code> lists the heater <code>id</code>",
+   "anchor": "05-commands.md#printset_filament_box_temp",
+   "gateNote": ""
+  },
+  {
    "name": "print.xyz_ctrl",
    "group": "Motion and heat",
    "dir": "Client → Printer",

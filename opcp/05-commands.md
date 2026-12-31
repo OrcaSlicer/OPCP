@@ -30,6 +30,7 @@ One row per command, ordered by level and, within a level, by section; the comma
 | [`print.set_bed_temp`](#printset_bed_temp) | 3 | C→P | Yes | — |
 | [`print.set_nozzle_temp`](#printset_nozzle_temp) | 3 | C→P | Yes | — |
 | [`print.set_ctt`](#printset_ctt) | 3 | C→P | Yes | `support_chamber_temp_edit` `true` (manifest or status) or `{min, max}` (manifest) |
+| [`print.set_filament_box_temp`](#printset_filament_box_temp) | 3 | C→P | Yes | status `filament_box_heaters[]` lists the heater `id` |
 | [`print.xyz_ctrl`](#printxyz_ctrl) | 3 | C→P | Yes | — |
 | [`print.home`](#printhome) | 3 | C→P | Yes | — |
 | [`print.set_extrusion_length`](#printset_extrusion_length) | 3 | C→P | Yes | — |
@@ -403,6 +404,28 @@ Client → Printer · Level 3, gated
 
 ```json
 {"print":{"command":"set_ctt","sequence_id":"20040","result":0}}
+```
+
+### `print.set_filament_box_temp`
+
+Sets a filament box heater target.\
+Client → Printer · Level 3, gated
+
+**Gate:** status `filament_box_heaters[]` lists a heater with that `id` ([Filament box heaters](04-status-reporting.md#filament-box-heaters)).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `id` | integer | Yes | The heater's id, one of the `id` values in `filament_box_heaters` ([Filament box heaters](04-status-reporting.md#filament-box-heaters)). |
+| `temp` | integer | Yes | Target in °C; `0` turns the heater off. |
+
+**Reply:** plain ack; status `filament_box_heaters[].target` reports the new target, and `filament_box_heaters[].temp` the current temperature. **Errors:** `-19` for an `id` that names no heater in `filament_box_heaters`, and for a `temp` below `0` or above that heater's `max`.
+
+```json
+{"print":{"command":"set_filament_box_temp","sequence_id":"20051","id":0,"temp":50}}
+```
+
+```json
+{"print":{"command":"set_filament_box_temp","sequence_id":"20051","result":0}}
 ```
 
 ### `print.xyz_ctrl`

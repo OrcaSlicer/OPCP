@@ -143,6 +143,13 @@
    "html": "The filament position of a tool outside any unit (<a href=\"06-filament.md#slot-identity\">Slot identity</a>)."
   },
   {
+   "term": "Filament box heater",
+   "keys": [
+    "filament box heater"
+   ],
+   "html": "A heater in a filament box whose target is set directly with <a href=\"05-commands.md#printset_filament_box_temp\"><code>print.set_filament_box_temp</code></a> and reported in status <code>filament_box_heaters</code> (<a href=\"04-status-reporting.md#filament-box-heaters\">Filament box heaters</a>)."
+  },
+  {
    "term": "Filament id",
    "keys": [
     "filament id"

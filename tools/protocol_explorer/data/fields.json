@@ -76,6 +76,15 @@
    "intro": []
   },
   {
+   "name": "Filament box heaters",
+   "chapter": "04",
+   "section": "Status reporting and data model (04), Filament box heaters",
+   "anchor": "04-status-reporting.md#filament-box-heaters",
+   "intro": [
+    "A filament box heater is a heater in a filament box, whose target the Client sets directly, like the bed's, and not through a drying program (<a href=\"05-commands.md#printset_filament_box_temp\"><code>print.set_filament_box_temp</code></a>). A Printer that has one reports it in <code>filament_box_heaters</code>."
+   ]
+  },
+  {
    "name": "Tool status",
    "chapter": "04",
    "section": "Status reporting and data model (04), Tool status",
@@ -1397,6 +1406,101 @@
    "also": [],
    "groups": [
     "Temperatures"
+   ]
+  },
+  {
+   "name": "filament_box_heaters",
+   "names": [
+    "filament_box_heaters"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "array of object",
+   "req": "no",
+   "reqHtml": "no",
+   "html": "One entry per heater, sent complete in every report that carries it. A Printer with none leaves the field out. Once a session has reported a heater, a Printer that has none left MUST send <code>[]</code> and never leave the field out, so that a diff clears the last heater",
+   "group": "Filament box heaters",
+   "section": "Status reporting and data model (04), Filament box heaters",
+   "anchor": "04-status-reporting.md#filament-box-heaters",
+   "also": [],
+   "groups": [
+    "Filament box heaters"
+   ]
+  },
+  {
+   "name": "filament_box_heaters[].id",
+   "names": [
+    "filament_box_heaters[].id"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "The heater's id, 0 or more. Ids are unique and stay the same while the Printer reports the heater; <a href=\"05-commands.md#printset_filament_box_temp\"><code>print.set_filament_box_temp</code></a> names the heater by it",
+   "group": "Filament box heaters",
+   "section": "Status reporting and data model (04), Filament box heaters",
+   "anchor": "04-status-reporting.md#filament-box-heaters",
+   "also": [],
+   "groups": [
+    "Filament box heaters"
+   ]
+  },
+  {
+   "name": "filament_box_heaters[].temp",
+   "names": [
+    "filament_box_heaters[].temp"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Current temperature, °C",
+   "group": "Filament box heaters",
+   "section": "Status reporting and data model (04), Filament box heaters",
+   "anchor": "04-status-reporting.md#filament-box-heaters",
+   "also": [],
+   "groups": [
+    "Filament box heaters"
+   ]
+  },
+  {
+   "name": "filament_box_heaters[].target",
+   "names": [
+    "filament_box_heaters[].target"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Target temperature, °C; <code>0</code> turns the heater off",
+   "group": "Filament box heaters",
+   "section": "Status reporting and data model (04), Filament box heaters",
+   "anchor": "04-status-reporting.md#filament-box-heaters",
+   "also": [],
+   "groups": [
+    "Filament box heaters"
+   ]
+  },
+  {
+   "name": "filament_box_heaters[].max",
+   "names": [
+    "filament_box_heaters[].max"
+   ],
+   "label": null,
+   "alias": [],
+   "type": "integer",
+   "req": "yes",
+   "reqHtml": "<strong>yes</strong>",
+   "html": "Highest target the heater takes, °C",
+   "group": "Filament box heaters",
+   "section": "Status reporting and data model (04), Filament box heaters",
+   "anchor": "04-status-reporting.md#filament-box-heaters",
+   "also": [],
+   "groups": [
+    "Filament box heaters"
    ]
   },
   {
