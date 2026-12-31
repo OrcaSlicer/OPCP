@@ -345,11 +345,11 @@ While a Printer purifies the chamber air after a print, it reports `stg_cur` `66
 
 ### Filament box heaters
 
-A filament box heater is a heater in a filament box, whose target the Client sets directly, like the bed's, and not through a drying program ([`print.set_filament_box_temp`](05-commands.md#printset_filament_box_temp)). A Printer that has one reports it in `filament_box_heaters`.
+A filament box heater is a heater in a filament box. A Printer that has one reports it in `filament_box_heaters`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `filament_box_heaters` | array of object | no | One entry per heater, sent complete in every report that carries it. A Printer with none leaves the field out. Once a session has reported a heater, a Printer that has none left MUST send `[]` and never leave the field out, so that a diff clears the last heater |
+| `filament_box_heaters` | array of object | no | One entry per heater the Printer reports. A Printer with none leaves the field out. It SHOULD send `[]` after reporting a heater |
 | `filament_box_heaters[].id` | integer | **yes** | The heater's id, 0 or more. Ids are unique and stay the same while the Printer reports the heater; [`print.set_filament_box_temp`](05-commands.md#printset_filament_box_temp) names the heater by it |
 | `filament_box_heaters[].temp` | integer | **yes** | Current temperature, °C |
 | `filament_box_heaters[].target` | integer | **yes** | Target temperature, °C; `0` turns the heater off |

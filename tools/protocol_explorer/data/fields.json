@@ -81,7 +81,7 @@
    "section": "Status reporting and data model (04), Filament box heaters",
    "anchor": "04-status-reporting.md#filament-box-heaters",
    "intro": [
-    "A filament box heater is a heater in a filament box, whose target the Client sets directly, like the bed's, and not through a drying program (<a href=\"05-commands.md#printset_filament_box_temp\"><code>print.set_filament_box_temp</code></a>). A Printer that has one reports it in <code>filament_box_heaters</code>."
+    "A filament box heater is a heater in a filament box. A Printer that has one reports it in <code>filament_box_heaters</code>."
    ]
   },
   {
@@ -1418,7 +1418,7 @@
    "type": "array of object",
    "req": "no",
    "reqHtml": "no",
-   "html": "One entry per heater, sent complete in every report that carries it. A Printer with none leaves the field out. Once a session has reported a heater, a Printer that has none left MUST send <code>[]</code> and never leave the field out, so that a diff clears the last heater",
+   "html": "One entry per heater the Printer reports. A Printer with none leaves the field out. It SHOULD send <code>[]</code> after reporting a heater",
    "group": "Filament box heaters",
    "section": "Status reporting and data model (04), Filament box heaters",
    "anchor": "04-status-reporting.md#filament-box-heaters",
